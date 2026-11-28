@@ -39,8 +39,8 @@ import {
   type RoomPreset,
 } from "../../../components/composer/catalog";
 import GameGrid from "../../../components/composer/GameGrid";
-import ThemePicker, { type ThemeValue } from "../../../components/composer/ThemePicker";
-import { FeatureToggles, RoomChips } from "../../../components/composer/InsidePicker";
+import { type ThemeValue } from "../../../components/composer/ThemePicker";
+import { RoomChips } from "../../../components/composer/InsidePicker";
 import Preview, { type PreviewRoom } from "../../../components/composer/Preview";
 import Confetti from "../../../components/composer/Confetti";
 import LaunchOverlay from "../../../components/composer/LaunchOverlay";
@@ -120,11 +120,12 @@ const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]
 type SlugStatus = "idle" | "checking" | "available" | "taken" | "reserved";
 type Phase = "idle" | "creating" | "rooms" | "done";
 
+// The look, the Home canvas and what's inside are made in the builder
+// (components/builder/LobbyBuilder.tsx), where Launch lands (James 2026-11-28:
+// "One builder"). Here: what it's called, what it's for, its first rooms.
 const STEPS = [
   { id: "cz-name", label: "Name" },
   { id: "cz-game", label: "Game" },
-  { id: "cz-look", label: "Look" },
-  { id: "cz-inside", label: "Inside" },
   { id: "cz-rooms", label: "Rooms" },
   { id: "cz-launch", label: "Launch" },
 ] as const;
@@ -738,6 +739,13 @@ export default function CreateLobbyPage() {
     // mode is the next button, not an automatic jump (2026-11-12).
   }
 
+  // Launched: on into the builder once the confetti has had its moment.
+  useEffect(() => {
+    if (phase !== "done" || !slug) return;
+    const t = setTimeout(() => router.push(`/lobby/${encodeURIComponent(slug)}?design=1`), 1800);
+    return () => clearTimeout(t);
+  }, [phase, slug, router]);
+
   // ── Render ──────────────────────────────────────────────────────────────
   const accent = theme.accent;
 
@@ -1242,53 +1250,10 @@ export default function CreateLobbyPage() {
             />
           </Section>
 
-          {/* 3. Look */}
-          <Section
-            id="cz-look"
-            n={3}
-            title="Make it yours"
-            kicker="A theme, a colour, something drifting in the background."
-            accent={accent}
-          >
-            <ThemePicker
-              value={theme}
-              onPreset={(p) => {
-                applyPreset(p);
-                setThemeTouched(true);
-                setReplayKey((k) => k + 1);
-              }}
-              onChange={(p) => {
-                setTheme((t) => ({ ...t, ...p }));
-                setThemeTouched(true);
-              }}
-              onReplayEntrance={() => setReplayKey((k) => k + 1)}
-            />
-          </Section>
-
-          {/* 4. Inside */}
-          <Section
-            id="cz-inside"
-            n={4}
-            title="What's inside"
-            kicker="Switch on what your people will use. All of it can change later."
-            accent={accent}
-          >
-            <FeatureToggles
-              value={features}
-              accent={accent}
-              onToggle={(id) => setFeatures((f) => ({ ...f, [id]: !f[id] }))}
-            />
-            <div style={{ fontSize: 11.5, color: FAINT, marginTop: 10 }}>
-              {features.home
-                ? "Visitors land on your Home canvas. You'll arrange its blocks in Design mode."
-                : "Visitors land on the room list."}
-            </div>
-          </Section>
-
-          {/* 5. Rooms */}
+          {/* 3. Rooms */}
           <Section
             id="cz-rooms"
-            n={5}
+            n={3}
             title="Starter rooms"
             kicker="Open a few doors so the place isn't empty on day one."
             accent={accent}
@@ -1311,10 +1276,10 @@ export default function CreateLobbyPage() {
             )}
           </Section>
 
-          {/* 6. Launch */}
+          {/* 4. Launch */}
           <Section
             id="cz-launch"
-            n={6}
+            n={4}
             title="Launch"
             // A free account's new lobby lists once people join it (api lib/listingHold.ts).
             kicker="Doors open the moment you hit it. Share the link: it shows in Downtown once three people have joined."
