@@ -78,6 +78,10 @@ export const NO_SHELL_ROUTES: string[] = [
   "/blog",
   // A rap sheet is a page people land on from a shared link (2026-11-01).
   "/rap",
+  // Campaign landing pages (Battle Plan, 2026-11-28).
+  "/gamerlaunch",
+  "/newworld",
+  "/private",
 ];
 
 /**

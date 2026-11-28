@@ -11,6 +11,9 @@ const PUBLIC_PAGES = [
   "/explore",
   "/tournaments/destiny-2",
   "/subscribe",
+  "/gamerlaunch",
+  "/newworld",
+  "/private",
 ];
 
 for (const path of PUBLIC_PAGES) {

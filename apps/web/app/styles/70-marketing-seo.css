@@ -437,3 +437,73 @@ html[data-weered-theme="ishimura"] .weered-rr-mod-panel button.weered-rr-destroy
   color: rgba(245, 245, 250, 0.96);
   font-weight: 600;
 }
+
+/* The "move us in" form on the campaign pages (components/MoveInForm.tsx). */
+.mkt-form {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+  margin-top: 18px;
+  background: rgba(15, 17, 26, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 22px;
+}
+.mkt-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+@media (max-width: 600px) {
+  .mkt-form-row {
+    grid-template-columns: 1fr;
+  }
+}
+.mkt-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: rgba(226, 232, 240, 0.75);
+}
+.mkt-form input,
+.mkt-form textarea {
+  font: inherit;
+  font-size: 15px;
+  color: rgba(245, 245, 250, 0.95);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 10px 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.mkt-form input:focus,
+.mkt-form textarea:focus {
+  outline: none;
+  border-color: rgba(167, 139, 250, 0.7);
+}
+.mkt-form button {
+  justify-self: start;
+  cursor: pointer;
+}
+.mkt-form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.mkt-form-err {
+  margin: 0;
+  color: #fca5a5;
+  font-size: 14px;
+}
+.mkt-form-done {
+  font-size: 15px;
+  line-height: 1.55;
+  color: rgba(226, 232, 240, 0.92);
+}
+.mkt-form-hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
