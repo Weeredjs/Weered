@@ -623,7 +623,7 @@ function Lobbies({ go, actions }: { go: (id: ChapterId) => void; actions: GuideA
       <Head
         id="lobbies"
         title="Your lobby, built in a minute."
-        intro="Pick what it's for, name it, choose a look, say what's inside and which rooms it opens with. Then it's live, and Design opens on it. Lobbies are free, three each. A new one shows in Downtown once three people have joined it."
+        intro="Pick what it's for, name it, choose a look, say what's inside and which rooms it opens with. Then it's live, and Design opens on it. Lobbies are free, three each. A new one shows in Downtown once three people have joined it, and you choose who can find it: public, on Weered only, or link only."
       />
       <div className="wg-actions">
         <Btn primary onClick={actions.build}>
@@ -818,6 +818,26 @@ function Door({ actions }: { actions: GuideActions }) {
               "Approval lobbies read them before saying yes, and moderators and up see them under Members.",
             ],
             ["Checked by the server.", "Skipping the screen doesn't get anyone in."],
+          ]}
+        />
+      </Section>
+      <Section
+        title="Who can find it"
+        note="Admin → Front door, at the top. Pick one; it saves at once."
+      >
+        <Facts
+          items={[
+            ["Public.", "In Weered's browse, search and map, and in Google."],
+            [
+              "On Weered only.",
+              "People on Weered find it. Search engines are told to stay out of the lobby and its forum threads.",
+            ],
+            ["Link only.", "Off every list and every search. Only your link finds it."],
+            [
+              "Chat stays in the room.",
+              "Rooms are never published as web pages, whichever you pick.",
+            ],
+            ["Featured lobbies.", "A lobby Weered features stays public."],
           ]}
         />
       </Section>

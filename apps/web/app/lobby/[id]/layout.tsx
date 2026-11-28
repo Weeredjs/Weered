@@ -34,6 +34,8 @@ export async function generateMetadata(props: {
   const params = await props.params;
   const id = decodeURIComponent(params.id);
   let name = id;
+  // The owner's Who can find it (api lib/discoverability.ts).
+  let indexable = true;
   let description = `Join the ${id} lobby on Weered. Live rooms, real-time chat, and community presence.`;
 
   try {
@@ -45,6 +47,7 @@ export async function generateMetadata(props: {
       const lobby = data?.lobby ?? data;
       if (lobby?.name) name = lobby.name;
       if (lobby?.description) description = lobby.description;
+      if (lobby?.indexable === false) indexable = false;
     }
   } catch {}
 
@@ -74,6 +77,7 @@ export async function generateMetadata(props: {
       images: [twitterImage],
     },
     alternates: { canonical: url },
+    ...(indexable ? {} : { robots: { index: false, follow: false } }),
   };
 }
 

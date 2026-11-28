@@ -101,6 +101,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (data?.ok && Array.isArray(data.lobbies)) {
       lobbyEntries = data.lobbies
         .filter((l: any) => l?.id && !SKIP_LOBBIES.has(l.id) && !isRedditMirror(l.id))
+        // Listed on Weered, kept out of search engines by its owner.
+        .filter((l: any) => !l.searchHidden)
         .map((l: any) => ({
           url: `${BASE}/lobby/${encodeURIComponent(l.id)}`,
           lastModified: now,
@@ -117,6 +119,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (data?.ok && Array.isArray(data.lobbies)) {
       aboutEntries = data.lobbies
         .filter((l: any) => l?.id && !SKIP_LOBBIES.has(l.id) && !isRedditMirror(l.id))
+        .filter((l: any) => !l.searchHidden)
         .filter((l: any) => typeof l?.description === "string" && l.description.length >= 500)
         .map((l: any) => ({
           url: `${BASE}/about/lobby/${encodeURIComponent(l.id)}`,
@@ -158,16 +161,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
     const data = await res.json();
     if (data?.ok && Array.isArray(data.posts)) {
-      forumEntries = data.posts.map((post: any) => {
-        const score = Number(post.score || 0);
-        const priority = Math.max(0.4, Math.min(0.7, 0.4 + score / 200));
-        return {
-          url: `${BASE}/forum/${encodeURIComponent(post.id)}`,
-          lastModified: post.updatedAt || post.createdAt || now,
-          changeFrequency: "daily" as const,
-          priority,
-        };
-      });
+      forumEntries = data.posts
+        .filter((post: any) => !post.noindex)
+        .map((post: any) => {
+          const score = Number(post.score || 0);
+          const priority = Math.max(0.4, Math.min(0.7, 0.4 + score / 200));
+          return {
+            url: `${BASE}/forum/${encodeURIComponent(post.id)}`,
+            lastModified: post.updatedAt || post.createdAt || now,
+            changeFrequency: "daily" as const,
+            priority,
+          };
+        });
     }
   } catch {}
 

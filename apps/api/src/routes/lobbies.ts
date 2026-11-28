@@ -4,7 +4,7 @@ import { publicModuleConfig } from "../lib/publicModuleConfig";
 import { logLobbyAudit } from "../lib/lobbyAudit";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
-import { FREE_LOBBIES } from "../lib/listingHold";
+import { FREE_LOBBIES, releaseEarnedListings } from "../lib/listingHold";
 import { designCreateExtras } from "./lobbyDesign";
 import { registerLobbyJoin } from "./lobbyJoin";
 import { registerFrontDesk } from "./frontDesk";
@@ -31,6 +31,8 @@ import { lobbyOnlineCount } from "../lib/lobbyCount";
 import { alertNewBuilder } from "../lib/growthSignals";
 import { homeLobbiesOf } from "../lib/lobbyHomes";
 import { lobbyUrl, pingIndexNow } from "../lib/indexNow";
+import { DISCOVER_MODES, discoverMode, indexable, placedByWeered } from "../lib/discoverability";
+import type { DiscoverMode } from "../lib/discoverability";
 import { endLobbyTier } from "../lib/lobbyTierEnd";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 
@@ -197,6 +199,8 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         pinned: true,
         // Downtown's front row (web lib/downtownOrder.ts), set from Ops.
         featured: true,
+        // Listed on Weered but kept out of search engines (lib/discoverability.ts).
+        searchHidden: true,
         moduleType: true,
         accentColor: true,
         logoUrl: true,
@@ -208,6 +212,7 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
     const enriched = lobbies.map((l: any) =>
       applyWindroseReel({
         ...l,
+        searchHidden: !indexable(l),
         onlineCount: lobbyOnlineCount(rooms, l.id),
       }),
     );
@@ -289,6 +294,9 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         layout: true,
         customDomain: true,
         domainStatus: true,
+        unlisted: true,
+        searchHidden: true,
+        featured: true,
         rooms: {
           select: {
             id: true,
@@ -380,6 +388,8 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
       // an unconfigured lobby stays visually exactly as it was.
       lobby: applyWindroseReel({
         ...lobby,
+        // The page's robots tag follows the owner's choice (lib/discoverability.ts).
+        indexable: indexable(lobby),
         moduleConfig: publicModuleConfig(lobby.moduleConfig) as any,
         roleNames: lobby.roleNames || DEFAULT_ROLE_NAMES,
         roleIcons: lobby.roleIcons || DEFAULT_ROLE_ICONS,
@@ -645,6 +655,79 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
     });
   });
 
+  // Who can find it (lib/discoverability.ts): the owner's choice of public,
+  // on Weered only, or link only. Featured and pinned lobbies are placed by
+  // Weered and stay public; a place is found by its link and its gate. Coming
+  // back from link only, a free account's lobby goes through the listing hold
+  // again (lib/listingHold.ts), so hiding and unhiding never skips it.
+  app.patch("/lobbies/:id/admin/discover", async (req, reply) => {
+    const ctx = await lobbyAdminAccess(req, reply, 4);
+    if (!ctx) return;
+    const mode = String((req.body as any)?.mode || "") as DiscoverMode;
+    if (!DISCOVER_MODES.includes(mode))
+      return reply.code(400).send({ ok: false, error: "invalid_mode" });
+    const l = ctx.lobby as any;
+    if (isPlaceId(l.id))
+      return reply.code(400).send({
+        ok: false,
+        error: "place",
+        message: "A place is found by its link, and its gate decides who comes in.",
+      });
+    if (placedByWeered(l) && mode !== "public")
+      return reply.code(400).send({
+        ok: false,
+        error: "placed_by_weered",
+        message: "Weered features this lobby, so it stays public. Ask us to take it off first.",
+      });
+
+    const data: any = { searchHidden: mode !== "public" };
+    if (mode === "link") {
+      data.unlisted = true;
+      data.listingHeld = false;
+    } else if (l.unlisted && !l.listingHeld) {
+      // Back from link only. Held again if a new lobby by its owner would be.
+      let hold = false;
+      if (l.ownerId) {
+        const role = await getGlobalRole(l.ownerId);
+        if (!isStaffRole(role)) {
+          const owner = await prisma.user.findUnique({
+            where: { id: l.ownerId },
+            select: { tier: true },
+          });
+          hold = String(owner?.tier ?? "INNOCENT") === "INNOCENT";
+        }
+      }
+      data.unlisted = hold;
+      data.listingHeld = hold;
+    }
+    await prisma.lobby.update({ where: { id: l.id }, data });
+    if (data.listingHeld) await releaseEarnedListings().catch(swallow);
+    const after = await prisma.lobby.findUnique({
+      where: { id: l.id },
+      select: {
+        unlisted: true,
+        searchHidden: true,
+        listingHeld: true,
+        featured: true,
+        pinned: true,
+      },
+    });
+    if (after && indexable(after) && !indexable(l)) void pingIndexNow([lobbyUrl(l.id)]);
+
+    await logLobbyAudit({
+      lobbyId: l.id,
+      type: "discover_changed",
+      actorId: ctx.member?.userId ?? ctx.user.id,
+      actorName: ctx.member?.name ?? ctx.user.name ?? "Staff",
+      note: `Who can find it: ${mode}`,
+    });
+    return reply.send({
+      ok: true,
+      discover: after ? discoverMode(after) : mode,
+      discoverHeld: Boolean(after?.listingHeld),
+    });
+  });
+
   app.get("/lobbies/:id/admin", async (req, reply) => {
     const ctx = await lobbyAdminAccess(req, reply, 2);
     if (!ctx) return;
@@ -728,6 +811,10 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         // Branding → member perks edits these; they were never sent, so the
         // editor always opened empty and a save wiped the saved ones.
         memberPerks: Array.isArray((lobby as any).memberPerks) ? (lobby as any).memberPerks : [],
+        // Admin → Front door → Who can find it (lib/discoverability.ts).
+        discover: discoverMode(lobby as any),
+        discoverHeld: Boolean((lobby as any).listingHeld),
+        discoverLocked: placedByWeered(lobby as any) || isPlaceId(lobby.id),
       },
       members: doorAnswersFor(ctx, members),
       rooms: roomList.map((r: any) => ({

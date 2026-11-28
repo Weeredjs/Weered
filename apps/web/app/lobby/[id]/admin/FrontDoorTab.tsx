@@ -9,6 +9,7 @@
 import React, { useMemo, useState } from "react";
 import { LobbyData, S, apiFetch } from "./shared";
 import LobbyDoor from "../../../../components/LobbyDoor";
+import DiscoverPicker from "./DiscoverPicker";
 import DescribeBox from "../../../../components/build/DescribeBox";
 import { describeJob } from "../../../../lib/aiBuild";
 import {
@@ -162,6 +163,8 @@ export function FrontDoorTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh
 
   return (
     <div style={{ maxWidth: 680 }}>
+      <DiscoverPicker lobby={lobby} onRefresh={onRefresh} />
+
       <div style={S.sectionTitle}>Front door</div>
       <div style={{ fontSize: 12, opacity: 0.6, margin: "-4px 0 12px", lineHeight: 1.5 }}>
         What someone gets through before they join: your welcome, the rules, a few questions, and

@@ -61,6 +61,12 @@ export type LobbyData = {
   newAccountChatHours?: number;
   newAccountLinkHours?: number;
   memberPerks?: string[];
+  /** Who can find it: public, on Weered only, or link only (api lib/discoverability.ts). */
+  discover?: "public" | "weered" | "link";
+  /** Waiting on three members before Weered lists it (api lib/listingHold.ts). */
+  discoverHeld?: boolean;
+  /** Featured, pinned or a place: not the owner's to change. */
+  discoverLocked?: boolean;
 };
 
 export type DashboardData = {

@@ -4,7 +4,13 @@
 const SITE = "https://weered.ca";
 const SKIP = new Set(["lobby", "weered.ca", "path-of-exile", "hq"]);
 
-export type Lobby = { id?: string; name?: string; description?: string | null };
+export type Lobby = {
+  id?: string;
+  name?: string;
+  description?: string | null;
+  /** Kept out of search engines (and so out of this file) by its owner. */
+  searchHidden?: boolean;
+};
 
 export function firstSentence(text: string, max = 160): string {
   const flat = text.replace(/\s+/g, " ").trim();
@@ -16,6 +22,7 @@ export function firstSentence(text: string, max = 160): string {
 export function lobbyLines(lobbies: Lobby[]): string[] {
   return lobbies
     .filter((l) => l?.id && l.name && !SKIP.has(l.id) && !l.id.startsWith("r/"))
+    .filter((l) => !l.searchHidden)
     .map((l) => {
       const url = `${SITE}/lobby/${encodeURIComponent(l.id!)}`;
       const about = l.description ? `: ${firstSentence(l.description)}` : "";

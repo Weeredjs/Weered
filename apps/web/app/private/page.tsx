@@ -10,7 +10,8 @@ import { safeJsonLd } from "@/lib/jsonLd";
 // Battle Plan doc, target 4: a complement to Discord, not a replacement pitch.
 // Claims here are kept to what Weered actually does: chat rooms are not
 // published as pages; rooms can be members-only (Room.minLevel, fails closed);
-// a lobby can be unlisted. Public forum threads ARE indexed, and the page says so.
+// the owner picks who can find the lobby (api lib/discoverability.ts): public,
+// on Weered only (noindex on the lobby and its forum threads), or link only.
 
 const TITLE = "The Back Room Google Can't Read | Weered";
 const DESC =
@@ -54,7 +55,7 @@ const faqLd = {
       name: "Is anything on Weered public?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Chat rooms are never published as web pages. Forum threads in a public lobby are public, the same as any forum. If you want nothing findable, keep the lobby unlisted and the rooms members-only.",
+        text: "You decide. Each lobby is public, on Weered only, or link only. On Weered only keeps search engines out of the lobby and its forum threads; link only takes it off every list as well. Chat rooms are never published as web pages either way.",
       },
     },
     {
@@ -130,16 +131,16 @@ export default function PrivatePage() {
                 </p>
               </div>
               <div className="mkt-card">
-                <h3>Off the listings</h3>
+                <h3>You choose who finds it</h3>
                 <p>
-                  An unlisted lobby is left out of browse, search and the map. Your people get the
-                  link; nobody else stumbles in.
+                  Public, on Weered only, or link only. On Weered only keeps Google out of the lobby
+                  and its forum threads; link only takes it off every list.
                 </p>
               </div>
             </div>
             <div className="mkt-callout">
-              <strong>One honest line.</strong> Forum threads in a public lobby are public, like any
-              forum. Keep the lobby unlisted if you want nothing findable.
+              <strong>Featured lobbies stay public.</strong> Everything else is your call, and you
+              can change it any time from the lobby&apos;s Front door settings.
             </div>
           </div>
         </section>

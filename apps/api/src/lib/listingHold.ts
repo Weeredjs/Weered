@@ -18,7 +18,7 @@ export const LISTING_MEMBERS = 3;
 export async function releaseEarnedListings(): Promise<number> {
   const held = await prisma.lobby.findMany({
     where: { listingHeld: true },
-    select: { id: true, ownerId: true },
+    select: { id: true, ownerId: true, searchHidden: true },
   });
   if (!held.length) return 0;
   const counts = await prisma.lobbyMember.groupBy({
@@ -37,7 +37,9 @@ export async function releaseEarnedListings(): Promise<number> {
   });
   log.log("[listing] released", earned.map((l) => l.id).join(","));
   // Public now: tell the search engines (lib/indexNow.ts).
-  void pingIndexNow(earned.map((l) => lobbyUrl(l.id)));
+  // Not the ones their owner kept out of search engines (lib/discoverability.ts).
+  const open = earned.filter((l) => !l.searchHidden);
+  if (open.length) void pingIndexNow(open.map((l) => lobbyUrl(l.id)));
   return earned.length;
 }
 

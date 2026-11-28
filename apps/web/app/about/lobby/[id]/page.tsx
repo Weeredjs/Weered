@@ -11,6 +11,8 @@ type Lobby = {
   description?: string | null;
   moduleType?: string | null;
   keywords?: string[] | string | null;
+  /** False when its owner keeps it out of search engines. */
+  indexable?: boolean;
 };
 type Room = {
   id: string;
@@ -79,7 +81,10 @@ export async function generateMetadata(props: {
       url: lobbyUrl,
       type: "website",
     },
-    robots: { index: !isThinForMeta, follow: true },
+    robots:
+      lobby?.indexable === false
+        ? { index: false, follow: false }
+        : { index: !isThinForMeta, follow: true },
   };
 }
 

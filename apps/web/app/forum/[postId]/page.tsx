@@ -40,6 +40,8 @@ export async function generateMetadata(props: {
       description,
     },
     alternates: { canonical: `${SITE}/forum/${params.postId}` },
+    // A thread in a lobby its owner keeps out of search engines.
+    ...(post?.noindex ? { robots: { index: false, follow: false } } : {}),
   };
 }
 

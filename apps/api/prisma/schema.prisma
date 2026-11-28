@@ -108,6 +108,12 @@ model Lobby {
   // be handed to a specific audience (a client preview, a private community)
   // without appearing to everyone else first.
   unlisted     Boolean    @default(false)
+  // Kept out of search engines by its owner (lib/discoverability.ts, James
+  // 2026-11-28): the lobby page, its About page and its forum threads carry
+  // noindex and leave the sitemap. `unlisted` is Weered's own listings; an
+  // unlisted lobby is kept out of search engines too. Featured and pinned
+  // lobbies are placed by Weered and stay public.
+  searchHidden Boolean    @default(false)
   // Held = made by a free account and kept unlisted until it earns its place:
   // three people besides the owner have joined (lib/listingHold.ts). Lobbies
   // became free for everyone 2026-11-02; this keeps empty ones out of Explore.

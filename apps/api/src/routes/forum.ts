@@ -1,3 +1,4 @@
+import { indexable } from "../lib/discoverability";
 import { swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from "fs";
@@ -34,6 +35,12 @@ type Opts = {
   resolveMentions: (text: string, actorId: string) => Promise<{ id: string }[]>;
   createNotification: (opts: any) => Promise<any>;
 };
+
+/** The lobby as a forum card shows it; its listing flags stay on the server. */
+function lobbyCard(l: any) {
+  if (!l) return null;
+  return { id: l.id, name: l.name, logoUrl: l.logoUrl, accentColor: l.accentColor };
+}
 
 export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
   const {
@@ -184,7 +191,17 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     if (fLobbyIds.length) {
       const lobs = await prisma.lobby.findMany({
         where: { id: { in: fLobbyIds } },
-        select: { id: true, name: true, logoUrl: true, accentColor: true },
+        select: {
+          id: true,
+          name: true,
+          logoUrl: true,
+          accentColor: true,
+          unlisted: true,
+          searchHidden: true,
+          featured: true,
+          pinned: true,
+          deletedAt: true,
+        },
       });
       for (const l of lobs) fLobbyMap[l.id] = l;
     }
@@ -195,7 +212,9 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       author: authorMap[p.authorId] || null,
       myVote: myVotes[p.id] || 0,
       myBookmarked: !!myBookmarks[p.id],
-      lobby: p.lobbyId ? fLobbyMap[p.lobbyId] || null : null,
+      lobby: p.lobbyId ? lobbyCard(fLobbyMap[p.lobbyId]) : null,
+      // A thread in a lobby kept out of search engines (lib/discoverability.ts).
+      noindex: p.lobbyId ? !indexable(fLobbyMap[p.lobbyId]) : false,
     }));
 
     const nextCursor =
@@ -419,6 +438,21 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     }
 
     const subscriberCount = await prisma.forumSubscription.count({ where: { postId } });
+    // A thread in a lobby kept out of search engines carries noindex
+    // (lib/discoverability.ts).
+    const postLobby = post.lobbyId
+      ? await prisma.lobby.findUnique({
+          where: { id: post.lobbyId },
+          select: {
+            unlisted: true,
+            searchHidden: true,
+            featured: true,
+            pinned: true,
+            deletedAt: true,
+          },
+        })
+      : null;
+    const noindex = post.lobbyId ? !indexable(postLobby) : false;
 
     const modPerms = u
       ? await canModForumPost(u.id, post)
@@ -478,6 +512,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
         myVote: myPostVote,
         myBookmarked,
         mySubscribed,
+        noindex,
         _count: { subscriptions: subscriberCount },
       },
       comments: roots,
