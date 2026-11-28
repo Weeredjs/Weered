@@ -1,13 +1,14 @@
 "use client";
 
-// The create-lobby composer. Six steps on one scrolling page with a sticky
-// step rail, and a live preview of the lobby that redraws on every pick.
-// Creating posts the lobby with its layout and enabled modules, opens the
-// starter rooms, throws confetti, and lands the owner in Design mode.
+// Create a lobby: one card in the builder's own world (James 2026-11-28: "One
+// builder"). Name, address, what it's for and its first rooms; Launch posts the
+// lobby with its layout and modules, opens the starter rooms, and the builder
+// (components/builder/LobbyBuilder) takes over on the same backdrop. The look,
+// the Home canvas and what's inside are made there.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
-  TAB_DEFAULT_LABEL,
   emptyDoor,
   newBlock,
   starterBlocks,
@@ -41,9 +42,7 @@ import {
 import GameGrid from "../../../components/composer/GameGrid";
 import { type ThemeValue } from "../../../components/composer/ThemePicker";
 import { RoomChips } from "../../../components/composer/InsidePicker";
-import Preview, { type PreviewRoom } from "../../../components/composer/Preview";
 import Confetti from "../../../components/composer/Confetti";
-import LaunchOverlay from "../../../components/composer/LaunchOverlay";
 import CustomRooms from "../../../components/composer/CustomRooms";
 import DescribeBox from "../../../components/build/DescribeBox";
 import { extraBlocks, planLobby, type LobbyPlan, type RoomKind } from "../../../lib/aiBuild";
@@ -52,12 +51,14 @@ import {
   ComposerStyles,
   FAINT,
   MUTED,
-  Section,
   TEXT,
   alpha,
   inputStyle,
   labelStyle,
 } from "../../../components/composer/ui";
+import { Backdrop, BUILDER_CSS } from "../../../components/builder/BuilderBackdrop";
+
+type PreviewRoom = { name: string; module: string | null };
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -119,20 +120,6 @@ const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)]
 
 type SlugStatus = "idle" | "checking" | "available" | "taken" | "reserved";
 type Phase = "idle" | "creating" | "rooms" | "done";
-
-// The look, the Home canvas and what's inside are made in the builder
-// (components/builder/LobbyBuilder.tsx), where Launch lands (James 2026-11-28:
-// "One builder"). Here: what it's called, what it's for, its first rooms.
-const STEPS = [
-  { id: "cz-name", label: "Name" },
-  { id: "cz-game", label: "Game" },
-  { id: "cz-rooms", label: "Rooms" },
-  { id: "cz-launch", label: "Launch" },
-] as const;
-
-/** Tabs the lobby page only shows when it has data for them (an LFG board, a
- *  subreddit, a start.gg link). A new lobby has none, so the preview skips them. */
-const DATA_GATED_TABS: TabId[] = ["lfg", "reddit", "brackets"];
 
 /** The room's opening module, given what the lobby has switched on. */
 function roomModule(r: RoomPreset, enabled: Set<string>): string | null {
@@ -243,7 +230,7 @@ export default function CreateLobbyPage() {
   const [theme, setTheme] = useState<ThemeValue>(DEFAULT_THEME);
   const [themeTouched, setThemeTouched] = useState(false);
   const [spinKey, setSpinKey] = useState(0);
-  const [replayKey, setReplayKey] = useState(0);
+  const [, setReplayKey] = useState(0);
   const preset: ThemePreset = PRESET_BY_ID[theme.preset] || THEME_PRESETS[0];
 
   const applyPreset = useCallback((p: ThemePreset) => {
@@ -408,17 +395,6 @@ export default function CreateLobbyPage() {
   );
 
   const landing: TabId = features.home ? "home" : "rooms";
-  const previewTabs = useMemo(
-    () =>
-      tabsFor()
-        .filter((t) => !t.hidden && !DATA_GATED_TABS.includes(t.id))
-        .map((t) => ({
-          id: t.id,
-          label: t.id === "feed" && gameId === "TRADING" ? "The Tape" : TAB_DEFAULT_LABEL[t.id],
-        })),
-    [tabsFor, gameId],
-  );
-
   function buildLayout(): LobbyLayout {
     const base = stockLayout();
     let blocks: LobbyLayout["blocks"] = [];
@@ -466,38 +442,11 @@ export default function CreateLobbyPage() {
     };
   }
 
-  // ── Step rail ───────────────────────────────────────────────────────────
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [activeStep, setActiveStep] = useState<string>(STEPS[0].id);
-  const nameOk = name.trim().length >= 2 && slug.length >= 2 && slugStatus === "available";
-  const stepDone: Record<string, boolean> = {
-    "cz-name": nameOk,
-    "cz-game": gameTouched,
-    "cz-look": themeTouched || gameTouched,
-    "cz-inside": true,
-    "cz-rooms": true,
-    "cz-launch": false,
-  };
-
-  useEffect(() => {
-    if (loading) return;
-    const root = scrollRef.current;
-    if (!root || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) if (e.isIntersecting) setActiveStep(e.target.id);
-      },
-      { root, rootMargin: "-25% 0px -65% 0px" },
-    );
-    for (const s of STEPS) {
-      const el = document.getElementById(s.id);
-      if (el) io.observe(el);
-    }
-    return () => io.disconnect();
-  }, [loading, blocked]);
-
-  const goTo = (id: string) =>
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // The name box, where a launch that can't go yet sends the owner.
+  const nameRef = useRef<HTMLInputElement>(null);
+  const focusName = () => nameRef.current?.focus();
+  const [gameOpen, setGameOpen] = useState(false);
+  const [roomsOpen, setRoomsOpen] = useState(false);
 
   // Home's Build your own (components/HomeBuild.tsx) opens the composer on a
   // template (?start=OFFICE) or on a group of them (?start=games).
@@ -520,10 +469,8 @@ export default function CreateLobbyPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (loading || !startGroup) return;
-    const t = setTimeout(() => goTo("cz-game"), 300);
-    return () => clearTimeout(t);
-  }, [loading, startGroup]);
+    if (startGroup) setGameOpen(true);
+  }, [startGroup]);
 
   /** What's on the page now, as a plan the builder can revise. Only once a
    *  description has filled it: before that it's just the defaults. */
@@ -639,7 +586,7 @@ export default function CreateLobbyPage() {
 
   async function launch(e: React.MouseEvent<HTMLButtonElement>) {
     if (!canCreate) {
-      if (blocker) goTo("cz-name");
+      if (blocker) focusName();
       return;
     }
     const rect = e.currentTarget.getBoundingClientRect();
@@ -670,13 +617,13 @@ export default function CreateLobbyPage() {
       if (code === "lobby_exists") {
         setSlugStatus("taken");
         setError("Someone just took that address. Pick another and launch again.");
-        goTo("cz-name");
+        focusName();
         return;
       }
       if (code === "name_reserved") {
         setSlugStatus("reserved");
         setError(j?.message || "This lobby name is reserved and cannot be used.");
-        goTo("cz-name");
+        focusName();
         return;
       }
       if (code === "Unauthorized")
@@ -735,86 +682,39 @@ export default function CreateLobbyPage() {
     try {
       localStorage.removeItem(DRAFT_KEY);
     } catch {}
-    // The launch now stops on "Now bring your people" (LaunchOverlay): Design
-    // mode is the next button, not an automatic jump (2026-11-12).
   }
 
   // Launched: on into the builder once the confetti has had its moment.
   useEffect(() => {
     if (phase !== "done" || !slug) return;
-    const t = setTimeout(() => router.push(`/lobby/${encodeURIComponent(slug)}?design=1`), 1800);
+    const t = setTimeout(() => router.push(`/lobby/${encodeURIComponent(slug)}?design=1`), 900);
     return () => clearTimeout(t);
   }, [phase, slug, router]);
 
   // ── Render ──────────────────────────────────────────────────────────────
+  // One card in the builder's own world (components/builder/BuilderBackdrop):
+  // Launch makes the lobby and the builder opens over the same backdrop.
   const accent = theme.accent;
+  const accent2 = preset.swatches?.[1] || accent;
+  const close = () => router.push("/home");
 
   if (loading) {
     return (
-      <div
-        style={{
-          height: "100%",
-          display: "grid",
-          placeItems: "center",
-          background: "#050810",
-          color: "rgba(255,255,255,.4)",
-          fontSize: 13,
-        }}
-      >
-        Loading...
-      </div>
+      <Stage accent={accent} accent2={accent2} art={preset.art} onClose={close}>
+        <div style={{ textAlign: "center", padding: 40, color: FAINT, fontSize: 13 }}>Loading…</div>
+      </Stage>
     );
   }
 
   // The one thing that stops a build: three lobbies already (the API says so).
   if (blocked) {
     return (
-      <div
-        style={{
-          height: "100%",
-          overflowY: "auto",
-          background:
-            "radial-gradient(60% 50% at 50% 0%, rgba(124,58,237,.25), transparent 70%), #050810",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "40px 16px",
-          boxSizing: "border-box",
-        }}
-      >
-        <ComposerStyles />
-        <div
-          style={{
-            width: "100%",
-            maxWidth: 440,
-            textAlign: "center",
-            padding: "32px 24px",
-            borderRadius: 20,
-            border: "1px solid rgba(167,139,250,.25)",
-            background: "rgba(255,255,255,.03)",
-            boxShadow: "0 30px 80px -30px rgba(124,58,237,.6)",
-          }}
-        >
-          <div
-            aria-hidden
-            className="cz-anim"
-            style={{
-              fontSize: 46,
-              marginBottom: 14,
-              animation: "cz-float 3s ease-in-out infinite",
-            }}
-          >
+      <Stage accent={accent} accent2={accent2} art={preset.art} onClose={close}>
+        <div style={{ ...card, textAlign: "center", padding: "34px 26px" }}>
+          <div aria-hidden style={{ fontSize: 46, marginBottom: 14 }}>
             🏰
           </div>
-          <h1
-            style={{
-              fontWeight: 900,
-              fontSize: 24,
-              color: TEXT,
-              margin: "0 0 8px",
-              letterSpacing: "-0.5px",
-            }}
-          >
+          <h1 style={{ fontWeight: 900, fontSize: 24, color: TEXT, margin: "0 0 8px" }}>
             You have three lobbies
           </h1>
           <p style={{ fontSize: 14, color: MUTED, margin: "0 0 24px", lineHeight: 1.5 }}>
@@ -825,576 +725,280 @@ export default function CreateLobbyPage() {
             type="button"
             className="cz-btn"
             onClick={() => router.push("/contact")}
-            style={{
-              width: "100%",
-              padding: "13px 28px",
-              borderRadius: 12,
-              border: "none",
-              background: "linear-gradient(135deg, rgba(88,0,229,.95), rgba(167,139,250,.9))",
-              color: "#fff",
-              fontWeight: 800,
-              fontSize: 15,
-              cursor: "pointer",
-              boxShadow: "0 6px 24px rgba(88,0,229,.4)",
-              fontFamily: "inherit",
-            }}
+            style={{ ...bigButton(accent, true), fontSize: 15, padding: "13px 28px" }}
           >
             Talk to us
           </button>
-          <button
-            type="button"
-            className="cz-btn"
-            onClick={() => router.push("/home")}
-            style={{
-              marginTop: 10,
-              padding: "9px 20px",
-              borderRadius: 10,
-              border: "1px solid rgba(255,255,255,.10)",
-              background: "transparent",
-              color: "rgba(255,255,255,.5)",
-              fontSize: 12.5,
-              cursor: "pointer",
-              fontFamily: "inherit",
-            }}
-          >
-            Back to Home
-          </button>
         </div>
-      </div>
+      </Stage>
     );
   }
 
-  const roomCount = starterRooms.length;
-  const featureCount = (Object.keys(features) as FeatureId[]).filter((f) => features[f]).length;
-
-  const launchButton = (big: boolean) => (
-    <button
-      type="button"
-      className="cz-btn"
-      onClick={launch}
-      aria-disabled={!canCreate}
-      style={{
-        width: "100%",
-        padding: big ? "18px 22px" : "13px 18px",
-        borderRadius: big ? 16 : 12,
-        border: "none",
-        background: canCreate
-          ? `linear-gradient(110deg, ${accent} 0%, ${alpha(accent, 0.75)} 40%, #ffffff55 50%, ${alpha(accent, 0.75)} 60%, ${accent} 100%) 0 0 / 200% 100%`
-          : "rgba(255,255,255,.06)",
-        animation: canCreate ? "cz-shimmer 3.5s linear infinite" : undefined,
-        color: canCreate ? "#fff" : "rgba(255,255,255,.35)",
-        fontWeight: 900,
-        fontSize: big ? 19 : 15,
-        letterSpacing: "-0.3px",
-        cursor: canCreate ? "pointer" : "not-allowed",
-        fontFamily: "inherit",
-        boxShadow: canCreate ? `0 10px 40px ${alpha(accent, 0.5)}` : "none",
-        textShadow: canCreate ? "0 1px 8px rgba(0,0,0,.35)" : "none",
-        transition: "box-shadow .2s, color .2s",
-      }}
-    >
-      {phase !== "idle" ? "Building…" : canCreate ? "Create lobby  →" : blocker}
-    </button>
-  );
+  const busyLabel =
+    phase === "creating"
+      ? "Opening the doors…"
+      : phase === "rooms"
+        ? `Making rooms… ${roomProgress.tried}/${roomProgress.total}`
+        : "Into the builder…";
 
   return (
-    <div
-      ref={scrollRef}
-      style={{
-        height: "100%",
-        overflowY: "auto",
-        overflowX: "hidden",
-        background: `radial-gradient(70% 40% at 85% 0%, ${alpha(accent, 0.14)}, transparent 70%), #050810`,
-        color: TEXT,
-        transition: "background .5s",
-      }}
-    >
-      <ComposerStyles />
-      <style>{`.cz-mobile-only{display:inline-flex}@media (min-width:1080px){.cz-mobile-only{display:none}}`}</style>
-
-      <div className="cz-shell">
-        {/* ── Form column ── */}
-        <div style={{ minWidth: 0 }}>
-          <header style={{ marginBottom: 18 }}>
-            <button
-              type="button"
-              className="cz-btn"
-              onClick={() => router.push("/home")}
-              style={{
-                background: "none",
-                border: "none",
-                color: FAINT,
-                fontSize: 12,
-                cursor: "pointer",
-                padding: 0,
-                marginBottom: 14,
-                fontFamily: "inherit",
-              }}
-            >
-              ← Back
-            </button>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-end",
-                justifyContent: "space-between",
-                gap: 12,
-                flexWrap: "wrap",
-              }}
-            >
-              <div style={{ minWidth: 0 }}>
-                <h1
-                  style={{
-                    margin: 0,
-                    fontWeight: 900,
-                    fontSize: "clamp(28px, 5vw, 40px)",
-                    letterSpacing: "-1px",
-                    lineHeight: 1.02,
-                    backgroundImage: `linear-gradient(90deg, #fff 30%, ${accent})`,
-                    WebkitBackgroundClip: "text",
-                    backgroundClip: "text",
-                    color: "transparent",
-                  }}
-                >
-                  Build your lobby
-                </h1>
-                <div style={{ fontSize: 13.5, color: MUTED, marginTop: 8 }}>
-                  Say what you want and it builds, or go step by step. The preview updates as you
-                  go.
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className="cz-btn cz-mobile-only"
-                  onClick={() =>
-                    document
-                      .getElementById("cz-preview")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" })
-                  }
-                  style={{
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "10px 14px",
-                    borderRadius: 12,
-                    border: "1px solid rgba(255,255,255,.12)",
-                    background: "rgba(255,255,255,.04)",
-                    color: TEXT,
-                    fontWeight: 800,
-                    fontSize: 13,
-                    cursor: "pointer",
-                    fontFamily: "inherit",
-                  }}
-                >
-                  Preview ↓
-                </button>
-                <button
-                  type="button"
-                  className="cz-btn"
-                  onClick={surprise}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "10px 16px",
-                    borderRadius: 12,
-                    border: `1px solid ${alpha(accent, 0.55)}`,
-                    background: `linear-gradient(135deg, ${alpha(accent, 0.3)}, ${alpha(accent, 0.08)})`,
-                    color: "#fff",
-                    fontWeight: 900,
-                    fontSize: 13.5,
-                    cursor: "pointer",
-                    fontFamily: "inherit",
-                    boxShadow: `0 6px 24px ${alpha(accent, 0.3)}`,
-                  }}
-                >
-                  <span
-                    key={spinKey}
-                    aria-hidden
-                    className="cz-anim"
-                    style={{
-                      display: "inline-block",
-                      fontSize: 17,
-                      animation: spinKey ? "cz-spin .6s cubic-bezier(.2,.8,.2,1)" : undefined,
-                    }}
-                  >
-                    🎲
-                  </span>
-                  Surprise me
-                </button>
-              </div>
-            </div>
-            <div style={{ marginTop: 16 }}>
-              <DescribeBox
-                key={describeAsk}
-                kind="lobby"
-                accent={accent}
-                label="Vibe code it"
-                placeholder="Describe it: “A Helldivers crew, dark and loud, with a war room and a squad board.”"
-                placeholderAfter="Change anything: louder, a watch party room, a new name…"
-                examples={DESCRIBE_EXAMPLES}
-                initial={describeAsk}
-                autoRun={!!describeAsk}
-                onBuild={async (prompt) => {
-                  const fresh = freshAsk.current && prompt === describeAsk;
-                  freshAsk.current = false;
-                  const plan = await planLobby(prompt, fresh ? null : currentPlan());
-                  return { summary: plan.summary, undo: applyPlan(plan, fresh) };
-                }}
-              />
-            </div>
-          </header>
-
-          {/* Step rail */}
-          <nav
-            aria-label="Steps"
-            className="cz-rail"
+    <Stage
+      accent={accent}
+      accent2={accent2}
+      art={preset.art}
+      onClose={close}
+      flash={phase === "done"}
+      extra={
+        <button
+          type="button"
+          className="cz-btn"
+          onClick={surprise}
+          title="A random look: you can change all of it in the builder"
+          style={pillStyle}
+        >
+          <span
+            key={spinKey}
+            aria-hidden
             style={{
-              position: "sticky",
-              top: 0,
-              zIndex: 20,
-              display: "flex",
-              gap: 6,
-              overflowX: "auto",
-              scrollbarWidth: "none",
-              padding: "10px 0",
-              marginBottom: 8,
-              background: "linear-gradient(180deg, #050810 75%, rgba(5,8,16,0))",
+              display: "inline-block",
+              marginRight: 6,
+              animation: spinKey ? "cz-spin .6s cubic-bezier(.2,.8,.2,1)" : undefined,
             }}
           >
-            {STEPS.map((s, i) => {
-              const on = activeStep === s.id;
-              const done = stepDone[s.id];
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  className="cz-chip"
-                  aria-current={on ? "step" : undefined}
-                  onClick={() => goTo(s.id)}
-                  style={{
-                    flex: "0 0 auto",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 7,
-                    padding: "7px 12px 7px 8px",
-                    borderRadius: 99,
-                    cursor: "pointer",
-                    fontFamily: "inherit",
-                    fontSize: 12.5,
-                    fontWeight: 800,
-                    color: on ? "#fff" : MUTED,
-                    background: on ? alpha(accent, 0.22) : "rgba(255,255,255,.03)",
-                    border: `1px solid ${on ? alpha(accent, 0.6) : "rgba(255,255,255,.08)"}`,
-                  }}
-                >
-                  <span
-                    aria-hidden
-                    style={{
-                      width: 20,
-                      height: 20,
-                      borderRadius: 99,
-                      display: "grid",
-                      placeItems: "center",
-                      fontSize: 10.5,
-                      fontWeight: 900,
-                      background: done ? accent : "rgba(255,255,255,.08)",
-                      color: done ? "#fff" : FAINT,
-                      transition: "background .25s",
-                    }}
-                  >
-                    {done ? "✓" : i + 1}
-                  </span>
-                  {s.label}
-                </button>
-              );
-            })}
-          </nav>
+            🎲
+          </span>
+          Surprise me
+        </button>
+      }
+    >
+      <DescribeBox
+        key={describeAsk}
+        kind="lobby"
+        accent={accent}
+        label="Vibe code it"
+        placeholder="Describe it: “A Helldivers crew, dark and loud, with a war room and a squad board.”"
+        placeholderAfter="Change anything: louder, a watch party room, a new name…"
+        examples={DESCRIBE_EXAMPLES}
+        initial={describeAsk}
+        autoRun={!!describeAsk}
+        onBuild={async (prompt) => {
+          const fresh = freshAsk.current && prompt === describeAsk;
+          freshAsk.current = false;
+          const plan = await planLobby(prompt, fresh ? null : currentPlan());
+          return { summary: plan.summary, undo: applyPlan(plan, fresh) };
+        }}
+      />
 
-          {/* 1. Name */}
-          <Section
-            id="cz-name"
-            n={1}
-            title="Name it"
-            kicker="What people call it, and where they find it."
-            accent={accent}
-          >
-            <div style={{ display: "grid", gap: 16 }}>
-              <div>
-                <label htmlFor="cz-lobby-name" style={labelStyle}>
-                  Lobby name
-                </label>
-                <input
-                  id="cz-lobby-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Friday Night Raids"
-                  maxLength={48}
-                  autoComplete="off"
-                  style={{ ...inputStyle, fontSize: 18, fontWeight: 800, padding: "14px 16px" }}
-                />
-              </div>
-              <div>
-                <label htmlFor="cz-slug" style={labelStyle}>
-                  Address
-                </label>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "stretch",
-                    borderRadius: 10,
-                    overflow: "hidden",
-                    border: `1px solid ${
-                      slugStatus === "available"
-                        ? "rgba(34,197,94,.45)"
-                        : slugStatus === "taken" || slugStatus === "reserved"
-                          ? "rgba(239,68,68,.45)"
-                          : "rgba(255,255,255,.10)"
-                    }`,
-                    background: "rgba(255,255,255,.04)",
-                    transition: "border-color .15s",
-                  }}
-                >
-                  <span
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      padding: "0 4px 0 14px",
-                      fontSize: 13,
-                      color: FAINT,
-                      whiteSpace: "nowrap",
-                      flex: "0 0 auto",
-                    }}
-                  >
-                    weered.ca/lobby/
-                  </span>
-                  <input
-                    id="cz-slug"
-                    value={slugRaw}
-                    onChange={(e) => {
-                      setSlugRaw(slugTyping(e.target.value));
-                      setSlugManual(true);
-                    }}
-                    onBlur={() => setSlugRaw(slug)}
-                    placeholder="your-lobby"
-                    maxLength={40}
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-describedby="cz-slug-status"
-                    style={{
-                      ...inputStyle,
-                      border: "none",
-                      background: "transparent",
-                      paddingLeft: 0,
-                      minWidth: 0,
-                      flex: 1,
-                      borderRadius: 0,
-                    }}
-                  />
-                </div>
-                <div
-                  id="cz-slug-status"
-                  role="status"
-                  style={{ fontSize: 11.5, marginTop: 6, minHeight: 16 }}
-                >
-                  {slugStatus === "checking" && (
-                    <span style={{ color: FAINT }}>Checking availability…</span>
-                  )}
-                  {slugStatus === "available" && (
-                    <span style={{ color: "rgba(74,222,128,.85)" }}>
-                      ✓ weered.ca/lobby/{slug} is yours to take
-                    </span>
-                  )}
-                  {slugStatus === "taken" && (
-                    <span style={{ color: "rgba(252,165,165,.9)" }}>
-                      ✗ Already taken. Try another.
-                    </span>
-                  )}
-                  {slugStatus === "reserved" && (
-                    <span style={{ color: "rgba(252,165,165,.9)" }}>✗ This name is reserved</span>
-                  )}
-                </div>
-              </div>
-              <div>
-                <label htmlFor="cz-desc" style={labelStyle}>
-                  One-line description
-                </label>
-                <input
-                  id="cz-desc"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Weekly raids, zero toxicity, snacks encouraged."
-                  maxLength={160}
-                  autoComplete="off"
-                  style={inputStyle}
-                />
-              </div>
-            </div>
-          </Section>
+      <div style={{ ...card, marginTop: 14 }}>
+        <div style={kicker}>New lobby</div>
+        <label htmlFor="cz-lobby-name" className="sr-only">
+          Lobby name
+        </label>
+        <input
+          id="cz-lobby-name"
+          ref={nameRef}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Name it"
+          maxLength={48}
+          autoComplete="off"
+          autoFocus={!describeAsk}
+          className="cz-title"
+          style={{
+            width: "100%",
+            boxSizing: "border-box",
+            border: "none",
+            outline: "none",
+            background: "transparent",
+            padding: "2px 0 6px",
+            fontFamily: "inherit",
+            fontWeight: 900,
+            fontSize: "clamp(30px, 6vw, 46px)",
+            letterSpacing: "-1px",
+            lineHeight: 1.08,
+            backgroundImage: `linear-gradient(90deg, #fff 35%, ${accent2})`,
+            WebkitBackgroundClip: "text",
+            backgroundClip: "text",
+            color: "transparent",
+            caretColor: "#fff",
+          }}
+        />
 
-          {/* 2. Game */}
-          <Section
-            id="cz-game"
-            n={2}
-            title="What are you doing here?"
-            kicker="Work, a club, a game. Pick one and the lobby sets itself up for it."
-            accent={accent}
-          >
-            <GameGrid
-              key={startGroup || "all"}
-              initialGroup={startGroup || "all"}
-              value={gameId}
-              accent={accent}
-              onPick={pickGame}
-              onRequest={requestGame}
-            />
-          </Section>
-
-          {/* 3. Rooms */}
-          <Section
-            id="cz-rooms"
-            n={3}
-            title="Starter rooms"
-            kicker="Open a few doors so the place isn't empty on day one."
-            accent={accent}
-          >
-            {customRooms ? (
-              <CustomRooms
-                rooms={customRooms}
-                accent={accent}
-                onChange={setCustomRooms}
-                onPresets={() => setCustomRooms(null)}
-              />
-            ) : (
-              <RoomChips
-                value={roomIds}
-                accent={accent}
-                onToggle={(id) =>
-                  setRoomIds((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]))
-                }
-              />
-            )}
-          </Section>
-
-          {/* 4. Launch */}
-          <Section
-            id="cz-launch"
-            n={4}
-            title="Launch"
-            // A free account's new lobby lists once people join it (api lib/listingHold.ts).
-            kicker="Doors open the moment you hit it. Share the link: it shows in Downtown once three people have joined."
-            accent={accent}
-          >
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 6,
-                marginBottom: 14,
-                fontSize: 12,
-                color: MUTED,
-              }}
-            >
-              {[
-                `weered.ca/lobby/${slug || "…"}`,
-                game.name,
-                `${preset.name} theme`,
-                `${featureCount} features`,
-                `${roomCount} room${roomCount === 1 ? "" : "s"}`,
-              ].map((t) => (
-                <span
-                  key={t}
-                  style={{
-                    padding: "4px 10px",
-                    borderRadius: 99,
-                    background: "rgba(255,255,255,.04)",
-                    border: "1px solid rgba(255,255,255,.08)",
-                    maxWidth: "100%",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {t}
-                </span>
-              ))}
-            </div>
-            {error && (
-              <div
-                role="alert"
-                style={{
-                  marginBottom: 14,
-                  padding: "12px 16px",
-                  borderRadius: 10,
-                  background: "rgba(239,68,68,.08)",
-                  border: "1px solid rgba(239,68,68,.25)",
-                  color: "rgba(252,165,165,.95)",
-                  fontSize: 13,
-                  fontWeight: 600,
-                }}
-              >
-                {error}
-              </div>
-            )}
-            {launchButton(true)}
-            <div style={{ fontSize: 11.5, color: FAINT, textAlign: "center", marginTop: 12 }}>
-              You&apos;ll land in Design mode to arrange the Home page, add a logo and fine-tune.
-            </div>
-          </Section>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 0,
+            fontSize: 13.5,
+            borderBottom: `1px solid ${
+              slugStatus === "available"
+                ? "rgba(34,197,94,.45)"
+                : slugStatus === "taken" || slugStatus === "reserved"
+                  ? "rgba(239,68,68,.5)"
+                  : "rgba(255,255,255,.1)"
+            }`,
+            paddingBottom: 6,
+          }}
+        >
+          <span style={{ color: FAINT, whiteSpace: "nowrap" }}>weered.ca/lobby/</span>
+          <label htmlFor="cz-slug" className="sr-only">
+            Address
+          </label>
+          <input
+            id="cz-slug"
+            value={slugRaw}
+            onChange={(e) => {
+              setSlugRaw(slugTyping(e.target.value));
+              setSlugManual(true);
+            }}
+            onBlur={() => setSlugRaw(slug)}
+            placeholder="your-lobby"
+            maxLength={40}
+            autoComplete="off"
+            spellCheck={false}
+            aria-describedby="cz-slug-status"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              border: "none",
+              outline: "none",
+              background: "transparent",
+              color: TEXT,
+              fontFamily: "inherit",
+              fontSize: 13.5,
+              fontWeight: 800,
+              padding: 0,
+            }}
+          />
+        </div>
+        <div
+          id="cz-slug-status"
+          role="status"
+          style={{ fontSize: 11.5, marginTop: 6, minHeight: 16 }}
+        >
+          {slugStatus === "checking" && <span style={{ color: FAINT }}>Checking…</span>}
+          {slugStatus === "available" && (
+            <span style={{ color: "rgba(74,222,128,.85)" }}>✓ Yours to take</span>
+          )}
+          {slugStatus === "taken" && (
+            <span style={{ color: "rgba(252,165,165,.9)" }}>✗ Already taken. Try another.</span>
+          )}
+          {slugStatus === "reserved" && (
+            <span style={{ color: "rgba(252,165,165,.9)" }}>✗ This name is reserved</span>
+          )}
         </div>
 
-        {/* ── Preview column ── */}
-        <aside
-          id="cz-preview"
-          className="cz-previewcol"
-          aria-label="Live preview"
-          style={{ scrollMarginTop: 16 }}
+        <label htmlFor="cz-desc" className="sr-only">
+          One-line description
+        </label>
+        <input
+          id="cz-desc"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="One line on what it is (optional)"
+          maxLength={160}
+          autoComplete="off"
+          style={{ ...inputStyle, marginTop: 8 }}
+        />
+
+        {/* What it's for: one line until they want to change it. */}
+        <Row
+          label="What it's for"
+          open={gameOpen}
+          onToggle={() => setGameOpen((v) => !v)}
+          summary={
+            <span style={chip(accent)}>
+              <span aria-hidden>{game.glyph}</span> {game.name}
+            </span>
+          }
         >
+          <GameGrid
+            key={startGroup || "all"}
+            initialGroup={startGroup || "all"}
+            value={gameId}
+            accent={accent}
+            onPick={(g) => {
+              pickGame(g);
+              if (!g.action) setGameOpen(false);
+            }}
+            onRequest={requestGame}
+          />
+        </Row>
+
+        <Row
+          label="Starter rooms"
+          open={roomsOpen}
+          onToggle={() => setRoomsOpen((v) => !v)}
+          summary={
+            starterRooms.length ? (
+              starterRooms.slice(0, 6).map((r, i) => (
+                <span key={`${r.name}-${i}`} style={chip(accent)}>
+                  {r.name}
+                </span>
+              ))
+            ) : (
+              <span style={{ color: FAINT, fontSize: 12.5 }}>None yet</span>
+            )
+          }
+        >
+          {customRooms ? (
+            <CustomRooms
+              rooms={customRooms}
+              accent={accent}
+              onChange={setCustomRooms}
+              onPresets={() => setCustomRooms(null)}
+            />
+          ) : (
+            <RoomChips
+              value={roomIds}
+              accent={accent}
+              onToggle={(id) =>
+                setRoomIds((r) => (r.includes(id) ? r.filter((x) => x !== id) : [...r, id]))
+              }
+            />
+          )}
+        </Row>
+
+        {error && (
           <div
+            role="alert"
             style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              marginBottom: 10,
+              marginTop: 14,
+              padding: "12px 16px",
+              borderRadius: 12,
+              background: "rgba(239,68,68,.1)",
+              border: "1px solid rgba(239,68,68,.3)",
+              color: "rgba(252,165,165,.95)",
+              fontSize: 13,
+              fontWeight: 600,
             }}
           >
-            <span style={{ ...labelStyle, marginBottom: 0 }}>Live preview</span>
-            <span style={{ fontSize: 11, color: FAINT }}>
-              {EFFECT_LABEL[theme.effect]} · {FONT_LABEL[theme.font]}
-            </span>
+            {error}
           </div>
-          <Preview
-            name={name}
-            slug={slug}
-            description={description}
-            game={game}
-            preset={preset}
-            theme={theme}
-            tabs={previewTabs}
-            landing={landing}
-            rooms={starterRooms}
-            features={features}
-            spinKey={spinKey}
-            replayKey={replayKey}
-            welcome={aiWelcome}
-          />
-          <div style={{ marginTop: 14 }}>{launchButton(false)}</div>
-        </aside>
-      </div>
+        )}
 
-      {/* Launch overlay */}
-      {phase !== "idle" && (
-        <LaunchOverlay
-          phase={phase}
-          name={name}
-          slug={slug}
-          presetName={preset.name}
-          roomProgress={roomProgress}
-          roomCount={roomCount}
-          accent={accent}
-          onDesign={() => router.push(`/lobby/${encodeURIComponent(slug)}?design=1`)}
-        />
-      )}
+        <button
+          type="button"
+          className="cz-btn"
+          onClick={launch}
+          aria-disabled={!canCreate}
+          style={{ ...bigButton(accent, canCreate || phase !== "idle"), marginTop: 18 }}
+        >
+          {phase !== "idle" ? busyLabel : canCreate ? "Create it and start building  →" : blocker}
+        </button>
+        <div
+          style={{
+            fontSize: 11.5,
+            color: FAINT,
+            textAlign: "center",
+            marginTop: 10,
+            lineHeight: 1.5,
+          }}
+        >
+          {/* A free account's new lobby lists once people join it (api lib/listingHold.ts). */}
+          Next: the builder. Drag blocks anywhere, pick colours, choose who can find it.
+        </div>
+      </div>
 
       <Confetti
         fire={confetti}
@@ -1410,7 +1014,7 @@ export default function CreateLobbyPage() {
             left: "50%",
             bottom: 24,
             transform: "translateX(-50%)",
-            zIndex: 9500,
+            zIndex: 20,
             maxWidth: "calc(100vw - 32px)",
             padding: "11px 18px",
             borderRadius: 12,
@@ -1425,6 +1029,233 @@ export default function CreateLobbyPage() {
           {toast.text}
         </div>
       )}
+    </Stage>
+  );
+}
+
+// ── The stage: the builder's world, one column down the middle ────────────
+
+const card: React.CSSProperties = {
+  borderRadius: 22,
+  padding: "22px 22px 20px",
+  background: "rgba(12,12,20,.8)",
+  backdropFilter: "blur(18px) saturate(160%)",
+  WebkitBackdropFilter: "blur(18px) saturate(160%)",
+  border: "1px solid color-mix(in srgb, var(--wb-a) 35%, transparent)",
+  boxShadow:
+    "0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.04) inset, 0 0 60px color-mix(in srgb, var(--wb-a) 18%, transparent)",
+  animation: "wbPop .3s cubic-bezier(.2,1.4,.4,1) both",
+};
+
+const kicker: React.CSSProperties = {
+  fontSize: 10.5,
+  fontWeight: 900,
+  letterSpacing: ".18em",
+  textTransform: "uppercase",
+  color: "var(--wb-a)",
+  marginBottom: 4,
+};
+
+const pillStyle: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  padding: "8px 13px",
+  borderRadius: 999,
+  border: "1px solid rgba(255,255,255,.12)",
+  background: "rgba(255,255,255,.05)",
+  color: "#fff",
+  fontSize: 12.5,
+  fontWeight: 800,
+  cursor: "pointer",
+  fontFamily: "inherit",
+  whiteSpace: "nowrap",
+};
+
+const chip = (accent: string): React.CSSProperties => ({
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+  padding: "5px 11px",
+  borderRadius: 999,
+  fontSize: 12.5,
+  fontWeight: 800,
+  color: "#fff",
+  background: alpha(accent, 0.16),
+  border: `1px solid ${alpha(accent, 0.4)}`,
+  maxWidth: "100%",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+});
+
+function bigButton(accent: string, on: boolean): React.CSSProperties {
+  return {
+    width: "100%",
+    padding: "17px 22px",
+    borderRadius: 16,
+    border: "none",
+    background: on
+      ? `linear-gradient(110deg, ${accent} 0%, ${alpha(accent, 0.75)} 40%, #ffffff55 50%, ${alpha(accent, 0.75)} 60%, ${accent} 100%) 0 0 / 200% 100%`
+      : "rgba(255,255,255,.06)",
+    animation: on ? "cz-shimmer 3.5s linear infinite" : undefined,
+    color: on ? "#fff" : "rgba(255,255,255,.4)",
+    fontWeight: 900,
+    fontSize: 17,
+    letterSpacing: "-0.2px",
+    cursor: on ? "pointer" : "not-allowed",
+    fontFamily: "inherit",
+    boxShadow: on ? `0 10px 40px ${alpha(accent, 0.5)}` : "none",
+    textShadow: on ? "0 1px 8px rgba(0,0,0,.35)" : "none",
+  };
+}
+
+/** A line of the card: what's picked, and Change to open the picker under it. */
+function Row({
+  label,
+  summary,
+  open,
+  onToggle,
+  children,
+}: {
+  label: string;
+  summary: React.ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid rgba(255,255,255,.07)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <span style={{ ...labelStyle, marginBottom: 0, minWidth: 104 }}>{label}</span>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
+          {summary}
+        </div>
+        <button
+          type="button"
+          className="cz-btn"
+          onClick={onToggle}
+          aria-expanded={open}
+          style={{ ...pillStyle, padding: "6px 12px", fontSize: 12 }}
+        >
+          {open ? "Done" : "Change"}
+        </button>
+      </div>
+      {open && <div style={{ marginTop: 12 }}>{children}</div>}
     </div>
   );
 }
+
+function Stage({
+  accent,
+  accent2,
+  art,
+  onClose,
+  extra,
+  flash,
+  children,
+}: {
+  accent: string;
+  accent2: string;
+  art?: string;
+  onClose: () => void;
+  extra?: React.ReactNode;
+  flash?: boolean;
+  children: React.ReactNode;
+}) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  // The app underneath doesn't scroll while this is up (as in the builder).
+  useEffect(() => {
+    const el = document.documentElement;
+    el.setAttribute("data-weered-building", "1");
+    return () => el.removeAttribute("data-weered-building");
+  }, []);
+  if (!mounted) return null;
+  return createPortal(
+    <div
+      className="wb-root"
+      style={
+        {
+          "--wb-a": accent,
+          "--wb-b": accent2,
+          "--wb-base": "#07060d",
+          position: "fixed",
+          inset: 0,
+          top: "var(--wtb-h, 0px)",
+          zIndex: 99960,
+          overflow: "clip",
+          background: "#07060d",
+          color: TEXT,
+          animation: "wbEnter .5s cubic-bezier(.2,.9,.3,1) both",
+        } as React.CSSProperties
+      }
+    >
+      <ComposerStyles />
+      <Backdrop art={art} />
+      <div
+        style={{
+          position: "absolute",
+          left: 14,
+          top: 14,
+          zIndex: 3,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          fontWeight: 900,
+          fontSize: 13,
+          letterSpacing: ".04em",
+        }}
+      >
+        <span className="wb-mark" aria-hidden>
+          ✦
+        </span>
+        Builder
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          right: 14,
+          top: 12,
+          zIndex: 3,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+        }}
+      >
+        {extra}
+        <button
+          type="button"
+          className="cz-btn"
+          onClick={onClose}
+          aria-label="Close"
+          title="Close"
+          style={{ ...pillStyle, width: 36, height: 36, padding: 0, justifyContent: "center" }}
+        >
+          ✕
+        </button>
+      </div>
+      <div
+        className="wb-stage"
+        style={{ position: "absolute", inset: "60px 0 0", overflow: "auto", zIndex: 1 }}
+      >
+        <div
+          style={{
+            width: "min(640px, calc(100% - 24px))",
+            margin: "0 auto",
+            padding: "10px 0 120px",
+          }}
+        >
+          {children}
+        </div>
+      </div>
+      {flash && <div className="wb-flash" aria-hidden />}
+      <style>{BUILDER_CSS + CREATE_CSS}</style>
+    </div>,
+    document.body,
+  );
+}
+
+const CREATE_CSS = `
+.wb-root .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wb-root .cz-title::placeholder { color: rgba(255,255,255,.28); -webkit-text-fill-color: rgba(255,255,255,.28); }
+`;

@@ -3,7 +3,7 @@
 // Send a link somewhere: WhatsApp, Facebook, a text, an email, the device's
 // own share sheet, or copied (James 2026-11-12: "Share it to facebook or
 // whatsapp instead of just the link?"). Used wherever a link is handed out:
-// after a build (composer/LaunchOverlay.tsx) and in Invite (InviteModal.tsx).
+// in Invite (InviteModal.tsx).
 // Text shows on phones only, where "sms:" opens the messages app.
 
 import React, { useEffect, useState } from "react";
