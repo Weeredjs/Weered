@@ -27,7 +27,15 @@ const FONT: Record<string, string> = {
   stencil: "stencil",
 };
 const cache = new Map<string, LobbyTheme | null>();
-const worth = (t: LobbyTheme | null | undefined) => (t && (t.accent || t.preset) ? t : null);
+const worth = (t: LobbyTheme | null | undefined) =>
+  t && (t.accent || t.preset || t.base) ? t : null;
+
+/** `a` moved toward `b` by `t` (0..1), both #rrggbb. */
+function mixHex(a: string, b: string, t: number): string {
+  const n = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  const out = [0, 1, 2].map((i) => Math.round(n(a, i) + (n(b, i) - n(a, i)) * t));
+  return "#" + out.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
 
 export default function SpaceTheme() {
   const pathname = usePathname() || "";
@@ -92,8 +100,14 @@ export default function SpaceTheme() {
     d.setAttribute("data-weered-space", lobbyId);
     d.setAttribute("data-weered-theme", "nebula");
     d.setAttribute("data-weered-palette", "custom");
-    for (const [k, v] of Object.entries(nebulaVars(customPalette(accent))))
-      d.style.setProperty(k, v);
+    // The palette (the builder's Palette pod): the accent, an optional second
+    // colour, and an optional base the space is painted on.
+    const pal = customPalette(accent, theme.accent2);
+    if (theme.base) {
+      pal.bg = theme.base;
+      pal.ink = mixHex(theme.base, "#ffffff", 0.05);
+    }
+    for (const [k, v] of Object.entries(nebulaVars(pal))) d.style.setProperty(k, v);
     // What the lobby chose; what it didn't choose stays the viewer's own.
     const set = (name: string, v: string | undefined, dflt: string) => {
       if (!v) return;

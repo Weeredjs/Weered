@@ -74,6 +74,13 @@ export type Block = {
   type: BlockType;
   size: BlockSize;
   props: Record<string, any>;
+  /** Its place on the builder's grid (lib/blockGrid.ts): columns across (x, w)
+   *  and rows down (y, h). Absent on layouts from before the builder, which
+   *  flow by size instead. */
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
 };
 
 export type EffectId =
@@ -94,6 +101,10 @@ export type EntranceId = "none" | "fade" | "rise" | "glitch";
 export type LobbyTheme = {
   preset?: string;
   accent?: string;
+  /** The palette's second colour (gradients, highlights). Absent = from the accent. */
+  accent2?: string;
+  /** The palette's base: what the space is painted on. Absent = a deep shade of the accent. */
+  base?: string;
   effect?: EffectId;
   intensity?: number; // 0.2 .. 1.5
   font?: FontId;
@@ -419,11 +430,23 @@ export function sanitizeLayout(raw: unknown): LobbyLayout | null {
   const blocks: Block[] = [];
   for (const b of Array.isArray(r.blocks) ? r.blocks.slice(0, 40) : []) {
     if (!b || !BLOCK_TYPES.includes(b.type)) continue;
+    const cell = (v: unknown, lo: number, hi: number) =>
+      typeof v === "number" && Number.isFinite(v)
+        ? Math.max(lo, Math.min(hi, Math.round(v)))
+        : undefined;
+    const x = cell(b.x, 0, 11);
+    const y = cell(b.y, 0, 400);
+    const w = cell(b.w, 1, 12);
+    const h = cell(b.h, 1, 40);
     blocks.push({
       id: str(b.id, 40) || `b${Math.random().toString(36).slice(2, 9)}`,
       type: b.type,
       size: SIZES.includes(b.size) ? b.size : "m",
       props: sanitizeProps(b.type, b.props),
+      // A place only when it has all four (lib/blockGrid.ts).
+      ...(x !== undefined && y !== undefined && w !== undefined && h !== undefined
+        ? { x, y, w, h }
+        : {}),
     });
   }
 
@@ -431,6 +454,8 @@ export function sanitizeLayout(raw: unknown): LobbyLayout | null {
   const theme: LobbyTheme = {
     preset: str(th.preset, 40),
     accent: isHex(th.accent) ? th.accent : undefined,
+    accent2: isHex(th.accent2) ? th.accent2 : undefined,
+    base: isHex(th.base) ? th.base : undefined,
     effect: EFFECTS.includes(th.effect) ? th.effect : undefined,
     intensity:
       typeof th.intensity === "number" ? Math.max(0.2, Math.min(1.5, th.intensity)) : undefined,

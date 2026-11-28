@@ -180,7 +180,9 @@ const CoworkModulesPanel = dynamic(() => import("../../../components/CoworkModul
   loading: panelLoading,
   ssr: false,
 });
-const LobbyDesigner = dynamic(() => import("../../../components/lobby-design/LobbyDesigner"), {
+// The full-screen builder (components/builder/LobbyBuilder.tsx, James
+// 2026-11-28): Design opens it; it replaced the docked Design mode panels.
+const LobbyBuilder = dynamic(() => import("../../../components/builder/LobbyBuilder"), {
   ssr: false,
 });
 const RequestBoard = dynamic(() => import("../../../components/RequestBoard"), { ssr: false });
@@ -1342,7 +1344,7 @@ export default function LobbyIdPage() {
         </div>
       </div>
       {design.designing && canDesign && (
-        <LobbyDesigner
+        <LobbyBuilder
           lobbyId={lobbyId}
           lobbyName={lobbyInfo?.name || lobbyId}
           description={lobbyInfo?.description || ""}
@@ -1352,11 +1354,16 @@ export default function LobbyIdPage() {
           hasGame={hasModules}
           selectedId={selectedBlock}
           onSelect={setSelectedBlock}
-          onShowTab={(t) => setView(t)}
           domain={domain}
           onDomainChange={setDomain}
           onPublished={() => loadLobby()}
+          onShowTab={(t) => setView(t)}
           logoUrl={lobbyInfo?.logoUrl}
+          canvas={{
+            displayFont,
+            counts: lobbyInfo?._count,
+            gameEl: hasModules ? modulesPanel : undefined,
+          }}
         />
       )}
       <style>{`

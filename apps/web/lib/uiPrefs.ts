@@ -264,11 +264,11 @@ export const NEBULA_FONT_IDS = Object.keys(NEBULA_FONTS) as NebulaFont[];
 export const isHexColour = (v: unknown): v is string =>
   typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 
-function hexRgb(h: string): [number, number, number] {
+export function hexRgb(h: string): [number, number, number] {
   const n = parseInt(h.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
-function rgbHsl(r: number, g: number, b: number): [number, number, number] {
+export function rgbHsl(r: number, g: number, b: number): [number, number, number] {
   r /= 255;
   g /= 255;
   b /= 255;
@@ -282,7 +282,7 @@ function rgbHsl(r: number, g: number, b: number): [number, number, number] {
     max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [h * 60, s, l];
 }
-function hslHex(h: number, s: number, l: number): string {
+export function hslHex(h: number, s: number, l: number): string {
   s = Math.max(0, Math.min(1, s));
   l = Math.max(0, Math.min(1, l));
   const k = (n: number) => (n + h / 30) % 12;
@@ -299,7 +299,7 @@ function hslHex(h: number, s: number, l: number): string {
       .join("")
   );
 }
-function luminance(hex: string): number {
+export function luminance(hex: string): number {
   const [r, g, b] = hexRgb(hex).map((c) => {
     const v = c / 255;
     return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;

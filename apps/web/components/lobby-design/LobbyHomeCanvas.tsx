@@ -8,6 +8,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Block, LobbyLayout, TabId } from "../../lib/lobbyLayout";
 import { SIZE_SPAN, BLOCK_CATALOG } from "../../lib/lobbyLayout";
+import { GAP_PX, ROW_PX, isPlaced, placeAll, sortReading } from "../../lib/blockGrid";
 import { onActivate } from "../../lib/a11y";
 import { isHostOf } from "../../lib/hostOf";
 import WebpageEmbed from "../WebpageEmbed";
@@ -85,9 +86,13 @@ export default function LobbyHomeCanvas(p: CanvasProps) {
 
   // A custom block that was never built is a placeholder for its builder, not
   // something visitors see.
-  const blocks = designing
+  const shown = designing
     ? layout.blocks
     : layout.blocks.filter((b) => b.type !== "custom" || b.props?.customId);
+  // Laid out in the builder (lib/blockGrid.ts): every block in its own place,
+  // in reading order so phones and screen readers go top to bottom.
+  const grid = shown.length > 0 && shown.every(isPlaced);
+  const blocks = grid ? sortReading(placeAll(shown)) : shown;
 
   if (!blocks.length) {
     return (
@@ -117,7 +122,7 @@ export default function LobbyHomeCanvas(p: CanvasProps) {
 
   return (
     <div
-      className="weered-home-canvas"
+      className={`weered-home-canvas${grid ? " is-grid" : ""}`}
       onDragOver={designing ? (e) => e.preventDefault() : undefined}
       onDrop={designing ? (e) => drop(e, null) : undefined}
       onClick={designing ? () => p.onSelect?.(null) : undefined}
@@ -131,7 +136,8 @@ export default function LobbyHomeCanvas(p: CanvasProps) {
       style={{
         display: "grid",
         gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
-        gap: 14,
+        ...(grid ? { gridAutoRows: `${ROW_PX}px` } : {}),
+        gap: grid ? GAP_PX : 14,
         padding: designing ? "18px 18px 120px" : 18,
         alignContent: "start",
         position: "relative",
@@ -182,7 +188,14 @@ export default function LobbyHomeCanvas(p: CanvasProps) {
             tabIndex={designing ? 0 : undefined}
             className={`weered-block weered-block-${b.type}`}
             style={{
-              gridColumn: `span ${SIZE_SPAN[b.size]}`,
+              ...(grid && isPlaced(b)
+                ? {
+                    gridColumn: `${b.x + 1} / span ${b.w}`,
+                    gridRow: `${b.y + 1} / span ${b.h}`,
+                    display: "flex",
+                    flexDirection: "column" as const,
+                  }
+                : { gridColumn: `span ${SIZE_SPAN[b.size]}` }),
               position: "relative",
               minWidth: 0,
               borderRadius: 14,
@@ -225,7 +238,12 @@ export default function LobbyHomeCanvas(p: CanvasProps) {
                 {BLOCK_CATALOG.find((c) => c.type === b.type)?.name || b.type}
               </div>
             )}
-            <div style={{ pointerEvents: designing ? "none" : undefined }}>
+            <div
+              style={{
+                pointerEvents: designing ? "none" : undefined,
+                ...(grid ? { flex: 1, minHeight: 0, overflow: "auto" } : {}),
+              }}
+            >
               <BlockBody block={b} rooms={ordered} {...p} />
             </div>
           </section>
@@ -233,7 +251,11 @@ export default function LobbyHomeCanvas(p: CanvasProps) {
       })}
       <style>{`
         @keyframes weeredBlockIn { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
-        @media (max-width: 760px) { .weered-home-canvas > section { grid-column: span 12 !important; } }
+        @media (max-width: 760px) {
+          .weered-home-canvas > section { grid-column: span 12 !important; }
+          .weered-home-canvas.is-grid { grid-auto-rows: auto !important; }
+          .weered-home-canvas.is-grid > section { grid-row: auto !important; max-height: 70vh; }
+        }
       `}</style>
     </div>
   );
@@ -351,7 +373,7 @@ export function Countdown({ at }: { at: string }) {
   );
 }
 
-function BlockBody({ block, rooms, ...p }: CanvasProps & { block: Block; rooms: Room[] }) {
+export function BlockBody({ block, rooms, ...p }: CanvasProps & { block: Block; rooms: Room[] }) {
   const { accent, displayFont: font } = p;
   const pr = block.props || {};
   const pad: React.CSSProperties = { padding: 18 };

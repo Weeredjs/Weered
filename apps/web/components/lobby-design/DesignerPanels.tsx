@@ -78,6 +78,7 @@ export function BlocksPalette({
               <button
                 key={c.type}
                 draggable
+                data-block-type={c.type}
                 onDragStart={(e) => {
                   e.dataTransfer.setData("text/x-weered-new", c.type);
                   e.dataTransfer.effectAllowed = "copy";

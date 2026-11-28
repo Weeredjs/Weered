@@ -69,7 +69,11 @@ export function Inspector({
   onDuplicate,
   onRemove,
   onClose,
+  inCard,
 }: {
+  /** Inside a builder card (components/builder): its title bar names the
+   *  block and closes it, and the grid sets the width. */
+  inCard?: boolean;
   accent: string;
   lobbyId?: string;
   block: Block;
@@ -110,7 +114,12 @@ export function Inspector({
   return (
     <div>
       <div
-        style={{ display: "flex", alignItems: "start", justifyContent: "space-between", gap: 8 }}
+        style={{
+          display: inCard ? "none" : "flex",
+          alignItems: "start",
+          justifyContent: "space-between",
+          gap: 8,
+        }}
       >
         <div>
           <div
@@ -134,8 +143,9 @@ export function Inspector({
         </IconBtn>
       </div>
 
-      <div style={label}>Width</div>
-      <div style={{ display: "flex", gap: 6 }}>
+      {inCard && <div style={{ fontSize: 12, opacity: 0.6, marginTop: 6 }}>{meta?.blurb}</div>}
+      <div style={{ ...label, display: inCard ? "none" : undefined }}>Width</div>
+      <div style={{ display: inCard ? "none" : "flex", gap: 6 }}>
         {(["s", "m", "l", "full"] as BlockSize[]).map((s) => (
           <button
             key={s}

@@ -22,7 +22,10 @@ export function ThemeDock({
   set,
   onPreset,
   onClose,
+  embedded,
 }: {
+  /** Inside a builder card (components/builder) instead of docked at the bottom. */
+  embedded?: boolean;
   accent: string;
   layout: LobbyLayout;
   /** The lobby's logo, which the symbol effect can float instead. */
@@ -53,17 +56,21 @@ export function ThemeDock({
   };
   return (
     <div
-      style={{
-        ...panel,
-        left: 12,
-        right: 12,
-        bottom: 12,
-        height: 204,
-        padding: "12px 14px",
-        display: "grid",
-        gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)",
-        gap: 16,
-      }}
+      style={
+        embedded
+          ? { display: "grid", gap: 14, paddingTop: 8 }
+          : {
+              ...panel,
+              left: 12,
+              right: 12,
+              bottom: 12,
+              height: 204,
+              padding: "12px 14px",
+              display: "grid",
+              gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)",
+              gap: 16,
+            }
+      }
     >
       <div style={{ minWidth: 0, display: "flex", flexDirection: "column" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
