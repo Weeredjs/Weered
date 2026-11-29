@@ -1324,20 +1324,28 @@ function ClientView({
               >
                 {doorOpen ? "Walk in" : "Let James know you're here"}
               </button>
+              {/* Two doors (James 2026-11-29: the line under the knock went
+                  unseen). The gold one is James's private room; this one is
+                  the open lobby, as plain to see. */}
               {commons && (
-                <button
-                  style={{
-                    ...S.textBtn,
-                    width: "100%",
-                    marginTop: 6,
-                    opacity: commonsBusy ? 0.6 : 1,
-                  }}
-                  onClick={joinCommons}
-                  disabled={!name.trim() || commonsBusy}
-                  title="The open lobby: rooms, chat and whoever's around"
-                >
-                  {commonsBusy ? "Going in…" : `Or drop into ${commons.name} →`}
-                </button>
+                <>
+                  <div style={S.orRule}>
+                    <span style={S.orLine} />
+                    or
+                    <span style={S.orLine} />
+                  </div>
+                  <button
+                    style={{
+                      ...S.ghostBtn,
+                      opacity: !name.trim() || commonsBusy ? 0.55 : 1,
+                    }}
+                    onClick={joinCommons}
+                    disabled={!name.trim() || commonsBusy}
+                  >
+                    {commonsBusy ? "Going in…" : `Drop into ${commons.name}`}
+                    <span style={S.ghostSub}>The open lobby: rooms, chat, whoever's around</span>
+                  </button>
+                </>
               )}
             </>
           )}
@@ -2608,6 +2616,34 @@ const S: Record<string, CSSProperties> = {
     cursor: "pointer",
     transition: `opacity 260ms ${EASE}`,
   },
+  ghostBtn: {
+    width: "100%",
+    padding: "10px 12px",
+    borderRadius: 4,
+    border: "1px solid rgba(198,161,91,.55)",
+    background: "rgba(10,29,53,.35)",
+    color: "#D9B878",
+    fontWeight: 600,
+    fontSize: 15,
+    fontFamily: UIFONT,
+    cursor: "pointer",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 3,
+    transition: `opacity 260ms ${EASE}`,
+  },
+  ghostSub: { fontSize: 12, fontWeight: 400, color: MUTED_TEXT },
+  orRule: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    margin: "12px 0 10px",
+    fontSize: 12,
+    color: MUTED_TEXT,
+    fontFamily: UIFONT,
+  },
+  orLine: { flex: 1, height: 1, background: "rgba(163,180,202,.25)" },
   textBtn: {
     background: "transparent",
     border: 0,
