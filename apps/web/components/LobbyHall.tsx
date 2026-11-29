@@ -10,6 +10,8 @@ import { pollLive } from "@/lib/floodMode";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import LobbyRoomDirectory, { type LobbyPresenceUser } from "./LobbyRoomDirectory";
 import LobbyChatPanel from "./LobbyChatPanel";
+import FrontDesk from "./office/FrontDesk";
+import { isProHost } from "@/lib/officeFloors";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -44,6 +46,10 @@ export default function LobbyHall({
 }) {
   const accent = accentColor || "#5800E5";
   const [presence, setPresence] = useState<LobbyPresenceUser[]>([]);
+  // On the office's own host a floor has a front desk over its rooms
+  // (components/office/FrontDesk.tsx); everywhere else the hall is as it was.
+  const [pro, setPro] = useState(false);
+  useEffect(() => setPro(isProHost()), []);
 
   const loadPresence = useCallback(() => {
     fetch(`${API}/lobbies/${encodeURIComponent(lobbyId)}/presence`, {
@@ -91,16 +97,41 @@ export default function LobbyHall({
       className="weered-lobby-hall"
       style={{ display: "flex", gap: 14, alignItems: "stretch", minHeight: 0, ...style }}
     >
-      <LobbyRoomDirectory
-        lobbyId={lobbyId}
-        accentColor={accentColor}
-        bannerUrl={bannerUrl}
-        moduleType={moduleType}
-        presenceUsers={presence}
-        compact
-        cardSize={cardSize}
-        style={{ flex: "0 1 420px", minWidth: 0, minHeight: 0 }}
-      />
+      {pro ? (
+        <div
+          style={{
+            flex: "0 1 420px",
+            minWidth: 0,
+            minHeight: 0,
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+          }}
+        >
+          <FrontDesk lobbyId={lobbyId} />
+          <LobbyRoomDirectory
+            lobbyId={lobbyId}
+            accentColor={accentColor}
+            bannerUrl={bannerUrl}
+            moduleType={moduleType}
+            presenceUsers={presence}
+            compact
+            cardSize={cardSize}
+            style={{ flex: 1, minWidth: 0, minHeight: 0 }}
+          />
+        </div>
+      ) : (
+        <LobbyRoomDirectory
+          lobbyId={lobbyId}
+          accentColor={accentColor}
+          bannerUrl={bannerUrl}
+          moduleType={moduleType}
+          presenceUsers={presence}
+          compact
+          cardSize={cardSize}
+          style={{ flex: "0 1 420px", minWidth: 0, minHeight: 0 }}
+        />
+      )}
 
       <div
         className="weered-lobby-chatstage"

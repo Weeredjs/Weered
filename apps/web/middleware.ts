@@ -66,6 +66,11 @@ export async function middleware(req: NextRequest) {
     // prospects get, office.eastcoastemployeebenefits.com/book.
     if (path === "/book" || path === "/calendar")
       return NextResponse.redirect(new URL("/foyer/book", `https://${host}`), 307);
+    // A suite's own link (2026-11-29): office.eastcoastemployeebenefits.com/suite/<id>
+    // is the door with that firm's suite first (app/foyer, ?suite=).
+    const suite = path.match(/^\/suite\/([A-Za-z0-9_-]{1,64})\/?$/);
+    if (suite)
+      return NextResponse.redirect(new URL(`/foyer?suite=${suite[1]}`, `https://${host}`), 307);
     // One office (James 2026-11-11: "combine the two spaces"): the old Weered
     // room for it goes to the Review Room too.
     if (path.startsWith("/room/mtg-eceb"))

@@ -18,6 +18,8 @@ import OfficeWall, { officeYt, resetOfficeYt } from "./OfficeWall";
 import { BookFollowUp, BookingsDesk } from "./BookingPanel";
 import { Faces } from "./Faces";
 import { ScreenStage } from "./ScreenStage";
+import { FloorMark } from "@/components/office/OfficeDirectory";
+import { enterFloor, loadFloors, type OfficeFloor } from "@/lib/officeFloors";
 
 const YT_FRAMES = new Set([
   "youtube:state",
@@ -719,39 +721,38 @@ function ClientView({
   // The host's Door open: a visitor walks straight in instead of knocking
   // (James 2026-11-12: "Have it like a space people can walk into").
   const [doorOpen, setDoorOpen] = useState(false);
-  // The Commons (James 2026-11-29): the office's open lobby, rooms and chat for
-  // anyone with a name (api routes/guestJoin.ts). Shown when there is one.
-  const [commons, setCommons] = useState<{ lobbyId: string; name: string } | null>(null);
-  const [commonsBusy, setCommonsBusy] = useState(false);
+  // The building (James 2026-11-29): the Commons, the office's open lobby,
+  // and partner firms' suites, each a floor anyone with a name can walk into
+  // (api routes/guestJoin.ts, lib/officeFloors.ts). A suite's own link,
+  // /suite/<id>, puts its door first (?suite=, set by the middleware).
+  const [floors, setFloors] = useState<OfficeFloor[]>([]);
+  const [suiteId, setSuiteId] = useState("");
+  const [floorBusy, setFloorBusy] = useState("");
   useEffect(() => {
-    fetch(`${API}/office/commons`, { cache: "no-store" })
-      .then((r) => r.json())
-      .then((c) => setCommons(c?.open && c.lobbyId ? { lobbyId: c.lobbyId, name: c.name } : null))
-      .catch(() => {});
+    setSuiteId(new URLSearchParams(location.search).get("suite") || "");
+    loadFloors().then(setFloors);
   }, []);
-  const joinCommons = async () => {
-    if (!commons || commonsBusy || !name.trim()) return;
-    setCommonsBusy(true);
+  const commons = floors.find((f) => f.kind === "commons") || null;
+  const suites = floors.filter((f) => f.kind === "suite");
+  const suite = suites.find((f) => f.id === suiteId) || null;
+  useEffect(() => {
+    if (suite) document.title = `${suite.name} · East Coast Employee Benefits`;
+  }, [suite]);
+  const goFloor = async (f: OfficeFloor) => {
+    if (floorBusy || !name.trim()) return;
+    setFloorBusy(f.id);
     setErr("");
-    const r = await fetch(`${API}/office/commons`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: name.trim() }),
-    }).catch(() => null);
-    const j = r ? await r.json().catch(() => null) : null;
-    if (j?.ok && j.lobbyId) {
-      try {
-        localStorage.setItem("weered_user", JSON.stringify(j.user));
-        localStorage.setItem("weered_guest_lobby", String(j.lobbyId)); // lib/guestSession.ts
-      } catch {}
-      // A full load: the lobby's app (rooms, chat) starts fresh with this session.
-      window.location.assign(`/lobby/${encodeURIComponent(j.lobbyId)}`);
-      return;
-    }
-    setCommonsBusy(false);
-    setErr(j?.message || "That didn't work. Try again in a moment.");
+    const problem = await enterFloor(f.id, name);
+    if (!problem) return; // on the way up
+    setFloorBusy("");
+    setErr(problem);
     setPhase("error");
+  };
+  // Not here for the suite: the office's own door, as anyone else gets it.
+  const leaveSuiteDoor = () => {
+    setSuiteId("");
+    history.replaceState(null, "", "/foyer");
+    document.title = `${title} · East Coast Employee Benefits`;
   };
   useEffect(() => {
     fetch(`${API}/office/status`, { cache: "no-store" })
@@ -1259,25 +1260,36 @@ function ClientView({
     return (
       <div style={S.center}>
         <div style={S.card}>
-          <svg
-            width="26"
-            height="26"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="rgba(163,180,202,.8)"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            style={{ display: "block", margin: "0 auto 14px" }}
-          >
-            <circle cx="12" cy="5" r="2.4" />
-            <line x1="12" y1="7.4" x2="12" y2="21" />
-            <line x1="7.5" y1="10.5" x2="16.5" y2="10.5" />
-            <path d="M5 16a7 5 0 0 0 14 0" />
-          </svg>
-          <div style={S.kicker}>East Coast Employee Benefits</div>
-          <h1 style={S.serifH}>{title}</h1>
+          {suite ? (
+            <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
+              <FloorMark floor={suite} size={54} />
+            </div>
+          ) : (
+            <svg
+              width="26"
+              height="26"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="rgba(163,180,202,.8)"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              style={{ display: "block", margin: "0 auto 14px" }}
+            >
+              <circle cx="12" cy="5" r="2.4" />
+              <line x1="12" y1="7.4" x2="12" y2="21" />
+              <line x1="7.5" y1="10.5" x2="16.5" y2="10.5" />
+              <path d="M5 16a7 5 0 0 0 14 0" />
+            </svg>
+          )}
+          <div style={S.kicker}>
+            {suite ? "A suite at East Coast Employee Benefits" : "East Coast Employee Benefits"}
+          </div>
+          <h1 style={S.serifH}>{suite ? suite.name : title}</h1>
+          {suite?.demo && (
+            <div style={S.demoTag}>Demo suite · a made-up firm, to show what yours could be</div>
+          )}
           {phase === "error" ? (
             <>
               <p style={{ ...S.err, marginTop: 14 }}>{err}</p>
@@ -1314,16 +1326,26 @@ function ClientView({
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
                 maxLength={40}
-                onKeyDown={(e) => e.key === "Enter" && join()}
+                onKeyDown={(e) => e.key === "Enter" && (suite ? goFloor(suite) : join())}
                 autoFocus
               />
-              <button
-                style={{ ...S.btn, opacity: name.trim() ? 1 : 0.55 }}
-                onClick={join}
-                disabled={!name.trim()}
-              >
-                {doorOpen ? "Walk in" : "Let James know you're here"}
-              </button>
+              {suite ? (
+                <button
+                  style={{ ...S.btn, opacity: name.trim() && !floorBusy ? 1 : 0.55 }}
+                  onClick={() => goFloor(suite)}
+                  disabled={!name.trim() || !!floorBusy}
+                >
+                  {floorBusy === suite.id ? "Going up…" : "Go up to the suite"}
+                </button>
+              ) : (
+                <button
+                  style={{ ...S.btn, opacity: name.trim() ? 1 : 0.55 }}
+                  onClick={join}
+                  disabled={!name.trim()}
+                >
+                  {doorOpen ? "Walk in" : "Let James know you're here"}
+                </button>
+              )}
               {/* Two doors (James 2026-11-29: the line under the knock went
                   unseen). The gold one is James's private room; this one is
                   the open lobby, as plain to see. */}
@@ -1337,19 +1359,54 @@ function ClientView({
                   <button
                     style={{
                       ...S.ghostBtn,
-                      opacity: !name.trim() || commonsBusy ? 0.55 : 1,
+                      opacity: !name.trim() || floorBusy ? 0.55 : 1,
                     }}
-                    onClick={joinCommons}
-                    disabled={!name.trim() || commonsBusy}
+                    onClick={() => goFloor(commons)}
+                    disabled={!name.trim() || !!floorBusy}
                   >
-                    {commonsBusy ? "Going in…" : `Drop into ${commons.name}`}
+                    {floorBusy === commons.id ? "Going in…" : `Drop into ${commons.name}`}
                     <span style={S.ghostSub}>The open lobby: rooms, chat, whoever's around</span>
                   </button>
                 </>
               )}
+              {/* The rest of the building, quietly: a suite is mostly reached
+                  by its own link, and this is a client's door too. */}
+              {!suite && suites.length > 0 && (
+                <p style={S.alsoLine}>
+                  Also in the building:{" "}
+                  {suites.map((f, i) => (
+                    <span key={f.id}>
+                      {i > 0 && ", "}
+                      <button
+                        type="button"
+                        style={{ ...S.inlineLink, opacity: name.trim() ? 1 : 0.6 }}
+                        title={name.trim() ? `Go up to ${f.name}` : "Type your name first"}
+                        onClick={() => goFloor(f)}
+                        disabled={!name.trim() || !!floorBusy}
+                      >
+                        {f.name}
+                      </button>
+                      {f.demo ? " (demo suite)" : ""}
+                    </span>
+                  ))}
+                </p>
+              )}
+              {suite && (
+                <button
+                  type="button"
+                  style={{ ...S.textBtn, marginTop: 8 }}
+                  onClick={leaveSuiteDoor}
+                >
+                  Here to see James Stirling? His office is this way
+                </button>
+              )}
             </>
           )}
-          <p style={S.foot}>Private advisory office · Halifax, Nova Scotia</p>
+          <p style={S.foot}>
+            {suite
+              ? "East Coast Employee Benefits · Halifax, Nova Scotia"
+              : "Private advisory office · Halifax, Nova Scotia"}
+          </p>
         </div>
       </div>
     );
@@ -2644,6 +2701,30 @@ const S: Record<string, CSSProperties> = {
     fontFamily: UIFONT,
   },
   orLine: { flex: 1, height: 1, background: "rgba(163,180,202,.25)" },
+  demoTag: {
+    margin: "-4px auto 14px",
+    fontSize: 12,
+    color: "#D9B878",
+    fontFamily: UIFONT,
+  },
+  alsoLine: {
+    margin: "12px 0 0",
+    fontSize: 12.5,
+    lineHeight: 1.5,
+    color: MUTED_TEXT,
+    fontFamily: UIFONT,
+  },
+  inlineLink: {
+    background: "transparent",
+    border: 0,
+    padding: 0,
+    color: "#D9B878",
+    fontSize: 12.5,
+    fontFamily: UIFONT,
+    textDecoration: "underline",
+    textUnderlineOffset: 3,
+    cursor: "pointer",
+  },
   textBtn: {
     background: "transparent",
     border: 0,

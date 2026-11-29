@@ -1,0 +1,44 @@
+import { afterEach, describe, it, expect } from "vitest";
+import { commonsLobbyId, isOfficeFloor, officeFloors } from "../../src/lib/officeFloors";
+import { guestMayCall } from "../../src/lib/guestAllow";
+
+// The office as a building (2026-11-29): the Commons and the suites are the
+// lobbies named in two variables, read in the order the directory shows them.
+const keep = { c: process.env.OFFICE_COMMONS_LOBBY, s: process.env.OFFICE_SUITES };
+afterEach(() => {
+  if (keep.c === undefined) delete process.env.OFFICE_COMMONS_LOBBY;
+  else process.env.OFFICE_COMMONS_LOBBY = keep.c;
+  if (keep.s === undefined) delete process.env.OFFICE_SUITES;
+  else process.env.OFFICE_SUITES = keep.s;
+});
+
+describe("the office's floors", () => {
+  it("is the Commons, then each suite, in order", () => {
+    process.env.OFFICE_COMMONS_LOBBY = "commons";
+    process.env.OFFICE_SUITES = "ravelstone:demo, acme";
+    expect(officeFloors()).toEqual([
+      { id: "commons", kind: "commons", demo: false },
+      { id: "ravelstone", kind: "suite", demo: true },
+      { id: "acme", kind: "suite", demo: false },
+    ]);
+    expect(commonsLobbyId()).toBe("commons");
+    expect(isOfficeFloor("acme")).toBe(true);
+    expect(isOfficeFloor("destiny2")).toBe(false);
+    expect(isOfficeFloor(null)).toBe(false);
+  });
+
+  it("is nothing when unset, and skips repeats and ids that aren't plain", () => {
+    delete process.env.OFFICE_COMMONS_LOBBY;
+    delete process.env.OFFICE_SUITES;
+    expect(officeFloors()).toEqual([]);
+    expect(commonsLobbyId()).toBe("");
+    process.env.OFFICE_COMMONS_LOBBY = "commons";
+    process.env.OFFICE_SUITES = "commons,../x,a b,,good";
+    expect(officeFloors().map((f) => f.id)).toEqual(["commons", "good"]);
+  });
+
+  it("is open to a guest on another floor: the directory and the way in", () => {
+    expect(guestMayCall("GET", "/office/directory", false)).toBe(true);
+    expect(guestMayCall("POST", "/office/enter", false)).toBe(true);
+  });
+});

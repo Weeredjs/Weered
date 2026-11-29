@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { isAIAvailable, OPERATOR_PRESENCE, roleOf } from "../lib/roomState";
 import { lobbyLevelOf } from "../lib/lobbyAccess";
+import { isOfficeFloor } from "../lib/officeFloors";
 
 // GET /lobbies/:lobbyId/presence: who is online in a lobby, for its member
 // sidebar and the home page counts. Split out of routes/lobbies.ts (the file
@@ -75,7 +76,9 @@ export function registerLobbyPresence(app: FastifyInstance, deps: Deps) {
     const users = Array.from(seen.values());
     // The Operator (AI) is an always-on presence — matches the WS presence:state,
     // so anon viewers see it too and the lobby never reads as fully empty.
-    if (isAIAvailable() && !seen.has("operator")) {
+    // Not on the office's floors (lib/officeFloors.ts): a Weered robot reads
+    // as a games site in a room of insurance people (James 2026-11-29).
+    if (isAIAvailable() && !seen.has("operator") && !isOfficeFloor(lobbyId)) {
       users.push({ ...OPERATOR_PRESENCE, isAway: false });
     }
     // `count` is the headline number: people only, never The Operator (it made

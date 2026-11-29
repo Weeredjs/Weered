@@ -20,6 +20,8 @@ import { useOverlay } from "../overlays/OverlayProvider";
 import { startDesign } from "../../lib/shellDesign";
 import { GUEST_LOBBY_KEY, guestLobbyId } from "../../lib/guestSession";
 import { joinSignupPath } from "../../lib/afterAuth";
+import { isProHost } from "../../lib/officeFloors";
+import OfficeDirectory, { OPEN_DIRECTORY } from "../office/OfficeDirectory";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -38,7 +40,14 @@ export default function UniversalBar() {
   const name = String(w?.me?.name || w?.me?.username || "").trim() || "there";
   // The time of day is the viewer's own, so it's read in their browser.
   const [hello, setHello] = React.useState("");
-  React.useEffect(() => setHello(greeting()), [pathname]);
+  // On the office's own host the bar is the building's (James 2026-11-29):
+  // its name over the visitor's, and the directory instead of Weered's ways on.
+  const [pro, setPro] = React.useState(false);
+  React.useEffect(() => {
+    const office = isProHost();
+    setPro(office);
+    setHello(office ? "East Coast Employee Benefits" : greeting());
+  }, [pathname]);
   const [guide, setGuide] = React.useState(false);
   const [inviting, setInviting] = React.useState(false);
 
@@ -58,7 +67,8 @@ export default function UniversalBar() {
       <div className="home-topbar-greet weered-ubar-greet">
         <div className="weered-ubar-hello">{hello}</div>
         <div className="weered-ubar-hey">
-          Hey, <span data-boot-text>{name}</span>
+          {pro ? "Welcome, " : "Hey, "}
+          <span data-boot-text>{name}</span>
           <span data-boot-alt="name" />
         </div>
       </div>
@@ -142,6 +152,16 @@ export default function UniversalBar() {
         >
           Make an account
         </button>
+        {pro && (
+          <button
+            type="button"
+            className="weered-btn office-ubar-directory"
+            title="Every floor in the building"
+            onClick={() => window.dispatchEvent(new CustomEvent(OPEN_DIRECTORY))}
+          >
+            Directory
+          </button>
+        )}
         {/* A guest has no account menu: this is their way out. */}
         <button
           type="button"
@@ -168,6 +188,7 @@ export default function UniversalBar() {
       </div>
 
       {inviting && <InviteModal type="PLATFORM" onClose={() => setInviting(false)} />}
+      {pro && <OfficeDirectory />}
 
       <WeeredGuide
         open={guide}

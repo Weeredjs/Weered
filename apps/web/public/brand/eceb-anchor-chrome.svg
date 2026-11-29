@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="128" height="128" role="img" aria-label="East Coast Employee Benefits">
   <defs>
-    <linearGradient id="chrome" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="chrome" gradientUnits="userSpaceOnUse" x1="0" y1="1.5" x2="0" y2="22">
       <stop offset="0%" stop-color="#f6f9fc"/>
       <stop offset="30%" stop-color="#cdd4dc"/>
       <stop offset="52%" stop-color="#8a95a1"/>

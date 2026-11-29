@@ -412,7 +412,9 @@ export default function LobbyHeroBar({
                   {lobbyName}
                 </div>
                 {verified && (
+                  // Weered's mark; the office's own host doesn't wear it.
                   <span
+                    data-pro-hide
                     style={{
                       display: "inline-flex",
                       alignItems: "center",

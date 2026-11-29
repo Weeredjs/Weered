@@ -3,6 +3,7 @@ import { prisma } from "./prisma";
 import { displayName, resolveUserProfiles, namesOf } from "./userNames";
 import { swallow } from "./logger";
 import { isOfficeRoom } from "./officeRooms";
+import { isOfficeFloor } from "./officeFloors";
 import { doorShouldBeLocked, walkInsOn } from "./officeDoor";
 
 /** The room everyone on Weered shares (id "lobby"). Its name reaches presence
@@ -919,7 +920,8 @@ export function buildStatePayload(room: RoomState, opts?: { sample?: number; inc
     pillAccentColor:
       (u.id ? pillAccentMap.get(u.id) : undefined) ?? (u as any).pillAccentColor ?? undefined,
   }));
-  if (_isAIAvailable()) {
+  // The office's floors show their people only (lib/officeFloors.ts).
+  if (_isAIAvailable() && !isOfficeFloor(room.lobbyId)) {
     users.push({
       id: "operator",
       name: "The Operator",

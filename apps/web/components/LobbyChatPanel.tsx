@@ -17,6 +17,7 @@ import { API, ChatAtt, authHeadersChat } from "./chat/chatShared";
 import { onActivate } from "@/lib/a11y";
 import { screenImageFile } from "@/lib/nsfwScreen";
 import { useStickToBottom } from "@/lib/useStickToBottom";
+import { isProHost } from "@/lib/officeFloors";
 
 export default function LobbyChatPanel(
   props: {
@@ -92,6 +93,9 @@ export default function LobbyChatPanel(
   const roomLabel = effectiveRoomId;
 
   const [text, setText] = useState("");
+  // The office's own host speaks plainly (James 2026-11-29).
+  const [pro, setPro] = useState(false);
+  useEffect(() => setPro(isProHost()), []);
   const [mentionState, setMentionState] = useState<{
     query: string;
     start: number;
@@ -722,7 +726,11 @@ export default function LobbyChatPanel(
           >
             <style>{`[data-weered-msglist] > div:not(:has([data-chat-popover])) { content-visibility: auto; contain-intrinsic-size: auto 56px; }`}</style>
             {msgs.length === 0 ? (
-              <EmptyState title="Crickets." hint="Be the one who drops the first line." />
+              pro ? (
+                <EmptyState title="Quiet so far." hint="Say hello. Everyone here sees it." />
+              ) : (
+                <EmptyState title="Crickets." hint="Be the one who drops the first line." />
+              )
             ) : (
               msgs.map((m: any, i: number) => (
                 <ChatMessage

@@ -18,6 +18,12 @@ export const OFFICE_SKIN_CSS = `
 /* The Commons (2026-11-29): on the office's own host, nothing that leads off
    to Weered (making a Weered account, its guide). */
 html[data-pro-host] [data-pro-hide]{display:none!important}
+/* The building (2026-11-29): the bar is the building's and a floor's name is
+   set like a name plate, in the office's serif, not Weered's poster type. */
+html[data-pro-host] .weered-ubar-hello{color:rgba(163,180,202,.72)!important;letter-spacing:.16em!important}
+html[data-pro-host] .weered-ubar-hey{font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif!important;font-weight:400!important;letter-spacing:0!important}
+html[data-pro-host] .weered-ubar-hey span{color:#D9B878!important;-webkit-text-fill-color:#D9B878!important;background:none!important}
+html[data-pro-host] .weered-hero-name{font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif!important;font-size:34px!important;font-weight:400!important;line-height:1.1!important;letter-spacing:0!important;text-transform:none!important}
 /* ============ TOKENS ============ */
 html[data-office-skin]{
   /* Fathom design tokens — shared with office-only components */

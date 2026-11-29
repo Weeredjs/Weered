@@ -20,6 +20,10 @@ export const GUEST_ALLOWED_PATHS = new Set([
   // the Commons from an earlier visit) can still walk in; it mints a fresh
   // Commons guest and needs nothing of the old one (routes/guestJoin.ts).
   "/office/commons",
+  // The building (2026-11-29): a guest on one floor reads the directory and
+  // walks to another, as a fresh guest of that floor (routes/guestJoin.ts).
+  "/office/directory",
+  "/office/enter",
 ]);
 
 /** A visitor takes down a note of their own (the route checks it's theirs). */

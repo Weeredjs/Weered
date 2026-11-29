@@ -6,6 +6,10 @@ import { setAuthCookie } from "../lib/authCookie";
 import { isOfficeRoom } from "../lib/officeRooms";
 import { isStaffRole } from "../lib/lobbyAuth";
 import { cleanDisplayName } from "../lib/displayName";
+import { commonsLobbyId, officeFloors } from "../lib/officeFloors";
+import { cleanHost } from "../lib/build/jobs/people";
+import { rooms } from "../lib/roomState";
+import { lobbyOnlineCount } from "../lib/lobbyCount";
 
 // A lobby's guest link (James 2026-11-01: "a very nice Microsoft Teams/Zoom"):
 // someone without an account types a name and is in, as a guest of that one
@@ -26,9 +30,11 @@ const GUEST_HOURS_MAX = 12;
 // anyone at the office's door can walk into with a name: a lobby guest like a
 // guest link's, with no link. The office host's skin is its look. Unset the
 // variable and the door to it is gone.
-function commonsLobbyId(): string {
-  return String(process.env.OFFICE_COMMONS_LOBBY || "").trim();
-}
+//
+// The building (same day, "Let's go"): the Commons and the suites, partner
+// firms' own lobbies (OFFICE_SUITES), are the office's floors
+// (lib/officeFloors.ts). GET /office/directory lists them; POST /office/enter
+// walks in to any of them the same way.
 
 async function guestName(raw: unknown): Promise<{ name: string } | { error: any }> {
   // A guest can't come in as the Operator or as Weered (lib/displayName.ts).
@@ -135,33 +141,107 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
   );
 
   // Is there a Commons, and what is it called? The foyer asks before it shows
-  // the way in.
+  // the way in. (Pages from before the directory still ask this.)
   app.get("/office/commons", async (_req, reply) => {
     const id = commonsLobbyId();
     const lobby = id
-      ? await prisma.lobby.findUnique({ where: { id }, select: { id: true, name: true } })
+      ? await prisma.lobby.findFirst({
+          where: { id, deletedAt: null },
+          select: { id: true, name: true },
+        })
       : null;
     if (!lobby) return reply.send({ ok: true, open: false });
     return reply.send({ ok: true, open: true, lobbyId: lobby.id, name: lobby.name });
   });
 
-  //   POST /office/commons { name }: in, as a guest of the Commons, for 12 hours.
+  // The building's directory: every floor the door leads to, in order, with
+  // what the directory and the floor's front desk show. Public: it is the
+  // board in the lobby of a building, names and logos only.
+  app.get("/office/directory", async (_req, reply) => {
+    const floors = officeFloors();
+    if (!floors.length) return reply.send({ ok: true, floors: [] });
+    const rows = await prisma.lobby.findMany({
+      where: { id: { in: floors.map((f) => f.id) }, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        logoUrl: true,
+        accentColor: true,
+        hostConfig: true,
+        _count: { select: { rooms: true } },
+      } as any,
+    });
+    const byId = new Map(rows.map((r: any) => [r.id, r]));
+    reply.header("Cache-Control", "no-store");
+    return reply.send({
+      ok: true,
+      floors: floors
+        .filter((f) => byId.has(f.id))
+        .map((f) => {
+          const r: any = byId.get(f.id);
+          // The floor's concierge is the lobby's own host (Admin → Host):
+          // its name and first welcome line, which the front desk shows the
+          // visitor. Nothing is posted and no model is asked.
+          const host = r.hostConfig ? cleanHost(r.hostConfig) : null;
+          return {
+            id: r.id,
+            name: r.name || r.id,
+            kind: f.kind,
+            demo: f.demo,
+            description: r.description || "",
+            logoUrl: r.logoUrl || null,
+            accentColor: r.accentColor || null,
+            rooms: r._count?.rooms ?? 0,
+            here: lobbyOnlineCount(rooms, r.id),
+            concierge:
+              host?.on && host.name
+                ? { name: host.name, emoji: host.emoji || "", line: host.welcomeLines[0] || "" }
+                : null,
+          };
+        }),
+    });
+  });
+
+  /** In, as a guest of one floor, for 12 hours. */
+  async function enter(reply: any, lobbyId: string, rawName: unknown) {
+    const floor = officeFloors().find((f) => f.id === lobbyId);
+    const lobby = floor
+      ? await prisma.lobby.findFirst({
+          where: { id: floor.id, deletedAt: null },
+          select: { id: true },
+        })
+      : null;
+    if (!lobby)
+      return reply.code(404).send({
+        ok: false,
+        error: "closed",
+        message:
+          floor?.kind === "commons" || !lobbyId
+            ? "The Commons isn't open right now."
+            : "That floor isn't open right now.",
+      });
+    const named = await guestName(rawName);
+    if ("error" in named) return reply.code(400).send(named.error);
+    const expMs = Date.now() + GUEST_HOURS_MAX * 3600_000;
+    return reply.send(await mintLobbyGuest(reply, JWT_SECRET, lobby.id, named.name, expMs));
+  }
+
+  //   POST /office/commons { name }: in, as a guest of the Commons.
   app.post(
     "/office/commons",
     { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } },
+    async (req, reply) => enter(reply, commonsLobbyId(), ((req as any).body || {}).name),
+  );
+
+  //   POST /office/enter { lobby, name }: in, as a guest of any floor. Going
+  //   from floor to floor asks again, so it allows a walk round the building.
+  app.post(
+    "/office/enter",
+    { config: { rateLimit: { max: 40, timeWindow: "1 hour" } } },
     async (req, reply) => {
-      const id = commonsLobbyId();
-      const lobby = id
-        ? await prisma.lobby.findUnique({ where: { id }, select: { id: true } })
-        : null;
-      if (!lobby)
-        return reply
-          .code(404)
-          .send({ ok: false, error: "closed", message: "The Commons isn't open right now." });
-      const named = await guestName(((req as any).body || {}).name);
-      if ("error" in named) return reply.code(400).send(named.error);
-      const expMs = Date.now() + GUEST_HOURS_MAX * 3600_000;
-      return reply.send(await mintLobbyGuest(reply, JWT_SECRET, lobby.id, named.name, expMs));
+      const body: any = (req as any).body || {};
+      return enter(reply, String(body.lobby || "").slice(0, 64), body.name);
     },
   );
 }
