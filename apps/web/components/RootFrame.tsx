@@ -271,7 +271,7 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
           <CookieConsent />
           <BugReportButton />
           {!(pathname && pathname.startsWith("/room/")) && (
-            <div className="weered-trademark-footer">
+            <div className="weered-trademark-footer" data-pro-hide>
               Game names, logos, and trademarks are the property of their respective owners. Weered
               is not affiliated with or endorsed by any game publisher or platform.
             </div>

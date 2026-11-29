@@ -140,7 +140,7 @@ export default function CookieConsent() {
             marginBottom: 12,
           }}
         >
-          Weered uses local storage for the essentials — your login session, theme, and settings.
+          This site uses local storage for the essentials — your login session, theme, and settings.
           Nothing is shared with third parties by default. You can accept functional preferences
           (theme sync across tabs) and analytics (helps us see what's broken), or just the
           essentials.{" "}
