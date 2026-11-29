@@ -15,6 +15,9 @@
 // Colors are re-tuned from the old brass/gunmetal to the ink-navy token set.
 
 export const OFFICE_SKIN_CSS = `
+/* The Commons (2026-11-29): on the office's own host, nothing that leads off
+   to Weered (making a Weered account, its guide). */
+html[data-pro-host] [data-pro-hide]{display:none!important}
 /* ============ TOKENS ============ */
 html[data-office-skin]{
   /* Fathom design tokens — shared with office-only components */

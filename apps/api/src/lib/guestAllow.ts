@@ -16,6 +16,10 @@ export const GUEST_ALLOWED_PATHS = new Set([
   // (routes/officeBooking.ts re-checks the guest's office scope).
   "/office/booking/slots",
   "/office/booking",
+  // The Commons (2026-11-29): someone already a guest (of the office, or of
+  // the Commons from an earlier visit) can still walk in; it mints a fresh
+  // Commons guest and needs nothing of the old one (routes/guestJoin.ts).
+  "/office/commons",
 ]);
 
 /** A visitor takes down a note of their own (the route checks it's theirs). */

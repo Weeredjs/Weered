@@ -124,6 +124,7 @@ export default function UniversalBar() {
           type="button"
           className="weered-btn"
           data-guest-only
+          data-pro-hide
           title="Keep your name and come back any time. Free."
           onClick={async () => {
             const lobby = guestLobbyId(pathname);

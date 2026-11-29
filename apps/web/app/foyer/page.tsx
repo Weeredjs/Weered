@@ -719,6 +719,40 @@ function ClientView({
   // The host's Door open: a visitor walks straight in instead of knocking
   // (James 2026-11-12: "Have it like a space people can walk into").
   const [doorOpen, setDoorOpen] = useState(false);
+  // The Commons (James 2026-11-29): the office's open lobby, rooms and chat for
+  // anyone with a name (api routes/guestJoin.ts). Shown when there is one.
+  const [commons, setCommons] = useState<{ lobbyId: string; name: string } | null>(null);
+  const [commonsBusy, setCommonsBusy] = useState(false);
+  useEffect(() => {
+    fetch(`${API}/office/commons`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((c) => setCommons(c?.open && c.lobbyId ? { lobbyId: c.lobbyId, name: c.name } : null))
+      .catch(() => {});
+  }, []);
+  const joinCommons = async () => {
+    if (!commons || commonsBusy || !name.trim()) return;
+    setCommonsBusy(true);
+    setErr("");
+    const r = await fetch(`${API}/office/commons`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.trim() }),
+    }).catch(() => null);
+    const j = r ? await r.json().catch(() => null) : null;
+    if (j?.ok && j.lobbyId) {
+      try {
+        localStorage.setItem("weered_user", JSON.stringify(j.user));
+        localStorage.setItem("weered_guest_lobby", String(j.lobbyId)); // lib/guestSession.ts
+      } catch {}
+      // A full load: the lobby's app (rooms, chat) starts fresh with this session.
+      window.location.assign(`/lobby/${encodeURIComponent(j.lobbyId)}`);
+      return;
+    }
+    setCommonsBusy(false);
+    setErr(j?.message || "That didn't work. Try again in a moment.");
+    setPhase("error");
+  };
   useEffect(() => {
     fetch(`${API}/office/status`, { cache: "no-store" })
       .then((r) => r.json())
@@ -1290,6 +1324,21 @@ function ClientView({
               >
                 {doorOpen ? "Walk in" : "Let James know you're here"}
               </button>
+              {commons && (
+                <button
+                  style={{
+                    ...S.textBtn,
+                    width: "100%",
+                    marginTop: 6,
+                    opacity: commonsBusy ? 0.6 : 1,
+                  }}
+                  onClick={joinCommons}
+                  disabled={!name.trim() || commonsBusy}
+                  title="The open lobby: rooms, chat and whoever's around"
+                >
+                  {commonsBusy ? "Going in…" : `Or drop into ${commons.name} →`}
+                </button>
+              )}
             </>
           )}
           <p style={S.foot}>Private advisory office · Halifax, Nova Scotia</p>
