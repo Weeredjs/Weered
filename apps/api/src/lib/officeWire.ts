@@ -180,17 +180,28 @@ export function wireItems(xml: string, feed: Feed, now = Date.now()): WireItem[]
   return out.sort((a, b) => b.date.localeCompare(a.date)).slice(0, feed.max || PER_SOURCE);
 }
 
-/** The whole wire from each feed's stories: newest first, one headline once. */
+/** The whole wire from each feed's stories: newest first, one headline once,
+ *  and never more than two in a row from one source. A regulator posting six
+ *  reports in a minute would otherwise be the whole top of the board; the
+ *  third in a run waits behind the next story from anyone else. */
 export function mixWire(lists: WireItem[][]): WireItem[] {
   const seen = new Set<string>();
-  return lists
+  const byDate = lists
     .flat()
     .sort((a, b) => b.date.localeCompare(a.date))
     .filter((i) => {
       const k = i.title.toLowerCase();
       return seen.has(k) ? false : (seen.add(k), true);
-    })
-    .slice(0, MAX_ITEMS);
+    });
+  const out: WireItem[] = [];
+  const waiting = [...byDate];
+  while (waiting.length && out.length < MAX_ITEMS) {
+    const n = out.length;
+    const run = n >= 2 && out[n - 1].source === out[n - 2].source ? out[n - 1].source : "";
+    const at = run ? waiting.findIndex((i) => i.source !== run) : 0;
+    out.push(...waiting.splice(at < 0 ? 0 : at, 1));
+  }
+  return out;
 }
 
 const kept = new Map<string, WireItem[]>();

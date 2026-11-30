@@ -96,6 +96,29 @@ describe("the office wire", () => {
     ]);
   });
 
+  it("lets no source run more than two in a row while another has a story", () => {
+    const item = (source: string, n: number, hour: number) => ({
+      title: `${source} ${n}`,
+      url: `https://x/${source}/${n}`,
+      date: `2026-11-30T${String(hour).padStart(2, "0")}:00:00.000Z`,
+      source,
+      desk: "regulators" as const,
+      snippet: "",
+    });
+    const osfi = [15, 14, 13, 12].map((h, k) => item("OSFI", k, h));
+    const other = [item("HR", 0, 9), item("IBC", 0, 8)];
+    expect(mixWire([osfi, other]).map((i) => i.title)).toEqual([
+      "OSFI 0",
+      "OSFI 1",
+      "HR 0",
+      "OSFI 2",
+      "OSFI 3",
+      "IBC 0",
+    ]);
+    // With nobody else to show, the run simply continues.
+    expect(mixWire([osfi]).map((i) => i.title)).toEqual(["OSFI 0", "OSFI 1", "OSFI 2", "OSFI 3"]);
+  });
+
   it("mixes the sources newest first, one headline once", () => {
     const a = { title: "Same story", url: "https://a/1", date: "2026-11-30T10:00:00.000Z" };
     const b = { title: "same story", url: "https://b/1", date: "2026-11-30T09:00:00.000Z" };

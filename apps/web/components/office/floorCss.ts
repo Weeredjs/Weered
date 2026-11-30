@@ -255,6 +255,11 @@ html[data-pro-host] .weered-joinbar{display:none!important}
 /* ---- the building bar's buttons and their menus ---- */
 .ofc-menu-box{position:relative;display:inline-flex}
 html[data-pro-host] .office-ubar-btn{display:inline-flex;align-items:center;gap:6px}
+html[data-pro-host] .weered-ubar .weered-btn{padding:8px 14px!important;border-radius:8px!important;font-size:12.5px!important;
+  font-weight:600!important;letter-spacing:0!important;text-transform:none!important;line-height:1.1!important;
+  background:var(--o-15315a)!important;border:1px solid var(--o-2c4e7c)!important;color:rgba(236,242,250,.95)!important;box-shadow:none!important}
+html[data-pro-host] .weered-ubar .weered-btn:hover{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent)!important;color:var(--o-e6c98c)!important}
+html[data-pro-host] .weered-ubar-actions{display:flex;align-items:center;gap:8px}
 .ofc-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:9100;width:296px;padding:12px;border-radius:12px;text-align:left;
   background:linear-gradient(180deg,var(--o-132c4d),var(--o-0e2340));border:1px solid color-mix(in srgb,var(--o-c6a15b) 35%,transparent);
   box-shadow:0 22px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05)}
