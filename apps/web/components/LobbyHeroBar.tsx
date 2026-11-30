@@ -456,7 +456,8 @@ export default function LobbyHeroBar({
           </div>
 
           {(typeof roomCount === "number" || showMembers(memberCount) || (inGame ?? 0) > 0) && (
-            <div style={{ display: "flex", gap: 6 }}>
+            // Not on the office's floors: the rooms are listed right under it.
+            <div style={{ display: "flex", gap: 6 }} data-pro-hide>
               {typeof roomCount === "number" && (
                 <StatChip value={roomCount} label={noun(roomCount, "room")} />
               )}

@@ -17,9 +17,9 @@ describe("the office's floors", () => {
     process.env.OFFICE_COMMONS_LOBBY = "commons";
     process.env.OFFICE_SUITES = "ravelstone:demo, acme";
     expect(officeFloors()).toEqual([
-      { id: "commons", kind: "commons", demo: false },
-      { id: "ravelstone", kind: "suite", demo: true },
-      { id: "acme", kind: "suite", demo: false },
+      { id: "commons", kind: "commons", demo: false, tier: "" },
+      { id: "ravelstone", kind: "suite", demo: true, tier: "" },
+      { id: "acme", kind: "suite", demo: false, tier: "" },
     ]);
     expect(commonsLobbyId()).toBe("commons");
     expect(isOfficeFloor("acme")).toBe(true);
@@ -37,8 +37,23 @@ describe("the office's floors", () => {
     expect(officeFloors().map((f) => f.id)).toEqual(["commons", "good"]);
   });
 
+  it("reads what kind of firm a suite is, in any order with demo", () => {
+    process.env.OFFICE_COMMONS_LOBBY = "commons";
+    process.env.OFFICE_SUITES = "a:demo:carrier, b:MGA:demo, c:brokerage, d:demo:bank";
+    expect(officeFloors().slice(1)).toEqual([
+      { id: "a", kind: "suite", demo: true, tier: "carrier" },
+      { id: "b", kind: "suite", demo: true, tier: "mga" },
+      { id: "c", kind: "suite", demo: false, tier: "brokerage" },
+      { id: "d", kind: "suite", demo: true, tier: "" },
+    ]);
+  });
+
   it("is open to a guest on another floor: the directory and the way in", () => {
     expect(guestMayCall("GET", "/office/directory", false)).toBe(true);
     expect(guestMayCall("POST", "/office/enter", false)).toBe(true);
+  });
+
+  it("lets a guest read the wire", () => {
+    expect(guestMayCall("GET", "/office/wire", false)).toBe(true);
   });
 });

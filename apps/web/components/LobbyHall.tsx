@@ -11,7 +11,11 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import LobbyRoomDirectory, { type LobbyPresenceUser } from "./LobbyRoomDirectory";
 import LobbyChatPanel from "./LobbyChatPanel";
 import FrontDesk from "./office/FrontDesk";
+import OfficeDirectory from "./office/OfficeDirectory";
+import { Board, BoardDoors } from "./office/Atrium";
+import { useFloors } from "./office/useOffice";
 import { isProHost } from "@/lib/officeFloors";
+import { isGuestSession } from "@/lib/guestSession";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -49,7 +53,13 @@ export default function LobbyHall({
   // On the office's own host a floor has a front desk over its rooms
   // (components/office/FrontDesk.tsx); everywhere else the hall is as it was.
   const [pro, setPro] = useState(false);
-  useEffect(() => setPro(isProHost()), []);
+  // Someone signed in (the host) has no building bar over the page, so the
+  // directory the front desk opens is mounted here for them.
+  const [member, setMember] = useState(false);
+  useEffect(() => {
+    setPro(isProHost());
+    setMember(!isGuestSession());
+  }, []);
 
   const loadPresence = useCallback(() => {
     fetch(`${API}/lobbies/${encodeURIComponent(lobbyId)}/presence`, {
@@ -86,6 +96,24 @@ export default function LobbyHall({
 
   const hereCount = useMemo(() => presence.filter((u) => !u.isAway).length, [presence]);
 
+  // The office's floors have their own hall (OfficeFloorHall below).
+  if (pro)
+    return (
+      <OfficeFloorHall
+        lobbyId={lobbyId}
+        lobbyName={lobbyName}
+        accent={accent}
+        accentColor={accentColor}
+        bannerUrl={bannerUrl}
+        moduleType={moduleType}
+        cardSize={cardSize}
+        presence={presence}
+        hereCount={hereCount}
+        member={member}
+        style={style}
+      />
+    );
+
   function dialIn() {
     try {
       window.dispatchEvent(new CustomEvent("weered:chat:dialin", { detail: { roomId: lobbyId } }));
@@ -97,130 +125,24 @@ export default function LobbyHall({
       className="weered-lobby-hall"
       style={{ display: "flex", gap: 14, alignItems: "stretch", minHeight: 0, ...style }}
     >
-      {pro ? (
-        <div
-          style={{
-            flex: "0 1 420px",
-            minWidth: 0,
-            minHeight: 0,
-            display: "flex",
-            flexDirection: "column",
-            gap: 10,
-          }}
-        >
-          <FrontDesk lobbyId={lobbyId} />
-          <LobbyRoomDirectory
-            lobbyId={lobbyId}
-            accentColor={accentColor}
-            bannerUrl={bannerUrl}
-            moduleType={moduleType}
-            presenceUsers={presence}
-            compact
-            cardSize={cardSize}
-            style={{ flex: 1, minWidth: 0, minHeight: 0 }}
-          />
-        </div>
-      ) : (
-        <LobbyRoomDirectory
-          lobbyId={lobbyId}
-          accentColor={accentColor}
-          bannerUrl={bannerUrl}
-          moduleType={moduleType}
-          presenceUsers={presence}
-          compact
-          cardSize={cardSize}
-          style={{ flex: "0 1 420px", minWidth: 0, minHeight: 0 }}
-        />
-      )}
+      <LobbyRoomDirectory
+        lobbyId={lobbyId}
+        accentColor={accentColor}
+        bannerUrl={bannerUrl}
+        moduleType={moduleType}
+        presenceUsers={presence}
+        compact
+        cardSize={cardSize}
+        style={{ flex: "0 1 420px", minWidth: 0, minHeight: 0 }}
+      />
 
-      <div
-        className="weered-lobby-chatstage"
-        style={{
-          flex: 1,
-          minWidth: 0,
-          minHeight: 0,
-          display: "flex",
-          flexDirection: "column",
-          borderRadius: 14,
-          border: `1px solid ${accent}22`,
-          background: "rgba(10,10,18,.55)",
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            padding: "9px 12px",
-            borderBottom: "1px solid rgba(255,255,255,.06)",
-            background: `linear-gradient(135deg, ${accent}14, rgba(255,255,255,.02))`,
-            flexShrink: 0,
-          }}
-        >
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 800,
-              letterSpacing: ".08em",
-              textTransform: "uppercase",
-              color: "rgba(243,244,246,.9)",
-            }}
-          >
-            {lobbyName || "Lobby"} · Chat
-          </span>
-          {hereCount > 0 && (
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 5,
-                fontSize: 10,
-                fontFamily: "monospace",
-                color: "rgba(148,163,184,.65)",
-              }}
-            >
-              <span
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: "50%",
-                  background: "#22c55e",
-                  boxShadow: "0 0 6px #22c55e88",
-                }}
-              />
-              {hereCount} here
-            </span>
-          )}
-          <button
-            onClick={dialIn}
-            title="Dial In — fullscreen the chat"
-            style={{
-              marginLeft: "auto",
-              padding: "4px 11px",
-              borderRadius: 7,
-              cursor: "pointer",
-              border: `1px solid ${accent}66`,
-              background: `${accent}1f`,
-              color: "rgba(243,244,246,.92)",
-              fontSize: 10.5,
-              fontWeight: 800,
-              letterSpacing: ".04em",
-              fontFamily: "inherit",
-              flexShrink: 0,
-            }}
-          >
-            ⤢ DIAL IN
-          </button>
-        </div>
-
-        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-          {/* embedded: the stage header above already names the chat, and the
-              panel's own title + "Open Dock" CTA don't belong inline (the Dock
-              stays the subtle slide-out it always was). */}
-          <LobbyChatPanel roomId={lobbyId} embedded />
-        </div>
-      </div>
+      <ChatStage
+        lobbyId={lobbyId}
+        lobbyName={lobbyName}
+        accent={accent}
+        hereCount={hereCount}
+        onDialIn={dialIn}
+      />
 
       <style>{`
         @media (max-width: 1100px) {
@@ -244,6 +166,194 @@ export default function LobbyHall({
           }
         }
       `}</style>
+    </div>
+  );
+}
+
+/** The lobby's chat on the hall's stage, under a bar that names it. */
+function ChatStage({
+  lobbyId,
+  lobbyName,
+  accent,
+  hereCount,
+  onDialIn,
+}: {
+  lobbyId: string;
+  lobbyName?: string;
+  accent: string;
+  hereCount: number;
+  onDialIn: () => void;
+}) {
+  return (
+    <div
+      className="weered-lobby-chatstage"
+      style={{
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+        display: "flex",
+        flexDirection: "column",
+        borderRadius: 14,
+        border: `1px solid ${accent}22`,
+        background: "rgba(10,10,18,.55)",
+        overflow: "hidden",
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          padding: "9px 12px",
+          borderBottom: "1px solid rgba(255,255,255,.06)",
+          background: `linear-gradient(135deg, ${accent}14, rgba(255,255,255,.02))`,
+          flexShrink: 0,
+        }}
+      >
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 800,
+            letterSpacing: ".08em",
+            textTransform: "uppercase",
+            color: "rgba(243,244,246,.9)",
+          }}
+        >
+          {lobbyName || "Lobby"} · Chat
+        </span>
+        {hereCount > 0 && (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
+              fontSize: 10,
+              fontFamily: "monospace",
+              color: "rgba(148,163,184,.65)",
+            }}
+          >
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: "50%",
+                background: "#22c55e",
+                boxShadow: "0 0 6px #22c55e88",
+              }}
+            />
+            {hereCount} here
+          </span>
+        )}
+        <button
+          onClick={onDialIn}
+          title="Dial In — fullscreen the chat"
+          style={{
+            marginLeft: "auto",
+            padding: "4px 11px",
+            borderRadius: 7,
+            cursor: "pointer",
+            border: `1px solid ${accent}66`,
+            background: `${accent}1f`,
+            color: "rgba(243,244,246,.92)",
+            fontSize: 10.5,
+            fontWeight: 800,
+            letterSpacing: ".04em",
+            fontFamily: "inherit",
+            flexShrink: 0,
+          }}
+        >
+          ⤢ DIAL IN
+        </button>
+      </div>
+
+      <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+        {/* embedded: the stage header above already names the chat, and the
+              panel's own title + "Open Dock" CTA don't belong inline (the Dock
+              stays the subtle slide-out it always was). */}
+        <LobbyChatPanel roomId={lobbyId} embedded />
+      </div>
+    </div>
+  );
+}
+
+function dialInTo(lobbyId: string) {
+  try {
+    window.dispatchEvent(new CustomEvent("weered:chat:dialin", { detail: { roomId: lobbyId } }));
+  } catch {}
+}
+
+/** A floor of the office (its own host): the front desk over the rooms, the
+ *  chat, and on the Commons the board between them (components/office/Atrium).
+ *  While it is on screen <html data-office-floor> is set, which is how someone
+ *  signed in sees the floor as a visitor does (components/office/floorCss.ts). */
+function OfficeFloorHall({
+  lobbyId,
+  lobbyName,
+  accent,
+  accentColor,
+  bannerUrl,
+  moduleType,
+  cardSize,
+  presence,
+  hereCount,
+  member,
+  style,
+}: {
+  lobbyId: string;
+  lobbyName?: string;
+  accent: string;
+  accentColor?: string;
+  bannerUrl?: string;
+  moduleType?: string;
+  cardSize?: "s" | "m" | "l";
+  presence: LobbyPresenceUser[];
+  hereCount: number;
+  member: boolean;
+  style?: React.CSSProperties;
+}) {
+  const floors = useFloors();
+  const floor = floors?.find((f) => f.id === lobbyId) || null;
+  const kind = floor?.kind || "";
+  const commons = kind === "commons";
+
+  useEffect(() => {
+    if (!kind) return;
+    const de = document.documentElement;
+    de.setAttribute("data-office-floor", kind);
+    return () => de.removeAttribute("data-office-floor");
+  }, [kind]);
+
+  return (
+    <div className={commons ? "ofc-floor is-commons" : "ofc-floor is-suite"} style={style}>
+      <div className="ofc-col-left">
+        <FrontDesk lobbyId={lobbyId} />
+        {commons && <BoardDoors />}
+        <LobbyRoomDirectory
+          lobbyId={lobbyId}
+          accentColor={accentColor}
+          bannerUrl={bannerUrl}
+          moduleType={moduleType}
+          presenceUsers={presence}
+          compact
+          cardSize={cardSize}
+          style={{ flex: 1, minWidth: 0, minHeight: 0 }}
+        />
+      </div>
+      {commons && (
+        <div className="ofc-col-board">
+          <Board />
+        </div>
+      )}
+      <div className="ofc-col-chat">
+        <ChatStage
+          lobbyId={lobbyId}
+          lobbyName={lobbyName}
+          accent={accent}
+          hereCount={hereCount}
+          onDialIn={() => dialInTo(lobbyId)}
+        />
+      </div>
+      {member && <OfficeDirectory />}
     </div>
   );
 }

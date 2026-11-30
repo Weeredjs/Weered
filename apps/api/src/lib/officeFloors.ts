@@ -6,11 +6,24 @@
 //   OFFICE_SUITES=ravelstone:demo,acme     suites: a partner firm's own lobby
 //                                          (":demo" marks a demonstration suite)
 //
+// A suite can also say what kind of firm it is (2026-11-30), which is how the
+// building groups its floors: ":carrier", ":mga" or ":brokerage", in any order
+// with ":demo" ("northfield:demo:carrier").
+//
 // Unset both and the office is the Review Room alone, as before. A floor is
 // entered as a guest of that one lobby (routes/guestJoin.ts), so nothing here
 // widens what a guest can reach.
 
-export type FloorRef = { id: string; kind: "commons" | "suite"; demo: boolean };
+export type FloorTier = "" | "carrier" | "mga" | "brokerage";
+export type FloorRef = {
+  id: string;
+  kind: "commons" | "suite";
+  demo: boolean;
+  /** What kind of firm a suite is, when it says. */
+  tier: FloorTier;
+};
+
+const TIERS = new Set(["carrier", "mga", "brokerage"]);
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 let cached: { key: string; floors: FloorRef[] } | null = null;
@@ -23,14 +36,20 @@ export function officeFloors(): FloorRef[] {
   const floors: FloorRef[] = [];
   const seen = new Set<string>();
   if (ID.test(commons)) {
-    floors.push({ id: commons, kind: "commons", demo: false });
+    floors.push({ id: commons, kind: "commons", demo: false, tier: "" });
     seen.add(commons);
   }
   for (const raw of suites.split(",")) {
-    const [id = "", flag = ""] = raw.trim().split(":");
+    const [id = "", ...rest] = raw.trim().split(":");
     if (!ID.test(id) || seen.has(id)) continue;
     seen.add(id);
-    floors.push({ id, kind: "suite", demo: flag.trim() === "demo" });
+    const flags = rest.map((f) => f.trim().toLowerCase());
+    floors.push({
+      id,
+      kind: "suite",
+      demo: flags.includes("demo"),
+      tier: (flags.find((f) => TIERS.has(f)) || "") as FloorTier,
+    });
   }
   cached = { key, floors };
   return floors;

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128" role="img" aria-label="Corrievale Partners (demonstration)">
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="#17403C"/>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="12.5" fill="none" stroke="#2A635C" stroke-width="1"/>
+  <!-- a corrie: two ridges, the hollow between them, a tarn at its foot -->
+  <path d="M10 44 L24 20 L32 33 Z" fill="#A9D6C6"/>
+  <path d="M24 20 L32 33 L27.5 33.8 Z" fill="#7FB8A4"/>
+  <path d="M28 44 L42 17 L54 44 Z" fill="#CFEADF"/>
+  <path d="M42 17 L54 44 L44.5 44 Z" fill="#8FC5B2"/>
+  <path d="M10 44 L32 33 L54 44 Z" fill="#17403C" opacity=".38"/>
+  <ellipse cx="32" cy="49.5" rx="13" ry="3.2" fill="#E8C98A"/>
+  <ellipse cx="32" cy="49" rx="10" ry="1.6" fill="#F4DFB1" opacity=".7"/>
+</svg>

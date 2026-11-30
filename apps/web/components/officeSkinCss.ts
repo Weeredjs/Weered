@@ -14,7 +14,9 @@
 //   - Tailwind violet/purple/indigo class neutralizers
 // Colors are re-tuned from the old brass/gunmetal to the ink-navy token set.
 
-export const OFFICE_SKIN_CSS = `
+import { OFFICE_FLOOR_CSS } from "./office/floorCss";
+
+const SKIN = `
 /* The Commons (2026-11-29): on the office's own host, nothing that leads off
    to Weered (making a Weered account, its guide). */
 html[data-pro-host] [data-pro-hide]{display:none!important}
@@ -424,3 +426,7 @@ html[data-office-skin][data-office-presenting] .weered-right{
   opacity:.25!important;transform:scale(.995)!important;pointer-events:none!important;
 }
 `;
+
+// The landing floor's panels (components/office/floorCss.ts) come last, after
+// the skin's general rules for inputs, links and buttons.
+export const OFFICE_SKIN_CSS = SKIN + OFFICE_FLOOR_CSS;

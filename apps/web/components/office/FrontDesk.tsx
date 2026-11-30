@@ -8,22 +8,14 @@
 
 import React, { useEffect, useState } from "react";
 import { FloorMark, OPEN_DIRECTORY } from "./OfficeDirectory";
-import {
-  conciergeLine,
-  floorKind,
-  loadFloors,
-  visitorName,
-  type OfficeFloor,
-} from "@/lib/officeFloors";
+import { conciergeLine, floorKind, visitorName } from "@/lib/officeFloors";
+import { useFloors } from "./useOffice";
 
 export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
-  const [floor, setFloor] = useState<OfficeFloor | null>(null);
+  const floors = useFloors();
+  const floor = floors?.find((f) => f.id === lobbyId) || null;
   const [name, setName] = useState("");
-
-  useEffect(() => {
-    setName(visitorName());
-    loadFloors().then((all) => setFloor(all.find((f) => f.id === lobbyId) || null));
-  }, [lobbyId]);
+  useEffect(() => setName(visitorName()), [lobbyId]);
 
   if (!floor) return null;
   const line = conciergeLine(floor, name);

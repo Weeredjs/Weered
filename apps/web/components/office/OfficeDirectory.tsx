@@ -9,13 +9,7 @@
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { guestLobbyId } from "@/lib/guestSession";
-import {
-  enterFloor,
-  floorKind,
-  loadFloors,
-  visitorName,
-  type OfficeFloor,
-} from "@/lib/officeFloors";
+import { goToFloor, loadFloors, tierLabel, type OfficeFloor } from "@/lib/officeFloors";
 
 export const OPEN_DIRECTORY = "office:directory";
 
@@ -87,14 +81,9 @@ export default function OfficeDirectory() {
 
   const go = async (f: OfficeFloor) => {
     if (busy) return;
-    const name = visitorName();
-    if (!name) {
-      window.location.assign("/foyer");
-      return;
-    }
     setBusy(f.id);
     setErr("");
-    const problem = await enterFloor(f.id, name);
+    const problem = await goToFloor(f.id);
     if (problem) {
       setBusy("");
       setErr(problem);
@@ -207,7 +196,8 @@ export default function OfficeDirectory() {
                         color: "rgba(163,180,202,.8)",
                       }}
                     >
-                      {floorKind(f)}
+                      {tierLabel(f)}
+                      {f.demo ? " · demo suite" : ""}
                       {f.here > 0 ? ` · ${f.here} here` : ""}
                     </span>
                   </span>
@@ -225,7 +215,7 @@ export default function OfficeDirectory() {
               );
             })}
             <a
-              href="/foyer"
+              href="/"
               style={{
                 display: "flex",
                 alignItems: "center",

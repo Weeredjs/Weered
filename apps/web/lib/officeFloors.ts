@@ -8,11 +8,15 @@ export type OfficeFloor = {
   name: string;
   kind: "commons" | "suite";
   demo: boolean;
+  /** What kind of firm a suite is, when it says (api lib/officeFloors.ts). */
+  tier?: "" | "carrier" | "mga" | "brokerage";
   description: string;
   logoUrl: string | null;
   accentColor: string | null;
   rooms: number;
   here: number;
+  /** The floor's rooms and who is in each now: the building's lit windows. */
+  roomList?: { id: string; name: string; here: number }[];
   concierge: { name: string; emoji: string; line: string } | null;
 };
 
@@ -68,6 +72,35 @@ export async function enterFloor(id: string, name: string): Promise<string> {
   }
   if (r?.status === 429) return "Too many tries from here. Give it a few minutes.";
   return j?.message || "That didn't work. Try again in a moment.";
+}
+
+/** Go to a floor from inside the building, whoever is asking. A visitor walks
+ *  in under the name they came with; someone signed in (the host) just opens
+ *  the floor, and keeps their own session. Resolves only when it didn't work. */
+export async function goToFloor(id: string): Promise<string> {
+  let user: any = null;
+  try {
+    user = JSON.parse(localStorage.getItem("weered_user") || "null");
+  } catch {}
+  if (user && !user.isGuest) {
+    window.location.assign(`/lobby/${encodeURIComponent(id)}`);
+    return "";
+  }
+  const name = String(user?.name || "").trim();
+  if (!name) {
+    window.location.assign("/foyer");
+    return "";
+  }
+  return enterFloor(id, name);
+}
+
+/** What kind of firm a suite is, as the building labels it. */
+export function tierLabel(f: Pick<OfficeFloor, "kind" | "tier">): string {
+  if (f.kind === "commons") return "Open floor";
+  if (f.tier === "carrier") return "Insurer";
+  if (f.tier === "mga") return "MGA";
+  if (f.tier === "brokerage") return "Brokerage";
+  return "Suite";
 }
 
 /** What the directory calls a floor. */

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128" role="img" aria-label="Brackenmoor Life (demonstration)">
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="#1B3566"/>
+  <rect x="2.5" y="2.5" width="59" height="59" rx="12.5" fill="none" stroke="#2D4F8F" stroke-width="1"/>
+  <!-- a bracken frond: one stem, leaflets in pairs, the tip curled -->
+  <path d="M32 52 C32 40 32 30 33 21 C33.6 16 37 13.5 40 15.5 C42.2 17 41.2 20.4 38.6 20" fill="none" stroke="#DCE8FA" stroke-width="2.4" stroke-linecap="round"/>
+  <g fill="#8FB4EC">
+    <path d="M32 46 C26 45 20 41.5 17 36 C23 36.5 29 39.5 32 43.5 Z"/>
+    <path d="M32 46 C38 45 44 41.5 47 36 C41 36.5 35 39.5 32 43.5 Z"/>
+    <path d="M32.2 37 C27 36 22.5 33 20.5 28.5 C25.5 29 30 31.5 32.3 34.8 Z"/>
+    <path d="M32.2 37 C37.4 36 42 33 44 28.5 C39 29 34.5 31.5 32.3 34.8 Z"/>
+  </g>
+  <g fill="#B9D2F5">
+    <path d="M32.6 29 C28.6 28.2 25.4 25.8 24 22.4 C27.8 22.8 31 24.8 32.8 27.2 Z"/>
+    <path d="M32.6 29 C36 28.4 38.6 26.6 40 24 C36.8 24 34.2 25.4 32.8 27.2 Z"/>
+  </g>
+</svg>

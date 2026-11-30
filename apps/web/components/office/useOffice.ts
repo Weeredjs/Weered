@@ -1,0 +1,104 @@
+"use client";
+
+// What the office's landing floor shows live, read once for every panel that
+// shows it: the building's floors (who is where) and the wire. Each panel
+// subscribes; one timer asks, however many are on the page.
+
+import { useEffect, useState } from "react";
+import { poll, pollLive } from "@/lib/floodMode";
+import { loadFloors, type OfficeFloor } from "@/lib/officeFloors";
+import { loadWire, type WireItem } from "@/lib/officeWire";
+
+type Store<T> = {
+  value: T | null;
+  at: number;
+  loading: Promise<void> | null;
+  subs: Set<(v: T) => void>;
+  stop: (() => void) | null;
+};
+
+function makeStore<T>(): Store<T> {
+  return { value: null, at: 0, loading: null, subs: new Set(), stop: null };
+}
+
+function useStore<T>(
+  store: Store<T>,
+  load: () => Promise<T | null>,
+  everyMs: number,
+  live: boolean,
+): T | null {
+  const [value, setValue] = useState<T | null>(store.value);
+  useEffect(() => {
+    const refresh = () => {
+      if (store.loading) return;
+      store.loading = load()
+        .then((v) => {
+          if (v === null) return;
+          store.value = v;
+          store.at = Date.now();
+          for (const s of store.subs) s(v);
+        })
+        .finally(() => {
+          store.loading = null;
+        });
+    };
+    store.subs.add(setValue);
+    if (store.value !== null) setValue(store.value);
+    if (!store.value || Date.now() - store.at > everyMs) refresh();
+    if (!store.stop) store.stop = (live ? pollLive : poll)(refresh, everyMs);
+    return () => {
+      store.subs.delete(setValue);
+      if (!store.subs.size && store.stop) {
+        store.stop();
+        store.stop = null;
+      }
+    };
+  }, [store, load, everyMs, live]);
+  return value;
+}
+
+const floorsStore = makeStore<OfficeFloor[]>();
+const wireStore = makeStore<{ items: WireItem[]; updatedAt: string }>();
+
+const loadFloorsOrNull = async (): Promise<OfficeFloor[] | null> => {
+  const f = await loadFloors();
+  // An empty answer after a good one is a failed read, not an empty building.
+  return f.length || !floorsStore.value ? f : null;
+};
+
+/** The building's floors, refreshed every half minute. Null until first read. */
+export function useFloors(): OfficeFloor[] | null {
+  return useStore(floorsStore, loadFloorsOrNull, 30_000, true);
+}
+
+/** The wire, refreshed every five minutes. Null until first read. */
+export function useWire(): { items: WireItem[]; updatedAt: string } | null {
+  return useStore(wireStore, loadWire, 5 * 60_000, false);
+}
+
+/** A clock that ticks once a minute, for "3 min ago" and the time of day. */
+export function useMinute(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return now;
+}
+
+/** The viewer asked their system for less motion. */
+export function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    try {
+      const m = window.matchMedia("(prefers-reduced-motion: reduce)");
+      setReduced(m.matches);
+      const on = () => setReduced(m.matches);
+      m.addEventListener("change", on);
+      return () => m.removeEventListener("change", on);
+    } catch {
+      return undefined;
+    }
+  }, []);
+  return reduced;
+}

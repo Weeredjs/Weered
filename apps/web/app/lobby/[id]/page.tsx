@@ -33,6 +33,7 @@ import LobbySplash, {
   DESTINY_SPLASH_PALETTE,
 } from "../../../components/LobbySplash";
 import LobbyHall from "../../../components/LobbyHall";
+import FloorTicker from "../../../components/office/FloorTicker";
 import Downgrade, { DOWNGRADE_LOBBIES } from "../../../components/familiar/Downgrade";
 import LobbyTierCards from "../../../components/LobbyTierCards";
 import LobbyEvents from "../../../components/LobbyEvents";
@@ -1009,6 +1010,8 @@ export default function LobbyIdPage() {
                 }}
               >
                 {tabOrder.map(renderTab)}
+                {/* On the office's own host: the wire, moving through the row. */}
+                <FloorTicker />
                 {lobbyInfo?.moduleType === "BUNGIE" && (
                   <div style={{ display: "flex", alignItems: "center", marginLeft: 8 }}>
                     <BungieLinkPill size="xs" />

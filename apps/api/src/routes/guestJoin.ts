@@ -10,6 +10,7 @@ import { commonsLobbyId, officeFloors } from "../lib/officeFloors";
 import { cleanHost } from "../lib/build/jobs/people";
 import { rooms } from "../lib/roomState";
 import { lobbyOnlineCount } from "../lib/lobbyCount";
+import { officeWire } from "../lib/officeWire";
 
 // A lobby's guest link (James 2026-11-01: "a very nice Microsoft Teams/Zoom"):
 // someone without an account types a name and is in, as a guest of that one
@@ -173,6 +174,20 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
       } as any,
     });
     const byId = new Map(rows.map((r: any) => [r.id, r]));
+    // Each floor's rooms and who is in them now: the building's lit windows.
+    const roomRows = await prisma.room.findMany({
+      where: { lobbyId: { in: rows.map((r: any) => r.id) } },
+      select: { id: true, name: true, lobbyId: true },
+      orderBy: { name: "asc" },
+      take: 200,
+    });
+    const inRoom = (roomId: string): number => {
+      const users: Map<string, any> | undefined = (rooms.get(roomId) as any)?.users;
+      if (!users) return 0;
+      let n = 0;
+      for (const uid of users.keys()) if (uid !== "operator") n++;
+      return n;
+    };
     reply.header("Cache-Control", "no-store");
     return reply.send({
       ok: true,
@@ -189,11 +204,16 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
             name: r.name || r.id,
             kind: f.kind,
             demo: f.demo,
+            tier: f.tier,
             description: r.description || "",
             logoUrl: r.logoUrl || null,
             accentColor: r.accentColor || null,
             rooms: r._count?.rooms ?? 0,
             here: lobbyOnlineCount(rooms, r.id),
+            roomList: roomRows
+              .filter((x) => x.lobbyId === r.id && x.id !== r.id)
+              .slice(0, 12)
+              .map((x) => ({ id: x.id, name: x.name || "Room", here: inRoom(x.id) })),
             concierge:
               host?.on && host.name
                 ? { name: host.name, emoji: host.emoji || "", line: host.welcomeLines[0] || "" }
@@ -202,6 +222,18 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
         }),
     });
   });
+
+  // The wire: trade press headlines for the landing floor (lib/officeWire.ts).
+  // The same for everyone, so a browser may keep it a couple of minutes.
+  app.get(
+    "/office/wire",
+    { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
+    async (_req, reply) => {
+      const w = await officeWire();
+      reply.header("Cache-Control", "public, max-age=120");
+      return reply.send({ ok: true, items: w.items, updatedAt: new Date(w.at).toISOString() });
+    },
+  );
 
   /** In, as a guest of one floor, for 12 hours. */
   async function enter(reply: any, lobbyId: string, rawName: unknown) {

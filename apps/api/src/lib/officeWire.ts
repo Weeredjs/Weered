@@ -1,0 +1,233 @@
+// The wire (James 2026-11-30: "News"): what the Canadian benefits and
+// insurance trade press is running, on the office's landing floor. Each
+// source's own public feed, the one it publishes for readers like this:
+// headline, source, date, the feed's own one-line deck and picture, and the
+// link to the story on the publisher's page. Nothing more of a story is read,
+// kept or shown, and every link goes to the publisher.
+//
+// The feeds are read together at most every 15 minutes, whoever asks. A feed
+// that fails keeps what it last gave, so one publisher's bad hour doesn't
+// empty the board. Sources whose sites refuse automated readers are not here
+// and are not worked around.
+import { fetchWithTimeout } from "./fetchWithTimeout";
+import { readCapped } from "./htmlScan";
+import { decodeEntities, stripTags } from "./htmlText";
+import { parsePress } from "./gameNews";
+import { swallow } from "./logger";
+
+export type WireDesk = "benefits" | "insurance" | "employers" | "advisors" | "regulators";
+
+export type WireItem = {
+  title: string;
+  url: string;
+  /** ISO date. */
+  date: string;
+  source: string;
+  desk: WireDesk;
+  /** The feed's own deck, cut short. Empty when the feed carries none worth showing. */
+  snippet: string;
+  /** An https picture from the feed, when it has one. */
+  image?: string;
+};
+
+type Feed = {
+  source: string;
+  desk: WireDesk;
+  url: string;
+  /** Hosts a story's link may be on (the publisher's own). */
+  hosts: string[];
+  /** The feed's description is a deck worth showing (OSFI's is page markup). */
+  deck: boolean;
+  /** A general feed: only its stories about this trade are taken. */
+  trade?: boolean;
+  /** The most stories to take from it (PER_SOURCE when unset). */
+  max?: number;
+};
+
+// What makes a story from a general feed (wealth, HR, government) one for a
+// benefits office: the plans, the people who sell and run them, the insurers,
+// and the regulators. A fixed list of words, matched whole.
+const TRADE =
+  /\b(?:benefits?|group (?:insurance|plans?|retirement)|insur(?:ance|ers?|ed)|underwrit\w*|pharmacare|drug (?:plans?|costs?|coverage|prices?|spend\w*)|biosimilars?|dental|disabilit\w*|mental health|wellness|well-being|wellbeing|absen(?:ce|ces|teeism)|sick (?:leave|days?)|pensions?|CPP|QPP|EI premiums?|renewals?|brokers?|brokerages?|MGAs?|plan (?:sponsors?|members?)|health ?care|health (?:plans?|spending|benefits)|Sun ?Life|Manulife|Canada Life|Desjardins|Blue Cross|Medavie|GreenShield|Equitable|Empire Life|Beneva|iA Financial|Co-operators|CLHIA|OSFI|FSRA|life insurance|critical illness|workers[\u2019' ]? ?compensation|WSIB|actuar\w+)\b/i;
+
+/** Is this story about the trade? Its headline or its deck says so. */
+export function aboutTheTrade(title: string, deck: string): boolean {
+  return TRADE.test(`${title} ${deck}`);
+}
+
+export const WIRE_FEEDS: Feed[] = [
+  {
+    source: "Benefits Canada",
+    desk: "benefits",
+    url: "https://www.benefitscanada.com/feed/",
+    hosts: ["benefitscanada.com"],
+    deck: true,
+  },
+  {
+    source: "Benefits and Pensions Monitor",
+    desk: "benefits",
+    url: "https://www.benefitsandpensionsmonitor.com/rss/",
+    hosts: ["benefitsandpensionsmonitor.com"],
+    deck: true,
+    trade: true,
+  },
+  {
+    source: "Insurance Business Canada",
+    desk: "insurance",
+    url: "https://www.insurancebusinessmag.com/ca/rss/",
+    hosts: ["insurancebusinessmag.com"],
+    deck: true,
+  },
+  {
+    source: "Insurance-Canada.ca",
+    desk: "insurance",
+    url: "https://www.insurance-canada.ca/feed/",
+    hosts: ["insurance-canada.ca"],
+    deck: true,
+    max: 4,
+  },
+  {
+    source: "Canadian HR Reporter",
+    desk: "employers",
+    url: "https://www.hrreporter.com/rss/",
+    hosts: ["hrreporter.com"],
+    deck: true,
+    trade: true,
+  },
+  {
+    source: "Wealth Professional",
+    desk: "advisors",
+    url: "https://www.wealthprofessional.ca/rss/",
+    hosts: ["wealthprofessional.ca"],
+    deck: true,
+    trade: true,
+  },
+  {
+    source: "OSFI",
+    desk: "regulators",
+    url: "https://www.osfi-bsif.gc.ca/en/rss.xml",
+    hosts: ["osfi-bsif.gc.ca"],
+    deck: false,
+  },
+  {
+    source: "Finance Canada",
+    desk: "regulators",
+    url:
+      "https://api.io.canada.ca/io-server/gc/news/en/v2?dept=departmentfinance" +
+      "&type=newsreleases&sort=publishedDate&orderBy=desc&pick=10&format=atom&atomtitle=Finance",
+    hosts: ["canada.ca"],
+    deck: true,
+    trade: true,
+  },
+];
+
+// It says who is reading and where from, as a feed reader should.
+const UA = {
+  "User-Agent":
+    "Mozilla/5.0 (compatible; ECEBOfficeWire/1.0; +https://office.eastcoastemployeebenefits.com)",
+  Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8",
+};
+const TTL = 15 * 60_000;
+/** The newest few of each source, so a busy feed doesn't crowd out a quiet one. */
+const PER_SOURCE = 8;
+const MAX_ITEMS = 60;
+const DECK_MAX = 180;
+/** Older than this is not news. */
+const MAX_AGE = 45 * 24 * 3600_000;
+
+const onHost = (url: string, hosts: string[]): boolean => {
+  try {
+    const h = new URL(url).hostname.toLowerCase();
+    return hosts.some((x) => h === x || h.endsWith(`.${x}`));
+  } catch {
+    return false;
+  }
+};
+
+/** A feed's deck as one clean line: no "read more", no "the post appeared first on". */
+export function cleanDeck(raw: string): string {
+  // Some feeds carry the deck as escaped markup ("&lt;p&gt;..."), so what
+  // arrives decoded once still has its tags, and a cut one at the end.
+  let s = decodeEntities(stripTags(String(raw || "").replace(/<[^>]*$/, "")))
+    .replace(/\s*The post .{0,200} appeared first on .*$/i, "")
+    .replace(/\s*(?:\.\.\.|…)?\s*Read more\s*(?:»|›|>)?.*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  // An address in a deck is somebody's, not news.
+  if (/[\w.+-]+@[\w-]+\.[\w.-]+/.test(s)) return "";
+  if (s.length > DECK_MAX) {
+    const cut = s.slice(0, DECK_MAX - 1);
+    s = `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 60)).replace(/[\s,;:.]+$/, "")}…`;
+  }
+  return s;
+}
+
+/** One feed's stories for the wire: on the publisher's own host, newest first. */
+export function wireItems(xml: string, feed: Feed, now = Date.now()): WireItem[] {
+  const out: WireItem[] = [];
+  const seen = new Set<string>();
+  for (const p of parsePress(xml, feed.source)) {
+    if (!onHost(p.url, feed.hosts) || seen.has(p.url)) continue;
+    const at = Date.parse(p.date);
+    if (Number.isNaN(at) || at > now + 3600_000 || now - at > MAX_AGE) continue;
+    const deck = cleanDeck(p.snippet);
+    if (feed.trade && !aboutTheTrade(p.title, deck)) continue;
+    seen.add(p.url);
+    out.push({
+      title: p.title,
+      url: p.url,
+      date: p.date,
+      source: feed.source,
+      desk: feed.desk,
+      snippet: feed.deck ? deck : "",
+      image: p.image,
+    });
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date)).slice(0, feed.max || PER_SOURCE);
+}
+
+/** The whole wire from each feed's stories: newest first, one headline once. */
+export function mixWire(lists: WireItem[][]): WireItem[] {
+  const seen = new Set<string>();
+  return lists
+    .flat()
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .filter((i) => {
+      const k = i.title.toLowerCase();
+      return seen.has(k) ? false : (seen.add(k), true);
+    })
+    .slice(0, MAX_ITEMS);
+}
+
+const kept = new Map<string, WireItem[]>();
+let wire: { at: number; items: WireItem[] } | null = null;
+let loading: Promise<{ at: number; items: WireItem[] }> | null = null;
+
+/** The wire, and when it was last read. */
+export async function officeWire(): Promise<{ at: number; items: WireItem[] }> {
+  if (wire && Date.now() - wire.at < TTL) return wire;
+  if (!loading)
+    loading = Promise.all(
+      WIRE_FEEDS.map(async (f) => {
+        try {
+          const r = await fetchWithTimeout(f.url, { headers: UA }, 10_000);
+          if (r.ok) {
+            const items = wireItems(await readCapped(r, 2_000_000), f);
+            if (items.length) kept.set(f.source, items);
+          }
+        } catch (e) {
+          swallow(e);
+        }
+        return kept.get(f.source) || [];
+      }),
+    )
+      .then((lists) => {
+        wire = { at: Date.now(), items: mixWire(lists) };
+        return wire;
+      })
+      .finally(() => {
+        loading = null;
+      });
+  // Someone waiting on a slow publisher gets the last wire, not a spinner.
+  return wire || loading;
+}
