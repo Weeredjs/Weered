@@ -622,7 +622,7 @@ export default function ShellGate({
             )}
             <RailQuickButton
               kind="friends"
-              label={proHost ? "Contacts" : "Friends"}
+              label={proHost ? "People" : "Friends"}
               title={proHost ? "Open Contacts" : "Open Friends"}
               onClick={() => {
                 try {
