@@ -211,27 +211,66 @@ export function LayoutMenu() {
   );
 }
 
-/** Someone signed in: their name, and the way out. */
+const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
+
+/** Someone signed in: their name, their card, and the way out. The card is
+ *  what they do, where, and their LinkedIn page (api routes/officeAuth.ts). */
 export function MemberChip({ name, avatar }: { name: string; avatar?: string | null }) {
   const { open, setOpen, box } = useMenu();
   const safe = typeof avatar === "string" && /^(https:\/\/|\/(?!\/))/.test(avatar) ? avatar : "";
-  const signOut = async () => {
-    await fetch(`${process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca"}/auth/logout`, {
-      method: "POST",
+  const [title, setTitle] = useState("");
+  const [firm, setFirm] = useState("");
+  const [link, setLink] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setNote("");
+    fetch(`${API}/office/profile`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((j) => {
+        if (!j?.ok) return;
+        setTitle(String(j.profile.title || ""));
+        setFirm(String(j.profile.firm || ""));
+        setLink(String(j.profile.link || ""));
+      })
+      .catch(() => {});
+  }, [open]);
+
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    setNote("");
+    const r = await fetch(`${API}/office/profile`, {
+      method: "PATCH",
       credentials: "include",
-    }).catch(() => {});
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, firm, link }),
+    }).catch(() => null);
+    const j = r ? await r.json().catch(() => null) : null;
+    setBusy(false);
+    if (j?.ok) {
+      setLink(String(j.profile.link || ""));
+      setNote("Saved.");
+    } else setNote(j?.message || "That didn't save. Try again.");
+  };
+
+  const signOut = async () => {
+    await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
     try {
       localStorage.removeItem("weered_user");
       localStorage.removeItem("weered:role");
     } catch {}
-    window.location.assign("/");
+    window.location.assign("/foyer");
   };
+
   return (
     <div className="ofc-menu-box" ref={box}>
       <button
         type="button"
         className="ofc-member"
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
@@ -241,11 +280,56 @@ export function MemberChip({ name, avatar }: { name: string; avatar?: string | n
         <span className="office-ubar-word">{name}</span>
       </button>
       {open && (
-        <div className="ofc-menu is-narrow" role="menu">
-          <div className="ofc-menu-title">Signed in as {name}</div>
-          <button type="button" role="menuitem" className="ofc-menu-item" onClick={signOut}>
-            Sign out
-          </button>
+        <div className="ofc-menu" role="dialog" aria-label="Your card">
+          <div className="ofc-menu-title">{name}</div>
+          <label className="ofc-field-label" htmlFor="ofc-card-title">
+            What you do
+          </label>
+          <input
+            id="ofc-card-title"
+            className="ofc-text"
+            value={title}
+            maxLength={80}
+            placeholder="Group benefits advisor"
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <label className="ofc-field-label" htmlFor="ofc-card-firm" style={{ marginTop: 8 }}>
+            Your firm
+          </label>
+          <input
+            id="ofc-card-firm"
+            className="ofc-text"
+            value={firm}
+            maxLength={80}
+            onChange={(e) => setFirm(e.target.value)}
+          />
+          <label className="ofc-field-label" htmlFor="ofc-card-link" style={{ marginTop: 8 }}>
+            Your LinkedIn page
+          </label>
+          <input
+            id="ofc-card-link"
+            className="ofc-text"
+            value={link}
+            maxLength={200}
+            placeholder="linkedin.com/in/your-name"
+            onChange={(e) => setLink(e.target.value)}
+          />
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
+            <button type="button" className="ofc-btn is-main" disabled={busy} onClick={save}>
+              {busy ? "Saving…" : "Save"}
+            </button>
+            <span className="ofc-menu-note" style={{ marginTop: 0 }} role="status">
+              {note}
+            </span>
+            <button
+              type="button"
+              className="ofc-btn is-plain"
+              style={{ marginLeft: "auto" }}
+              onClick={signOut}
+            >
+              Sign out
+            </button>
+          </div>
         </div>
       )}
     </div>

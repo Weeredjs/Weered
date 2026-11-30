@@ -80,8 +80,10 @@ describe("what a host pass may call", () => {
       for (const m of text.matchAll(/\$\{API\}(\/[a-zA-Z/_-]+)/g)) called.add(m[1]);
     }
     expect(called.size).toBeGreaterThan(10);
-    const VISITOR_SIGN_IN = "/auth/guest"; // called with no pass at all
-    const shut = [...called].filter((p) => p !== VISITOR_SIGN_IN && !hostMayCall(p));
+    // Called with no pass at all: a visitor giving a name, and a visitor
+    // signing in as a member with LinkedIn or Google (routes/officeAuth.ts).
+    const VISITOR_SIGN_IN = new Set(["/auth/guest", "/auth/linkedin", "/auth/office/google"]);
+    const shut = [...called].filter((p) => !VISITOR_SIGN_IN.has(p) && !hostMayCall(p));
     expect(shut).toEqual([]);
   });
 });

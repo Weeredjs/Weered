@@ -107,6 +107,7 @@ import paperRoutes from "./routes/paper";
 import invitesRoutes from "./routes/invites";
 import discordAuthRoutes from "./routes/discordAuth";
 import guestJoinRoutes from "./routes/guestJoin";
+import officeAuthRoutes from "./routes/officeAuth";
 import { guestMayEnter, isLobbyGuest } from "./lib/guestScope";
 import chessRoutes from "./routes/chess";
 import barRoutes from "./routes/bar";
@@ -1063,6 +1064,7 @@ async function main() {
   });
   await app.register(discordAuthRoutes, { JWT_SECRET, getSiteConfig, seedWelcomeDM });
   await app.register(guestJoinRoutes, { JWT_SECRET });
+  await app.register(officeAuthRoutes, { JWT_SECRET, getSiteConfig, authFromHeader });
   await app.register(lobbyDeleteRoutes, { authFromHeader, getGlobalRole });
   // A prebuilt lobby handed to its person by a one-time link (routes/handover.ts).
   await app.register(handoverRoutes, { authFromHeader, getGlobalRole, rooms });

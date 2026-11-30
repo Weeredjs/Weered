@@ -30,6 +30,16 @@ const YT_FRAMES = new Set([
 ]);
 
 const API = "/api";
+
+/** Why a sign-in came back to the door without finishing, in plain words. */
+const SIGNIN_WHY: Record<string, string> = {
+  cancelled: "The sign-in was cancelled. Nothing was changed.",
+  oauth_state: "That sign-in was started somewhere else or took too long. Try again from here.",
+  account_suspended: "That account is suspended.",
+  linkedin_unavailable: "Signing in with LinkedIn isn't switched on yet.",
+  google_unavailable: "Signing in with Google isn't switched on yet.",
+  registration_closed: "New accounts are closed for the moment.",
+};
 const wsBase = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
 
 // --- Review Room design tokens (visual only; no behavior lives here) ---
@@ -728,9 +738,32 @@ function ClientView({
   const [floors, setFloors] = useState<OfficeFloor[]>([]);
   const [suiteId, setSuiteId] = useState("");
   const [floorBusy, setFloorBusy] = useState("");
+  // A member's way in (2026-11-30): sign in with the LinkedIn or Google
+  // account they already have, where a visitor gives a name. Offered only
+  // while its keys are set (api routes/officeAuth.ts, GET /office/signin).
+  const [ways, setWays] = useState({ linkedin: false, google: false });
+  const [signinErr, setSigninErr] = useState("");
+  // Someone already signed in here doesn't type a name: they carry on.
+  const [memberName, setMemberName] = useState("");
   useEffect(() => {
-    setSuiteId(new URLSearchParams(location.search).get("suite") || "");
+    const q = new URLSearchParams(location.search);
+    setSuiteId(q.get("suite") || "");
     loadFloors().then(setFloors);
+    fetch(`${API}/office/signin`)
+      .then((r) => r.json())
+      .then((j) => j?.ok && setWays({ linkedin: !!j.linkedin, google: !!j.google }))
+      .catch(() => {});
+    try {
+      const u = JSON.parse(localStorage.getItem("weered_user") || "null");
+      if (u?.id && !u.isGuest && typeof u.name === "string") setMemberName(u.name);
+    } catch {}
+    const why = q.get("signin");
+    if (why) {
+      setSigninErr(SIGNIN_WHY[why] || "That sign-in didn't finish. Try again.");
+      q.delete("signin");
+      const rest = q.toString();
+      history.replaceState(null, "", `/foyer${rest ? `?${rest}` : ""}`);
+    }
   }, []);
   const commons = floors.find((f) => f.kind === "commons") || null;
   const suites = floors.filter((f) => f.kind === "suite");
@@ -1368,6 +1401,50 @@ function ClientView({
                     <span style={S.ghostSub}>The open lobby: rooms, chat, whoever's around</span>
                   </button>
                 </>
+              )}
+              {memberName && (commons || suite) && (
+                <div style={S.members}>
+                  <div style={S.orRule}>
+                    <span style={S.orLine} />
+                    members
+                    <span style={S.orLine} />
+                  </div>
+                  <a style={S.memberBtn} href={`/lobby/${(suite || commons)!.id}`}>
+                    Carry on as {memberName}
+                  </a>
+                </div>
+              )}
+              {!memberName && (ways.linkedin || ways.google || signinErr) && (
+                <div style={S.members}>
+                  <div style={S.orRule}>
+                    <span style={S.orLine} />
+                    members
+                    <span style={S.orLine} />
+                  </div>
+                  <div style={S.membersRow}>
+                    {ways.linkedin && (
+                      <a
+                        style={S.memberBtn}
+                        href={`${API}/auth/linkedin${suite ? `?next=${encodeURIComponent(`/lobby/${suite.id}`)}` : ""}`}
+                      >
+                        Sign in with LinkedIn
+                      </a>
+                    )}
+                    {ways.google && (
+                      <a
+                        style={S.memberBtn}
+                        href={`${API}/auth/office/google${suite ? `?next=${encodeURIComponent(`/lobby/${suite.id}`)}` : ""}`}
+                      >
+                        Sign in with Google
+                      </a>
+                    )}
+                  </div>
+                  {signinErr && (
+                    <p role="alert" style={S.membersErr}>
+                      {signinErr}
+                    </p>
+                  )}
+                </div>
               )}
               {/* The rest of the building, quietly: a suite is mostly reached
                   by its own link, and this is a client's door too. */}
@@ -2707,6 +2784,23 @@ const S: Record<string, CSSProperties> = {
     color: "#D9B878",
     fontFamily: UIFONT,
   },
+  members: { marginTop: 2 },
+  membersRow: { display: "flex", gap: 8, flexWrap: "wrap" },
+  memberBtn: {
+    display: "block",
+    flex: "1 1 150px",
+    padding: "9px 10px",
+    borderRadius: 4,
+    border: "1px solid rgba(163,180,202,.35)",
+    background: "rgba(10,29,53,.35)",
+    color: "rgba(236,242,250,.95)",
+    fontWeight: 600,
+    fontSize: 13.5,
+    fontFamily: UIFONT,
+    textAlign: "center",
+    textDecoration: "none",
+  },
+  membersErr: { margin: "8px 0 0", fontSize: 12.5, color: "#E9A39E", fontFamily: UIFONT },
   alsoLine: {
     margin: "12px 0 0",
     fontSize: 12.5,

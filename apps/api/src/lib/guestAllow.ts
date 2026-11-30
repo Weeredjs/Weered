@@ -27,6 +27,14 @@ export const GUEST_ALLOWED_PATHS = new Set([
   // The wire (2026-11-30): the trade press headlines on the landing floor
   // (lib/officeWire.ts). Public reading, the same for everyone.
   "/office/wire",
+  // Signing in at the office (2026-11-30, routes/officeAuth.ts): a visitor
+  // with a name only may become a member. None of these act as the guest; the
+  // sign-in that finishes replaces the guest's session with the member's.
+  "/office/signin",
+  "/auth/linkedin",
+  "/auth/linkedin/callback",
+  "/auth/office/google",
+  "/auth/office/google/callback",
 ]);
 
 /** A visitor takes down a note of their own (the route checks it's theirs). */

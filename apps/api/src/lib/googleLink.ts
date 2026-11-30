@@ -20,7 +20,7 @@ import { cutoffNow, forgetAccount } from "./sessionCutoff";
  * Returns the account to sign in (null means make a new one) and the address a
  * new account may keep (null when unverified or already held).
  */
-export type ProviderField = "googleId" | "discordId";
+export type ProviderField = "googleId" | "discordId" | "linkedinId";
 export type ProviderIdentity = { id: string; email: string | null; emailVerified: boolean };
 
 export async function accountForIdentity(
@@ -38,7 +38,7 @@ export async function accountForIdentity(
   if (holder[field] && holder[field] !== who.id) return { user: null, email: null };
 
   const local = await db.localAuth.findUnique({ where: { userId: holder.id } });
-  const byProvider = !local && !!(holder.googleId || holder.discordId);
+  const byProvider = !local && !!(holder.googleId || holder.discordId || holder.linkedinId);
   const proven =
     byProvider || (!!local && local.emailVerified === true && local.email === who.email);
   const user = await db.user.update({

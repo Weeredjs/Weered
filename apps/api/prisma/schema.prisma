@@ -530,6 +530,12 @@ model User {
   googleId         String?  @unique
   /// Sign in with Discord (routes/discordAuth.ts), 2026-11-01.
   discordId        String?  @unique
+  // Sign in at the office with LinkedIn (routes/officeAuth.ts, 2026-11-30).
+  linkedinId       String?  @unique
+  // A member's card at the office: what they do, where, and their LinkedIn page.
+  proTitle         String?
+  proFirm          String?
+  proLink          String?
   avatar           String?
   avatarColor      String?
   bannerUrl        String? // wide banner image for the right-rail ID card

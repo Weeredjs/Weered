@@ -36,6 +36,7 @@ import LobbyHall from "../../../components/LobbyHall";
 import FloorTicker from "../../../components/office/FloorTicker";
 import { OPEN_FLOOR_DESIGN } from "../../../components/office/FloorDesign";
 import { isProHost } from "../../../lib/officeFloors";
+import { isGuestSession } from "../../../lib/guestSession";
 import Downgrade, { DOWNGRADE_LOBBIES } from "../../../components/familiar/Downgrade";
 import LobbyTierCards from "../../../components/LobbyTierCards";
 import LobbyEvents from "../../../components/LobbyEvents";
@@ -462,6 +463,8 @@ export default function LobbyIdPage() {
     setDoorOpen(doorLock || doorMode !== "OPEN" || !doorDismissed(lobbyId));
   }, [doorOn, doorLock, doorMode, memberChecked, isMember, lobbyId]);
 
+  const [officeMember, setOfficeMember] = useState(false);
+  useEffect(() => setOfficeMember(isProHost() && !isGuestSession()), []);
   const joinLobbyNow = useJoinLobby({
     api: API,
     lobbyId,
@@ -470,7 +473,9 @@ export default function LobbyIdPage() {
     ready: memberChecked && !!lobbyInfo,
     isMember,
     open: doorMode === "OPEN" && !doorOn,
-    joinParam: searchParams?.get("join"),
+    // On the office's host a member belongs to a floor by walking onto it:
+    // there is no "Join" there to press.
+    joinParam: officeMember ? "1" : searchParams?.get("join"),
     onJoined: loadLobby,
   });
   const dTheme = L?.theme || {};
