@@ -282,7 +282,14 @@ html[data-pro-host] .weered-left .ofc-mcard-edit{padding:4px 11px!important;bord
   color:rgba(203,214,228,.92)!important}
 html[data-pro-host] .weered-left .ofc-mcard-edit:hover{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent)!important;color:var(--o-e6c98c)!important}
 html[data-pro-host] .weered-left .ofc-mcard-form{padding:2px 12px 12px;border-top:1px solid var(--o-1e3a5f)}
-html[data-pro-host] .weered-left .ofc-mcard-form .ofc-btn{border-radius:8px!important}
+html[data-pro-host] .weered-left .ofc-mcard-form .ofc-text{width:100%;padding:7px 10px!important;font-size:13px!important;border-radius:8px!important;
+  background:var(--o-0c2140)!important;border:1px solid var(--o-2c4e7c)!important;color:rgba(236,242,250,.95)!important;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.35)!important;letter-spacing:0!important;text-transform:none!important}
+html[data-pro-host] .weered-left .ofc-mcard-form .ofc-text:focus{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent)!important}
+html[data-pro-host] .weered-left .ofc-mcard-form .ofc-btn{padding:6px 14px!important;border-radius:8px!important;font-size:12.5px!important;
+  font-weight:600!important;letter-spacing:0!important;text-transform:none!important}
+html[data-pro-host] .weered-left .ofc-mcard-form .ofc-btn.is-main{background:linear-gradient(180deg,var(--o-d9b878),var(--o-c6a15b))!important;
+  color:#1a1408!important;border:1px solid transparent!important}
 .ofc-cardform .ofc-field-label{margin-top:8px}
 /* The rail's "Weered · est. 2025" line is not the office's. (The page arrives
    with its style written without spaces, and is rewritten with them.) */
