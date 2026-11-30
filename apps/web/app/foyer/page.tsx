@@ -39,6 +39,8 @@ const SIGNIN_WHY: Record<string, string> = {
   linkedin_unavailable: "Signing in with LinkedIn isn't switched on yet.",
   google_unavailable: "Signing in with Google isn't switched on yet.",
   registration_closed: "New accounts are closed for the moment.",
+  session_ended: "Your sign-in ran out. Sign in again to carry on where you were.",
+  guest_ended: "Your visit ended. Come back in whenever you like.",
 };
 const wsBase = () => `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`;
 

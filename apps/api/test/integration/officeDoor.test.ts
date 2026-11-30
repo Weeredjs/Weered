@@ -63,8 +63,10 @@ describe("the office door", () => {
     const s = await status();
     expect(s.hostIn).toBe(true);
     expect(s.receiving).toBe(true);
-    // The sign itself is untouched: the ECEB site still shows the hours.
-    expect(s.open).toBe(false);
+    // The sign itself is untouched (no hours file in the test). "open" is what
+    // the ECEB site's badge reads, and since 2026-11-16 it means receiving.
+    expect(s.sign).toBe(false);
+    expect(s.open).toBe(true);
     const r = await walkIn();
     expect(r.statusCode).toBe(200);
     expect(r.json().url).toMatch(/^\/foyer\?invite=m_[0-9a-f]+/);

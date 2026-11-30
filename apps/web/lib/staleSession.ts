@@ -41,6 +41,11 @@ export function forgetSession() {
   } catch {}
   if (location.pathname === "/login") return;
   const why = guest ? "guest_ended" : "session_ended";
+  // The office's own host has its own door (app/foyer), which says why.
+  if (document.documentElement.hasAttribute("data-pro-host")) {
+    if (!location.pathname.startsWith("/foyer")) location.replace(`/foyer?signin=${why}`);
+    return;
+  }
   const next = encodeURIComponent(location.pathname + location.search);
   location.replace(`/login?error=${why}&next=${next}`);
 }

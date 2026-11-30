@@ -1,9 +1,11 @@
 import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { sixDigits, stamp } from "./names";
 
-// Bringing people in (2026-11-12). An owner builds a lobby and the builder
-// stops on "Now bring your people": a guest link that goes to WhatsApp,
-// Facebook or an email. A friend walks in on it with just a name, and from
+// Bringing people in (2026-11-12). An owner builds a lobby and makes a guest
+// link from its Invite: one that goes to WhatsApp, Facebook or an email. (Until
+// 2026-11-28 the builder stopped on "Now bring your people" with that link;
+// Create now goes straight into the builder, so Invite is where it is made.)
+// A friend walks in on it with just a name, and from
 // inside makes an account and comes back a member. A stranger with the lobby's
 // address sees the lobby itself with a bar that asks, where a blurred "Unlock"
 // wall stood, joins through sign-up and arrives a member.
@@ -114,29 +116,14 @@ test.describe("bringing people in", () => {
     const lobbyId = lobbyName.toLowerCase().replaceAll(" ", "-");
     await page.goto("/lobby/create");
     await page.locator("#cz-lobby-name").fill(lobbyName);
-    const create = page.locator("button.cz-btn", { hasText: /create lobby/i }).first();
+    const create = page.locator("button.cz-btn", { hasText: /create it and start building/i });
     await expect(create).toBeVisible({ timeout: 20000 });
     await create.click();
-    const built = page.getByRole("dialog", { name: "Creating your lobby" });
-    await expect(built.getByText(`Claiming weered.ca/lobby/${lobbyId}`)).toBeVisible();
-    await expect(built.getByText(`${lobbyName} is open`)).toBeVisible({ timeout: 60000 });
-
-    // It stops on "Now bring your people": a guest link that works for a week,
-    // somewhere to send it, and the lasting link underneath.
-    await expect(built.getByText("Now bring your people")).toBeVisible();
-    const shown = built.locator("[data-bring-link]");
-    await expect(shown).toContainText("/invite/", { timeout: 15000 });
-    const token = ((await shown.textContent()) || "").split("/invite/")[1].trim();
+    // The lobby is made at the address its name gives, and the builder opens on it.
+    await expect(page).toHaveURL(new RegExp(`/lobby/${lobbyId}\\?design=1`), { timeout: 60000 });
     const guestWords = `Come into ${lobbyName} on Weered. No account needed, just your name:`;
-    await expect(built.getByText(/It works for a week\./)).toBeVisible();
-    await sharesOut(
-      built.locator(".weered-share-row"),
-      `https://weered.ca/invite/${token}`,
-      guestWords,
-    );
-    await expect(built.getByRole("button", { name: `weered.ca/lobby/${lobbyId}` })).toBeVisible();
 
-    // Invite, in the lobby itself, has the same row under a link it makes.
+    // Invite, in the lobby itself: a guest link, and somewhere to send it.
     await page.goto(`/lobby/${lobbyId}`);
     await expect(lobbyPage(page)).toHaveAttribute("data-viewer", "member", { timeout: 20000 });
     await page.locator(".weered-lobby-invite").first().click();
@@ -145,7 +132,9 @@ test.describe("bringing people in", () => {
     await page.getByRole("button", { name: "Generate Link", exact: true }).click();
     const linkBox = page.locator('input[readonly][value*="/invite/"]');
     await expect(linkBox).toBeVisible({ timeout: 15000 });
-    await sharesOut(page.locator(".weered-share-row"), await linkBox.inputValue(), guestWords);
+    const link = await linkBox.inputValue();
+    const token = link.split("/invite/")[1].trim();
+    await sharesOut(page.locator(".weered-share-row"), link, guestWords);
 
     // A friend walks in on the builder's link with just a name: in as a
     // guest, with no bar asking them to join.
