@@ -22,6 +22,7 @@ import { OFFICE_SOURCE, cardLine, linkedinPage, officeHandle, safeNext } from ".
 //   GET  /auth/linkedin/callback        back from LinkedIn
 //   GET  /auth/office/google            off to Google, with the office's own client
 //   GET  /auth/office/google/callback   back from Google
+//   GET  /auth/google/callback          the same, on the office's host only
 //   GET  /office/profile                the member's own card
 //   PATCH /office/profile               their title, firm and LinkedIn page
 //
@@ -73,7 +74,16 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
   const linkedinOn = !!(LI_ID && LI_SECRET);
   const googleOn = !!(G_ID && G_SECRET);
   const LI_CALLBACK = `${ORIGIN}/api/auth/linkedin/callback`;
-  const G_CALLBACK = `${ORIGIN}/api/auth/office/google/callback`;
+  // The address Google sends the browser back to must be one saved on the
+  // office's Google client, to the letter. The one saved there (2026-11-30) is
+  // <office>/api/auth/google/callback, so that is what is asked for; set
+  // OFFICE_GOOGLE_CALLBACK to another saved address to change it. Both that
+  // path (on the office's host only, see below) and /auth/office/google/callback
+  // are answered here.
+  const G_CALLBACK = (
+    process.env.OFFICE_GOOGLE_CALLBACK || `${ORIGIN}/api/auth/google/callback`
+  ).trim();
+  const OFFICE_HOSTNAME = new URL(ORIGIN).host.toLowerCase();
 
   // The door, with what went wrong in words it can show.
   const fail = (reply: any, error: string) =>
@@ -239,7 +249,7 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
     );
   });
 
-  app.get("/auth/office/google/callback", async (req, reply) => {
+  const googleBack = async (req: any, reply: any) => {
     const q: any = (req as any).query || {};
     if (q.error) return fail(reply, "cancelled");
     const ok = back(req, "google");
@@ -253,7 +263,13 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
       log.error("[office google callback]", e);
       return fail(reply, "oauth_failed");
     }
-  });
+  };
+  app.get("/auth/office/google/callback", googleBack);
+  // The same, at the address saved on the office's Google client. Weered's own
+  // Google sign-in comes back to this path too, on api.weered.ca: the host is
+  // what tells them apart, so this one answers only on the office's own host
+  // and Weered's handler (routes/auth.ts) is as it was everywhere else.
+  app.get("/auth/google/callback", { constraints: { host: OFFICE_HOSTNAME } }, googleBack);
 
   // ── The member's own card ─────────────────────────────────────────────────
 

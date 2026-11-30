@@ -158,6 +158,34 @@ describe("signing in at the office", () => {
     expect(row.signupSource).toBe("office");
   });
 
+  it("asks Google for the address saved on the office's client, and answers there on its own host only", async () => {
+    me = { id: `g${stamp}2`, name: "Host Bound", email: null, emailVerified: false, picture: null };
+    const out = await app.inject({ method: "GET", url: "/auth/office/google" });
+    const u = new URL(String(out.headers.location));
+    expect(u.searchParams.get("redirect_uri")).toBe("https://office.test/api/auth/google/callback");
+    const state = u.searchParams.get("state") || "";
+    const nonce = /office_oauth=([^;]+)/.exec(String(out.headers["set-cookie"]))?.[1] || "";
+    const at = `/auth/google/callback?code=c&state=${encodeURIComponent(state)}`;
+    // On any other host this path is not the office's to answer.
+    const elsewhere = await app.inject({
+      method: "GET",
+      url: at,
+      headers: { host: "api.weered.ca", cookie: `office_oauth=${nonce}` },
+    });
+    expect(elsewhere.statusCode).toBe(404);
+    const here = await app.inject({
+      method: "GET",
+      url: at,
+      headers: { host: "office.test", cookie: `office_oauth=${nonce}` },
+    });
+    expect(here.statusCode).toBe(302);
+    const to = new URL(String(here.headers.location));
+    expect(to.pathname).toBe("/foyer/welcome");
+    const user = JSON.parse(to.searchParams.get("user") || "null");
+    if (user?.id) made.add(user.id);
+    expect(user?.name).toBe("Host Bound");
+  });
+
   it("keeps a member's card: title, firm and their own LinkedIn page", async () => {
     const { user } = await signIn("/auth/linkedin", { sub: `li${stamp}c`, name: "Card Holder" });
     acting = { id: user.id };

@@ -35,6 +35,9 @@ export const GUEST_ALLOWED_PATHS = new Set([
   "/auth/linkedin/callback",
   "/auth/office/google",
   "/auth/office/google/callback",
+  // Where Google sends the office's members back (and Weered's own, on its own
+  // host, where no guest of the office ever is).
+  "/auth/google/callback",
 ]);
 
 /** A visitor takes down a note of their own (the route checks it's theirs). */
