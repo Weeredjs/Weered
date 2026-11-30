@@ -13,13 +13,13 @@ import { goToFloor, loadFloors, tierLabel, type OfficeFloor } from "@/lib/office
 
 export const OPEN_DIRECTORY = "office:directory";
 
-const GOLD = "#C6A15B";
-const GOLD_BRIGHT = "#D9B878";
+const GOLD = "var(--o-c6a15b)";
+const GOLD_BRIGHT = "var(--o-d9b878)";
 const SERIF = "Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif";
 
 /** A floor's mark: its logo, or its initial on a plate. */
 export function FloorMark({ floor, size = 38 }: { floor: OfficeFloor; size?: number }) {
-  const accent = floor.accentColor || GOLD;
+  const accent = floor.accentColor || "#C6A15B";
   const initial = (floor.name.replace(/^the\s+/i, "") || floor.id).charAt(0).toUpperCase();
   return (
     <span
@@ -116,8 +116,8 @@ export default function OfficeDirectory() {
           maxHeight: "calc(100vh - 100px)",
           overflow: "auto",
           borderRadius: 14,
-          background: "linear-gradient(180deg,#132C4D,#0E2340)",
-          border: "1px solid rgba(198,161,91,.35)",
+          background: "linear-gradient(180deg,var(--o-132c4d),var(--o-0e2340))",
+          border: "1px solid color-mix(in srgb,var(--o-c6a15b) 35%,transparent)",
           boxShadow: "0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05)",
           padding: "18px 18px 14px",
           color: "rgba(236,242,250,.95)",
@@ -176,8 +176,10 @@ export default function OfficeDirectory() {
                     padding: "10px 12px",
                     borderRadius: 10,
                     cursor: current ? "default" : "pointer",
-                    border: `1px solid ${current ? "rgba(198,161,91,.55)" : "rgba(255,255,255,.08)"}`,
-                    background: current ? "rgba(198,161,91,.08)" : "rgba(255,255,255,.025)",
+                    border: `1px solid ${current ? "color-mix(in srgb,var(--o-c6a15b) 55%,transparent)" : "rgba(255,255,255,.08)"}`,
+                    background: current
+                      ? "color-mix(in srgb,var(--o-c6a15b) 8%,transparent)"
+                      : "rgba(255,255,255,.025)",
                     color: "inherit",
                     fontFamily: "inherit",
                     opacity: busy && busy !== f.id ? 0.55 : 1,
@@ -237,7 +239,7 @@ export default function OfficeDirectory() {
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  border: "1px solid rgba(198,161,91,.4)",
+                  border: "1px solid color-mix(in srgb,var(--o-c6a15b) 40%,transparent)",
                   color: GOLD,
                 }}
               >

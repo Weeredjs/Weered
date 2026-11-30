@@ -401,6 +401,15 @@ export default function ShellGate({
   // The ECEB office (its own host, or a meeting room on ours) isn't a Weered
   // page: no Weered bar over it.
   const office = useOfficeSkin();
+  // On the office's own host a floor has the building's bar over it, for
+  // someone signed in as for a visitor (the bar there is the building's).
+  const [proHost, setProHost] = useState(false);
+  useEffect(() => {
+    try {
+      setProHost(document.documentElement.hasAttribute("data-pro-host"));
+    } catch {}
+  }, []);
+  const proFloor = proHost && pathname.startsWith("/lobby/");
 
   useEffect(() => {
     const parts = pathname.split("/").filter(Boolean);
@@ -588,7 +597,7 @@ export default function ShellGate({
 
         {/* The same bar over every page (James 2026-11-06), the page under it. */}
         <main className="weered-center">
-          {!office && <UniversalBar />}
+          {(!office || proFloor) && <UniversalBar />}
           <div ref={bodyRef} className="weered-center-body">
             {children}
           </div>

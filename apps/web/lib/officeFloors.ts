@@ -10,6 +10,10 @@ export type OfficeFloor = {
   demo: boolean;
   /** What kind of firm a suite is, when it says (api lib/officeFloors.ts). */
   tier?: "" | "carrier" | "mga" | "brokerage";
+  /** Made ready for a firm that hasn't said yes: on no directory but its own. */
+  preview?: boolean;
+  /** The base colour its owner chose for the floor (lib/officeLooks.ts). */
+  look?: string | null;
   description: string;
   logoUrl: string | null;
   accentColor: string | null;
@@ -32,9 +36,27 @@ export function isProHost(): boolean {
   }
 }
 
+/** The floor this page is on or is the door of: a preview floor is listed
+ *  only for someone who names it. */
+function namedFloor(): string {
+  try {
+    const onFloor = window.location.pathname.match(/^\/(?:lobby|room)\/([A-Za-z0-9_-]{1,64})/);
+    if (onFloor) return onFloor[1];
+    const door = new URLSearchParams(window.location.search).get("suite") || "";
+    if (/^[A-Za-z0-9_-]{1,64}$/.test(door)) return door;
+    return localStorage.getItem("weered_guest_lobby") || "";
+  } catch {
+    return "";
+  }
+}
+
 export async function loadFloors(): Promise<OfficeFloor[]> {
   try {
-    const r = await fetch(`${API}/office/directory`, { cache: "no-store" });
+    const named = namedFloor();
+    const r = await fetch(
+      `${API}/office/directory${named ? `?suite=${encodeURIComponent(named)}` : ""}`,
+      { cache: "no-store" },
+    );
     const j = await r.json();
     return j?.ok && Array.isArray(j.floors) ? j.floors : [];
   } catch {

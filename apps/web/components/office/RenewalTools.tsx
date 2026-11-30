@@ -101,7 +101,7 @@ function Dial({ ratio, target }: { ratio: number; target: number }) {
       <defs>
         <linearGradient id="ofc-dial" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="110" y2="0">
           <stop offset="0" stopColor="#4FBF8A" />
-          <stop offset="0.5" stopColor="#D9B878" />
+          <stop offset="0.5" stopColor="var(--o-d9b878)" />
           <stop offset="1" stopColor="#D8775E" />
         </linearGradient>
       </defs>
@@ -133,7 +133,14 @@ function Dial({ ratio, target }: { ratio: number; target: number }) {
           strokeLinecap="round"
         />
       </g>
-      <circle cx="60" cy="62" r="4" fill="#0E2340" stroke="#D9B878" strokeWidth="1.5" />
+      <circle
+        cx="60"
+        cy="62"
+        r="4"
+        fill="var(--o-0e2340)"
+        stroke="var(--o-d9b878)"
+        strokeWidth="1.5"
+      />
     </svg>
   );
 }
@@ -280,7 +287,7 @@ export default function RenewalTools({ className = "" }: { className?: string })
                 </div>
                 <div className="ofc-bridge-key">
                   <span>
-                    <span className="dot" style={{ background: "#D9B878" }} />
+                    <span className="dot" style={{ background: "var(--o-d9b878)" }} />
                     The group&apos;s claims <b>{signedPct(check.fromClaims)}</b>
                   </span>
                   <span>

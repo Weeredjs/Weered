@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { poll, pollLive } from "@/lib/floodMode";
 import { loadFloors, type OfficeFloor } from "@/lib/officeFloors";
 import { loadWire, type WireItem } from "@/lib/officeWire";
+import { applyLook, myLook } from "@/lib/officeLooks";
 
 type Store<T> = {
   value: T | null;
@@ -95,6 +96,27 @@ export function useFloors(): OfficeFloor[] | null {
     };
   }, []);
   return floors;
+}
+
+/** The colours the page wears: on a firm's floor the firm's own (its base and
+ *  its accent, where its owner set them), anywhere else the visitor's. Asked
+ *  again when either changes ("office:look"). */
+export function useFloorLook(floor: OfficeFloor | null): void {
+  const suite = floor?.kind === "suite";
+  const base = (suite && floor?.look) || "";
+  const accent = (suite && floor?.accentColor) || "";
+  useEffect(() => {
+    const put = () => {
+      const mine = myLook();
+      applyLook({ base: base || mine?.base || null, accent: accent || mine?.accent || null });
+    };
+    put();
+    window.addEventListener("office:look", put);
+    return () => {
+      window.removeEventListener("office:look", put);
+      applyLook(myLook());
+    };
+  }, [base, accent]);
 }
 
 /** The wire, refreshed every five minutes. Null until first read. */

@@ -41,6 +41,7 @@ import { OFFICE_SKIN_CSS } from "./officeSkinCss";
 import { safeJsonLd } from "@/lib/jsonLd";
 import { isOfficeRoomPath } from "@/lib/officeRooms";
 import { watchRest } from "@/lib/rest";
+import { applyLook, myLook } from "@/lib/officeLooks";
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -177,6 +178,8 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
       ensureStyle();
     };
     enforce();
+    // The visitor's own look (a firm's floor puts its own over it).
+    if (proHost) applyLook(myLook());
     const attrObs = new MutationObserver(enforce);
     attrObs.observe(de, {
       attributes: true,

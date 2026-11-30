@@ -22,6 +22,8 @@ import { GUEST_LOBBY_KEY, guestLobbyId } from "../../lib/guestSession";
 import { joinSignupPath } from "../../lib/afterAuth";
 import { isProHost } from "../../lib/officeFloors";
 import OfficeDirectory, { OPEN_DIRECTORY } from "../office/OfficeDirectory";
+import { LayoutMenu, LookMenu, MemberChip } from "../office/BarMenus";
+import { isGuestSession } from "../../lib/guestSession";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -43,11 +45,14 @@ export default function UniversalBar() {
   // On the office's own host the bar is the building's (James 2026-11-29):
   // its name over the visitor's, and the directory instead of Weered's ways on.
   const [pro, setPro] = React.useState(false);
+  // Someone signed in on the office's host (not a visitor with a name only).
+  const [member, setMember] = React.useState(false);
   React.useEffect(() => {
     const office = isProHost();
     setPro(office);
+    setMember(office && !isGuestSession() && !!w?.me?.id);
     setHello(office ? "East Coast Employee Benefits" : greeting());
-  }, [pathname]);
+  }, [pathname, w?.me?.id]);
   const [guide, setGuide] = React.useState(false);
   const [inviting, setInviting] = React.useState(false);
 
@@ -73,7 +78,7 @@ export default function UniversalBar() {
         </div>
       </div>
 
-      <div className="weered-ubar-search" data-guest-hide>
+      <div className="weered-ubar-search" data-guest-hide data-pro-hide>
         <UniversalSearch />
       </div>
 
@@ -82,6 +87,7 @@ export default function UniversalBar() {
           type="button"
           className="home-topbar-secondary weered-ubar-downtown"
           data-guest-hide
+          data-pro-hide
           aria-label="Downtown"
           title="Every lobby on Weered"
           onClick={() => window.dispatchEvent(new CustomEvent("weered:lobby:browse"))}
@@ -101,7 +107,12 @@ export default function UniversalBar() {
           </svg>
           <span className="weered-ubar-label">Downtown</span>
         </button>
-        <Link href="/desktop" className="home-topbar-secondary weered-ubar-desktop" data-guest-hide>
+        <Link
+          href="/desktop"
+          className="home-topbar-secondary weered-ubar-desktop"
+          data-guest-hide
+          data-pro-hide
+        >
           <svg
             width="12"
             height="12"
@@ -123,6 +134,7 @@ export default function UniversalBar() {
           type="button"
           className="home-topbar-secondary weered-ubar-guide"
           data-guest-hide
+          data-pro-hide
           onClick={() => setGuide(true)}
         >
           What can you do here?
@@ -152,6 +164,8 @@ export default function UniversalBar() {
         >
           Make an account
         </button>
+        {pro && <LookMenu />}
+        {pro && <LayoutMenu />}
         {pro && (
           <button
             type="button"
@@ -162,6 +176,7 @@ export default function UniversalBar() {
             Directory
           </button>
         )}
+        {pro && member && <MemberChip name={name} avatar={w?.me?.avatar} />}
         {/* A guest has no account menu: this is their way out. */}
         <button
           type="button"

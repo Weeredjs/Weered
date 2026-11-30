@@ -10,6 +10,10 @@
 // building groups its floors: ":carrier", ":mga" or ":brokerage", in any order
 // with ":demo" ("northfield:demo:carrier").
 //
+// ":preview" (2026-11-30) is a floor made ready for a firm that has not said
+// yes: it is reached by its own link (/suite/<id>) and is on no directory, so
+// nobody is shown as a tenant before they are one.
+//
 // Unset both and the office is the Review Room alone, as before. A floor is
 // entered as a guest of that one lobby (routes/guestJoin.ts), so nothing here
 // widens what a guest can reach.
@@ -21,6 +25,8 @@ export type FloorRef = {
   demo: boolean;
   /** What kind of firm a suite is, when it says. */
   tier: FloorTier;
+  /** Reached by its own link only: on no directory. */
+  preview: boolean;
 };
 
 const TIERS = new Set(["carrier", "mga", "brokerage"]);
@@ -36,7 +42,7 @@ export function officeFloors(): FloorRef[] {
   const floors: FloorRef[] = [];
   const seen = new Set<string>();
   if (ID.test(commons)) {
-    floors.push({ id: commons, kind: "commons", demo: false, tier: "" });
+    floors.push({ id: commons, kind: "commons", demo: false, tier: "", preview: false });
     seen.add(commons);
   }
   for (const raw of suites.split(",")) {
@@ -49,10 +55,17 @@ export function officeFloors(): FloorRef[] {
       kind: "suite",
       demo: flags.includes("demo"),
       tier: (flags.find((f) => TIERS.has(f)) || "") as FloorTier,
+      preview: flags.includes("preview"),
     });
   }
   cached = { key, floors };
   return floors;
+}
+
+/** The floors a directory shows: every one that isn't a preview, and the one
+ *  preview the asker named (they came by its link, or are standing on it). */
+export function listedFloors(alsoPreview: string): FloorRef[] {
+  return officeFloors().filter((f) => !f.preview || f.id === alsoPreview);
 }
 
 /** The Commons' lobby id, or "" when there is none. */

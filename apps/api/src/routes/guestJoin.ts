@@ -6,7 +6,7 @@ import { setAuthCookie } from "../lib/authCookie";
 import { isOfficeRoom } from "../lib/officeRooms";
 import { isStaffRole } from "../lib/lobbyAuth";
 import { cleanDisplayName } from "../lib/displayName";
-import { commonsLobbyId, officeFloors } from "../lib/officeFloors";
+import { commonsLobbyId, listedFloors, officeFloors } from "../lib/officeFloors";
 import { cleanHost } from "../lib/build/jobs/people";
 import { rooms } from "../lib/roomState";
 import { lobbyOnlineCount } from "../lib/lobbyCount";
@@ -36,6 +36,12 @@ const GUEST_HOURS_MAX = 12;
 // firms' own lobbies (OFFICE_SUITES), are the office's floors
 // (lib/officeFloors.ts). GET /office/directory lists them; POST /office/enter
 // walks in to any of them the same way.
+
+/** The base colour a floor's owner chose for it, kept in its layout. */
+function floorLook(layout: unknown): string | null {
+  const base = (layout as any)?.theme?.office?.base;
+  return typeof base === "string" && /^#[0-9a-f]{6}$/i.test(base) ? base : null;
+}
 
 async function guestName(raw: unknown): Promise<{ name: string } | { error: any }> {
   // A guest can't come in as the Operator or as Weered (lib/displayName.ts).
@@ -158,8 +164,12 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
   // The building's directory: every floor the door leads to, in order, with
   // what the directory and the floor's front desk show. Public: it is the
   // board in the lobby of a building, names and logos only.
-  app.get("/office/directory", async (_req, reply) => {
-    const floors = officeFloors();
+  // A floor made ready for a firm that hasn't said yes (":preview") is on no
+  // directory: it is listed only for someone who names it (?suite=<id>), which
+  // its own link and its own page do.
+  app.get("/office/directory", async (req, reply) => {
+    const named = String(((req as any).query || {}).suite || "").slice(0, 64);
+    const floors = listedFloors(named);
     if (!floors.length) return reply.send({ ok: true, floors: [] });
     const rows = await prisma.lobby.findMany({
       where: { id: { in: floors.map((f) => f.id) }, deletedAt: null },
@@ -170,6 +180,7 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
         logoUrl: true,
         accentColor: true,
         hostConfig: true,
+        layout: true,
         _count: { select: { rooms: true } },
       } as any,
     });
@@ -205,6 +216,10 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
             kind: f.kind,
             demo: f.demo,
             tier: f.tier,
+            preview: f.preview,
+            // The floor's own base colour, when its owner chose one (the
+            // office's looks: web lib/officeLooks.ts).
+            look: floorLook(r.layout),
             description: r.description || "",
             logoUrl: r.logoUrl || null,
             accentColor: r.accentColor || null,

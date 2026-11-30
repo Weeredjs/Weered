@@ -19,7 +19,6 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
 
   if (!floor) return null;
   const line = conciergeLine(floor, name);
-  const accent = floor.accentColor || "#C6A15B";
 
   return (
     <div
@@ -28,8 +27,6 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
         flexShrink: 0,
         borderRadius: 12,
         padding: "12px 14px",
-        background: `linear-gradient(135deg, ${accent}14, rgba(255,255,255,.02))`,
-        border: `1px solid ${accent}40`,
         display: "flex",
         gap: 12,
         alignItems: "flex-start",
@@ -60,25 +57,14 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
           </div>
         )}
         {floor.demo && (
-          <div style={{ marginTop: 6, fontSize: 11.5, color: "rgba(217,184,120,.9)" }}>
+          <div style={{ marginTop: 6, fontSize: 11.5, color: "var(--o-d9b878)" }}>
             {floorKind(floor)}: a made-up firm, to show what a partner's own space looks like.
           </div>
         )}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent(OPEN_DIRECTORY))}
-          style={{
-            marginTop: 8,
-            padding: "5px 11px",
-            borderRadius: 7,
-            cursor: "pointer",
-            border: "1px solid rgba(198,161,91,.5)",
-            background: "rgba(198,161,91,.1)",
-            color: "#D9B878",
-            fontSize: 12,
-            fontWeight: 600,
-            fontFamily: "inherit",
-          }}
+          className="office-frontdesk-btn"
         >
           Building directory
         </button>

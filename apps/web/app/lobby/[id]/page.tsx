@@ -34,6 +34,8 @@ import LobbySplash, {
 } from "../../../components/LobbySplash";
 import LobbyHall from "../../../components/LobbyHall";
 import FloorTicker from "../../../components/office/FloorTicker";
+import { OPEN_FLOOR_DESIGN } from "../../../components/office/FloorDesign";
+import { isProHost } from "../../../lib/officeFloors";
 import Downgrade, { DOWNGRADE_LOBBIES } from "../../../components/familiar/Downgrade";
 import LobbyTierCards from "../../../components/LobbyTierCards";
 import LobbyEvents from "../../../components/LobbyEvents";
@@ -1100,7 +1102,13 @@ export default function LobbyIdPage() {
 
                 {canDesign && !design.designing && (
                   <button
-                    onClick={() => design.setDesigning(true)}
+                    onClick={() =>
+                      // On the office's host a floor is made the firm's own from
+                      // the office's panel (components/office/FloorDesign.tsx).
+                      isProHost()
+                        ? window.dispatchEvent(new CustomEvent(OPEN_FLOOR_DESIGN))
+                        : design.setDesigning(true)
+                    }
                     title="Design mode: arrange this lobby"
                     style={{
                       marginLeft: "auto",

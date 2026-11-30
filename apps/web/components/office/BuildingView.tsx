@@ -30,7 +30,7 @@ const SHAFT_X = BX + BW - 18;
 /** Where a storey's right-hand words end: clear of the lift. */
 const RIGHT = SHAFT_X - 9;
 const SERIF = "Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif";
-const GOLD = "#D9B878";
+const GOLD = "var(--o-d9b878)";
 
 type Sky = { top: string; mid: string; low: string; time: "night" | "dawn" | "day" | "dusk" };
 
@@ -219,7 +219,7 @@ export default function BuildingView({ className = "" }: { className?: string })
           width={BW}
           height={h}
           fill={current ? "url(#ofc-bld-here)" : "url(#ofc-bld-face)"}
-          stroke={current ? GOLD : "#2C4E7C"}
+          stroke={current ? GOLD : "var(--o-2c4e7c)"}
           strokeWidth={current ? 1.4 : 1}
         />
         {/* the slab's lit edge */}
@@ -286,8 +286,8 @@ export default function BuildingView({ className = "" }: { className?: string })
                 width={15}
                 height={wh}
                 rx={1.2}
-                fill="#0A1D35"
-                stroke="#22446F"
+                fill="var(--o-0a1d35)"
+                stroke="var(--o-22446f)"
                 strokeWidth={0.8}
               />
               <line
@@ -295,7 +295,7 @@ export default function BuildingView({ className = "" }: { className?: string })
                 y1={wy}
                 x2={wx + 7.5}
                 y2={wy + wh}
-                stroke="#1B3A62"
+                stroke="var(--o-1b3a62)"
                 strokeWidth={0.8}
               />
             </g>
@@ -354,13 +354,13 @@ export default function BuildingView({ className = "" }: { className?: string })
               <stop offset="1" stopColor={sky.low} />
             </linearGradient>
             <linearGradient id="ofc-bld-face" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#1B3C69" />
-              <stop offset="0.55" stopColor="#15315A" />
-              <stop offset="1" stopColor="#0F2748" />
+              <stop offset="0" stopColor="var(--o-1b3c69)" />
+              <stop offset="0.55" stopColor="var(--o-15315a)" />
+              <stop offset="1" stopColor="var(--o-0f2748)" />
             </linearGradient>
             <linearGradient id="ofc-bld-here" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#30435F" />
-              <stop offset="1" stopColor="#1D3252" />
+              <stop offset="0" stopColor="var(--o-30435f)" />
+              <stop offset="1" stopColor="var(--o-1d3252)" />
             </linearGradient>
             <linearGradient id="ofc-bld-lamp" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#FFE9B8" />
@@ -462,7 +462,7 @@ export default function BuildingView({ className = "" }: { className?: string })
                   width={BW - 72}
                   height={topH}
                   fill="url(#ofc-bld-face)"
-                  stroke="#2C4E7C"
+                  stroke="var(--o-2c4e7c)"
                 />
                 <line
                   x1={BX + 37}
@@ -561,8 +561,8 @@ export default function BuildingView({ className = "" }: { className?: string })
                   y={yGround - 27}
                   width={34}
                   height={27}
-                  fill={hereOn(commons) > 0 ? "url(#ofc-bld-lamp)" : "#0A1D35"}
-                  stroke={hereOn(commons) > 0 ? "#F3DDAA" : "#22446F"}
+                  fill={hereOn(commons) > 0 ? "url(#ofc-bld-lamp)" : "var(--o-0a1d35)"}
+                  stroke={hereOn(commons) > 0 ? "#F3DDAA" : "var(--o-22446f)"}
                   strokeWidth="0.8"
                 />
                 <line
@@ -570,10 +570,13 @@ export default function BuildingView({ className = "" }: { className?: string })
                   y1={yGround - 27}
                   x2={RIGHT - 17}
                   y2={yGround}
-                  stroke={hereOn(commons) > 0 ? "#B98A3C" : "#22446F"}
+                  stroke={hereOn(commons) > 0 ? "#B98A3C" : "var(--o-22446f)"}
                   strokeWidth="0.8"
                 />
-                <path d={`M ${RIGHT - 40} ${yGround - 29} h 46 l -4 -6 h -38 z`} fill="#C6A15B" />
+                <path
+                  d={`M ${RIGHT - 40} ${yGround - 29} h 46 l -4 -6 h -38 z`}
+                  fill="var(--o-c6a15b)"
+                />
                 {hereOn(commons) > 0 && (
                   <path
                     d={`M ${RIGHT - 34} ${yGround} h 34 l 9 ${GROUND_H - 8} h -52 z`}
@@ -592,7 +595,7 @@ export default function BuildingView({ className = "" }: { className?: string })
                 height={yGround - yVacant - vacantH - 6}
                 rx="1.5"
                 fill="rgba(6,16,31,.62)"
-                stroke="#22446F"
+                stroke="var(--o-22446f)"
                 strokeWidth="0.7"
               />
               <rect

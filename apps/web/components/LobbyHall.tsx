@@ -11,9 +11,10 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import LobbyRoomDirectory, { type LobbyPresenceUser } from "./LobbyRoomDirectory";
 import LobbyChatPanel from "./LobbyChatPanel";
 import FrontDesk from "./office/FrontDesk";
-import OfficeDirectory from "./office/OfficeDirectory";
 import { Board, BoardDoors } from "./office/Atrium";
-import { useFloors } from "./office/useOffice";
+import { useFloorLook, useFloors } from "./office/useOffice";
+import FloorDesign from "./office/FloorDesign";
+import { applyLayout, myLayout } from "@/lib/officeLayout";
 import { isProHost } from "@/lib/officeFloors";
 import { isGuestSession } from "@/lib/guestSession";
 
@@ -323,8 +324,14 @@ function OfficeFloorHall({
     if (!kind) return;
     const de = document.documentElement;
     de.setAttribute("data-office-floor", kind);
-    return () => de.removeAttribute("data-office-floor");
+    // The board is arranged the way this visitor left it.
+    if (kind === "commons") applyLayout(myLayout());
+    return () => {
+      de.removeAttribute("data-office-floor");
+      de.removeAttribute("data-office-layout");
+    };
   }, [kind]);
+  useFloorLook(floor);
 
   return (
     <div className={commons ? "ofc-floor is-commons" : "ofc-floor is-suite"} style={style}>
@@ -357,7 +364,9 @@ function OfficeFloorHall({
           office
         />
       </div>
-      {member && <OfficeDirectory />}
+      {/* Someone signed in: the bar over the page has the directory; the floor's
+          owner makes it theirs from its Design button. */}
+      {member && <FloorDesign lobbyId={lobbyId} />}
     </div>
   );
 }

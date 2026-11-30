@@ -52,18 +52,18 @@ export const OFFICE_FLOOR_CSS = `
   .ofc-col-chat{flex:0 0 auto;height:min(520px,72vh)}
 }
 .ofc-door{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;cursor:pointer;
-  border:1px solid rgba(198,161,91,.42);background:rgba(198,161,91,.08);color:#D9B878;
+  border:1px solid color-mix(in srgb,var(--o-c6a15b) 42%,transparent);background:color-mix(in srgb,var(--o-c6a15b) 8%,transparent);color:var(--o-d9b878);
   font-size:12px;font-weight:600;line-height:1}
-.ofc-door:hover{background:rgba(198,161,91,.16)}
+.ofc-door:hover{background:color-mix(in srgb,var(--o-c6a15b) 16%,transparent)}
 .ofc-door svg{width:13px;height:13px}
 
 /* ---- a panel ---- */
 .ofc-card{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:14px;overflow:hidden;
-  background:linear-gradient(180deg,rgba(22,49,86,.94),rgba(13,33,61,.96));
-  border:1px solid #1E3A5F;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 12px 30px rgba(3,10,22,.34)}
+  background:linear-gradient(180deg,color-mix(in srgb,var(--o-163156) 94%,transparent),color-mix(in srgb,var(--o-0d213d) 96%,transparent));
+  border:1px solid var(--o-1e3a5f);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.055),0 12px 30px color-mix(in srgb,var(--o-030a16) 34%,transparent)}
 .ofc-card::before{content:"";position:absolute;left:16px;right:16px;top:0;height:1px;pointer-events:none;
-  background:linear-gradient(90deg,transparent,rgba(217,184,120,.6),transparent)}
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--o-d9b878) 60%,transparent),transparent)}
 .ofc-head{display:flex;align-items:center;gap:10px;padding:13px 16px 9px;min-width:0}
 .ofc-kicker{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:rgba(163,180,202,.78);white-space:nowrap}
 .ofc-title{font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:19px;line-height:1.15;
@@ -71,26 +71,26 @@ export const OFFICE_FLOOR_CSS = `
 .ofc-head-right{margin-left:auto;display:flex;align-items:center;gap:8px;min-width:0}
 .ofc-body{padding:0 16px 14px;min-height:0}
 .ofc-body.is-fill{flex:1;display:flex;flex-direction:column}
-.ofc-foot{margin-top:auto;padding:9px 16px 11px;border-top:1px solid rgba(30,58,95,.85);
+.ofc-foot{margin-top:auto;padding:9px 16px 11px;border-top:1px solid color-mix(in srgb,var(--o-1e3a5f) 85%,transparent);
   font-size:11px;line-height:1.45;color:rgba(163,180,202,.72)}
-html[data-office-skin] .ofc-foot a{color:#D9B878;text-decoration:none}
+html[data-office-skin] .ofc-foot a{color:var(--o-d9b878);text-decoration:none}
 html[data-office-skin] .ofc-foot a:hover{text-decoration:underline}
 .ofc-live{display:inline-block;width:7px;height:7px;border-radius:50%;background:#4FBF8A;flex-shrink:0;
   box-shadow:0 0 0 0 rgba(79,191,138,.55);animation:ofc-pulse 2.4s ease-out infinite}
 @keyframes ofc-pulse{0%{box-shadow:0 0 0 0 rgba(79,191,138,.5)}70%{box-shadow:0 0 0 7px rgba(79,191,138,0)}100%{box-shadow:0 0 0 0 rgba(79,191,138,0)}}
 .ofc-chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 html[data-office-skin] .ofc-chip{padding:4px 9px;border-radius:999px;cursor:pointer;font-size:11px;font-weight:600;line-height:1.1;
-  border:1px solid rgba(44,78,124,.9);background:transparent;color:rgba(163,180,202,.85)}
-html[data-office-skin] .ofc-chip:hover{color:rgba(236,242,250,.95);border-color:rgba(198,161,91,.45)}
-html[data-office-skin] .ofc-chip.is-on{background:rgba(198,161,91,.14);border-color:rgba(198,161,91,.6);color:#D9B878}
+  border:1px solid color-mix(in srgb,var(--o-2c4e7c) 90%,transparent);background:transparent;color:rgba(163,180,202,.85)}
+html[data-office-skin] .ofc-chip:hover{color:rgba(236,242,250,.95);border-color:color-mix(in srgb,var(--o-c6a15b) 45%,transparent)}
+html[data-office-skin] .ofc-chip.is-on{background:color-mix(in srgb,var(--o-c6a15b) 14%,transparent);border-color:color-mix(in srgb,var(--o-c6a15b) 60%,transparent);color:var(--o-d9b878)}
 
 @media (max-width:1640px){.ofc-wide-only{display:none}}
 
 /* ---- the wire: a ticker in the floor's tab row ---- */
 .ofc-ticker{flex:1 1 320px;min-width:0;display:flex;align-items:center;gap:10px;height:28px;margin-left:10px;
-  padding-left:12px;border-left:1px solid rgba(44,78,124,.8)}
+  padding-left:12px;border-left:1px solid color-mix(in srgb,var(--o-2c4e7c) 80%,transparent)}
 .ofc-ticker-tag{display:inline-flex;align-items:center;gap:7px;flex-shrink:0;font-size:10px;letter-spacing:.16em;
-  text-transform:uppercase;color:#D9B878;font-weight:700}
+  text-transform:uppercase;color:var(--o-d9b878);font-weight:700}
 .ofc-ticker-view{flex:1;min-width:0;overflow:hidden;white-space:nowrap;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 36px),transparent);
   mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 36px),transparent)}
@@ -100,12 +100,12 @@ html[data-office-skin] .ofc-chip.is-on{background:rgba(198,161,91,.14);border-co
 html[data-office-skin] a.ofc-ticker-item{display:inline-flex;align-items:baseline;gap:8px;padding:0 4px;text-decoration:none;
   font-size:12.5px;color:rgba(226,234,245,.9)}
 html[data-office-skin] a.ofc-ticker-item:hover{color:#fff}
-.ofc-ticker-src{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:rgba(217,184,120,.92);font-weight:700}
+.ofc-ticker-src{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,var(--o-d9b878) 92%,transparent);font-weight:700}
 .ofc-ticker-age{font-size:10.5px;color:rgba(163,180,202,.6)}
-.ofc-ticker-sep{display:inline-block;width:4px;height:4px;margin:0 16px;transform:rotate(45deg);background:rgba(198,161,91,.55);flex-shrink:0}
+.ofc-ticker-sep{display:inline-block;width:4px;height:4px;margin:0 16px;transform:rotate(45deg);background:color-mix(in srgb,var(--o-c6a15b) 55%,transparent);flex-shrink:0}
 .ofc-ticker-clock{flex-shrink:0;display:inline-flex;align-items:baseline;gap:6px;padding:4px 10px;border-radius:999px;
-  border:1px solid rgba(44,78,124,.9);font-size:11px;color:rgba(163,180,202,.85);white-space:nowrap}
-.ofc-ticker-clock b{font-family:Georgia,'Iowan Old Style',Cambria,serif;font-size:13px;font-weight:400;color:#D9B878}
+  border:1px solid color-mix(in srgb,var(--o-2c4e7c) 90%,transparent);font-size:11px;color:rgba(163,180,202,.85);white-space:nowrap}
+.ofc-ticker-clock b{font-family:Georgia,'Iowan Old Style',Cambria,serif;font-size:13px;font-weight:400;color:var(--o-d9b878)}
 @media (max-width:900px){.ofc-ticker{flex-basis:100%;margin-left:0;padding-left:0;border-left:0}.ofc-ticker-clock{display:none}}
 @media (prefers-reduced-motion:reduce){.ofc-ticker-track{animation:none}.ofc-ticker-view{overflow-x:auto}.ofc-live{animation:none}}
 
@@ -113,20 +113,20 @@ html[data-office-skin] a.ofc-ticker-item:hover{color:#fff}
 .ofc-wire{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1fr);gap:18px;padding:0 16px 12px}
 @media (max-width:1400px){.ofc-wire{grid-template-columns:minmax(0,1fr)}}
 .ofc-lead{position:relative;display:block;border-radius:10px;overflow:hidden;min-height:204px;
-  background:#0A1D35;border:1px solid rgba(44,78,124,.9);transition:border-color .2s}
-.ofc-lead:hover{border-color:rgba(198,161,91,.6)}
+  background:var(--o-0a1d35);border:1px solid color-mix(in srgb,var(--o-2c4e7c) 90%,transparent);transition:border-color .2s}
+.ofc-lead:hover{border-color:color-mix(in srgb,var(--o-c6a15b) 60%,transparent)}
 .ofc-lead-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.04);
   transition:opacity .9s ease,transform 9s linear}
 .ofc-lead-img.is-on{opacity:1;transform:scale(1)}
 .ofc-lead-plate{position:absolute;inset:0;background:
-  radial-gradient(120% 90% at 85% 0%,rgba(198,161,91,.22),transparent 60%),
+  radial-gradient(120% 90% at 85% 0%,color-mix(in srgb,var(--o-c6a15b) 22%,transparent),transparent 60%),
   repeating-linear-gradient(135deg,rgba(255,255,255,.022) 0 2px,transparent 2px 9px),
-  linear-gradient(160deg,#17365F,#0A1D35)}
-.ofc-lead-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,16,31,.12) 0%,rgba(6,16,31,.74) 36%,rgba(6,16,31,.96) 100%)}
+  linear-gradient(160deg,var(--o-17365f),var(--o-0a1d35))}
+.ofc-lead-scrim{position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--o-06101f) 12%,transparent) 0%,color-mix(in srgb,var(--o-06101f) 74%,transparent) 36%,color-mix(in srgb,var(--o-06101f) 96%,transparent) 100%)}
 html[data-office-skin] a.ofc-lead-text{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;
   padding:16px 16px 14px;text-decoration:none;color:#fff}
 .ofc-lead-src{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;
-  color:#E6C98C;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+  color:var(--o-e6c98c);font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 .ofc-lead-src i{font-style:normal;font-weight:400;letter-spacing:.04em;text-transform:none;color:rgba(226,234,245,.75)}
 .ofc-lead-title{display:block;margin-top:6px;font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:19.5px;line-height:1.22;
   color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -134,39 +134,39 @@ html[data-office-skin] a.ofc-lead-text{position:absolute;inset:0;display:flex;fl
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ofc-lead-pips{position:absolute;top:10px;right:10px;z-index:2;display:flex;gap:4px}
 html[data-office-skin] .ofc-pip{width:18px;height:3px;border-radius:2px;padding:0;border:0;cursor:pointer;background:rgba(255,255,255,.3)}
-html[data-office-skin] .ofc-pip.is-on{background:#D9B878}
+html[data-office-skin] .ofc-pip.is-on{background:var(--o-d9b878)}
 .ofc-list{display:flex;flex-direction:column;min-width:0}
-html[data-office-skin] a.ofc-story{display:block;padding:6px 0 7px;border-bottom:1px solid rgba(30,58,95,.75);text-decoration:none}
+html[data-office-skin] a.ofc-story{display:block;padding:6px 0 7px;border-bottom:1px solid color-mix(in srgb,var(--o-1e3a5f) 75%,transparent);text-decoration:none}
 html[data-office-skin] a.ofc-story:last-of-type{border-bottom:0}
 .ofc-story-meta{display:flex;align-items:baseline;gap:8px;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;
-  color:rgba(217,184,120,.9);font-weight:700}
+  color:color-mix(in srgb,var(--o-d9b878) 90%,transparent);font-weight:700}
 .ofc-story-meta i{font-style:normal;font-weight:400;letter-spacing:.02em;text-transform:none;font-size:10.5px;color:rgba(163,180,202,.62)}
 .ofc-story-title{margin-top:1px;font-size:13px;line-height:1.34;color:rgba(236,242,250,.94);
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;transition:color .15s}
-a.ofc-story:hover .ofc-story-title{color:#E6C98C}
+a.ofc-story:hover .ofc-story-title{color:var(--o-e6c98c)}
 .ofc-list-note{margin-top:auto;padding-top:7px;font-size:10.5px;line-height:1.4;color:rgba(163,180,202,.6)}
 .ofc-empty{padding:22px 4px;font-size:12.5px;color:rgba(163,180,202,.75)}
 
 /* ---- the insurer desk ---- */
 html[data-office-skin] input.ofc-search{width:100%;height:32px;padding:0 10px;font-size:12.5px;border-radius:8px!important}
 .ofc-desk{flex:1 1 0;min-height:120px;display:flex;flex-direction:column;overflow-y:auto;margin:8px -6px 0;padding:0 6px;scrollbar-width:thin}
-.ofc-carrier{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(30,58,95,.7);min-width:0}
+.ofc-carrier{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid color-mix(in srgb,var(--o-1e3a5f) 70%,transparent);min-width:0}
 .ofc-carrier:last-child{border-bottom:0}
 .ofc-plate{width:30px;height:30px;flex-shrink:0;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;
-  font-family:Georgia,'Iowan Old Style',Cambria,serif;font-size:12px;letter-spacing:.02em;color:#E6C98C;
-  background:linear-gradient(160deg,rgba(198,161,91,.2),rgba(198,161,91,.05));border:1px solid rgba(198,161,91,.42);
+  font-family:Georgia,'Iowan Old Style',Cambria,serif;font-size:12px;letter-spacing:.02em;color:var(--o-e6c98c);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--o-c6a15b) 20%,transparent),color-mix(in srgb,var(--o-c6a15b) 5%,transparent));border:1px solid color-mix(in srgb,var(--o-c6a15b) 42%,transparent);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
 .ofc-carrier-main{flex:1;min-width:0}
 html[data-office-skin] a.ofc-carrier-name{display:block;font-size:13.5px;font-weight:600;color:rgba(236,242,250,.95);text-decoration:none;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html[data-office-skin] a.ofc-carrier-name:hover{color:#E6C98C}
+html[data-office-skin] a.ofc-carrier-name:hover{color:var(--o-e6c98c)}
 .ofc-carrier-doors{display:flex;gap:10px;flex-wrap:wrap;margin-top:1px}
 html[data-office-skin] a.ofc-carrier-door{font-size:11.5px;color:rgba(163,180,202,.9);text-decoration:none;border-bottom:1px dotted rgba(163,180,202,.4)}
-html[data-office-skin] a.ofc-carrier-door:hover{color:#E6C98C;border-bottom-color:#E6C98C}
+html[data-office-skin] a.ofc-carrier-door:hover{color:var(--o-e6c98c);border-bottom-color:var(--o-e6c98c)}
 html[data-office-skin] .ofc-pin{flex-shrink:0;width:26px;height:26px;border-radius:6px;border:0;background:transparent;cursor:pointer;
   color:rgba(163,180,202,.38);display:inline-flex;align-items:center;justify-content:center}
-html[data-office-skin] .ofc-pin:hover{color:#D9B878;background:rgba(198,161,91,.1)}
-html[data-office-skin] .ofc-pin.is-on{color:#D9B878}
+html[data-office-skin] .ofc-pin:hover{color:var(--o-d9b878);background:color-mix(in srgb,var(--o-c6a15b) 10%,transparent)}
+html[data-office-skin] .ofc-pin.is-on{color:var(--o-d9b878)}
 
 /* ---- the renewal tools ---- */
 .ofc-tabs{display:flex;gap:4px}
@@ -193,7 +193,7 @@ html[data-office-skin] .ofc-input.is-pct input{padding:0 26px 0 10px}
 .ofc-bridge{margin-top:8px}
 .ofc-bridge-bar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.06)}
 .ofc-bridge-bar i{display:block;height:100%;transition:width .5s cubic-bezier(.22,.61,.36,1)}
-.ofc-bridge-bar i.claims{background:linear-gradient(90deg,#C6A15B,#E6C98C)}
+.ofc-bridge-bar i.claims{background:linear-gradient(90deg,var(--o-c6a15b),var(--o-e6c98c))}
 .ofc-bridge-bar i.manual{background:linear-gradient(90deg,#3F6FA8,#6C9BD1)}
 .ofc-bridge-key{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:11.5px;color:rgba(203,214,228,.9)}
 .ofc-bridge-key b{font-weight:600;font-variant-numeric:tabular-nums}
@@ -201,17 +201,17 @@ html[data-office-skin] .ofc-input.is-pct input{padding:0 26px 0 10px}
 .ofc-rows{margin-top:12px;display:grid;grid-template-columns:1fr auto;gap:7px 12px;font-size:12.5px;color:rgba(203,214,228,.9)}
 .ofc-rows b{font-family:Georgia,'Iowan Old Style',Cambria,serif;font-weight:400;font-size:15px;color:#F1F5FA;
   font-variant-numeric:tabular-nums;text-align:right}
-.ofc-rows .is-total{padding-top:7px;border-top:1px solid rgba(30,58,95,.85)}
-.ofc-rows b.is-total{color:#E6C98C;font-size:18px}
+.ofc-rows .is-total{padding-top:7px;border-top:1px solid color-mix(in srgb,var(--o-1e3a5f) 85%,transparent)}
+.ofc-rows b.is-total{color:var(--o-e6c98c);font-size:18px}
 
 /* ---- the building ---- */
 .ofc-building{position:relative;flex:1 1 0;min-height:300px;margin:0 12px 12px;border-radius:10px;overflow:hidden;
-  border:1px solid rgba(44,78,124,.9);background:#06142A}
+  border:1px solid color-mix(in srgb,var(--o-2c4e7c) 90%,transparent);background:var(--o-06142a)}
 .ofc-building svg{position:absolute;inset:0;display:block;width:100%;height:100%}
 .ofc-bld-floor{cursor:pointer}
 .ofc-bld-floor:focus{outline:none}
 .ofc-bld-floor .ofc-bld-face{transition:fill .25s,stroke .25s}
-.ofc-bld-floor:hover .ofc-bld-face,.ofc-bld-floor:focus-visible .ofc-bld-face{stroke:#D9B878}
+.ofc-bld-floor:hover .ofc-bld-face,.ofc-bld-floor:focus-visible .ofc-bld-face{stroke:var(--o-d9b878)}
 .ofc-bld-floor.is-here{cursor:default}
 .ofc-bld-lit{animation:ofc-window 5s ease-in-out infinite}
 @keyframes ofc-window{0%,100%{opacity:1}50%{opacity:.78}}
@@ -231,7 +231,7 @@ html[data-office-skin] .ofc-input.is-pct input{padding:0 26px 0 10px}
 }
 
 /* ---- a panel opened as a sheet (narrow screens) ---- */
-.ofc-sheet-back{position:fixed;inset:0;z-index:8900;background:rgba(4,12,24,.66);backdrop-filter:blur(3px);
+.ofc-sheet-back{position:fixed;inset:0;z-index:8900;background:color-mix(in srgb,var(--o-040c18) 66%,transparent);backdrop-filter:blur(3px);
   display:flex;align-items:flex-start;justify-content:center;padding:64px 12px 12px}
 .ofc-sheet{width:100%;max-width:560px;max-height:calc(100vh - 80px);overflow:auto;border-radius:14px}
 .ofc-sheet .ofc-desk{flex:none;overflow:visible}
@@ -240,13 +240,112 @@ html[data-office-skin] .ofc-input.is-pct input{padding:0 26px 0 10px}
 .ofc-sheet .ofc-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ofc-sheet .ofc-wire{grid-template-columns:minmax(0,1fr)}
 html[data-office-skin] .ofc-sheet-close{position:absolute;top:8px;right:8px;z-index:2;width:30px;height:30px;border-radius:8px;cursor:pointer;
-  border:1px solid rgba(44,78,124,.9);background:rgba(10,29,53,.8);color:rgba(203,214,228,.9);font-size:17px;line-height:1}
+  border:1px solid color-mix(in srgb,var(--o-2c4e7c) 90%,transparent);background:color-mix(in srgb,var(--o-0a1d35) 80%,transparent);color:rgba(203,214,228,.9);font-size:17px;line-height:1}
 
-/* ---- someone signed in (the host) sees a floor as a visitor does ---- */
-html[data-pro-host][data-office-floor] .weered-left,
-html[data-pro-host][data-office-floor] .weered-left-handle,
-html[data-pro-host][data-office-floor] .weered-rail-stack,
-html[data-pro-host][data-office-floor] .weered-right,
-html[data-pro-host][data-office-floor] .weered-icon-strip,
-html[data-pro-host][data-office-floor] .weered-joinbar{display:none!important}
+/* ---- nothing of Weered's own frame on the office's host: its rails, its
+   join bar. Someone signed in sees the building as a visitor does, under the
+   building's own bar. ---- */
+html[data-pro-host] .weered-left,
+html[data-pro-host] .weered-left-handle,
+html[data-pro-host] .weered-rail-stack,
+html[data-pro-host] .weered-right,
+html[data-pro-host] .weered-icon-strip,
+html[data-pro-host] .weered-joinbar{display:none!important}
+
+/* ---- the building bar's buttons and their menus ---- */
+.ofc-menu-box{position:relative;display:inline-flex}
+html[data-pro-host] .office-ubar-btn{display:inline-flex;align-items:center;gap:6px}
+.ofc-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:9100;width:296px;padding:12px;border-radius:12px;text-align:left;
+  background:linear-gradient(180deg,var(--o-132c4d),var(--o-0e2340));border:1px solid color-mix(in srgb,var(--o-c6a15b) 35%,transparent);
+  box-shadow:0 22px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05)}
+.ofc-menu.is-narrow{width:224px}
+.ofc-menu-title{font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:16px;color:rgba(241,245,250,.97);margin-bottom:10px}
+.ofc-swatches{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+html[data-office-skin] .ofc-swatch{display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px 4px 5px;border-radius:9px;cursor:pointer;
+  border:1px solid var(--o-2c4e7c);background:transparent;color:rgba(203,214,228,.9);font-size:11.5px;font-weight:500}
+html[data-office-skin] .ofc-swatch:hover{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent)}
+html[data-office-skin] .ofc-swatch.is-on{border-color:var(--o-d9b878);color:var(--o-d9b878)}
+.ofc-swatch-chip{position:relative;display:block;width:100%;height:30px;border-radius:6px;border:1px solid rgba(255,255,255,.16)}
+.ofc-swatch-chip i{position:absolute;right:6px;bottom:6px;width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,.3)}
+.ofc-menu-row{display:flex;gap:16px;margin-top:11px}
+.ofc-menu-row label{display:flex;align-items:center;gap:8px;font-size:11.5px;color:rgba(163,180,202,.9)!important}
+html[data-office-skin] .ofc-menu input[type=color],html[data-office-skin] .ofc-drawer input[type=color]{width:32px;height:26px;padding:1px!important;
+  border-radius:6px!important;cursor:pointer}
+.ofc-menu-note{margin-top:9px;font-size:11px;line-height:1.4;color:rgba(163,180,202,.72)}
+html[data-office-skin] .ofc-layout{display:flex;align-items:center;gap:12px;width:100%;padding:8px 10px;margin-bottom:6px;border-radius:9px;cursor:pointer;
+  text-align:left;border:1px solid var(--o-2c4e7c);background:transparent;color:rgba(163,180,202,.8)}
+html[data-office-skin] .ofc-layout:hover{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent)}
+html[data-office-skin] .ofc-layout.is-on{border-color:var(--o-d9b878);color:var(--o-d9b878)}
+.ofc-layout b{display:block;font-size:13px;font-weight:600;color:rgba(236,242,250,.95)}
+.ofc-layout i{display:block;font-style:normal;font-weight:400;font-size:11px;line-height:1.35;color:rgba(163,180,202,.8)}
+html[data-office-skin] .ofc-menu-item{display:block;width:100%;padding:8px 10px;border-radius:8px;cursor:pointer;text-align:left;
+  border:1px solid var(--o-2c4e7c);background:transparent;color:rgba(236,242,250,.95);font-size:13px}
+html[data-office-skin] .ofc-menu-item:hover{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent);color:var(--o-e6c98c)}
+html[data-office-skin] .ofc-member{display:inline-flex;align-items:center;gap:8px;padding:3px 11px 3px 3px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--o-2c4e7c);background:transparent;color:rgba(236,242,250,.95);font-size:12.5px;font-weight:600}
+html[data-office-skin] .ofc-member:hover{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent)}
+.ofc-member-face{width:26px;height:26px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;
+  background:color-mix(in srgb,var(--o-c6a15b) 18%,transparent);color:var(--o-e6c98c);font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:13px;font-weight:400}
+.ofc-member-face img{width:100%;height:100%;object-fit:cover}
+/* Layout is the board's, so it is offered where the board is: the open floor, on a wide screen. */
+html:not([data-office-floor="commons"]) .office-ubar-layout{display:none}
+@media (max-width:1279px){.office-ubar-layout{display:none}}
+@media (max-width:640px){.office-ubar-word{display:none}}
+
+/* ---- the board's arrangements (lib/officeLayout.ts) ---- */
+html[data-office-layout="news"] .ofc-area-tools{display:none}
+html[data-office-layout="desk"] .ofc-area-wire,html[data-office-layout="desk"] .ofc-area-building{display:none}
+@media (min-width:1280px){
+  html[data-office-layout="quiet"] .ofc-col-board{display:none}
+  html[data-office-layout="quiet"] .ofc-floor.is-commons .ofc-col-left{flex:0 1 420px}
+  html[data-office-layout="quiet"] .ofc-floor.is-commons .ofc-col-chat{flex:1 1 0%}
+}
+@media (min-width:1641px){
+  html[data-office-layout="news"] .ofc-board{grid-template-columns:292px minmax(0,1fr);grid-template-areas:"building wire" "building desk"}
+  html[data-office-layout="desk"] .ofc-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+    grid-template-areas:"desk tools"}
+}
+@media (min-width:1401px) and (max-width:1640px){
+  html[data-office-layout="news"] .ofc-board{grid-template-rows:auto 470px;grid-template-areas:"wire wire" "building desk"}
+  html[data-office-layout="desk"] .ofc-board{grid-template-rows:560px;grid-template-areas:"desk tools"}
+}
+@media (min-width:1280px) and (max-width:1400px){
+  html[data-office-layout="news"] .ofc-board{grid-template-rows:auto 470px 420px;grid-template-areas:"wire" "building" "desk"}
+  html[data-office-layout="desk"] .ofc-board{grid-template-rows:420px auto;grid-template-areas:"desk" "tools"}
+}
+
+/* ---- make a floor yours: the owner's panel (components/office/FloorDesign.tsx) ---- */
+.ofc-drawer-back{position:fixed;inset:0;z-index:9050;background:rgba(4,12,24,.32);display:flex;justify-content:flex-end}
+.ofc-drawer{width:min(440px,100vw);height:100%;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,var(--o-132c4d),var(--o-0e2340));border-left:1px solid color-mix(in srgb,var(--o-c6a15b) 38%,transparent);
+  box-shadow:-26px 0 60px rgba(0,0,0,.45);color:rgba(236,242,250,.95)}
+.ofc-drawer-head{display:flex;align-items:flex-start;justify-content:space-between;padding:16px 18px 12px}
+.ofc-drawer-head .ofc-title{font-size:23px;margin-top:3px}
+.ofc-drawer-body{flex:1;min-height:0;overflow-y:auto;padding:0 18px 10px;scrollbar-width:thin}
+.ofc-drawer-body section{padding:13px 0 14px;border-top:1px solid var(--o-1e3a5f)}
+.ofc-drawer-body h4{margin:0 0 9px;font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:15.5px;font-weight:400;color:rgba(241,245,250,.97)}
+.ofc-field-label{display:block;font-size:11px;letter-spacing:.02em;color:rgba(163,180,202,.88)!important;margin-bottom:5px}
+html[data-office-skin] .ofc-text{width:100%;padding:7px 10px;font-size:13px;line-height:1.4;border-radius:8px!important;resize:vertical}
+.ofc-logo-row{display:flex;gap:14px;align-items:center}
+.ofc-logo-plate{width:66px;height:66px;flex-shrink:0;border-radius:12px;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  border:1px solid color-mix(in srgb,var(--o-c6a15b) 50%,transparent);background:rgba(255,255,255,.04);font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:28px;color:var(--o-d9b878)}
+.ofc-logo-plate img{width:100%;height:100%;object-fit:contain}
+.ofc-dots{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+html[data-office-skin] .ofc-dot{width:26px;height:26px;border-radius:50%;padding:0;cursor:pointer;border:2px solid rgba(255,255,255,.2)}
+html[data-office-skin] .ofc-dot.is-base{border-radius:7px}
+html[data-office-skin] .ofc-dot.is-on{border-color:#fff;box-shadow:0 0 0 2px var(--o-c6a15b)}
+.ofc-room-row{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.ofc-room-row b{flex:0 0 116px;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-office-skin] .ofc-btn{padding:6px 12px;border-radius:8px;cursor:pointer;font-size:12.5px;font-weight:600;white-space:nowrap;
+  border:1px solid color-mix(in srgb,var(--o-c6a15b) 50%,transparent);background:color-mix(in srgb,var(--o-c6a15b) 10%,transparent);color:var(--o-d9b878)}
+html[data-office-skin] .ofc-btn.is-plain{border-color:var(--o-2c4e7c);background:transparent;color:rgba(203,214,228,.9);margin-left:6px}
+html[data-office-skin] .ofc-btn.is-main{background:linear-gradient(180deg,var(--o-d9b878),var(--o-c6a15b));color:#1a1408;border-color:transparent}
+html[data-office-skin] .ofc-btn:disabled{opacity:.5;cursor:default}
+.ofc-drawer-foot{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--o-1e3a5f);
+  font-size:12px;color:rgba(203,214,228,.9)}
+
+/* ---- the front desk card, in the floor's own colours ---- */
+.office-frontdesk{background:linear-gradient(135deg,color-mix(in srgb,var(--o-c6a15b) 8%,transparent),rgba(255,255,255,.02));border:1px solid color-mix(in srgb,var(--o-c6a15b) 25%,transparent)}
+html[data-office-skin] .office-frontdesk-btn{margin-top:8px;padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;
+  border:1px solid color-mix(in srgb,var(--o-c6a15b) 50%,transparent);background:color-mix(in srgb,var(--o-c6a15b) 10%,transparent);color:var(--o-d9b878)}
 `;
