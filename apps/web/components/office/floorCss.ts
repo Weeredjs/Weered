@@ -14,7 +14,7 @@ export const OFFICE_FLOOR_CSS = `
 .ofc-col-chat{flex:0 0 372px;min-width:0;min-height:0;display:flex;flex-direction:column}
 /* A suite has no board: its rooms beside its chat, as the floors first were. */
 .ofc-floor.is-suite .ofc-col-left{flex:0 1 420px}
-.ofc-floor.is-suite .ofc-col-chat{flex:1 1 0}
+.ofc-floor.is-suite .ofc-col-chat{flex:1 1 0%}
 .ofc-board{display:grid;gap:12px;height:100%;min-height:652px;
   grid-template-columns:292px minmax(0,1fr) minmax(0,1fr);
   grid-template-rows:auto minmax(0,1fr);
@@ -37,13 +37,19 @@ export const OFFICE_FLOOR_CSS = `
 @media (max-width:1279px){
   .ofc-col-board{display:none}
   .ofc-doors{display:flex}
-  .ofc-col-chat{flex:1 1 0}
+  .ofc-col-chat{flex:1 1 0%}
   .ofc-col-left{flex:0 1 400px}
 }
 @media (max-width:1100px){
   .ofc-floor{flex-direction:column}
   .ofc-col-left{flex:0 1 auto;max-height:46%}
-  .ofc-col-chat{flex:1 1 0}
+  .ofc-col-chat{flex:1 1 0%}
+}
+/* A phone: the page scrolls, so the rooms take what they need and the chat
+   under them is always tall enough to read and write in. */
+@media (max-width:700px){
+  .ofc-col-left{max-height:none}
+  .ofc-col-chat{flex:0 0 auto;height:min(520px,72vh)}
 }
 .ofc-door{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;cursor:pointer;
   border:1px solid rgba(198,161,91,.42);background:rgba(198,161,91,.08);color:#D9B878;
@@ -77,6 +83,8 @@ html[data-office-skin] .ofc-chip{padding:4px 9px;border-radius:999px;cursor:poin
   border:1px solid rgba(44,78,124,.9);background:transparent;color:rgba(163,180,202,.85)}
 html[data-office-skin] .ofc-chip:hover{color:rgba(236,242,250,.95);border-color:rgba(198,161,91,.45)}
 html[data-office-skin] .ofc-chip.is-on{background:rgba(198,161,91,.14);border-color:rgba(198,161,91,.6);color:#D9B878}
+
+@media (max-width:1640px){.ofc-wide-only{display:none}}
 
 /* ---- the wire: a ticker in the floor's tab row ---- */
 .ofc-ticker{flex:1 1 320px;min-width:0;display:flex;align-items:center;gap:10px;height:28px;margin-left:10px;
@@ -114,7 +122,7 @@ html[data-office-skin] a.ofc-ticker-item:hover{color:#fff}
   radial-gradient(120% 90% at 85% 0%,rgba(198,161,91,.22),transparent 60%),
   repeating-linear-gradient(135deg,rgba(255,255,255,.022) 0 2px,transparent 2px 9px),
   linear-gradient(160deg,#17365F,#0A1D35)}
-.ofc-lead-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,16,31,.05) 0%,rgba(6,16,31,.55) 46%,rgba(6,16,31,.94) 100%)}
+.ofc-lead-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,16,31,.12) 0%,rgba(6,16,31,.74) 36%,rgba(6,16,31,.96) 100%)}
 html[data-office-skin] a.ofc-lead-text{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;
   padding:16px 16px 14px;text-decoration:none;color:#fff}
 .ofc-lead-src{display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.14em;text-transform:uppercase;

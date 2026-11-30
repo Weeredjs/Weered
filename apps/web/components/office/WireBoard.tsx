@@ -109,7 +109,7 @@ export default function WireBoard({ className = "" }: { className?: string }) {
       <div className="ofc-head">
         <span className="ofc-live" aria-hidden />
         <span className="ofc-title">The wire</span>
-        <span className="ofc-kicker">Benefits and insurance, today</span>
+        <span className="ofc-kicker ofc-wide-only">Benefits and insurance, today</span>
         <div className="ofc-head-right">
           <div className="ofc-chips" role="tablist" aria-label="Desk">
             {desks.map((d) => (

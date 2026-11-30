@@ -86,11 +86,11 @@ const CLOUDS: [number, number, number, number][] = [
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 /** A storey's windows: its hall, then its rooms. Lit where someone is. */
-function windowsOf(f: OfficeFloor): { label: string; here: number }[] {
+function windowsOf(f: OfficeFloor, here: number): { label: string; here: number }[] {
   const rooms = (f.roomList || []).slice(0, 6);
   const inRooms = rooms.reduce((n, r) => n + r.here, 0);
   return [
-    { label: "The floor", here: Math.max(0, f.here - inRooms) },
+    { label: "The floor", here: Math.max(0, here - inRooms) },
     ...rooms.map((r) => ({ label: r.name, here: r.here })),
   ];
 }
@@ -130,7 +130,9 @@ export default function BuildingView({ className = "" }: { className?: string })
 
   const commons = floors?.find((f) => f.kind === "commons") || null;
   const suites = useMemo(() => (floors || []).filter((f) => f.kind === "suite"), [floors]);
-  const people = (floors || []).reduce((n, f) => n + f.here, 0);
+  // The visitor is on their own floor, whatever the last read of it said.
+  const hereOn = (f: OfficeFloor) => (f.id === here ? Math.max(f.here, 1) : f.here);
+  const people = (floors || []).reduce((n, f) => n + hereOn(f), 0);
   const sky = skyAt(halifaxHour(now));
 
   // Storeys from the roof down: the office, a vacant storey, the suites (the
@@ -187,7 +189,8 @@ export default function BuildingView({ className = "" }: { className?: string })
 
   const storey = (f: OfficeFloor, y: number, h: number, big: boolean) => {
     const current = f.id === here;
-    const wins = windowsOf(f);
+    const count = hereOn(f);
+    const wins = windowsOf(f, count);
     const lit = wins.some((w) => w.here > 0);
     const nameY = y + (big ? 19 : 16);
     const wy = nameY + 8;
@@ -199,7 +202,7 @@ export default function BuildingView({ className = "" }: { className?: string })
         key={f.id}
         className={`ofc-bld-floor${current ? " is-here" : ""}`}
         aria-label={`${f.name}, ${tierLabel(f)}${f.demo ? ", demo suite" : ""}: ${
-          f.here ? `${f.here} here` : "quiet"
+          count ? `${count} here` : "quiet"
         }${current ? ". You are here." : ". Go to this floor."}`}
         {...act(f)}
       >
@@ -309,11 +312,11 @@ export default function BuildingView({ className = "" }: { className?: string })
           {busy === f.id
             ? "Going…"
             : current
-              ? f.here > 1
-                ? `You + ${f.here - 1}`
+              ? count > 1
+                ? `You + ${count - 1}`
                 : "You're here"
-              : f.here > 0
-                ? `${f.here} here`
+              : count > 0
+                ? `${count} here`
                 : "Quiet"}
         </text>
       </g>
@@ -558,8 +561,8 @@ export default function BuildingView({ className = "" }: { className?: string })
                   y={yGround - 27}
                   width={34}
                   height={27}
-                  fill={commons.here > 0 ? "url(#ofc-bld-lamp)" : "#0A1D35"}
-                  stroke={commons.here > 0 ? "#F3DDAA" : "#22446F"}
+                  fill={hereOn(commons) > 0 ? "url(#ofc-bld-lamp)" : "#0A1D35"}
+                  stroke={hereOn(commons) > 0 ? "#F3DDAA" : "#22446F"}
                   strokeWidth="0.8"
                 />
                 <line
@@ -567,11 +570,11 @@ export default function BuildingView({ className = "" }: { className?: string })
                   y1={yGround - 27}
                   x2={RIGHT - 17}
                   y2={yGround}
-                  stroke={commons.here > 0 ? "#B98A3C" : "#22446F"}
+                  stroke={hereOn(commons) > 0 ? "#B98A3C" : "#22446F"}
                   strokeWidth="0.8"
                 />
                 <path d={`M ${RIGHT - 40} ${yGround - 29} h 46 l -4 -6 h -38 z`} fill="#C6A15B" />
-                {commons.here > 0 && (
+                {hereOn(commons) > 0 && (
                   <path
                     d={`M ${RIGHT - 34} ${yGround} h 34 l 9 ${GROUND_H - 8} h -52 z`}
                     fill="rgba(242,207,138,.1)"

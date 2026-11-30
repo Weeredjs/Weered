@@ -177,12 +177,15 @@ function ChatStage({
   accent,
   hereCount,
   onDialIn,
+  office,
 }: {
   lobbyId: string;
   lobbyName?: string;
   accent: string;
   hereCount: number;
   onDialIn: () => void;
+  /** On the office's floors the button says what it does in plain words. */
+  office?: boolean;
 }) {
   return (
     <div
@@ -246,7 +249,7 @@ function ChatStage({
         )}
         <button
           onClick={onDialIn}
-          title="Dial In — fullscreen the chat"
+          title={office ? "Give the chat the whole floor" : "Dial In — fullscreen the chat"}
           style={{
             marginLeft: "auto",
             padding: "4px 11px",
@@ -262,7 +265,7 @@ function ChatStage({
             flexShrink: 0,
           }}
         >
-          ⤢ DIAL IN
+          ⤢ {office ? "EXPAND" : "DIAL IN"}
         </button>
       </div>
 
@@ -351,6 +354,7 @@ function OfficeFloorHall({
           accent={accent}
           hereCount={hereCount}
           onDialIn={() => dialInTo(lobbyId)}
+          office
         />
       </div>
       {member && <OfficeDirectory />}

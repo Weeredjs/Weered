@@ -8,7 +8,8 @@
 // The feeds are read together at most every 15 minutes, whoever asks. A feed
 // that fails keeps what it last gave, so one publisher's bad hour doesn't
 // empty the board. Sources whose sites refuse automated readers are not here
-// and are not worked around.
+// and are not worked around: Benefits Canada answers this server 403 (checked
+// 2026-11-30), as do Canadian Underwriter, Advisor.ca and Investment Executive.
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import { readCapped } from "./htmlScan";
 import { decodeEntities, stripTags } from "./htmlText";
@@ -56,13 +57,6 @@ export function aboutTheTrade(title: string, deck: string): boolean {
 }
 
 export const WIRE_FEEDS: Feed[] = [
-  {
-    source: "Benefits Canada",
-    desk: "benefits",
-    url: "https://www.benefitscanada.com/feed/",
-    hosts: ["benefitscanada.com"],
-    deck: true,
-  },
   {
     source: "Benefits and Pensions Monitor",
     desk: "benefits",

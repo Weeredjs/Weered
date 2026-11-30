@@ -15,10 +15,12 @@ type Store<T> = {
   loading: Promise<void> | null;
   subs: Set<(v: T) => void>;
   stop: (() => void) | null;
+  /** Ask again now (set while anything is subscribed). */
+  refresh: (() => void) | null;
 };
 
 function makeStore<T>(): Store<T> {
-  return { value: null, at: 0, loading: null, subs: new Set(), stop: null };
+  return { value: null, at: 0, loading: null, subs: new Set(), stop: null, refresh: null };
 }
 
 function useStore<T>(
@@ -43,6 +45,7 @@ function useStore<T>(
         });
     };
     store.subs.add(setValue);
+    store.refresh = refresh;
     if (store.value !== null) setValue(store.value);
     if (!store.value || Date.now() - store.at > everyMs) refresh();
     if (!store.stop) store.stop = (live ? pollLive : poll)(refresh, everyMs);
@@ -51,6 +54,7 @@ function useStore<T>(
       if (!store.subs.size && store.stop) {
         store.stop();
         store.stop = null;
+        store.refresh = null;
       }
     };
   }, [store, load, everyMs, live]);
@@ -66,9 +70,31 @@ const loadFloorsOrNull = async (): Promise<OfficeFloor[] | null> => {
   return f.length || !floorsStore.value ? f : null;
 };
 
-/** The building's floors, refreshed every half minute. Null until first read. */
+/** The building's floors, refreshed every half minute, and a moment after
+ *  someone comes or goes on this floor (the page hears that over its socket),
+ *  so a window lights when the room fills. Null until first read. */
 export function useFloors(): OfficeFloor[] | null {
-  return useStore(floorsStore, loadFloorsOrNull, 30_000, true);
+  const floors = useStore(floorsStore, loadFloorsOrNull, 30_000, true);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const kick = () => {
+      if (t) clearTimeout(t);
+      t = setTimeout(() => {
+        // Never more than one extra read every few seconds, however busy the floor.
+        if (Date.now() - floorsStore.at > 4000) floorsStore.refresh?.();
+      }, 1500);
+    };
+    const events = ["weered:presence:join", "weered:presence:leave", "weered:presence:state"];
+    for (const e of events) window.addEventListener(e, kick);
+    // The visitor's own arrival: the first read is before their socket is up.
+    const first = setTimeout(kick, 4500);
+    return () => {
+      if (t) clearTimeout(t);
+      clearTimeout(first);
+      for (const e of events) window.removeEventListener(e, kick);
+    };
+  }, []);
+  return floors;
 }
 
 /** The wire, refreshed every five minutes. Null until first read. */
