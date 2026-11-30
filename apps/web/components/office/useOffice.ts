@@ -104,11 +104,12 @@ export function useFloors(on = true): OfficeFloor[] | null {
 /** The colours the page wears: on a firm's floor the firm's own (its base and
  *  its accent, where its owner set them), anywhere else the visitor's. Asked
  *  again when either changes ("office:look"). */
-export function useFloorLook(floor: OfficeFloor | null): void {
+export function useFloorLook(floor: OfficeFloor | null, on = true): void {
   const suite = floor?.kind === "suite";
   const base = (suite && floor?.look) || "";
   const accent = (suite && floor?.accentColor) || "";
   useEffect(() => {
+    if (!on) return;
     const put = () => {
       const mine = myLook();
       applyLook({ base: base || mine?.base || null, accent: accent || mine?.accent || null });
@@ -119,7 +120,7 @@ export function useFloorLook(floor: OfficeFloor | null): void {
       window.removeEventListener("office:look", put);
       applyLook(myLook());
     };
-  }, [base, accent]);
+  }, [base, accent, on]);
 }
 
 /** The wire, refreshed every five minutes. Null until first read. */

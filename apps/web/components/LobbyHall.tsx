@@ -12,7 +12,7 @@ import LobbyRoomDirectory, { type LobbyPresenceUser } from "./LobbyRoomDirectory
 import LobbyChatPanel from "./LobbyChatPanel";
 import FrontDesk from "./office/FrontDesk";
 import { Board, BoardDoors } from "./office/Atrium";
-import { useFloorLook, useFloors } from "./office/useOffice";
+import { useFloors } from "./office/useOffice";
 import FloorDesign from "./office/FloorDesign";
 import { applyLayout, floorBand, myLayout } from "@/lib/officeLayout";
 import { isProHost } from "@/lib/officeFloors";
@@ -331,7 +331,6 @@ function OfficeFloorHall({
       de.removeAttribute("data-office-layout");
     };
   }, [kind]);
-  useFloorLook(floor);
 
   // The floor's own width names its layout (lib/officeLayout.ts floorBand):
   // it changes when a rail opens, not only when the window does. Measured
