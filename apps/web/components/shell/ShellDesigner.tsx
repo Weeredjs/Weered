@@ -32,6 +32,7 @@ import { weeredToast } from "../../lib/toast";
 import ShellDesignOverlay from "./ShellDesignOverlay";
 import { LayoutsTab, LookTab, SectionsTab } from "./ShellDesignPanels";
 import ShellInspector from "./ShellInspector";
+import { officeAccent, onOfficeHost } from "../../lib/officeShell";
 
 type Tab = "sections" | "layouts" | "look";
 let mounted_ = 0;
@@ -135,8 +136,13 @@ export default function ShellDesigner() {
   if (!mounted || !s.designing || !s.draft) return null;
   const d = s.draft;
   const colours = paletteColours(d.look.palette, d.look.accent, d.look.accent2);
-  const accent = d.look.theme === "nebula" ? colours.a : "#8b5cf6";
-  const hi = d.look.theme === "nebula" ? colours.hi : "#c4b5fd";
+  // On the office's own host this arranges a member's sidebars and nothing
+  // else (lib/officeShell.ts): no look, no presets, no Home, and the panels
+  // take the office's accent as the page wears it.
+  const office = onOfficeHost();
+  const mine = office ? officeAccent() : null;
+  const accent = mine ? mine.accent : d.look.theme === "nebula" ? colours.a : "#8b5cf6";
+  const hi = mine ? mine.hi : d.look.theme === "nebula" ? colours.hi : "#c4b5fd";
   const dirty = isDirty(s);
   const selected = s.selected && findItem(d.layout, s.selected) ? s.selected : null;
 
@@ -159,7 +165,10 @@ export default function ShellDesigner() {
 
   return createPortal(
     <>
-      <ShellDesignOverlay accent={accent} light={d.look.theme === "nebula" && !!colours.light} />
+      <ShellDesignOverlay
+        accent={accent}
+        light={!office && d.look.theme === "nebula" && !!colours.light}
+      />
 
       {/* ── Top bar ─────────────────────────────────────────────────────── */}
       <div
@@ -186,7 +195,8 @@ export default function ShellDesigner() {
             gap: 8,
           }}
         >
-          <span style={{ color: accent, fontSize: 16 }}>✦</span> Change your drip
+          <span style={{ color: accent, fontSize: 16 }}>✦</span>{" "}
+          {office ? "Arrange your sidebars" : "Change your drip"}
         </span>
         <span
           style={{ width: 1, height: 20, background: "rgba(255,255,255,.12)", margin: "0 4px" }}
@@ -205,14 +215,16 @@ export default function ShellDesigner() {
         >
           {panelOpen ? "Hide panel" : "Show panel"}
         </button>
-        <button
-          type="button"
-          style={chip(describeOpen, accent)}
-          title="Say what you want and it changes"
-          onClick={() => setDescribeOpen((v) => !v)}
-        >
-          ✦ Describe
-        </button>
+        {!office && (
+          <button
+            type="button"
+            style={chip(describeOpen, accent)}
+            title="Say what you want and it changes"
+            onClick={() => setDescribeOpen((v) => !v)}
+          >
+            ✦ Describe
+          </button>
+        )}
         <span style={{ flex: 1 }} />
         <span
           style={{
@@ -261,7 +273,7 @@ export default function ShellDesigner() {
             borderRadius: 999,
             border: "none",
             background: accent,
-            color: d.look.theme === "nebula" ? colours.on : "#0b0b0f",
+            color: office ? "#1a1408" : d.look.theme === "nebula" ? colours.on : "#0b0b0f",
             fontWeight: 900,
             cursor: "pointer",
             boxShadow: `0 6px 20px ${accent}66`,
@@ -274,7 +286,7 @@ export default function ShellDesigner() {
         </IconBtn>
       </div>
 
-      {describeOpen && (
+      {describeOpen && !office && (
         <div className="db-dock" style={{ left: panelOpen ? "calc(50% + 166px)" : "50%" }}>
           <DescribeBox
             kind="drip"
@@ -319,8 +331,9 @@ export default function ShellDesigner() {
         ) : (
           <>
             <div
+              hidden={office}
               style={{
-                display: "flex",
+                display: office ? "none" : "flex",
                 gap: 4,
                 padding: 8,
                 borderBottom: "1px solid rgba(255,255,255,.08)",
@@ -338,7 +351,7 @@ export default function ShellDesigner() {
               ))}
             </div>
             <div style={{ overflow: "auto", padding: "4px 14px 16px", flex: 1 }}>
-              {tab === "sections" && (
+              {(office || tab === "sections") && (
                 <SectionsTab
                   accent={accent}
                   layout={d.layout}
@@ -347,8 +360,10 @@ export default function ShellDesigner() {
                   setAddTo={setAddTo}
                 />
               )}
-              {tab === "layouts" && <LayoutsTab accent={accent} hi={hi} layout={d.layout} />}
-              {tab === "look" && <LookTab accent={accent} look={d.look} />}
+              {!office && tab === "layouts" && (
+                <LayoutsTab accent={accent} hi={hi} layout={d.layout} />
+              )}
+              {!office && tab === "look" && <LookTab accent={accent} look={d.look} />}
             </div>
             <div
               style={{

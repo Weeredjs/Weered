@@ -155,6 +155,10 @@ export type UiPrefs = {
   density?: "roomy" | "comfortable" | "compact" | "dense";
   rail?: { order: RailSection[]; hidden: RailSection[] };
   shell?: ShellPrefs;
+  /** The same member's sidebars on the office's own host (web
+   *  lib/officeShell.ts): the same shape, kept under its own name so
+   *  arranging one never rearranges the other. */
+  officeShell?: ShellPrefs;
   setup?: "done" | "skipped";
   setupAt?: string;
   interests?: (typeof UI_INTERESTS)[number][];
@@ -253,7 +257,9 @@ function sanitizeShell(raw: unknown): ShellPrefs | undefined {
  *  answering 200 and keeping the old one. */
 export function shellRejected(patch: unknown): boolean {
   const p = patch && typeof patch === "object" ? (patch as any) : {};
-  return p.shell !== undefined && p.shell !== null && !sanitizeShell(p.shell);
+  return ["shell", "officeShell"].some(
+    (k) => p[k] !== undefined && p[k] !== null && !sanitizeShell(p[k]),
+  );
 }
 
 /** Only the known fields, each validated. Never throws. */
@@ -319,6 +325,8 @@ export function sanitizeUiPrefs(raw: unknown): UiPrefs {
   }
   const shell = sanitizeShell(src.shell);
   if (shell) out.shell = shell;
+  const officeShell = sanitizeShell(src.officeShell);
+  if (officeShell) out.officeShell = officeShell;
   const setup = oneOf(["done", "skipped"] as const, src.setup);
   if (setup) out.setup = setup;
   if (typeof src.setupAt === "string" && !Number.isNaN(Date.parse(src.setupAt)))

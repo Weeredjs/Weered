@@ -172,6 +172,24 @@ describe("UI prefs", () => {
     expect(sanitizeUiPrefs({ shell: [1] }).shell).toBeUndefined();
   });
 
+  it("keeps the office's sidebars apart from the Weered layout", () => {
+    const office = { left: ["card", "nav"], right: ["friends"], home: [], hidden: ["presence"] };
+    const p = sanitizeUiPrefs({ officeShell: office });
+    expect(p.shell).toBeUndefined();
+    expect(p.officeShell).toMatchObject({ v: 1, left: ["card", "nav"], right: ["friends"] });
+    // Saving one leaves the other as it was.
+    const weered = { left: ["nav", "card"], right: [], home: ["homechat"], hidden: [] };
+    const both = mergeUiPrefs({ shell: weered }, { officeShell: office });
+    expect(both.shell?.left).toEqual(["nav", "card"]);
+    expect(both.officeShell?.right).toEqual(["friends"]);
+    const after = mergeUiPrefs(both, { shell: { ...weered, left: ["card", "nav"] } });
+    expect(after.officeShell?.right).toEqual(["friends"]);
+    // An office layout the whitelist would drop is refused like any other.
+    const big = { left: [{ id: "b1", type: "rules", props: { body: "x".repeat(30_000) } }] };
+    expect(shellRejected({ officeShell: big })).toBe(true);
+    expect(shellRejected({ officeShell: office })).toBe(false);
+  });
+
   it("keeps the look's structure, effect and symbol", () => {
     expect(
       sanitizeUiPrefs({

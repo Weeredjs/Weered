@@ -359,6 +359,8 @@ html[data-office-skin] .ofc-member:hover{border-color:color-mix(in srgb,var(--o-
 /* Layout is the board's, so it is offered where the board is: the open floor, on a wide screen. */
 html:not([data-office-floor="commons"]) .office-ubar-layout{display:none}
 @media (max-width:1279px){.office-ubar-layout{display:none}}
+/* Arranging the sidebars needs the room for its panel beside them. */
+@media (max-width:1179px){.office-ubar-arrange{display:none!important}}
 @media (max-width:640px){.office-ubar-word{display:none}}
 
 /* ---- the board's arrangements (lib/officeLayout.ts) ---- */

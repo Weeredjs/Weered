@@ -10,7 +10,6 @@ import {
   canPlace,
   findItem,
   itemIcon,
-  itemName,
   keyOf,
   placeItem,
   regionsFor,
@@ -20,6 +19,7 @@ import {
   type ShellRegion,
 } from "../../lib/shellLayout";
 import { editLayout, selectItem, useShellDesign } from "../../lib/shellDesign";
+import { shellWords } from "../../lib/officeShell";
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Box = Rect & { key: string; region: ShellRegion; clip: Rect };
@@ -297,7 +297,7 @@ export default function ShellDesignOverlay({
         if (b.clip.w < 4 || b.clip.h < 4) return null;
         const sel = s.selected === b.key;
         const found = findItem(layout, b.key);
-        const name = found ? itemName(found.item) : b.key;
+        const name = found ? shellWords(found.item).name : b.key;
         const dragging = dragKey === b.key;
         return (
           <div
@@ -406,7 +406,7 @@ export default function ShellDesignOverlay({
           }}
         >
           <span>{itemIcon(drag.item)}</span>
-          {itemName(drag.item)}
+          {shellWords(drag.item).name}
           <span style={{ fontWeight: 600, opacity: 0.7 }}>
             {t ? (t.ok ? `→ ${REGION_LABEL[t.region]}` : onlyIn(drag.item)) : ""}
           </span>

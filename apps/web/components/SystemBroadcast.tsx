@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useProHost } from "./office/useOffice";
 
 type BroadcastMsg = {
   id?: string;
@@ -45,8 +46,12 @@ const LEVEL_STYLES: Record<
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
 export default function SystemBroadcast() {
-  const [msgs, setMsgs] = useState<BroadcastMsg[]>([]);
+  const [all, setMsgs] = useState<BroadcastMsg[]>([]);
   const pathname = usePathname() || "";
+  // Weered's own announcements stay on Weered. The office's host carries only
+  // what says whether the place works: maintenance and urgent notices.
+  const pro = useProHost();
+  const msgs = pro ? all.filter((m) => m.level !== "info") : all;
   // The front door stays clean: broadcasts are for people already inside.
   const frontDoor = pathname === "/" || pathname === "/login";
 
@@ -171,9 +176,11 @@ export default function SystemBroadcast() {
             </span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <span>{msg.message}</span>
-              <span style={{ marginLeft: 10, fontSize: 10, opacity: 0.5, fontWeight: 400 }}>
-                — {msg.from}
-              </span>
+              {!pro && (
+                <span style={{ marginLeft: 10, fontSize: 10, opacity: 0.5, fontWeight: 400 }}>
+                  — {msg.from}
+                </span>
+              )}
             </div>
             <button
               onClick={() => dismiss(msg)}

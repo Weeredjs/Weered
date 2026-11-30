@@ -8,6 +8,7 @@
 // tree as before (zero behavior change).
 import SpaceTheme from "./SpaceTheme";
 import FloorLook from "./office/FloorLook";
+import OfficeDesigner from "./office/OfficeDesigner";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { WeeredProvider } from "./WeeredProvider";
@@ -264,6 +265,7 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
           <SpaceTheme />
           {/* On the office's host, a firm's colours through its floor and rooms. */}
           <FloorLook />
+          <OfficeDesigner />
           <UsernameStep />
           <SetupGate />
           <SignupSource />

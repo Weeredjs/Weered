@@ -166,6 +166,18 @@ export default function UniversalBar() {
         </button>
         {pro && <LookMenu />}
         {pro && <LayoutMenu />}
+        {/* A member's own sidebars (components/office/OfficeDesigner.tsx). */}
+        {pro && member && (
+          <button
+            type="button"
+            className="weered-btn office-ubar-btn office-ubar-arrange"
+            title="Arrange your own sidebars: move things, add links, lists, pictures"
+            onClick={() => startDesign()}
+          >
+            <span aria-hidden>✦</span>
+            <span className="office-ubar-word">Customize</span>
+          </button>
+        )}
         {pro && (
           <button
             type="button"

@@ -7,7 +7,6 @@ import React, { useEffect, useMemo, useState } from "react";
 import { chip, input, label } from "../lobby-design/designerKit";
 import { alpha } from "../composer/ui";
 import {
-  CORE_META,
   SHELL_BLOCKS,
   SHELL_MAX_BLOCKS,
   SHELL_PRESETS,
@@ -36,6 +35,13 @@ import {
   type SiteThemeId,
 } from "../../lib/uiPrefs";
 import { editLayout, editLook, selectItem, type ShellLook } from "../../lib/shellDesign";
+import {
+  OFFICE_BLOCK,
+  isOfficeBlock,
+  isOfficeCore,
+  onOfficeHost,
+  shellWords,
+} from "../../lib/officeShell";
 import { beginLibraryDrag, justDragged } from "./ShellDesignOverlay";
 import { EffectControls, StructureControls } from "./ShellLookControls";
 import {
@@ -61,14 +67,21 @@ export function SectionsTab({
 }) {
   const [q, setQ] = useState("");
   const full = blockCount(layout) >= SHELL_MAX_BLOCKS;
+  // On the office's own host: its sidebars only, its sections, the blocks
+  // that belong on a desk, in its words (lib/officeShell.ts).
+  const office = onOfficeHost();
   const groups = useMemo(() => {
     const g: Record<string, typeof SHELL_BLOCKS> = {};
-    for (const b of SHELL_BLOCKS) {
+    for (const raw of SHELL_BLOCKS) {
+      if (office && !isOfficeBlock(raw.type)) continue;
+      const mine = office ? OFFICE_BLOCK[raw.type] : undefined;
+      const b = mine ? { ...raw, name: mine.name, blurb: mine.blurb } : raw;
       if (q && !`${b.name} ${b.blurb}`.toLowerCase().includes(q.toLowerCase())) continue;
       (g[b.group] ||= []).push(b);
     }
     return g;
-  }, [q]);
+  }, [q, office]);
+  const offSections = layout.hidden.filter((id) => !office || isOfficeCore(id));
 
   const add = (item: ShellItem) => {
     if (justDragged()) return;
@@ -142,28 +155,31 @@ export function SectionsTab({
     <div>
       <div style={label}>Add to</div>
       <div style={{ display: "flex", gap: 6 }}>
-        {(["left", "home", "right"] as ShellRegion[]).map((r) => (
-          <button
-            key={r}
-            type="button"
-            style={{ ...chip(addTo === r, accent), flex: 1, padding: "7px 4px" }}
-            onClick={() => setAddTo(r)}
-          >
-            {r === "left" ? "Left" : r === "home" ? "Home" : "Right"}
-          </button>
-        ))}
+        {(["left", "home", "right"] as ShellRegion[])
+          .filter((r) => !(office && r === "home"))
+          .map((r) => (
+            <button
+              key={r}
+              type="button"
+              style={{ ...chip(addTo === r, accent), flex: 1, padding: "7px 4px" }}
+              onClick={() => setAddTo(r)}
+            >
+              {r === "left" ? "Left" : r === "home" ? "Home" : "Right"}
+            </button>
+          ))}
       </div>
       <div style={{ fontSize: 11, opacity: 0.5, marginTop: 6 }}>
         Or drag anything straight onto the page.
       </div>
 
-      {layout.hidden.length > 0 && (
+      {offSections.length > 0 && (
         <>
           <div style={label}>Switched off · click to bring back</div>
           <div style={{ display: "grid", gap: 6 }}>
-            {layout.hidden.map((id) =>
-              card(id, CORE_META[id].icon, CORE_META[id].name, CORE_META[id].blurb, () => id),
-            )}
+            {offSections.map((id) => {
+              const w = shellWords(id);
+              return card(id, w.icon, w.name, w.blurb, () => id);
+            })}
           </div>
         </>
       )}
@@ -190,7 +206,11 @@ export function SectionsTab({
                 b.icon,
                 b.name,
                 b.blurb,
-                () => newShellBlock(b.type as ShellBlockType),
+                () =>
+                  newShellBlock(
+                    b.type as ShellBlockType,
+                    office ? OFFICE_BLOCK[b.type as ShellBlockType]?.start : undefined,
+                  ),
                 !canUseBlock(b.type, tier),
                 full,
               ),

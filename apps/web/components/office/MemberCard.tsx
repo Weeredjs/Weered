@@ -203,7 +203,13 @@ export default function MemberCard() {
   const status = [dress?.statusEmoji, dress?.statusText].filter(Boolean).join(" ");
 
   return (
-    <section className="ofc-mcard" aria-label="Your card" data-rail="card" data-shell-key="card">
+    <section
+      className="ofc-mcard"
+      aria-label="Your card"
+      data-rail="card"
+      data-shell-key="card"
+      data-shell-region="left"
+    >
       <div
         className="ofc-mcard-banner"
         style={banner ? { backgroundImage: `url(${banner})` } : undefined}

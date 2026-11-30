@@ -5,7 +5,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { IconBtn, chip, input, label } from "../lobby-design/designerKit";
 import {
-  BLOCK_META,
   CORE_META,
   SHELL_MAX_BLOCKS,
   blockCount,
@@ -24,6 +23,7 @@ import {
   type ShellRegion,
 } from "../../lib/shellLayout";
 import { SIZE_LABEL, type BlockSize } from "../../lib/lobbyLayout";
+import { onOfficeHost, shellWords } from "../../lib/officeShell";
 import { editLayout, selectItem } from "../../lib/shellDesign";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
@@ -151,8 +151,12 @@ function BlockFields({ block, accent }: { block: ShellBlock; accent: string }) {
         <>
           {field("title", "Headline", "Welcome back")}
           {field("body", "A line or two", "", true)}
-          {field("cta", "Button (optional)", "Jump in")}
-          {field("href", "Button goes to", "https://… or /lobby/your-lobby")}
+          {field("cta", "Button (optional)", onOfficeHost() ? "Open" : "Jump in")}
+          {field(
+            "href",
+            "Button goes to",
+            onOfficeHost() ? "https://…" : "https://… or /lobby/your-lobby",
+          )}
           <div style={label}>Align</div>
           <div style={{ display: "flex", gap: 6 }}>
             {(["left", "center"] as const).map((a) => (
@@ -178,7 +182,7 @@ function BlockFields({ block, accent }: { block: ShellBlock; accent: string }) {
     case "countdown":
       return (
         <>
-          {field("label", "What's coming", "Season finale")}
+          {field("label", "What's coming", onOfficeHost() ? "January 1 renewals" : "Season finale")}
           <div style={label}>When</div>
           <input
             type="datetime-local"
@@ -359,13 +363,9 @@ export default function ShellInspector({
   if (!found || found.region === "hidden") return null;
   const { item, region, index } = found;
   const core = isCore(item);
-  const meta = core
-    ? CORE_META[item]
-    : {
-        name: BLOCK_META[item.type].name,
-        blurb: BLOCK_META[item.type].blurb,
-        icon: BLOCK_META[item.type].icon,
-      };
+  // In the words of the host this is (the office has its own for its sidebars).
+  const meta = shellWords(item);
+  const office = onOfficeHost();
   const locked = core && !!CORE_META[item].locked;
   const count = layout[region].length;
 
@@ -399,6 +399,7 @@ export default function ShellInspector({
       <div style={label}>Lives in</div>
       <div style={{ display: "flex", gap: 6 }}>
         {(["left", "home", "right"] as ShellRegion[]).map((r) => {
+          if (office && r === "home") return null;
           const ok = canPlace(item, r);
           return (
             <button

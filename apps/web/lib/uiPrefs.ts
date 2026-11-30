@@ -83,6 +83,9 @@ export type UiPrefs = {
   rail?: { order: RailSection[]; hidden: RailSection[] };
   /** The viewer's own layout (lib/shellLayout.ts); absent = stock. */
   shell?: ShellLayout;
+  /** The same member's sidebars on the office's own host (lib/officeShell.ts),
+   *  kept apart from `shell` so neither rearranges the other. */
+  officeShell?: ShellLayout;
   /** The custom colourway's colour, when palette is "custom". */
   accent?: string;
   /** Your colour's second colour, for a two-colour gradient ("none" clears it). */

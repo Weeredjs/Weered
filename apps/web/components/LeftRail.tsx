@@ -678,20 +678,19 @@ export default function LeftRail() {
   // The viewer's own layout (lib/shellLayout.ts, set in setup and Design
   // mode). The rail's built-in sections are drawn in JSX order and placed
   // with flex `order`; panel sections and blocks the viewer moved here sit
-  // in slots between them. The office keeps the stock rail.
+  // in slots between them. The office desk keeps the stock rail; its own host doesn't.
   const design = useShellDesign();
-  const designing = design.designing && !office;
-  const stock = useMemo(() => stockShell(), []);
-  const layout: ShellLayout = office
-    ? stock
-    : (design.preview ?? (design.designing && design.draft ? design.draft.layout : design.saved));
+  const designing = design.designing && (pro || !office);
+  const stock = useMemo(() => (office && !pro ? stockShell() : null), [office, pro]);
+  const own = design.preview ?? ((design.designing && design.draft?.layout) || design.saved);
+  const layout: ShellLayout = stock ?? own;
   const scope = useRailScope();
   const isLeftCore = (v: unknown): v is LeftCore =>
     typeof v === "string" && (LEFT_CORES as readonly string[]).includes(v);
   const railCss = useMemo(() => {
     const sel = (s: LeftCore) =>
       s === "card"
-        ? ".weered-left-inner > .weered-usercorner"
+        ? ".weered-left-inner > .weered-usercorner,.weered-left-inner > [data-rail='card']"
         : `.weered-left-inner > [data-rail="${s}"]`;
     const at = new Map<LeftCore, number>();
     layout.left.forEach((it, i) => {

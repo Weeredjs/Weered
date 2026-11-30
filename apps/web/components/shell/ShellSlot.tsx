@@ -4,14 +4,8 @@
 // section or a block. Design mode finds these by data-shell-key to outline,
 // select and drag them; outside Design mode they are plain wrappers.
 import React from "react";
-import {
-  CORE_META,
-  isCore,
-  itemName,
-  keyOf,
-  type ShellItem,
-  type ShellRegion,
-} from "../../lib/shellLayout";
+import { CORE_META, isCore, keyOf, type ShellItem, type ShellRegion } from "../../lib/shellLayout";
+import { shellWords } from "../../lib/officeShell";
 import ShellBlockView from "./ShellBlockView";
 
 export default function ShellSlot({
@@ -42,7 +36,7 @@ export default function ShellSlot({
       className={`weered-shell-slot weered-shell-slot-${region}${isCore(item) ? "" : " is-block"}${span ? " is-quarter" : ""}`}
       data-shell-key={keyOf(item)}
       data-shell-region={region}
-      data-shell-label={itemName(item)}
+      data-shell-label={shellWords(item).name}
       style={style}
     >
       {children ?? (isCore(item) ? null : <ShellBlockView block={item} region={region} />)}

@@ -39,6 +39,13 @@ import {
   type SiteThemeId,
   type UiPrefs,
 } from "./uiPrefs";
+import { officeShellFromPrefs, onOfficeHost } from "./officeShell";
+
+/** The layout the prefs hold for the host this is: on the office's own host a
+ *  member's sidebars are their own thing (lib/officeShell.ts), kept apart
+ *  from their Weered. */
+const layoutFromPrefs = (p: UiPrefs): ShellLayout =>
+  onOfficeHost() ? officeShellFromPrefs(p) : shellFromPrefs(p);
 
 export type ShellLook = {
   theme: SiteThemeId;
@@ -119,7 +126,7 @@ function draftKey(): string {
   try {
     id = String(JSON.parse(localStorage.getItem("weered_user") || "null")?.id || "");
   } catch {}
-  return `weered:shell-draft:v1:${id}`;
+  return `weered:${onOfficeHost() ? "office-" : ""}shell-draft:v1:${id}`;
 }
 let past: ShellSnap[] = [];
 let future: ShellSnap[] = [];
@@ -149,7 +156,7 @@ function ensureStarted() {
   started = true;
   const refresh = () => {
     const prefs = readUiPrefs();
-    const saved = shellFromPrefs(prefs);
+    const saved = layoutFromPrefs(prefs);
     const savedLook = lookFromPrefs(prefs);
     if (
       JSON.stringify(saved) !== JSON.stringify(state.saved) ||
@@ -276,13 +283,16 @@ function cleanLook(raw: any, base: ShellLook): ShellLook {
   };
 }
 
-const paintLook = (l: ShellLook) => paintUiPrefs({ ...l });
+/** The office wears its own look (lib/officeLooks.ts): nothing to paint there. */
+const paintLook = (l: ShellLook) => {
+  if (!onOfficeHost()) paintUiPrefs({ ...l });
+};
 
 export function startDesign() {
   if (typeof window === "undefined" || state.designing) return;
   ensureStarted();
   const prefs = readUiPrefs();
-  const base: ShellSnap = { layout: shellFromPrefs(prefs), look: lookFromPrefs(prefs) };
+  const base: ShellSnap = { layout: layoutFromPrefs(prefs), look: lookFromPrefs(prefs) };
   // Resume a draft left unsaved in this browser, if it was made from what is
   // saved now. A draft from before a later save (setup, another device,
   // Settings) would quietly undo it, so it goes.
@@ -389,7 +399,32 @@ export async function saveDesign(): Promise<AccountSave> {
     return "too_large";
   }
   set({ saving: "saving" });
-  const res = await saveUiPrefsToAccount({
+  // At the office only the sidebars are saved, under their own name: the look
+  // and the Weered layout on the account are left exactly as they are.
+  const res = await saveUiPrefsToAccount(
+    onOfficeHost() ? { officeShell: d.layout } : weeredSave(d),
+  );
+  if (res !== "ok") {
+    set({ saving: "error" });
+    return res;
+  }
+  if (state.draft === raw) {
+    try {
+      localStorage.removeItem(draftKey());
+    } catch {}
+    set({ base: d, draft: d, saved: d.layout, saving: "saved" });
+  } else {
+    // Edited while the save was on its way: what was saved is the new base,
+    // and the newer edits stay as the draft.
+    set({ base: d, saved: d.layout, saving: "idle" });
+    if (state.draft) persistDraft(state.draft);
+  }
+  return "ok";
+}
+
+/** What a Weered save writes: the layout and the whole look. */
+function weeredSave(d: ShellSnap): UiPrefs {
+  return {
     shell: d.layout,
     rail: railFromShell(d.layout),
     theme: d.look.theme,
@@ -416,23 +451,7 @@ export async function saveDesign(): Promise<AccountSave> {
     fxImage: d.look.fxImage || "none",
     fxPicture: d.look.fxPicture,
     fxFront: d.look.fxFront,
-  });
-  if (res !== "ok") {
-    set({ saving: "error" });
-    return res;
-  }
-  if (state.draft === raw) {
-    try {
-      localStorage.removeItem(draftKey());
-    } catch {}
-    set({ base: d, draft: d, saved: d.layout, saving: "saved" });
-  } else {
-    // Edited while the save was on its way: what was saved is the new base,
-    // and the newer edits stay as the draft.
-    set({ base: d, saved: d.layout, saving: "idle" });
-    if (state.draft) persistDraft(state.draft);
-  }
-  return "ok";
+  };
 }
 
 export function discardDesign() {
