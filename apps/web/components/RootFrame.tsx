@@ -179,8 +179,13 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
       ensureStyle();
     };
     enforce();
-    // The visitor's own look (a firm's floor puts its own over it).
-    if (proHost) applyLook(myLook());
+    // The visitor's own look. This runs again on every page, so a firm's floor
+    // is asked to put its own colours back over it straight away
+    // (components/office/FloorLook.tsx listens), before anything is painted.
+    if (proHost) {
+      applyLook(myLook());
+      window.dispatchEvent(new CustomEvent("office:look"));
+    }
     const attrObs = new MutationObserver(enforce);
     attrObs.observe(de, {
       attributes: true,
