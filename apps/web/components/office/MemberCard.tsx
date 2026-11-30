@@ -6,9 +6,16 @@
 // (api routes/officeAuth.ts, /office/profile). It heads the left rail on the
 // office's own host, where Weered's own card is, and it is where they edit it.
 // Everyone else on a floor sees the same lines by their name.
+//
+// It is also theirs to dress up (James, same day: "Bring the toys"): the
+// banner, the frame round the picture, the colours of the name and the status
+// line are the ones Weered's profile already lets a person choose, and
+// Decorate opens that profile.
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useWeered } from "../WeeredProvider";
+import { useOverlay } from "../overlays/OverlayProvider";
+import { frameFx, nameFx } from "@/lib/looks";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 /** Told to every card on the page when one of them saves. */
@@ -56,6 +63,47 @@ export function useMyCard(on = true) {
   }, []);
 
   return { card, save };
+}
+
+type Dress = {
+  avatar: string;
+  banner: string;
+  nameEffect: string | null;
+  avatarFrame: string | null;
+  statusText: string;
+  statusEmoji: string;
+};
+
+/** How the member has dressed their profile: read again whenever they change it. */
+function useMyDress(id: string): Dress | null {
+  const [dress, setDress] = useState<Dress | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let off = false;
+    const read = () =>
+      fetch(`${API}/profile/${encodeURIComponent(id)}`, { credentials: "include" })
+        .then((r) => r.json())
+        .then((j) => {
+          if (off || !j || j.error) return;
+          setDress({
+            avatar: safePicture(j.avatar),
+            banner: safePicture(j.bannerUrl),
+            nameEffect: typeof j.nameEffect === "string" ? j.nameEffect : null,
+            avatarFrame: typeof j.avatarFrame === "string" ? j.avatarFrame : null,
+            statusText: String(j.statusText || "").slice(0, 80),
+            statusEmoji: String(j.statusEmoji || "").slice(0, 8),
+          });
+        })
+        .catch(() => {});
+    read();
+    const events = ["weered:profile:updated", "weered:avatarColor", "weered:profileColors"];
+    for (const e of events) window.addEventListener(e, read);
+    return () => {
+      off = true;
+      for (const e of events) window.removeEventListener(e, read);
+    };
+  }, [id]);
+  return dress;
 }
 
 /** The three lines of a card, to fill in. */
@@ -138,14 +186,21 @@ export function CardForm({ onDone }: { onDone?: () => void }) {
 /** The card at the head of the left rail. */
 export default function MemberCard() {
   const w = useWeered() as any;
+  const { openSheet } = useOverlay() as any;
   const me = w?.me;
+  const id = String(me?.id || "");
   const name = String(me?.name || me?.username || "").trim();
-  const picture = safePicture(me?.avatar);
-  const banner = safePicture(me?.bannerUrl);
-  const { card } = useMyCard(!!me?.id);
+  const { card } = useMyCard(!!id);
+  const dress = useMyDress(id);
   const [editing, setEditing] = useState(false);
-  if (!me?.id) return null;
+  if (!id) return null;
+
+  const picture = dress?.avatar || safePicture(me?.avatar);
+  const banner = dress?.banner || safePicture(me?.bannerUrl);
+  const frame = frameFx(dress?.avatarFrame);
+  const nfx = nameFx(dress?.nameEffect);
   const line = [card?.title, card?.firm].filter(Boolean).join(" · ");
+  const status = [dress?.statusEmoji, dress?.statusText].filter(Boolean).join(" ");
 
   return (
     <section className="ofc-mcard" aria-label="Your card" data-rail="card" data-shell-key="card">
@@ -155,16 +210,24 @@ export default function MemberCard() {
         aria-hidden
       />
       <div className="ofc-mcard-row">
-        <span className="ofc-mcard-face" aria-hidden>
-          {picture ? <img src={picture} alt="" /> : (name || "?").charAt(0).toUpperCase()}
+        <span className={`ofc-mcard-face${frame.className ? " has-frame" : ""}`} aria-hidden>
+          <span className={`ofc-mcard-pic ${frame.className || ""}`} style={frame.style}>
+            {picture ? <img src={picture} alt="" /> : (name || "?").charAt(0).toUpperCase()}
+          </span>
         </span>
         <div style={{ minWidth: 0 }}>
-          <div className="ofc-mcard-name">{name}</div>
+          <div
+            className={`ofc-mcard-name${nfx.className ? ` has-fx ${nfx.className}` : ""}`}
+            style={nfx.style}
+          >
+            {name}
+          </div>
           <div className="ofc-mcard-line">
             {line || (card ? "Add what you do and your firm" : " ")}
           </div>
         </div>
       </div>
+      {status && <div className="ofc-mcard-status">{status}</div>}
       <div className="ofc-mcard-foot">
         {card?.link ? (
           <a href={card.link} target="_blank" rel="noopener noreferrer" className="ofc-mcard-link">
@@ -173,14 +236,24 @@ export default function MemberCard() {
         ) : (
           <span />
         )}
-        <button
-          type="button"
-          className="ofc-mcard-edit"
-          aria-expanded={editing}
-          onClick={() => setEditing((v) => !v)}
-        >
-          {editing ? "Close" : "Edit card"}
-        </button>
+        <span style={{ display: "flex", gap: 6 }}>
+          <button
+            type="button"
+            className="ofc-mcard-edit"
+            title="Your picture, banner, frame, name colours and status"
+            onClick={() => openSheet?.("profile", { userId: id })}
+          >
+            Decorate
+          </button>
+          <button
+            type="button"
+            className="ofc-mcard-edit"
+            aria-expanded={editing}
+            onClick={() => setEditing((v) => !v)}
+          >
+            {editing ? "Close" : "Edit card"}
+          </button>
+        </span>
       </div>
       {editing && (
         <div className="ofc-mcard-form">

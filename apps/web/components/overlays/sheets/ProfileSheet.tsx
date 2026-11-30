@@ -20,6 +20,7 @@ import { placeAddress, placeOf, type Place } from "../../../lib/place";
 import LookStudio from "../LookStudio";
 import { YourColours } from "../YourColours";
 import { frameFx, nameFx } from "../../../lib/looks";
+import { usePersonCard, useProHost } from "../../office/useOffice";
 
 
 type Profile = {
@@ -365,6 +366,10 @@ export default function ProfileSheet({ userId }: { userId: string }) {
   const resolvedId = isMe ? me?.id : userId;
 
   const [profile,     setProfile    ] = useState<Profile | null>(null);
+  // On the office's host a profile leads with the person's card (what they do,
+  // their firm, their LinkedIn page) and leaves Weered's gaming record off.
+  const pro = useProHost();
+  const officeCard = usePersonCard(pro && profile?.id ? String(profile.id) : "");
   const [loading,     setLoading    ] = useState(true);
   const [error,       setError      ] = useState("");
   const [editing,     setEditing    ] = useState(false);
@@ -691,7 +696,7 @@ export default function ProfileSheet({ userId }: { userId: string }) {
         <div style={{ flex: 1, minWidth: 0, paddingBottom: 2 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             <span className={nameFx((profile as any).nameEffect).className} style={{ ...nameFx((profile as any).nameEffect).style, fontSize: 25, fontWeight: 900, letterSpacing: "-0.4px" }}>{profile.name}</span>
-            <span style={{
+            <span data-pro-hide style={{
               padding: "1px 8px", borderRadius: 999, fontSize: 10, fontWeight: 900,
               background: `${tier.color}12`, border: `1px solid ${tier.color}30`, color: tier.color,
             }}>{tier.label}</span>
@@ -717,10 +722,16 @@ export default function ProfileSheet({ userId }: { userId: string }) {
           </div>
         )}
         {(profile as any).primaryCrew?.name && (
-          <a href={`/crew/${encodeURIComponent((profile as any).primaryCrew.id)}`} style={{ display: "inline-flex", alignItems: "center", gap: 7, textDecoration: "none", width: "fit-content" }}>
+          <a data-pro-hide href={`/crew/${encodeURIComponent((profile as any).primaryCrew.id)}`} style={{ display: "inline-flex", alignItems: "center", gap: 7, textDecoration: "none", width: "fit-content" }}>
             {(profile as any).primaryCrew.tag && <CrewBadge crew={(profile as any).primaryCrew} size={14} />}
             <span style={{ fontSize: 13, fontStyle: "italic", color: "rgba(240,232,214,.78)", paddingRight: 3 }}>{(profile as any).primaryCrew.name}</span>
           </a>
+        )}
+        {pro && (officeCard.line || officeCard.link) && (
+          <div className="ofc-pcard">
+            {officeCard.line && <span>{officeCard.line}</span>}
+            {officeCard.link && <a href={officeCard.link} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
+          </div>
         )}
         <div style={{ fontSize: 11, opacity: 0.4, fontFamily: "monospace" }}>
           Since {joinDate}
@@ -920,7 +931,7 @@ export default function ProfileSheet({ userId }: { userId: string }) {
         )}
       </div>
 
-      <div style={section}>
+      <div data-pro-hide style={section}>
         <div style={sectionLabel}>Notoriety</div>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <div style={{
@@ -999,7 +1010,7 @@ export default function ProfileSheet({ userId }: { userId: string }) {
       )}
 
       {(profile as any).gameAccounts?.length > 0 && (
-        <div style={{ ...section, marginTop: 10 }}>
+        <div data-pro-hide style={{ ...section, marginTop: 10 }}>
           <div style={sectionLabel}>Linked Accounts</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
             {(profile as any).gameAccounts.map((g: any, i: number) => (
@@ -1012,7 +1023,7 @@ export default function ProfileSheet({ userId }: { userId: string }) {
         </div>
       )}
 
-      <BarProfileCard name={(profile as any).barUsername} section={section} label={sectionLabel} />
+      <div data-pro-hide><BarProfileCard name={(profile as any).barUsername} section={section} label={sectionLabel} /></div>
 
       {isMe && (
         <div style={{ ...section, marginTop: 10 }}>
@@ -1025,12 +1036,12 @@ export default function ProfileSheet({ userId }: { userId: string }) {
             avatarFrame={(profile as any).avatarFrame || null}
             onSave={saveLook}
           />
-          <YourColours nebula={nebulaOn} />
+          <div data-pro-hide><YourColours nebula={nebulaOn} /></div>
         </div>
       )}
 
       {profile?.id && (
-        <div style={{ marginTop: 14 }}>
+        <div data-pro-hide style={{ marginTop: 14 }}>
           <SteamAchievementsPanel appId="553850" userId={profile.id} gameDisplayName="Helldivers 2" accentColor="#FFD700" />
           <SteamAchievementsPanel appId="3041230" userId={profile.id} gameDisplayName="Windrose" accentColor="#b8935a" />
           <SteamAchievementsPanel appId="1085660" userId={profile.id} gameDisplayName="Destiny 2" accentColor="#f58220" />

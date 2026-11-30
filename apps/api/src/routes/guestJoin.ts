@@ -37,9 +37,11 @@ const GUEST_HOURS_MAX = 12;
 // (lib/officeFloors.ts). GET /office/directory lists them; POST /office/enter
 // walks in to any of them the same way.
 
-/** The base colour a floor's owner chose for it, kept in its layout. */
+/** The base colour a floor's owner chose for it: its layout's own palette base
+ *  (what Weered's builder sets too), or the office's first place for it. */
 function floorLook(layout: unknown): string | null {
-  const base = (layout as any)?.theme?.office?.base;
+  const theme = (layout as any)?.theme;
+  const base = theme?.base ?? theme?.office?.base;
   return typeof base === "string" && /^#[0-9a-f]{6}$/i.test(base) ? base : null;
 }
 

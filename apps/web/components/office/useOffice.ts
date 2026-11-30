@@ -141,6 +141,7 @@ export function useProHost(): boolean {
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const cardLines = new Map<string, string>();
+const cardLinks = new Map<string, string>();
 const asked = new Set<string>();
 
 /** What each of these people does and where ("Advisor · Acme Benefits"), from
@@ -160,6 +161,12 @@ export function usePeopleCards(ids: string[]): Record<string, string> {
         for (const p of j.people) {
           const line = [p.title, p.firm].filter(Boolean).join(" · ");
           if (p?.id && line) cardLines.set(String(p.id), line);
+          if (
+            p?.id &&
+            typeof p.link === "string" &&
+            /^https:\/\/www\.linkedin\.com\/in\//.test(p.link)
+          )
+            cardLinks.set(String(p.id), p.link);
         }
         bump((n) => n + 1);
       })
@@ -171,6 +178,12 @@ export function usePeopleCards(ids: string[]): Record<string, string> {
     if (line) out[id] = line;
   }
   return out;
+}
+
+/** One person's card: the line under their name and their LinkedIn page. */
+export function usePersonCard(id: string): { line: string; link: string } {
+  const lines = usePeopleCards(id ? [id] : []);
+  return { line: lines[id] || "", link: cardLinks.get(id) || "" };
 }
 
 /** A clock that ticks once a minute, for "3 min ago" and the time of day. */

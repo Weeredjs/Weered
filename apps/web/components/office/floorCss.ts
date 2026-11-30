@@ -291,6 +291,26 @@ html[data-pro-host] .weered-left .ofc-mcard-form .ofc-btn{padding:6px 14px!impor
 html[data-pro-host] .weered-left .ofc-mcard-form .ofc-btn.is-main{background:linear-gradient(180deg,var(--o-d9b878),var(--o-c6a15b))!important;
   color:#1a1408!important;border:1px solid transparent!important}
 .ofc-cardform .ofc-field-label{margin-top:8px}
+/* The card dressed up (James 2026-11-30: "Bring the toys"): the frame round the
+   picture and the colours of the name are Weered's own looks (styles
+   56-looks.css), chosen in the profile that Decorate opens. A frame draws its
+   rings outside the picture, so the plain gold ring steps aside for it. */
+html[data-pro-host] .weered-left .ofc-mcard{overflow:visible}
+html[data-pro-host] .weered-left .ofc-mcard-banner{border-radius:11px 11px 0 0!important}
+html[data-pro-host] .weered-left .ofc-mcard-face.has-frame{border-color:transparent!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
+html[data-pro-host] .weered-left .ofc-mcard-pic{width:100%;height:100%;border-radius:50%!important;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  background:var(--o-0e2340)}
+html[data-pro-host] .weered-left .ofc-mcard-pic.weered-frame-custom{box-shadow:var(--ffx)!important}
+html[data-pro-host] .weered-left .ofc-mcard-name.weered-name-custom{background-image:var(--nfx,linear-gradient(90deg,#e5e7eb,#e5e7eb))!important;
+  -webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important}
+html[data-pro-host] .weered-left .ofc-mcard-name.weered-name-custom.is-shimmer{background-size:200% 100%!important}
+html[data-pro-host] .weered-left .ofc-mcard-status{padding:6px 12px 0;font-size:11.5px;font-style:italic;line-height:1.35;color:rgba(203,214,228,.9);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---- a person's profile on the office's host: their card under their name ---- */
+.ofc-pcard{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:2px 0 4px;font-size:13.5px;line-height:1.4;color:rgba(236,242,250,.95)}
+html[data-office-skin] .ofc-pcard a{font-size:12px;color:var(--o-d9b878);text-decoration:none;border-bottom:1px dotted color-mix(in srgb,var(--o-c6a15b) 60%,transparent)}
+
 /* The rail's "Weered · est. 2025" line is not the office's. (The page arrives
    with its style written without spaces, and is rewritten with them.) */
 html[data-pro-host] .weered-left-inner > div[style*="order:99"],

@@ -16,6 +16,8 @@ import { OFFICE_LOOKS, applyLook, isHex } from "@/lib/officeLooks";
 import { LOOK_EVENT } from "./BarMenus";
 
 export const OPEN_FLOOR_DESIGN = "office:floor-design";
+/** Asks the floor's page for Weered's whole builder (blocks, tabs, effects). */
+export const OPEN_FLOOR_BUILDER = "office:floor-builder";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const ACCENTS = [
@@ -101,7 +103,7 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
       setAccent(isHex(lobby.accentColor) ? lobby.accentColor : "#C6A15B");
       const lay = lobby.layout && typeof lobby.layout === "object" ? lobby.layout : null;
       setLayout(lay);
-      const b = lay?.theme?.office?.base;
+      const b = lay?.theme?.base ?? lay?.theme?.office?.base;
       setBase(isHex(b) ? b : "#0A1D35");
       const hc: Host | null = h.ok && h.j?.host ? h.j.host : null;
       setHost(hc);
@@ -197,9 +199,12 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
     if (!brand.ok) return fail(brand.j.message || "The name, logo and accent weren't saved.");
     // The base colour lives in the floor's layout, beside everything else there.
     const lay = { ...(layout || { v: 1, tabs: [], blocks: [] }) };
-    const office = base.toUpperCase() === "#0A1D35" ? undefined : { base };
-    lay.theme = { ...(lay.theme || {}), office };
-    if (!office) delete lay.theme.office;
+    // In the layout's own palette, where Weered's builder keeps it too, so
+    // either tool changes the same thing. The default navy is "none set".
+    lay.theme = { ...(lay.theme || {}) };
+    delete lay.theme.office;
+    if (base.toUpperCase() === "#0A1D35") delete lay.theme.base;
+    else lay.theme.base = base;
     const des = await call(`/lobbies/${id}/admin/design`, "PATCH", { layout: lay });
     if (!des.ok) return fail(des.j.message || "The base colour wasn't saved.");
     setLayout(lay);
@@ -435,6 +440,18 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
           )}
           {note && <span>{note}</span>}
           <span style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+            <button
+              type="button"
+              className="ofc-btn is-plain"
+              disabled={busy}
+              title="A home page of blocks, tabs and effects, in the full builder"
+              onClick={() => {
+                close();
+                window.dispatchEvent(new CustomEvent(OPEN_FLOOR_BUILDER));
+              }}
+            >
+              Full builder
+            </button>
             <button type="button" className="ofc-btn is-plain" disabled={busy} onClick={close}>
               Close
             </button>

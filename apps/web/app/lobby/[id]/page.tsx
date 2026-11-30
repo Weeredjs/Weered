@@ -34,7 +34,7 @@ import LobbySplash, {
 } from "../../../components/LobbySplash";
 import LobbyHall from "../../../components/LobbyHall";
 import FloorTicker from "../../../components/office/FloorTicker";
-import { OPEN_FLOOR_DESIGN } from "../../../components/office/FloorDesign";
+import { OPEN_FLOOR_BUILDER, OPEN_FLOOR_DESIGN } from "../../../components/office/FloorDesign";
 import { isProHost } from "../../../lib/officeFloors";
 import { isGuestSession } from "../../../lib/guestSession";
 import Downgrade, { DOWNGRADE_LOBBIES } from "../../../components/familiar/Downgrade";
@@ -465,6 +465,14 @@ export default function LobbyIdPage() {
 
   const [officeMember, setOfficeMember] = useState(false);
   useEffect(() => setOfficeMember(isProHost() && !isGuestSession()), []);
+  // The office's owner panel can ask for the whole builder.
+  useEffect(() => {
+    if (!canDesign) return;
+    const open = () => design.setDesigning(true);
+    window.addEventListener(OPEN_FLOOR_BUILDER, open);
+    return () => window.removeEventListener(OPEN_FLOOR_BUILDER, open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the design handle is stable
+  }, [canDesign]);
   const joinLobbyNow = useJoinLobby({
     api: API,
     lobbyId,
