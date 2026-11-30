@@ -1397,7 +1397,7 @@ function ClientView({
                   style={{ ...S.textBtn, marginTop: 8 }}
                   onClick={leaveSuiteDoor}
                 >
-                  Here to see James Stirling? His office is this way
+                  Here to see James Stirling? This way
                 </button>
               )}
             </>

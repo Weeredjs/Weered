@@ -24,6 +24,13 @@ html[data-pro-host] .weered-ubar-hello{color:rgba(163,180,202,.72)!important;let
 html[data-pro-host] .weered-ubar-hey{font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif!important;font-weight:400!important;letter-spacing:0!important}
 html[data-pro-host] .weered-ubar-hey span{color:#D9B878!important;-webkit-text-fill-color:#D9B878!important;background:none!important}
 html[data-pro-host] .weered-hero-name{font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif!important;font-size:34px!important;font-weight:400!important;line-height:1.1!important;letter-spacing:0!important;text-transform:none!important}
+@media (max-width:640px){
+  html[data-pro-host] .weered-hero-name{font-size:26px!important}
+  html[data-pro-host] .weered-ubar-hello{letter-spacing:.06em!important}
+}
+/* chrome-min's active-tab tick is Weered purple; in the office it's gold. */
+html[data-office-skin] .weered-tab-btn.is-active::after,
+html[data-office-skin] .weered-modules-tab.is-active::after{background:#C6A15B!important}
 /* ============ TOKENS ============ */
 html[data-office-skin]{
   /* Fathom design tokens — shared with office-only components */

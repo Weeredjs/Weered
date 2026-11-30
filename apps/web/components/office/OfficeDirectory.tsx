@@ -199,7 +199,14 @@ export default function OfficeDirectory() {
                     <span style={{ display: "block", fontSize: 14.5, fontWeight: 600 }}>
                       {f.name}
                     </span>
-                    <span style={{ display: "block", fontSize: 12, color: "rgba(163,180,202,.8)" }}>
+                    <span
+                      style={{
+                        display: "block",
+                        fontSize: 12,
+                        fontWeight: 400,
+                        color: "rgba(163,180,202,.8)",
+                      }}
+                    >
                       {floorKind(f)}
                       {f.here > 0 ? ` · ${f.here} here` : ""}
                     </span>
@@ -264,7 +271,14 @@ export default function OfficeDirectory() {
                 <span style={{ display: "block", fontSize: 14.5, fontWeight: 600 }}>
                   James Stirling's office
                 </span>
-                <span style={{ display: "block", fontSize: 12, color: "rgba(163,180,202,.8)" }}>
+                <span
+                  style={{
+                    display: "block",
+                    fontSize: 12,
+                    fontWeight: 400,
+                    color: "rgba(163,180,202,.8)",
+                  }}
+                >
                   The Review Room, at the front door
                 </span>
               </span>
