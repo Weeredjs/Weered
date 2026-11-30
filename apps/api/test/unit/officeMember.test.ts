@@ -65,6 +65,7 @@ describe("an office member", () => {
   it("lets a visitor with a name only start signing in", () => {
     for (const p of [
       "/office/signin",
+      "/office/people",
       "/auth/linkedin",
       "/auth/linkedin/callback",
       "/auth/office/google",

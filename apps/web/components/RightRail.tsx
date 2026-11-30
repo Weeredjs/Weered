@@ -5,6 +5,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useWeered, useRoomUsers } from "./WeeredProvider";
+import { useProHost } from "./office/useOffice";
 import { moduleGlyph, roomMonogram } from "../lib/roomGlyph";
 import { useOverlay } from "./overlays/OverlayProvider";
 import { avatarFill } from "../lib/avatarColor";
@@ -931,6 +932,17 @@ function FriendsEmptyDiscovery({ lobbyId }: { lobbyId: string }) {
   const { openSheet } = useOverlay();
   const all = useLobbyPresence(lobbyId);
   const others = all.filter(u => String(u?.id || "") !== meId);
+  // On the office's host these are contacts, and nobody is "friendless".
+  const pro = useProHost();
+  if (pro)
+    return (
+      <div className="weered-rr-section" style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase", marginBottom: 8 }}>
+          Contacts · 0 online
+        </div>
+        <div className="ofc-rail-empty">Nobody yet. Open someone&apos;s name on a floor to add them.</div>
+      </div>
+    );
   return (
     <div className="weered-rr-section" style={{ marginBottom: 16 }}>
       <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase", marginBottom: 8 }}>
@@ -1002,6 +1014,9 @@ function FriendsPanel({ lobbyId }: { lobbyId: string }) {
     }
   }
 
+  // On the office's host: contacts, shown as here or not. Where a friend is on
+  // Weered, and the way to join them there, are not the office's to show.
+  const pro = useProHost();
   if (!mounted) return null;
 
   if (!friends.length) {
@@ -1045,7 +1060,7 @@ function FriendsPanel({ lobbyId }: { lobbyId: string }) {
             {invited[userId] ? "Invited ✓" : "Invite"}
           </button>
         )}
-        {canJoin && (
+        {canJoin && !pro && (
           <Link
             href={joinHref!}
             className="weered-rr-join"
@@ -1076,7 +1091,7 @@ function FriendsPanel({ lobbyId }: { lobbyId: string }) {
           statusEmoji={f.statusEmoji}
           nameEffect={f.nameEffect}
           avatarFrame={f.avatarFrame}
-          secondaryText={whereLine(f) ?? undefined}
+          secondaryText={pro ? (f.online ? "Here now" : undefined) : (whereLine(f) ?? undefined)}
           platforms={platforms}
           pillBgColor={f.pillBgColor}
           pillAccentColor={f.pillAccentColor}
@@ -1107,7 +1122,7 @@ function FriendsPanel({ lobbyId }: { lobbyId: string }) {
     <div className="weered-rr-section" style={{ marginBottom: 16 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: open ? 8 : 0, cursor: "pointer", background: "none", border: "none", borderRadius: 0, boxShadow: "none", padding: 0, filter: "none" }} onClick={() => setOpen(o => !o)} onKeyDown={onActivate(() => setOpen(o => !o))} tabIndex={0} role="button">
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <div className="weered-rr-section-title" style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase" }}>Friends · {online.length} online</div>
+          <div className="weered-rr-section-title" style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase" }}>{pro ? "Contacts" : "Friends"} · {online.length} online</div>
           {friends.some(f => (f.unreadCount ?? 0) > 0 || f.hasUnread || f.hasPendingDm) && (
             <span style={{ width: 7, height: 7, borderRadius: 999, background: "#f59e0b", boxShadow: "0 0 5px #f59e0b88", flexShrink: 0 }} />
           )}
@@ -1127,7 +1142,7 @@ function CrewEmptyDiscovery({ lobbyId }: { lobbyId: string }) {
     .sort((a, b) => (Number(b?.recruiting) - Number(a?.recruiting)) || ((b?.memberCount || 0) - (a?.memberCount || 0)))
     .slice(0, 3);
   return (
-    <div className="weered-rr-section" style={{ marginBottom: 16 }}>
+    <div className="weered-rr-section" data-rr="crew" style={{ marginBottom: 16 }}>
       <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase", marginBottom: 8 }}>
         Crew · 1 online
       </div>
@@ -1230,7 +1245,7 @@ function CrewPanel({ lobbyId }: { lobbyId: string }) {
   const online = allMembers.filter((m: any) => m.online);
 
   return (
-    <div className="weered-rr-section" style={{ marginBottom: 16 }}>
+    <div className="weered-rr-section" data-rr="crew" style={{ marginBottom: 16 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: open ? 8 : 0, cursor: "pointer", background: "none", border: "none", borderRadius: 0, boxShadow: "none", padding: 0, filter: "none" }} onClick={() => setOpen(o => !o)} onKeyDown={onActivate(() => setOpen(o => !o))} tabIndex={0} role="button">
         <div className="weered-rr-section-title" style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase" }}>Crew · {online.length} online</div>
         <span style={{ fontSize: 10, opacity: 0.4 }}>{open ? "▲" : "▼"}</span>
@@ -1316,7 +1331,7 @@ function DiscoverLobbiesPanel({ currentLobbyId }: { currentLobbyId: string }) {
 
   if (!eligible || !lobbies.length) return null;
   return (
-    <div className="weered-rr-section" style={{ marginBottom: 16 }}>
+    <div className="weered-rr-section" data-rr="hotspots" style={{ marginBottom: 16 }}>
       <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase", marginBottom: 8 }}>
         Hot spots
       </div>

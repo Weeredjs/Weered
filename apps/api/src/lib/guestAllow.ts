@@ -31,6 +31,8 @@ export const GUEST_ALLOWED_PATHS = new Set([
   // with a name only may become a member. None of these act as the guest; the
   // sign-in that finishes replaces the guest's session with the member's.
   "/office/signin",
+  // Who is on a floor wears a card (title, firm): a visitor reads them too.
+  "/office/people",
   "/auth/linkedin",
   "/auth/linkedin/callback",
   "/auth/office/google",

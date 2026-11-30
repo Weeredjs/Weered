@@ -9,7 +9,7 @@ import {
   lookVars,
   readable,
 } from "../lib/officeLooks";
-import { OFFICE_LAYOUTS } from "../lib/officeLayout";
+import { OFFICE_LAYOUTS, floorBand } from "../lib/officeLayout";
 import { OFFICE_SKIN_CSS } from "../components/officeSkinCss";
 
 // The office's looks (2026-11-30): its navy and gold as variables, so a
@@ -59,6 +59,16 @@ describe("the office's looks", () => {
     for (const u of used) expect(known.has(u)).toBe(true);
     for (const k of known) expect(OFFICE_VARS_CSS).toContain(`--o-${k}:#${k.toUpperCase()};`);
     expect(used.size).toBeGreaterThan(15);
+  });
+
+  it("names a floor's width, so its layout follows the room it has", () => {
+    expect(floorBand(1859)).toBe("xl");
+    expect(floorBand(1731)).toBe("xl"); // both rails folded on a wide screen
+    expect(floorBand(1500)).toBe("lg");
+    expect(floorBand(1242)).toBe("md"); // both rails open on that screen
+    expect(floorBand(1000)).toBe("sm");
+    expect(floorBand(700)).toBe("xs");
+    expect(floorBand(372)).toBe("phone");
   });
 
   it("offers looks and layouts by distinct ids, the first being the office as drawn", () => {

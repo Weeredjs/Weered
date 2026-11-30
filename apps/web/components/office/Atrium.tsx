@@ -8,6 +8,7 @@
 // panels open one at a time from a row of doors by the front desk.
 
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import WireBoard from "./WireBoard";
 import BuildingView from "./BuildingView";
 import CarrierDesk from "./CarrierDesk";
@@ -100,34 +101,36 @@ export function BoardDoors() {
           </button>
         ))}
       </div>
-      {open && (
-        <div
-          className="ofc-sheet-back"
-          role="dialog"
-          aria-modal="true"
-          aria-label={DOORS.find((d) => d.id === open)?.label}
-          onClick={() => setOpen(null)}
-        >
+      {open &&
+        createPortal(
           <div
-            className="ofc-sheet"
-            style={{ position: "relative" }}
-            onClick={(e) => e.stopPropagation()}
+            className="ofc-sheet-back"
+            role="dialog"
+            aria-modal="true"
+            aria-label={DOORS.find((d) => d.id === open)?.label}
+            onClick={() => setOpen(null)}
           >
-            <button
-              type="button"
-              className="ofc-sheet-close"
-              aria-label="Close"
-              onClick={() => setOpen(null)}
+            <div
+              className="ofc-sheet"
+              style={{ position: "relative" }}
+              onClick={(e) => e.stopPropagation()}
             >
-              ×
-            </button>
-            {open === "wire" && <WireBoard />}
-            {open === "building" && <BuildingView />}
-            {open === "desk" && <CarrierDesk />}
-            {open === "tools" && <RenewalTools />}
-          </div>
-        </div>
-      )}
+              <button
+                type="button"
+                className="ofc-sheet-close"
+                aria-label="Close"
+                onClick={() => setOpen(null)}
+              >
+                ×
+              </button>
+              {open === "wire" && <WireBoard />}
+              {open === "building" && <BuildingView />}
+              {open === "desk" && <CarrierDesk />}
+              {open === "tools" && <RenewalTools />}
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

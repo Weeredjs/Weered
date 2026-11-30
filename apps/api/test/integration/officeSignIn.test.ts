@@ -209,6 +209,21 @@ describe("signing in at the office", () => {
       payload: { link: "https://evil.example/in/x" },
     });
     expect(bad.statusCode).toBe(400);
+    // Anyone on the floor can read it off their badge; nothing for an id with no card.
+    const badge = await app.inject({
+      method: "GET",
+      url: `/office/people?ids=${user.id},nobody,../x`,
+    });
+    expect(badge.json().people).toEqual([
+      {
+        id: user.id,
+        name: "Card Holder",
+        avatar: null,
+        title: "Benefits consultant",
+        firm: "Acme Benefits",
+        link: "https://www.linkedin.com/in/card-holder",
+      },
+    ]);
     acting = { id: user.id, isGuest: true };
     expect((await app.inject({ method: "GET", url: "/office/profile" })).statusCode).toBe(401);
     acting = null;

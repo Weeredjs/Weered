@@ -11,6 +11,7 @@
 // nothing is kept until Save.
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { OFFICE_LOOKS, applyLook, isHex } from "@/lib/officeLooks";
 import { LOOK_EVENT } from "./BarMenus";
 
@@ -226,7 +227,7 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
   };
 
   if (!open) return null;
-  return (
+  return createPortal(
     <div className="ofc-drawer-back" onClick={() => !busy && close()}>
       <aside
         className="ofc-drawer"
@@ -448,6 +449,7 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
           </span>
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }

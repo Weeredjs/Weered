@@ -256,6 +256,7 @@ export function LogoMenu() {
                   <span className="weered-logo-menu-label">View profile</span>
                 </button>
                 <button
+                  data-pro-hide
                   type="button"
                   role="menuitem"
                   className="weered-logo-menu-item"

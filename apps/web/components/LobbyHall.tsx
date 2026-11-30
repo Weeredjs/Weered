@@ -7,14 +7,14 @@ import { pollLive } from "@/lib/floodMode";
 // The slide-out drawer stays available (default closed) for the other tabs;
 // "Dial In" hands the chat the whole stage.
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import LobbyRoomDirectory, { type LobbyPresenceUser } from "./LobbyRoomDirectory";
 import LobbyChatPanel from "./LobbyChatPanel";
 import FrontDesk from "./office/FrontDesk";
 import { Board, BoardDoors } from "./office/Atrium";
 import { useFloorLook, useFloors } from "./office/useOffice";
 import FloorDesign from "./office/FloorDesign";
-import { applyLayout, myLayout } from "@/lib/officeLayout";
+import { applyLayout, floorBand, myLayout } from "@/lib/officeLayout";
 import { isProHost } from "@/lib/officeFloors";
 import { isGuestSession } from "@/lib/guestSession";
 
@@ -333,40 +333,62 @@ function OfficeFloorHall({
   }, [kind]);
   useFloorLook(floor);
 
+  // The floor's own width names its layout (lib/officeLayout.ts floorBand):
+  // it changes when a rail opens, not only when the window does. Measured
+  // before the first paint.
+  const floorRef = useRef<HTMLDivElement | null>(null);
+  const [band, setBand] = useState<ReturnType<typeof floorBand>>("xl");
+  useLayoutEffect(() => {
+    const el = floorRef.current;
+    if (!el) return;
+    const measure = () => setBand(floorBand(el.getBoundingClientRect().width));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   return (
-    <div className={commons ? "ofc-floor is-commons" : "ofc-floor is-suite"} style={style}>
-      <div className="ofc-col-left">
-        <FrontDesk lobbyId={lobbyId} />
-        {commons && <BoardDoors />}
-        <LobbyRoomDirectory
-          lobbyId={lobbyId}
-          accentColor={accentColor}
-          bannerUrl={bannerUrl}
-          moduleType={moduleType}
-          presenceUsers={presence}
-          compact
-          cardSize={cardSize}
-          style={{ flex: 1, minWidth: 0, minHeight: 0 }}
-        />
-      </div>
-      {commons && (
-        <div className="ofc-col-board">
-          <Board />
+    <div className="ofc-floor-wrap" style={style}>
+      <div
+        ref={floorRef}
+        data-w={band}
+        className={commons ? "ofc-floor is-commons" : "ofc-floor is-suite"}
+      >
+        <div className="ofc-col-left">
+          <FrontDesk lobbyId={lobbyId} />
+          {commons && <BoardDoors />}
+          <LobbyRoomDirectory
+            lobbyId={lobbyId}
+            accentColor={accentColor}
+            bannerUrl={bannerUrl}
+            moduleType={moduleType}
+            presenceUsers={presence}
+            compact
+            cardSize={cardSize}
+            style={{ flex: 1, minWidth: 0, minHeight: 0 }}
+          />
         </div>
-      )}
-      <div className="ofc-col-chat">
-        <ChatStage
-          lobbyId={lobbyId}
-          lobbyName={lobbyName}
-          accent={accent}
-          hereCount={hereCount}
-          onDialIn={() => dialInTo(lobbyId)}
-          office
-        />
-      </div>
-      {/* Someone signed in: the bar over the page has the directory; the floor's
+        {commons && (
+          <div className="ofc-col-board">
+            <Board />
+          </div>
+        )}
+        <div className="ofc-col-chat">
+          <ChatStage
+            lobbyId={lobbyId}
+            lobbyName={lobbyName}
+            accent={accent}
+            hereCount={hereCount}
+            onDialIn={() => dialInTo(lobbyId)}
+            office
+          />
+        </div>
+        {/* Someone signed in: the bar over the page has the directory; the floor's
           owner makes it theirs from its Design button. */}
-      {member && <FloorDesign lobbyId={lobbyId} />}
+        {member && <FloorDesign lobbyId={lobbyId} />}
+      </div>
     </div>
   );
 }

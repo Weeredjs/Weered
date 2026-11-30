@@ -29,9 +29,11 @@ function useStore<T>(
   load: () => Promise<T | null>,
   everyMs: number,
   live: boolean,
+  on = true,
 ): T | null {
   const [value, setValue] = useState<T | null>(store.value);
   useEffect(() => {
+    if (!on) return;
     const refresh = () => {
       if (store.loading) return;
       store.loading = load()
@@ -58,7 +60,7 @@ function useStore<T>(
         store.refresh = null;
       }
     };
-  }, [store, load, everyMs, live]);
+  }, [store, load, everyMs, live, on]);
   return value;
 }
 
@@ -74,9 +76,10 @@ const loadFloorsOrNull = async (): Promise<OfficeFloor[] | null> => {
 /** The building's floors, refreshed every half minute, and a moment after
  *  someone comes or goes on this floor (the page hears that over its socket),
  *  so a window lights when the room fills. Null until first read. */
-export function useFloors(): OfficeFloor[] | null {
-  const floors = useStore(floorsStore, loadFloorsOrNull, 30_000, true);
+export function useFloors(on = true): OfficeFloor[] | null {
+  const floors = useStore(floorsStore, loadFloorsOrNull, 30_000, true, on);
   useEffect(() => {
+    if (!on) return;
     let t: ReturnType<typeof setTimeout> | null = null;
     const kick = () => {
       if (t) clearTimeout(t);
@@ -94,7 +97,7 @@ export function useFloors(): OfficeFloor[] | null {
       clearTimeout(first);
       for (const e of events) window.removeEventListener(e, kick);
     };
-  }, []);
+  }, [on]);
   return floors;
 }
 
@@ -122,6 +125,52 @@ export function useFloorLook(floor: OfficeFloor | null): void {
 /** The wire, refreshed every five minutes. Null until first read. */
 export function useWire(): { items: WireItem[]; updatedAt: string } | null {
   return useStore(wireStore, loadWire, 5 * 60_000, false);
+}
+
+/** The page is on the office's own host. False until the page has mounted, so
+ *  what the server drew and the first paint agree. */
+export function useProHost(): boolean {
+  const [pro, setPro] = useState(false);
+  useEffect(() => {
+    try {
+      setPro(document.documentElement.hasAttribute("data-pro-host"));
+    } catch {}
+  }, []);
+  return pro;
+}
+
+const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
+const cardLines = new Map<string, string>();
+const asked = new Set<string>();
+
+/** What each of these people does and where ("Advisor · Acme Benefits"), from
+ *  their card: the line under a name in a list of who is on a floor. Asked
+ *  once per person per page; someone with no card has no line. */
+export function usePeopleCards(ids: string[]): Record<string, string> {
+  const key = [...new Set(ids.filter(Boolean))].sort().join(",");
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const want = key.split(",").filter((id) => id && !asked.has(id));
+    if (!want.length) return;
+    for (const id of want) asked.add(id);
+    fetch(`${API}/office/people?ids=${encodeURIComponent(want.slice(0, 60).join(","))}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (!j?.ok || !Array.isArray(j.people)) return;
+        for (const p of j.people) {
+          const line = [p.title, p.firm].filter(Boolean).join(" · ");
+          if (p?.id && line) cardLines.set(String(p.id), line);
+        }
+        bump((n) => n + 1);
+      })
+      .catch(() => {});
+  }, [key]);
+  const out: Record<string, string> = {};
+  for (const id of key.split(",")) {
+    const line = cardLines.get(id);
+    if (line) out[id] = line;
+  }
+  return out;
 }
 
 /** A clock that ticks once a minute, for "3 min ago" and the time of day. */

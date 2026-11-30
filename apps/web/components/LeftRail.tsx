@@ -11,6 +11,8 @@ import { useUserHover } from "./UserHoverCard";
 import PresenceRow from "./PresenceRow";
 import { useOfficeSkin } from "./useOfficeSkin";
 import AdvisorCredentialCard from "./AdvisorCredentialCard";
+import MemberCard from "./office/MemberCard";
+import { useBuildingRail } from "./office/useBuildingRail";
 import { useLobbyLang, pick } from "../lib/lobbyLang";
 import { TIMBOS_NAV, TIMBOS_NAV_ICONS, TIMBOS_LOBBY_ID } from "../lib/timbosCopy";
 import { isScopedRailLobby } from "../lib/lobbyChrome";
@@ -59,6 +61,7 @@ export default function LeftRail() {
   // The Review Room gate: true only inside an office room or on the office host.
   // Every office-context divergence below checks this flag and nothing else.
   const office = useOfficeSkin();
+  const { pro, buildingNav, cards } = useBuildingRail(users, pathname);
 
   const [lobbyTheme, setLobbyTheme] = useState<string | null>(null);
   useEffect(() => {
@@ -708,7 +711,7 @@ export default function LeftRail() {
   return (
     <div className="weered-left-inner">
       <style>{railCss}</style>
-      {office ? <AdvisorCredentialCard /> : <UserCorner />}
+      {pro ? <MemberCard /> : office ? <AdvisorCredentialCard /> : <UserCorner />}
 
       <div
         className="weered-left-section"
@@ -716,151 +719,155 @@ export default function LeftRail() {
         data-shell-key="nav"
         data-shell-region="left"
       >
-        <div className="weered-left-title">{office ? "Practice" : navLabels.communities}</div>
+        <div className="weered-left-title">
+          {pro ? "The building" : office ? "Practice" : navLabels.communities}
+        </div>
 
-        {(scopedRail
-          ? // A branded lobby's rail lists THIS lobby's sections. Real links
-            // carrying ?view= rather than click handlers, so a member can
-            // bookmark or share a section. See lib/lobbyChrome.ts.
-            [
-              ...SECTION_ORDER.filter((k) => availableViews.includes(k)).map((k) => ({
-                href: `${lobbyHrefMain}?view=${k}`,
-                label: pick(sectionLabel(scopedLobbyId, k), lang),
-                icon: sectionIcon(scopedLobbyId, k),
-                active: searchView === k,
-                onClick: undefined as any,
-                key: k,
-              })),
-              // The single way out. Browse and search stay in the top bar for
-              // anyone who wants to go looking; this is just the door.
-              {
-                href: HOME_LINK.href,
-                label: pick(HOME_LINK.label, lang),
-                icon: HOME_LINK.icon,
-                active: false,
-                onClick: (e: any) => {
-                  e.preventDefault();
-                  try {
-                    leave();
-                  } catch {}
-                  router.push(HOME_LINK.href);
-                },
-                key: "weered-home",
-              },
-            ]
-          : office
-            ? [
-                {
-                  href: "/room/mtg-eceb-office",
-                  label: "The Desk",
-                  icon: "▤",
-                  active: isOfficeRoomPath(pathname),
+        {(pro
+          ? buildingNav
+          : scopedRail
+            ? // A branded lobby's rail lists THIS lobby's sections. Real links
+              // carrying ?view= rather than click handlers, so a member can
+              // bookmark or share a section. See lib/lobbyChrome.ts.
+              [
+                ...SECTION_ORDER.filter((k) => availableViews.includes(k)).map((k) => ({
+                  href: `${lobbyHrefMain}?view=${k}`,
+                  label: pick(sectionLabel(scopedLobbyId, k), lang),
+                  icon: sectionIcon(scopedLobbyId, k),
+                  active: searchView === k,
                   onClick: undefined as any,
-                  key: "lobby",
-                },
+                  key: k,
+                })),
+                // The single way out. Browse and search stay in the top bar for
+                // anyone who wants to go looking; this is just the door.
                 {
-                  href: "https://agent.eastcoastemployeebenefits.com",
-                  label: "Book of Business",
-                  icon: "☰",
+                  href: HOME_LINK.href,
+                  label: pick(HOME_LINK.label, lang),
+                  icon: HOME_LINK.icon,
                   active: false,
-                  onClick: undefined as any,
-                  key: "book",
-                  target: "_blank",
-                  rel: "noopener noreferrer",
-                },
-                ...(globalRole === "GOD" || globalRole === "STAFF" || globalRole === "SUPPORT"
-                  ? [
-                      {
-                        href: "/staff",
-                        label: "Admin",
-                        icon: "⚙",
-                        active: pathname.startsWith("/staff"),
-                        onClick: undefined as any,
-                        key: "ops",
-                      },
-                    ]
-                  : []),
-              ]
-            : [
-                {
-                  href: lobbyHrefMain,
-                  label: navLabels.lobby,
-                  icon: navIcons.lobby,
-                  active: isLobbyActive && !pathname.startsWith("/lobby/create"),
-                  onClick: undefined as any,
-                  key: "lobby",
-                },
-                {
-                  href: "/home",
-                  label: navLabels.home,
-                  icon: navIcons.home,
-                  active: isHomeActive,
                   onClick: (e: any) => {
                     e.preventDefault();
                     try {
                       leave();
                     } catch {}
-                    router.push("/home");
+                    router.push(HOME_LINK.href);
                   },
-                  key: "home",
+                  key: "weered-home",
                 },
-                {
-                  // Every lobby (components/LobbyBrowser.tsx), over the page.
-                  href: "/home",
-                  label: navLabels.downtown,
-                  icon: navIcons.downtown,
-                  active: false,
-                  onClick: (e: any) => {
-                    e.preventDefault();
-                    window.dispatchEvent(new CustomEvent("weered:lobby:browse"));
-                  },
-                  key: "downtown",
-                },
-                {
-                  href: "/forum",
-                  label: navLabels.forum,
-                  icon: navIcons.forum,
-                  active: pathname.startsWith("/forum"),
-                  onClick: undefined as any,
-                  key: "forum",
-                },
-                {
-                  href: "/map",
-                  label: navLabels.locator,
-                  icon: navIcons.locator,
-                  active: pathname.startsWith("/map"),
-                  onClick: undefined as any,
-                  key: "locator",
-                },
-                ...(globalRole === "GOD" || globalRole === "STAFF" || globalRole === "SUPPORT"
-                  ? [
-                      {
-                        href: "/staff",
-                        label: navLabels.ops,
-                        icon: navIcons.ops,
-                        active: pathname.startsWith("/staff"),
-                        onClick: undefined as any,
-                        key: "ops",
-                      },
-                      // The ECEB office, one click from anywhere (James
-                      // 2026-11-11: "I have to blind nav to it everytime"):
-                      // a host pass for office staff, into the Review Room
-                      // itself, the room clients sit in (api /office/host-pass).
-                      {
-                        href: "/api/office/host-pass",
-                        label: "ECEB office",
-                        icon: "⚓",
-                        active: false,
-                        // A full load: it's an API redirect to another host.
-                        onClick: (e: any) => {
-                          e.preventDefault();
-                          window.location.assign("/api/office/host-pass");
-                        },
-                        key: "eceb-office",
-                      },
-                    ]
-                  : []),
               ]
+            : office
+              ? [
+                  {
+                    href: "/room/mtg-eceb-office",
+                    label: "The Desk",
+                    icon: "▤",
+                    active: isOfficeRoomPath(pathname),
+                    onClick: undefined as any,
+                    key: "lobby",
+                  },
+                  {
+                    href: "https://agent.eastcoastemployeebenefits.com",
+                    label: "Book of Business",
+                    icon: "☰",
+                    active: false,
+                    onClick: undefined as any,
+                    key: "book",
+                    target: "_blank",
+                    rel: "noopener noreferrer",
+                  },
+                  ...(globalRole === "GOD" || globalRole === "STAFF" || globalRole === "SUPPORT"
+                    ? [
+                        {
+                          href: "/staff",
+                          label: "Admin",
+                          icon: "⚙",
+                          active: pathname.startsWith("/staff"),
+                          onClick: undefined as any,
+                          key: "ops",
+                        },
+                      ]
+                    : []),
+                ]
+              : [
+                  {
+                    href: lobbyHrefMain,
+                    label: navLabels.lobby,
+                    icon: navIcons.lobby,
+                    active: isLobbyActive && !pathname.startsWith("/lobby/create"),
+                    onClick: undefined as any,
+                    key: "lobby",
+                  },
+                  {
+                    href: "/home",
+                    label: navLabels.home,
+                    icon: navIcons.home,
+                    active: isHomeActive,
+                    onClick: (e: any) => {
+                      e.preventDefault();
+                      try {
+                        leave();
+                      } catch {}
+                      router.push("/home");
+                    },
+                    key: "home",
+                  },
+                  {
+                    // Every lobby (components/LobbyBrowser.tsx), over the page.
+                    href: "/home",
+                    label: navLabels.downtown,
+                    icon: navIcons.downtown,
+                    active: false,
+                    onClick: (e: any) => {
+                      e.preventDefault();
+                      window.dispatchEvent(new CustomEvent("weered:lobby:browse"));
+                    },
+                    key: "downtown",
+                  },
+                  {
+                    href: "/forum",
+                    label: navLabels.forum,
+                    icon: navIcons.forum,
+                    active: pathname.startsWith("/forum"),
+                    onClick: undefined as any,
+                    key: "forum",
+                  },
+                  {
+                    href: "/map",
+                    label: navLabels.locator,
+                    icon: navIcons.locator,
+                    active: pathname.startsWith("/map"),
+                    onClick: undefined as any,
+                    key: "locator",
+                  },
+                  ...(globalRole === "GOD" || globalRole === "STAFF" || globalRole === "SUPPORT"
+                    ? [
+                        {
+                          href: "/staff",
+                          label: navLabels.ops,
+                          icon: navIcons.ops,
+                          active: pathname.startsWith("/staff"),
+                          onClick: undefined as any,
+                          key: "ops",
+                        },
+                        // The ECEB office, one click from anywhere (James
+                        // 2026-11-11: "I have to blind nav to it everytime"):
+                        // a host pass for office staff, into the Review Room
+                        // itself, the room clients sit in (api /office/host-pass).
+                        {
+                          href: "/api/office/host-pass",
+                          label: "ECEB office",
+                          icon: "⚓",
+                          active: false,
+                          // A full load: it's an API redirect to another host.
+                          onClick: (e: any) => {
+                            e.preventDefault();
+                            window.location.assign("/api/office/host-pass");
+                          },
+                          key: "eceb-office",
+                        },
+                      ]
+                    : []),
+                ]
         ).map((item: any) => (
           <Link
             key={item.key}
@@ -899,7 +906,9 @@ export default function LeftRail() {
         data-shell-region="left"
       >
         <div className="weered-presence-head">
-          <div className="weered-presence-title">{office ? "Reception" : "Presence"}</div>
+          <div className="weered-presence-title">
+            {pro ? "On this floor" : office ? "Reception" : "Presence"}
+          </div>
           <div className="weered-presence-sub">
             {office ? (
               roomCount > 0 ? (
@@ -1000,7 +1009,7 @@ export default function LeftRail() {
                   statusEmoji={u?.statusEmoji}
                   nameEffect={u?.nameEffect}
                   avatarFrame={u?.avatarFrame}
-                  secondaryText={secondary}
+                  secondaryText={cards[String(u?.id || "")] ?? secondary}
                   platforms={platforms}
                   pillBgColor={u?.pillBgColor}
                   pillAccentColor={u?.pillAccentColor}

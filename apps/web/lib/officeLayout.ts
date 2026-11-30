@@ -34,3 +34,15 @@ export function applyLayout(id: string, keep = false): void {
     if (keep) localStorage.setItem(KEY, layout);
   } catch {}
 }
+
+/** A floor's width as the name its layout goes by (components/office/floorCss.ts):
+ *  the board whole, in two columns, in one, as a row of doors, the rooms over
+ *  the chat, and a phone. */
+export function floorBand(width: number): "xl" | "lg" | "md" | "sm" | "xs" | "phone" {
+  if (width >= 1607) return "xl";
+  if (width >= 1367) return "lg";
+  if (width >= 1100) return "md";
+  if (width >= 821) return "sm";
+  if (width >= 667) return "xs";
+  return "phone";
+}

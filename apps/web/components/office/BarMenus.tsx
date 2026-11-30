@@ -9,6 +9,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { OFFICE_LOOKS, isHex, keepMyLook, myLook } from "@/lib/officeLooks";
 import { OFFICE_LAYOUTS, applyLayout, myLayout } from "@/lib/officeLayout";
+import { CardForm } from "./MemberCard";
 
 /** Tell the page the visitor's look changed (the floor decides what shows). */
 export const LOOK_EVENT = "office:look";
@@ -213,49 +214,11 @@ export function LayoutMenu() {
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
-/** Someone signed in: their name, their card, and the way out. The card is
- *  what they do, where, and their LinkedIn page (api routes/officeAuth.ts). */
+/** Someone signed in: their name, their card, and the way out
+ *  (components/office/MemberCard.tsx has the card). */
 export function MemberChip({ name, avatar }: { name: string; avatar?: string | null }) {
   const { open, setOpen, box } = useMenu();
   const safe = typeof avatar === "string" && /^(https:\/\/|\/(?!\/))/.test(avatar) ? avatar : "";
-  const [title, setTitle] = useState("");
-  const [firm, setFirm] = useState("");
-  const [link, setLink] = useState("");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    setNote("");
-    fetch(`${API}/office/profile`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((j) => {
-        if (!j?.ok) return;
-        setTitle(String(j.profile.title || ""));
-        setFirm(String(j.profile.firm || ""));
-        setLink(String(j.profile.link || ""));
-      })
-      .catch(() => {});
-  }, [open]);
-
-  const save = async () => {
-    if (busy) return;
-    setBusy(true);
-    setNote("");
-    const r = await fetch(`${API}/office/profile`, {
-      method: "PATCH",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, firm, link }),
-    }).catch(() => null);
-    const j = r ? await r.json().catch(() => null) : null;
-    setBusy(false);
-    if (j?.ok) {
-      setLink(String(j.profile.link || ""));
-      setNote("Saved.");
-    } else setNote(j?.message || "That didn't save. Try again.");
-  };
-
   const signOut = async () => {
     await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
     try {
@@ -264,7 +227,6 @@ export function MemberChip({ name, avatar }: { name: string; avatar?: string | n
     } catch {}
     window.location.assign("/foyer");
   };
-
   return (
     <div className="ofc-menu-box" ref={box}>
       <button
@@ -282,54 +244,15 @@ export function MemberChip({ name, avatar }: { name: string; avatar?: string | n
       {open && (
         <div className="ofc-menu" role="dialog" aria-label="Your card">
           <div className="ofc-menu-title">{name}</div>
-          <label className="ofc-field-label" htmlFor="ofc-card-title">
-            What you do
-          </label>
-          <input
-            id="ofc-card-title"
-            className="ofc-text"
-            value={title}
-            maxLength={80}
-            placeholder="Group benefits advisor"
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <label className="ofc-field-label" htmlFor="ofc-card-firm" style={{ marginTop: 8 }}>
-            Your firm
-          </label>
-          <input
-            id="ofc-card-firm"
-            className="ofc-text"
-            value={firm}
-            maxLength={80}
-            onChange={(e) => setFirm(e.target.value)}
-          />
-          <label className="ofc-field-label" htmlFor="ofc-card-link" style={{ marginTop: 8 }}>
-            Your LinkedIn page
-          </label>
-          <input
-            id="ofc-card-link"
-            className="ofc-text"
-            value={link}
-            maxLength={200}
-            placeholder="linkedin.com/in/your-name"
-            onChange={(e) => setLink(e.target.value)}
-          />
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
-            <button type="button" className="ofc-btn is-main" disabled={busy} onClick={save}>
-              {busy ? "Saving…" : "Save"}
-            </button>
-            <span className="ofc-menu-note" style={{ marginTop: 0 }} role="status">
-              {note}
-            </span>
-            <button
-              type="button"
-              className="ofc-btn is-plain"
-              style={{ marginLeft: "auto" }}
-              onClick={signOut}
-            >
-              Sign out
-            </button>
-          </div>
+          <CardForm />
+          <button
+            type="button"
+            className="ofc-btn is-plain"
+            style={{ marginLeft: 0, marginTop: 10 }}
+            onClick={signOut}
+          >
+            Sign out
+          </button>
         </div>
       )}
     </div>

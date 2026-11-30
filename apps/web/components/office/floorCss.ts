@@ -8,7 +8,13 @@
 
 export const OFFICE_FLOOR_CSS = `
 /* ============ THE LANDING FLOOR ============ */
-.ofc-floor{display:flex;gap:14px;align-items:stretch;min-height:0}
+/* The floor is laid out by the room it has, not by the screen: with a rail
+   open there is less of it, and the board steps down the same way it does on
+   a smaller screen. The hall measures the floor and names its width on it
+   (data-w: xl, lg, md, sm, xs, phone; components/LobbyHall.tsx). */
+/* The wrapper takes the page's sizing; the floor fills it. */
+.ofc-floor-wrap{display:flex;min-width:0;min-height:0}
+.ofc-floor{flex:1 1 0%;display:flex;gap:14px;align-items:stretch;min-width:0;min-height:0}
 .ofc-col-left{flex:0 0 330px;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
 .ofc-col-board{flex:1 1 0;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:2px;scrollbar-width:thin}
 .ofc-col-chat{flex:0 0 372px;min-width:0;min-height:0;display:flex;flex-direction:column}
@@ -23,34 +29,30 @@ export const OFFICE_FLOOR_CSS = `
 .ofc-board > .ofc-area-building{grid-area:building}
 .ofc-board > .ofc-area-desk{grid-area:desk}
 .ofc-board > .ofc-area-tools{grid-area:tools}
-/* A narrower board: the building beside the insurers, the tools below. */
-@media (max-width:1640px){
-  .ofc-board{height:auto;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 470px auto;
-    grid-template-areas:"wire wire" "building desk" "tools tools"}
-}
-@media (max-width:1400px){
-  .ofc-board{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 470px 420px auto;
-    grid-template-areas:"wire" "building" "desk" "tools"}
-}
-/* Under 1280 the board is a row of doors: each panel opens as a sheet. */
+/* lg: the building beside the insurers, the tools below. */
+.ofc-floor[data-w="lg"] .ofc-board{height:auto;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 470px auto;
+  grid-template-areas:"wire wire" "building desk" "tools tools"}
+/* md: one panel under another, and the columns either side give a little. */
+.ofc-floor[data-w="md"] .ofc-board{height:auto;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 470px 420px auto;
+  grid-template-areas:"wire" "building" "desk" "tools"}
+.ofc-floor.is-commons[data-w="md"] .ofc-col-left{flex-basis:300px}
+.ofc-floor.is-commons[data-w="md"] .ofc-col-chat{flex-basis:340px}
+/* sm and under: too narrow for a board between the rooms and the chat. It
+   becomes a row of doors, and each panel opens as a sheet. */
 .ofc-doors{display:none;gap:6px;flex-wrap:wrap}
-@media (max-width:1279px){
-  .ofc-col-board{display:none}
-  .ofc-doors{display:flex}
-  .ofc-col-chat{flex:1 1 0%}
-  .ofc-col-left{flex:0 1 400px}
-}
-@media (max-width:1100px){
-  .ofc-floor{flex-direction:column}
-  .ofc-col-left{flex:0 1 auto;max-height:46%}
-  .ofc-col-chat{flex:1 1 0%}
-}
+.ofc-floor:is([data-w="sm"],[data-w="xs"],[data-w="phone"]) .ofc-col-board{display:none}
+.ofc-floor:is([data-w="sm"],[data-w="xs"],[data-w="phone"]) .ofc-doors{display:flex}
+.ofc-floor:is([data-w="sm"],[data-w="xs"],[data-w="phone"]) .ofc-col-chat{flex:1 1 0%}
+.ofc-floor:is([data-w="sm"],[data-w="xs"],[data-w="phone"]) .ofc-col-left{flex:0 1 400px}
+/* xs and under: the rooms over the chat. */
+.ofc-floor:is([data-w="xs"],[data-w="phone"]){flex-direction:column}
+.ofc-floor:is([data-w="xs"],[data-w="phone"]) .ofc-col-left{flex:0 1 auto;max-height:46%}
 /* A phone: the page scrolls, so the rooms take what they need and the chat
    under them is always tall enough to read and write in. */
-@media (max-width:700px){
-  .ofc-col-left{max-height:none}
-  .ofc-col-chat{flex:0 0 auto;height:min(520px,72vh)}
-}
+.ofc-floor[data-w="phone"] .ofc-col-left{max-height:none}
+.ofc-floor[data-w="phone"] .ofc-col-chat{flex:0 0 auto;height:min(520px,72vh)}
+/* The rooms' heading has more on it for a floor's owner than the column is wide. */
+.ofc-col-left div:has(> .weered-rooms-section-label){flex-wrap:wrap;row-gap:8px}
 .ofc-door{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;cursor:pointer;
   border:1px solid color-mix(in srgb,var(--o-c6a15b) 42%,transparent);background:color-mix(in srgb,var(--o-c6a15b) 8%,transparent);color:var(--o-d9b878);
   font-size:12px;font-weight:600;line-height:1}
@@ -84,7 +86,7 @@ html[data-office-skin] .ofc-chip{padding:4px 9px;border-radius:999px;cursor:poin
 html[data-office-skin] .ofc-chip:hover{color:rgba(236,242,250,.95);border-color:color-mix(in srgb,var(--o-c6a15b) 45%,transparent)}
 html[data-office-skin] .ofc-chip.is-on{background:color-mix(in srgb,var(--o-c6a15b) 14%,transparent);border-color:color-mix(in srgb,var(--o-c6a15b) 60%,transparent);color:var(--o-d9b878)}
 
-@media (max-width:1640px){.ofc-wide-only{display:none}}
+.ofc-floor:not([data-w="xl"]) .ofc-wide-only,.ofc-sheet .ofc-wide-only{display:none}
 
 /* ---- the wire: a ticker in the floor's tab row ---- */
 .ofc-ticker{flex:1 1 320px;min-width:0;display:flex;align-items:center;gap:10px;height:28px;margin-left:10px;
@@ -111,7 +113,7 @@ html[data-office-skin] a.ofc-ticker-item:hover{color:#fff}
 
 /* ---- the news board ---- */
 .ofc-wire{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1fr);gap:18px;padding:0 16px 12px}
-@media (max-width:1400px){.ofc-wire{grid-template-columns:minmax(0,1fr)}}
+.ofc-floor:not([data-w="xl"]):not([data-w="lg"]) .ofc-wire{grid-template-columns:minmax(0,1fr)}
 .ofc-lead{position:relative;display:block;border-radius:10px;overflow:hidden;min-height:204px;
   background:var(--o-0a1d35);border:1px solid color-mix(in srgb,var(--o-2c4e7c) 90%,transparent);transition:border-color .2s}
 .ofc-lead:hover{border-color:color-mix(in srgb,var(--o-c6a15b) 60%,transparent)}
@@ -242,15 +244,42 @@ html[data-office-skin] .ofc-input.is-pct input{padding:0 26px 0 10px}
 html[data-office-skin] .ofc-sheet-close{position:absolute;top:8px;right:8px;z-index:2;width:30px;height:30px;border-radius:8px;cursor:pointer;
   border:1px solid color-mix(in srgb,var(--o-2c4e7c) 90%,transparent);background:color-mix(in srgb,var(--o-0a1d35) 80%,transparent);color:rgba(203,214,228,.9);font-size:17px;line-height:1}
 
-/* ---- nothing of Weered's own frame on the office's host: its rails, its
-   join bar. Someone signed in sees the building as a visitor does, under the
-   building's own bar. ---- */
-html[data-pro-host] .weered-left,
-html[data-pro-host] .weered-left-handle,
-html[data-pro-host] .weered-rail-stack,
-html[data-pro-host] .weered-right,
-html[data-pro-host] .weered-icon-strip,
-html[data-pro-host] .weered-joinbar{display:none!important}
+/* ---- the rails on the office's host (James 2026-11-30: "start migrating
+   Weered back into it. Rails."). Someone signed in has both, in the office's
+   skin; a visitor with a name only has none, as before. What is Weered's own
+   stays off them: its join bar, the lists of gaming lobbies (favourites,
+   recent rooms), crews and its hot spots. ---- */
+html[data-pro-host] .weered-joinbar,
+html[data-pro-host] .weered-left-section[data-rail="favs"],
+html[data-pro-host] .weered-left-section[data-rail="recent"],
+html[data-pro-host] [data-rr="crew"],
+html[data-pro-host] [data-rr="hotspots"]{display:none!important}
+.ofc-rail-empty{padding:10px 12px;border-radius:10px;border:1px dashed var(--o-2c4e7c);font-size:12px;line-height:1.45;color:rgba(163,180,202,.8)}
+
+/* ---- a member's card, at the head of the left rail (components/office/MemberCard.tsx) ---- */
+.ofc-mcard{position:relative;margin:0 0 12px;border-radius:12px;overflow:hidden;
+  background:linear-gradient(180deg,var(--o-15315a),var(--o-0e2340));border:1px solid var(--o-1e3a5f);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.055)}
+.ofc-mcard-banner{height:46px;background-size:cover;background-position:center;
+  background-image:radial-gradient(120% 140% at 88% 0%,color-mix(in srgb,var(--o-c6a15b) 34%,transparent),transparent 62%),
+    repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 2px,transparent 2px 9px),
+    linear-gradient(160deg,var(--o-17365f),var(--o-0a1d35));
+  border-bottom:1px solid color-mix(in srgb,var(--o-c6a15b) 45%,transparent)}
+.ofc-mcard-row{display:flex;align-items:flex-end;gap:10px;padding:0 12px;margin-top:-20px}
+.ofc-mcard-face{width:52px;height:52px;flex-shrink:0;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  background:var(--o-0e2340);border:2px solid var(--o-c6a15b);box-shadow:0 4px 12px rgba(0,0,0,.4);
+  font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:22px;color:var(--o-e6c98c)}
+.ofc-mcard-face img{width:100%;height:100%;object-fit:cover}
+.ofc-mcard-name{font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:17px;line-height:1.2;color:rgba(241,245,250,.97);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:1px}
+.ofc-mcard-line{font-size:11.5px;line-height:1.35;color:rgba(163,180,202,.9);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ofc-mcard-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px 10px}
+html[data-office-skin] a.ofc-mcard-link{font-size:11.5px;color:var(--o-d9b878);text-decoration:none;border-bottom:1px dotted color-mix(in srgb,var(--o-c6a15b) 60%,transparent)}
+html[data-office-skin] .ofc-mcard-edit{padding:4px 10px;border-radius:999px;cursor:pointer;font-size:11px;font-weight:600;
+  border:1px solid var(--o-2c4e7c);background:transparent;color:rgba(203,214,228,.92)}
+html[data-office-skin] .ofc-mcard-edit:hover{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent);color:var(--o-e6c98c)}
+.ofc-mcard-form{padding:2px 12px 12px;border-top:1px solid var(--o-1e3a5f)}
+.ofc-cardform .ofc-field-label{margin-top:8px}
 
 /* ---- the building bar's buttons and their menus ---- */
 .ofc-menu-box{position:relative;display:inline-flex}
@@ -300,24 +329,16 @@ html:not([data-office-floor="commons"]) .office-ubar-layout{display:none}
 /* ---- the board's arrangements (lib/officeLayout.ts) ---- */
 html[data-office-layout="news"] .ofc-area-tools{display:none}
 html[data-office-layout="desk"] .ofc-area-wire,html[data-office-layout="desk"] .ofc-area-building{display:none}
-@media (min-width:1280px){
-  html[data-office-layout="quiet"] .ofc-col-board{display:none}
-  html[data-office-layout="quiet"] .ofc-floor.is-commons .ofc-col-left{flex:0 1 420px}
-  html[data-office-layout="quiet"] .ofc-floor.is-commons .ofc-col-chat{flex:1 1 0%}
-}
-@media (min-width:1641px){
-  html[data-office-layout="news"] .ofc-board{grid-template-columns:292px minmax(0,1fr);grid-template-areas:"building wire" "building desk"}
-  html[data-office-layout="desk"] .ofc-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
-    grid-template-areas:"desk tools"}
-}
-@media (min-width:1401px) and (max-width:1640px){
-  html[data-office-layout="news"] .ofc-board{grid-template-rows:auto 470px;grid-template-areas:"wire wire" "building desk"}
-  html[data-office-layout="desk"] .ofc-board{grid-template-rows:560px;grid-template-areas:"desk tools"}
-}
-@media (min-width:1280px) and (max-width:1400px){
-  html[data-office-layout="news"] .ofc-board{grid-template-rows:auto 470px 420px;grid-template-areas:"wire" "building" "desk"}
-  html[data-office-layout="desk"] .ofc-board{grid-template-rows:420px auto;grid-template-areas:"desk" "tools"}
-}
+html[data-office-layout="quiet"] .ofc-floor:is([data-w="xl"],[data-w="lg"],[data-w="md"]) .ofc-col-board{display:none}
+html[data-office-layout="quiet"] .ofc-floor.is-commons:is([data-w="xl"],[data-w="lg"],[data-w="md"]) .ofc-col-left{flex:0 1 420px}
+html[data-office-layout="quiet"] .ofc-floor.is-commons:is([data-w="xl"],[data-w="lg"],[data-w="md"]) .ofc-col-chat{flex:1 1 0%}
+html[data-office-layout="news"] .ofc-floor[data-w="xl"] .ofc-board{grid-template-columns:292px minmax(0,1fr);grid-template-areas:"building wire" "building desk"}
+html[data-office-layout="desk"] .ofc-floor[data-w="xl"] .ofc-board{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+  grid-template-areas:"desk tools"}
+html[data-office-layout="news"] .ofc-floor[data-w="lg"] .ofc-board{grid-template-rows:auto 470px;grid-template-areas:"wire wire" "building desk"}
+html[data-office-layout="desk"] .ofc-floor[data-w="lg"] .ofc-board{grid-template-rows:560px;grid-template-areas:"desk tools"}
+html[data-office-layout="news"] .ofc-floor[data-w="md"] .ofc-board{grid-template-rows:auto 470px 420px;grid-template-areas:"wire" "building" "desk"}
+html[data-office-layout="desk"] .ofc-floor[data-w="md"] .ofc-board{grid-template-rows:420px auto;grid-template-areas:"desk" "tools"}
 
 /* ---- make a floor yours: the owner's panel (components/office/FloorDesign.tsx) ---- */
 .ofc-drawer-back{position:fixed;inset:0;z-index:9050;background:rgba(4,12,24,.32);display:flex;justify-content:flex-end}

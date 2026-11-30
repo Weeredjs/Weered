@@ -606,22 +606,24 @@ export default function ShellGate({
         {rightCollapsed && !designing ? (
           <div className="weered-rail-stack">
             <LogoMenu />
-            <RailQuickButton
-              kind="crew"
-              label="Crew"
-              title="Open Crew"
-              onClick={() => {
-                try {
-                  window.dispatchEvent(
-                    new CustomEvent("weered:dock:open", { detail: { tab: "crew" } }),
-                  );
-                } catch {}
-              }}
-            />
+            {!proHost && (
+              <RailQuickButton
+                kind="crew"
+                label="Crew"
+                title="Open Crew"
+                onClick={() => {
+                  try {
+                    window.dispatchEvent(
+                      new CustomEvent("weered:dock:open", { detail: { tab: "crew" } }),
+                    );
+                  } catch {}
+                }}
+              />
+            )}
             <RailQuickButton
               kind="friends"
-              label="Friends"
-              title="Open Friends"
+              label={proHost ? "Contacts" : "Friends"}
+              title={proHost ? "Open Contacts" : "Open Friends"}
               onClick={() => {
                 try {
                   window.dispatchEvent(

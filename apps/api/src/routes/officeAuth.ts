@@ -24,6 +24,7 @@ import { OFFICE_SOURCE, cardLine, linkedinPage, officeHandle, safeNext } from ".
 //   GET  /auth/office/google/callback   back from Google
 //   GET  /auth/google/callback          the same, on the office's host only
 //   GET  /office/profile                the member's own card
+//   GET  /office/people?ids=a,b,c       the cards of people on a floor
 //   PATCH /office/profile               their title, firm and LinkedIn page
 //
 // Everything runs on the office's own host: the provider sends the browser
@@ -290,6 +291,31 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
     if (!row) return reply.code(404).send({ ok: false, error: "not_found" });
     return reply.send({ ok: true, profile: card(row) });
   });
+
+  // The cards of the people on a floor, for the list of who is there: what
+  // each does and where, and their LinkedIn page. Only what a member put on
+  // their own card; a visitor with a name only has none. Public, like the
+  // directory: it is what a name badge says.
+  app.get(
+    "/office/people",
+    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const ids = String(((req as any).query || {}).ids || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => /^[A-Za-z0-9_-]{1,64}$/.test(s))
+        .slice(0, 60);
+      if (!ids.length) return reply.send({ ok: true, people: [] });
+      const rows = await prisma.user.findMany({
+        where: { id: { in: ids }, isGuest: false, banned: false },
+        select: CARD as any,
+      });
+      return reply.send({
+        ok: true,
+        people: rows.map(card).filter((p) => p.title || p.firm || p.link),
+      });
+    },
+  );
 
   app.patch(
     "/office/profile",
