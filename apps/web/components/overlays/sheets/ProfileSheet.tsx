@@ -707,7 +707,7 @@ export default function ProfileSheet({ userId }: { userId: string }) {
               }}>{profile.globalRole}</span>
             )}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 6 }}>
+          <div data-pro-hide style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 6 }}>
             <span style={{ color: "#D4A017", fontSize: 14, lineHeight: 1, textShadow: "0 0 12px rgba(212,160,23,.6)" }}>★</span>
             <span style={{ fontFamily: "ui-monospace, monospace", fontSize: 12, fontWeight: 900, letterSpacing: "2px", textTransform: "uppercase", color: "#D4A017" }}>{rank.name}</span>
           </div>
@@ -986,13 +986,13 @@ export default function ProfileSheet({ userId }: { userId: string }) {
       <div style={{ ...section, background: "transparent", border: "none", padding: 0, marginTop: 10 }}>
         <div style={{ display: "flex", gap: 8 }}>
           <StatCard icon="🏠" label="Rooms Hosted" value={profile.roomsHosted} />
-          <StatCard icon="⚡" label="Notoriety" value={profile.notoriety.toLocaleString()} />
+          <span data-pro-hide style={{ display: "contents" }}><StatCard icon="⚡" label="Notoriety" value={profile.notoriety.toLocaleString()} /></span>
           <StatCard icon="📅" label="Member" value={joinDate} />
         </div>
       </div>
 
       {badges.length > 0 && (
-        <div style={{ ...section, marginTop: 10 }}>
+        <div data-pro-hide style={{ ...section, marginTop: 10 }}>
           <div style={sectionLabel}>Badges</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 6 }}>
             {badges.slice(0, 12).map((b: any, i: number) => {

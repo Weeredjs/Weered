@@ -151,31 +151,33 @@ export default function LookStudio({
 
   return (
     <div>
-      <DescribeBox
-        kind="look"
-        accent={ownName?.colors[0] || "#a78bfa"}
-        label="Describe your look"
-        placeholder="Neon green fading to cyan with a glow, and a ring that cycles colours"
-        onBuild={async (prompt) => {
-          const j = await describeJob<{
-            nameEffect: string | null;
-            avatarFrame: string | null;
-            keepName: boolean;
-            keepFrame: boolean;
-          }>("look", prompt, { extra: { nameEffect: nm, avatarFrame: fr } });
-          const before = { nm, fr };
-          if (!j.result.keepName) setNm(j.result.nameEffect);
-          if (!j.result.keepFrame) setFr(j.result.avatarFrame);
-          setMsg("");
-          return {
-            summary: `${j.summary || "Here's the look."} Save to keep it.`,
-            undo: () => {
-              setNm(before.nm);
-              setFr(before.fr);
-            },
-          };
-        }}
-      />
+      <div data-pro-hide>
+        <DescribeBox
+          kind="look"
+          accent={ownName?.colors[0] || "#a78bfa"}
+          label="Describe your look"
+          placeholder="Neon green fading to cyan with a glow, and a ring that cycles colours"
+          onBuild={async (prompt) => {
+            const j = await describeJob<{
+              nameEffect: string | null;
+              avatarFrame: string | null;
+              keepName: boolean;
+              keepFrame: boolean;
+            }>("look", prompt, { extra: { nameEffect: nm, avatarFrame: fr } });
+            const before = { nm, fr };
+            if (!j.result.keepName) setNm(j.result.nameEffect);
+            if (!j.result.keepFrame) setFr(j.result.avatarFrame);
+            setMsg("");
+            return {
+              summary: `${j.summary || "Here's the look."} Save to keep it.`,
+              undo: () => {
+                setNm(before.nm);
+                setFr(before.fr);
+              },
+            };
+          }}
+        />
+      </div>
 
       {/* Try it on */}
       <div
