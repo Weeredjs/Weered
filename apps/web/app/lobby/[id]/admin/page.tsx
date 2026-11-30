@@ -32,10 +32,21 @@ import { RoomsTab } from "./RoomsTab";
 import { TiersTab } from "./TiersTab";
 import { TournamentsTab } from "./TournamentsTab";
 import { DeleteTab } from "./DeleteTab";
+import { useProHost } from "../../../../components/office/useOffice";
+
+/** On the office's own host a lobby is a firm's floor: tournaments and paid
+ *  tiers are not offered there, and the wording is the building's. */
+const OFFICE_OFF = new Set<string>(["tournaments", "tiers", "challenges"]);
+const OFFICE_LABEL: Record<string, string> = {
+  branding: "Name and logo",
+  host: "Front desk",
+  delete: "Close the floor",
+};
 
 export default function LobbyAdminPage() {
   const params = useParams();
   const ctx = useWeered();
+  const pro = useProHost();
 
   const lobbyId = decodeURIComponent(String(params?.id || ""));
 
@@ -120,7 +131,7 @@ export default function LobbyAdminPage() {
             href={`/lobby/${encodeURIComponent(lobbyId)}`}
             style={{ color: "rgb(216,180,254)", textDecoration: "underline" }}
           >
-            Back to lobby
+            {pro ? "Back to the floor" : "Back to lobby"}
           </a>
         </div>
       </div>
@@ -129,8 +140,11 @@ export default function LobbyAdminPage() {
   const { lobby, members, rooms: adminRooms, audit, bans, myLevel, overrideRole, perms } = data;
   const roleNames = lobby.roleNames || DEFAULT_ROLE_NAMES;
   const visibleNav = NAV_ITEMS.filter(
-    (n) => (overrideRole || myLevel >= n.minLevel) && navAllowedFor(n, lobby.moduleType),
-  );
+    (n) =>
+      (overrideRole || myLevel >= n.minLevel) &&
+      navAllowedFor(n, lobby.moduleType) &&
+      !(pro && OFFICE_OFF.has(n.id)),
+  ).map((n) => (pro && OFFICE_LABEL[n.id] ? { ...n, label: OFFICE_LABEL[n.id] } : n));
   const accent = lobby.accentColor || "rgba(124,58,237,1)";
 
   return (
@@ -178,7 +192,9 @@ export default function LobbyAdminPage() {
             <span style={{ fontWeight: 800, fontSize: 16, letterSpacing: "-.3px" }}>
               {lobby.name || lobbyId}
             </span>
-            <span style={{ fontSize: 11, opacity: 0.4, marginLeft: 10 }}>admin panel</span>
+            <span style={{ fontSize: 11, opacity: 0.4, marginLeft: 10 }}>
+              {pro ? "floor admin" : "admin panel"}
+            </span>
           </div>
           {lobby.verified && (
             <span
@@ -216,7 +232,7 @@ export default function LobbyAdminPage() {
               background: "rgba(255,255,255,.04)",
             }}
           >
-            ← Lobby
+            {pro ? "← Floor" : "← Lobby"}
           </a>
         </div>
       </div>

@@ -172,6 +172,7 @@ export default function RoomHeader({
 
   return (
     <div
+      data-room-head
       style={{
         flexShrink: 0,
         position: "relative",
@@ -346,6 +347,7 @@ export default function RoomHeader({
               </div>
               {lobbyName && (
                 <div
+                  data-room-of
                   style={{
                     fontSize: 10,
                     color: "rgba(148,163,184,0.35)",

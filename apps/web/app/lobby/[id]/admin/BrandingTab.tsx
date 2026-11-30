@@ -3,8 +3,10 @@ import { useState } from "react";
 import LobbyBranding, { type BrandingValue } from "../../../../components/LobbyBranding";
 import { LobbyData, S, apiFetch } from "./shared";
 import { MemberPerksEditor } from "./MemberPerksEditor";
+import { useProHost } from "../../../../components/office/useOffice";
 
 export function BrandingTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh: () => void }) {
+  const pro = useProHost();
   const [name, setName] = useState(lobby.name);
   const [description, setDescription] = useState(lobby.description);
   const [accentColor, setAccentColor] = useState(lobby.accentColor || "");
@@ -125,7 +127,7 @@ export function BrandingTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh:
           label="Keywords (comma-separated)"
           value={keywords}
           onChange={setKeywords}
-          placeholder="gaming, destiny, fps"
+          placeholder={pro ? "group benefits, brokerage, Nova Scotia" : "gaming, destiny, fps"}
         />
       </div>
 

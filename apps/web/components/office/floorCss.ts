@@ -405,6 +405,11 @@ html[data-office-skin] .ofc-btn:disabled{opacity:.5;cursor:default}
 .ofc-drawer-foot{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--o-1e3a5f);
   font-size:12px;color:rgba(203,214,228,.9)}
 
+/* ---- the owner's panel: what moves behind the floor, and a sample of it ---- */
+.ofc-fx-chips{display:flex;gap:5px;flex-wrap:wrap}
+.ofc-fx-try{position:relative;height:92px;margin-top:10px;border-radius:8px;overflow:hidden;
+  border:1px solid var(--o-1e3a5f);background:linear-gradient(180deg,var(--o-0a1d35),var(--o-06142a))}
+
 /* ---- the front desk card, in the floor's own colours ---- */
 .office-frontdesk{background:linear-gradient(135deg,color-mix(in srgb,var(--o-c6a15b) 8%,transparent),rgba(255,255,255,.02));border:1px solid color-mix(in srgb,var(--o-c6a15b) 25%,transparent)}
 html[data-office-skin] .office-frontdesk-btn{margin-top:8px;padding:5px 11px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;

@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { LOBBY_TEXT } from "../lib/lobbyLimits";
+import { useProHost } from "./office/useOffice";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -50,6 +51,8 @@ export default function LobbyBranding({
   showName?: boolean;
 }) {
   const accent = /^#[0-9a-f]{6}$/i.test(value.accentColor) ? value.accentColor : "#7c3aed";
+  // On the office's own host this is a firm's floor (components/office).
+  const pro = useProHost();
 
   return (
     <div
@@ -64,12 +67,12 @@ export default function LobbyBranding({
       <div style={{ display: "flex", flexDirection: "column", gap: 18, minWidth: 0 }}>
         {showName && (
           <>
-            <Field label="Lobby name">
+            <Field label={pro ? "Firm name" : "Lobby name"}>
               <input
                 value={value.name}
                 onChange={(e) => onChange({ name: e.target.value })}
                 maxLength={40}
-                placeholder="e.g. Night Shift Gaming"
+                placeholder={pro ? "e.g. Corrievale Partners" : "e.g. Night Shift Gaming"}
                 style={inputStyle}
               />
             </Field>
@@ -78,7 +81,9 @@ export default function LobbyBranding({
                 value={value.description}
                 onChange={(e) => onChange({ description: e.target.value })}
                 maxLength={LOBBY_TEXT.description}
-                placeholder="What's this lobby about?"
+                placeholder={
+                  pro ? "What your firm does, in a line or two" : "What's this lobby about?"
+                }
                 rows={3}
                 style={{ ...inputStyle, resize: "vertical", minHeight: 70, fontFamily: "inherit" }}
               />
@@ -171,7 +176,9 @@ export default function LobbyBranding({
         </Field>
       </div>
 
-      <div style={{ position: "sticky", top: 12 }}>
+      {/* The preview draws a Weered lobby's head; a floor's own page is the
+          preview on the office's host. */}
+      <div data-pro-hide style={{ position: "sticky", top: 12 }}>
         <div
           style={{
             fontSize: 10,

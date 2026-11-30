@@ -15,6 +15,7 @@
 // Colors are re-tuned from the old brass/gunmetal to the ink-navy token set.
 
 import { OFFICE_FLOOR_CSS } from "./office/floorCss";
+import { OFFICE_ROOM_CSS } from "./office/roomCss";
 import { OFFICE_VARS_CSS } from "@/lib/officeLooks";
 
 const SKIN = `
@@ -430,4 +431,4 @@ html[data-office-skin][data-office-presenting] .weered-right{
 
 // The landing floor's panels (components/office/floorCss.ts) come last, after
 // the skin's general rules for inputs, links and buttons.
-export const OFFICE_SKIN_CSS = OFFICE_VARS_CSS + SKIN + OFFICE_FLOOR_CSS;
+export const OFFICE_SKIN_CSS = OFFICE_VARS_CSS + SKIN + OFFICE_FLOOR_CSS + OFFICE_ROOM_CSS;

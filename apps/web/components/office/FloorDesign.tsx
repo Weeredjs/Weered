@@ -4,7 +4,9 @@
 // lobbies or floors for brokerage. Logos."). What the floor's owner changes
 // from the floor itself, on the office's own host: its logo, its two colours
 // (the accent and the base the whole floor is drawn in), its name and the
-// line under it, what the front desk says to a visitor, and its rooms. It
+// line under it, what moves behind it (the builder's own effects: stars, snow,
+// the firm's logo drifting by), what the front desk says to a visitor, and its
+// rooms. It
 // opens from the floor's Design button (window event OPEN_FLOOR_DESIGN) and
 // saves through the lobby's own routes, so who may change a floor is decided
 // where it always was. The colours show on the page as they are picked;
@@ -13,6 +15,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { OFFICE_LOOKS, applyLook, isHex } from "@/lib/officeLooks";
+import type { EffectId } from "@/lib/lobbyLayout";
+import LobbyAmbient from "../LobbyAmbient";
 import { LOOK_EVENT } from "./BarMenus";
 
 export const OPEN_FLOOR_DESIGN = "office:floor-design";
@@ -30,6 +34,29 @@ const ACCENTS = [
   "#B08BD9",
   "#BFCDE0",
 ];
+
+/** What can move behind a floor: the builder's effects that suit an office. */
+const MOTION: { id: EffectId; name: string }[] = [
+  { id: "none", name: "Still" },
+  { id: "stars", name: "Stars" },
+  { id: "snow", name: "Snow" },
+  { id: "fireflies", name: "Fireflies" },
+  { id: "embers", name: "Embers" },
+  { id: "rain", name: "Rain" },
+  { id: "petals", name: "Petals" },
+  { id: "bubbles", name: "Bubbles" },
+  { id: "symbol", name: "Your logo" },
+];
+const AMOUNT: { v: number; name: string }[] = [
+  { v: 0.5, name: "A little" },
+  { v: 0.9, name: "Some" },
+  { v: 1.4, name: "A lot" },
+];
+/** The saved amount, as the nearest of the three. */
+const nearest = (n: unknown) =>
+  typeof n === "number"
+    ? AMOUNT.reduce((a, b) => (Math.abs(b.v - n) < Math.abs(a.v - n) ? b : a)).v
+    : 0.9;
 
 type Room = { id: string; name: string; description: string };
 type Host = {
@@ -65,6 +92,8 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
   const [logoUrl, setLogoUrl] = useState("");
   const [accent, setAccent] = useState("#C6A15B");
   const [base, setBase] = useState("#0A1D35");
+  const [fx, setFx] = useState<EffectId>("none");
+  const [amount, setAmount] = useState(0.9);
   const [layout, setLayout] = useState<Record<string, any> | null>(null);
   const [host, setHost] = useState<Host | null>(null);
   const [line, setLine] = useState("");
@@ -105,6 +134,9 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
       setLayout(lay);
       const b = lay?.theme?.base ?? lay?.theme?.office?.base;
       setBase(isHex(b) ? b : "#0A1D35");
+      const e = lay?.theme?.effect;
+      setFx(MOTION.some((m) => m.id === e) ? e : "none");
+      setAmount(nearest(lay?.theme?.intensity));
       const hc: Host | null = h.ok && h.j?.host ? h.j.host : null;
       setHost(hc);
       setLine(String(hc?.welcomeLines?.[0] || ""));
@@ -205,8 +237,19 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
     delete lay.theme.office;
     if (base.toUpperCase() === "#0A1D35") delete lay.theme.base;
     else lay.theme.base = base;
+    // What moves behind the floor, in the builder's own fields.
+    if (fx === "none") {
+      delete lay.theme.effect;
+      delete lay.theme.intensity;
+      delete lay.theme.symbolLogo;
+    } else {
+      lay.theme.effect = fx;
+      lay.theme.intensity = amount;
+      if (fx === "symbol") lay.theme.symbolLogo = true;
+      else delete lay.theme.symbolLogo;
+    }
     const des = await call(`/lobbies/${id}/admin/design`, "PATCH", { layout: lay });
-    if (!des.ok) return fail(des.j.message || "The base colour wasn't saved.");
+    if (!des.ok) return fail(des.j.message || "The colours and motion weren't saved.");
     setLayout(lay);
     if (host && line.trim() !== String(host.welcomeLines?.[0] || "")) {
       const next = {
@@ -346,6 +389,55 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
                 />
               </div>
               <div className="ofc-menu-note">The floor behind this panel is wearing them now.</div>
+            </section>
+
+            <section>
+              <h4>Motion</h4>
+              <div className="ofc-field-label">Something moving quietly behind the floor</div>
+              <div className="ofc-fx-chips">
+                {MOTION.filter((m) => m.id !== "symbol" || !!logoUrl).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`ofc-chip${fx === m.id ? " is-on" : ""}`}
+                    aria-pressed={fx === m.id}
+                    onClick={() => setFx(m.id)}
+                  >
+                    {m.name}
+                  </button>
+                ))}
+              </div>
+              {fx !== "none" && (
+                <>
+                  <div className="ofc-fx-chips" style={{ marginTop: 8 }}>
+                    {AMOUNT.map((a) => (
+                      <button
+                        key={a.v}
+                        type="button"
+                        className={`ofc-chip${amount === a.v ? " is-on" : ""}`}
+                        aria-pressed={amount === a.v}
+                        onClick={() => setAmount(a.v)}
+                      >
+                        {a.name}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="ofc-fx-try" aria-hidden>
+                    <LobbyAmbient
+                      key={`${fx}:${amount}`}
+                      effect={fx}
+                      accent={accent}
+                      intensity={amount * 2.2}
+                      image={fx === "symbol" && logoUrl ? logoUrl : undefined}
+                      forced
+                    />
+                  </div>
+                  <div className="ofc-menu-note">
+                    A sample. The floor wears it once you save. Anyone who has turned motion off on
+                    their own computer sees the floor still.
+                  </div>
+                </>
+              )}
             </section>
 
             <section>
