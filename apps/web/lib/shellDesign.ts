@@ -40,6 +40,7 @@ import {
   type UiPrefs,
 } from "./uiPrefs";
 import { officeShellFromPrefs, onOfficeHost } from "./officeShell";
+import { OFFICE_LOOK, officeLookSave, paintOfficeLook } from "./officeLook";
 
 /** The layout the prefs hold for the host this is: on the office's own host a
  *  member's sidebars are their own thing (lib/officeShell.ts), kept apart
@@ -77,6 +78,8 @@ export type ShellLook = {
   fxImage: string;
   fxPicture: boolean;
   fxFront: boolean;
+  /** At the office only: its base colour (lib/officeLook.ts). */
+  base?: string;
 };
 
 /** Only a picture the symbol upload wrote (api routes/uploads.ts). */
@@ -158,6 +161,9 @@ function ensureStarted() {
     const prefs = readUiPrefs();
     const saved = layoutFromPrefs(prefs);
     const savedLook = lookFromPrefs(prefs);
+    // At the office the saved look is what the office wears, outside Design
+    // mode; its colours only when the member saved some.
+    if (onOfficeHost() && !state.designing) paintOfficeLook(savedLook, !!prefs.officeLook?.base);
     if (
       JSON.stringify(saved) !== JSON.stringify(state.saved) ||
       JSON.stringify(savedLook) !== JSON.stringify(state.savedLook)
@@ -209,6 +215,8 @@ export function useShellLook(): ShellLook | null {
 }
 
 export function lookFromPrefs(p: UiPrefs): ShellLook {
+  // At the office: the member's office look, over how the office is drawn.
+  if (onOfficeHost()) return cleanLook(p.officeLook, OFFICE_LOOK);
   let theme: SiteThemeId = "nebula";
   if (p.theme && isSiteTheme(p.theme)) theme = p.theme;
   else {
@@ -276,6 +284,9 @@ function cleanLook(raw: any, base: ShellLook): ShellLook {
         ? Math.max(0.2, Math.min(1.5, r.fxIntensity))
         : base.fxIntensity,
     fxFront: typeof r.fxFront === "boolean" ? r.fxFront : base.fxFront,
+    ...(base.base !== undefined || typeof r.base === "string"
+      ? { base: typeof r.base === "string" && /^#[0-9a-f]{6}$/i.test(r.base) ? r.base : base.base }
+      : {}),
     fxSymbol:
       typeof r.fxSymbol === "string" && r.fxSymbol.trim() ? r.fxSymbol.slice(0, 24) : base.fxSymbol,
     fxImage: r.fxImage === "" || isSymbolPicture(r.fxImage) ? r.fxImage : base.fxImage,
@@ -283,9 +294,10 @@ function cleanLook(raw: any, base: ShellLook): ShellLook {
   };
 }
 
-/** The office wears its own look (lib/officeLooks.ts): nothing to paint there. */
+/** At the office a look paints the office (lib/officeLook.ts); elsewhere, Weered. */
 const paintLook = (l: ShellLook) => {
-  if (!onOfficeHost()) paintUiPrefs({ ...l });
+  if (onOfficeHost()) paintOfficeLook(l, true);
+  else paintUiPrefs({ ...l });
 };
 
 export function startDesign() {
@@ -399,10 +411,10 @@ export async function saveDesign(): Promise<AccountSave> {
     return "too_large";
   }
   set({ saving: "saving" });
-  // At the office only the sidebars are saved, under their own name: the look
-  // and the Weered layout on the account are left exactly as they are.
+  // At the office the sidebars and the look are saved under their own names:
+  // the Weered layout and look on the account are left exactly as they are.
   const res = await saveUiPrefsToAccount(
-    onOfficeHost() ? { officeShell: d.layout } : weeredSave(d),
+    onOfficeHost() ? { officeShell: d.layout, officeLook: officeLookSave(d.look) } : weeredSave(d),
   );
   if (res !== "ok") {
     set({ saving: "error" });
@@ -452,6 +464,19 @@ function weeredSave(d: ShellSnap): UiPrefs {
     fxPicture: d.look.fxPicture,
     fxFront: d.look.fxFront,
   };
+}
+
+/** At the office: a member's pick from the bar's Look menu, kept with the
+ *  rest of their office look on the account (null is the office's own). */
+export function saveOfficeColours(look: { base: string; accent: string } | null) {
+  const cur = lookFromPrefs(readUiPrefs());
+  return saveUiPrefsToAccount({
+    officeLook: officeLookSave({
+      ...cur,
+      base: look?.base ?? OFFICE_LOOK.base,
+      accent: look?.accent ?? OFFICE_LOOK.accent,
+    }),
+  });
 }
 
 export function discardDesign() {

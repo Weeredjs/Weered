@@ -86,6 +86,10 @@ export type UiPrefs = {
   /** The same member's sidebars on the office's own host (lib/officeShell.ts),
    *  kept apart from `shell` so neither rearranges the other. */
   officeShell?: ShellLayout;
+  /** The same member's look on the office's own host (lib/officeLook.ts): the
+   *  look fields below and the office's base colour, kept apart so neither
+   *  repaints the other. */
+  officeLook?: Partial<UiPrefs> & { base?: string };
   /** The custom colourway's colour, when palette is "custom". */
   accent?: string;
   /** Your colour's second colour, for a two-colour gradient ("none" clears it). */

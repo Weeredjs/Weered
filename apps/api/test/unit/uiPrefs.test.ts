@@ -257,3 +257,44 @@ describe("UI prefs", () => {
     expect(b.props.n).toBeUndefined();
   });
 });
+
+describe("a member's look on the office's own host", () => {
+  it("keeps the look fields, checked as Weered's are, and the office's base colour", () => {
+    const p = sanitizeUiPrefs({
+      officeLook: {
+        shape: "square",
+        font: "serif",
+        fx: "snow",
+        fxIntensity: 9,
+        base: "#0B1630",
+        accent: "#5B8FD9",
+        texture: "nonsense",
+        theme: "press",
+        shell: { left: ["card"] },
+        evil: "<script>",
+      },
+    });
+    expect(p.officeLook).toMatchObject({
+      shape: "square",
+      font: "serif",
+      fx: "snow",
+      base: "#0B1630",
+      accent: "#5B8FD9",
+    });
+    expect(p.officeLook?.fxIntensity).toBeLessThanOrEqual(1.5);
+    expect(p.officeLook).not.toHaveProperty("texture");
+    expect(p.officeLook).not.toHaveProperty("theme");
+    expect(p.officeLook).not.toHaveProperty("shell");
+    expect(p.officeLook).not.toHaveProperty("evil");
+  });
+
+  it("is its own: a Weered look is left as it was", () => {
+    const both = mergeUiPrefs(
+      { shape: "round", font: "default" },
+      { officeLook: { shape: "square" } },
+    );
+    expect(both.shape).toBe("round");
+    expect(both.officeLook?.shape).toBe("square");
+    expect(sanitizeUiPrefs({ officeLook: "nope" }).officeLook).toBeUndefined();
+  });
+});

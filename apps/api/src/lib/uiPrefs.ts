@@ -159,10 +159,60 @@ export type UiPrefs = {
    *  lib/officeShell.ts): the same shape, kept under its own name so
    *  arranging one never rearranges the other. */
   officeShell?: ShellPrefs;
+  /** The same member's look on the office's own host (web lib/officeLook.ts):
+   *  the look fields above, checked the same way, and the office's base
+   *  colour. Kept apart so a look made at the office never repaints Weered. */
+  officeLook?: OfficeLookPrefs;
   setup?: "done" | "skipped";
   setupAt?: string;
   interests?: (typeof UI_INTERESTS)[number][];
 };
+
+/** The look fields an office look may carry. */
+const OFFICE_LOOK_KEYS = [
+  "palette",
+  "accent",
+  "accent2",
+  "bars",
+  "barColor",
+  "font",
+  "stars",
+  "skyMotion",
+  "frames",
+  "density",
+  "shape",
+  "buttons",
+  "lines",
+  "texture",
+  "backdrop",
+  "fx",
+  "fxIntensity",
+  "fxSymbol",
+  "fxImage",
+  "fxPicture",
+  "fxFront",
+] as const;
+export type OfficeLookPrefs = Partial<Pick<UiPrefs, (typeof OFFICE_LOOK_KEYS)[number]>> & {
+  base?: string;
+};
+
+/** An office look: the known look fields, each checked as a Weered look's
+ *  are, and a base colour. Undefined when nothing usable is in it. */
+export function sanitizeOfficeLook(raw: unknown): OfficeLookPrefs | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const v = raw as Record<string, unknown>;
+
+  const checked = sanitizeUiPrefs({
+    ...v,
+    shell: undefined,
+    officeShell: undefined,
+    officeLook: undefined,
+  }) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of OFFICE_LOOK_KEYS) if (checked[k] !== undefined) out[k] = checked[k];
+  if (typeof v.base === "string" && /^#[0-9a-f]{6}$/i.test(v.base)) out.base = v.base;
+  return Object.keys(out).length ? (out as OfficeLookPrefs) : undefined;
+}
 
 const oneOf = <T extends string>(list: readonly T[], v: unknown): T | undefined =>
   typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : undefined;
@@ -327,6 +377,8 @@ export function sanitizeUiPrefs(raw: unknown): UiPrefs {
   if (shell) out.shell = shell;
   const officeShell = sanitizeShell(src.officeShell);
   if (officeShell) out.officeShell = officeShell;
+  const officeLook = sanitizeOfficeLook(src.officeLook);
+  if (officeLook) out.officeLook = officeLook;
   const setup = oneOf(["done", "skipped"] as const, src.setup);
   if (setup) out.setup = setup;
   if (typeof src.setupAt === "string" && !Number.isNaN(Date.parse(src.setupAt)))

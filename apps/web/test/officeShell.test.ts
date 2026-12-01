@@ -28,9 +28,10 @@ describe("a member's sidebars on the office's host", () => {
     );
     expect(isOfficeCore("crew")).toBe(false);
     expect(isOfficeBlock("links")).toBe(true);
-    // Nothing that reads from a Weered lobby, and no game stream.
-    for (const t of ["rooms", "events", "stats", "feed", "requests", "stream"])
+    // Nothing that reads from a Weered lobby. A live stream is a webinar here.
+    for (const t of ["rooms", "events", "stats", "feed", "requests"])
       expect(isOfficeBlock(t)).toBe(false);
+    expect(isOfficeBlock("stream")).toBe(true);
     expect(OFFICE_BLOCK.countdown?.start).toEqual({ label: "Next renewal" });
   });
 
@@ -41,7 +42,7 @@ describe("a member's sidebars on the office's host", () => {
         "nav",
         "favs",
         { id: "b1", type: "links", props: { title: "My links" } },
-        { id: "b2", type: "stream", props: { channel: "someone" } },
+        { id: "b2", type: "stats", props: {} },
       ],
       right: ["crew", "friends", { id: "b3", type: "feed", props: {} }],
       home: [],
@@ -49,7 +50,7 @@ describe("a member's sidebars on the office's host", () => {
     })!;
     expect(keys(l.left)).toEqual(["card", "nav", "links"]);
     expect(keys(l.right).filter((k) => k !== "whoshere" && k !== "rooms")).toEqual(["friends"]);
-    expect(keys(l.left)).not.toContain("stream");
+    expect(keys(l.left)).not.toContain("stats");
     expect(keys(l.right)).not.toContain("feed");
     for (const off of ["favs", "crew", "presence"]) expect(l.hidden).toContain(off);
     // Each section is in one place only.

@@ -64,6 +64,7 @@ export const OFFICE_BLOCK: Partial<
     start: { label: "Next renewal" },
   },
   image: { name: "Picture", blurb: "A photo, a certificate, your team." },
+  stream: { name: "Live stream", blurb: "A Twitch channel, live: a webinar, a broadcast." },
   video: { name: "YouTube", blurb: "A video or a playlist." },
   music: { name: "Soundtrack", blurb: "A Spotify or YouTube playlist that plays on." },
   web: { name: "Webpage", blurb: "Any site that allows it, live. The rest as a link card." },

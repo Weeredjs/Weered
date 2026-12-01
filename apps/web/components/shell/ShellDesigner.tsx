@@ -32,7 +32,8 @@ import { weeredToast } from "../../lib/toast";
 import ShellDesignOverlay from "./ShellDesignOverlay";
 import { LayoutsTab, LookTab, SectionsTab } from "./ShellDesignPanels";
 import ShellInspector from "./ShellInspector";
-import { officeAccent, onOfficeHost } from "../../lib/officeShell";
+import { officeAccent, onOfficeHost, sanitizeOfficeShell } from "../../lib/officeShell";
+import OfficeLookTab from "./OfficeLookTab";
 
 type Tab = "sections" | "layouts" | "look";
 let mounted_ = 0;
@@ -136,9 +137,10 @@ export default function ShellDesigner() {
   if (!mounted || !s.designing || !s.draft) return null;
   const d = s.draft;
   const colours = paletteColours(d.look.palette, d.look.accent, d.look.accent2);
-  // On the office's own host this arranges a member's sidebars and nothing
-  // else (lib/officeShell.ts): no look, no presets, no Home, and the panels
-  // take the office's accent as the page wears it.
+  // On the office's own host it is the whole designer, painting the office
+  // (lib/officeLook.ts) and arranging the office's sidebars
+  // (lib/officeShell.ts): no Home, and the panels take the office's accent
+  // as the page wears it.
   const office = onOfficeHost();
   const mine = office ? officeAccent() : null;
   const accent = mine ? mine.accent : d.look.theme === "nebula" ? colours.a : "#8b5cf6";
@@ -196,7 +198,7 @@ export default function ShellDesigner() {
           }}
         >
           <span style={{ color: accent, fontSize: 16 }}>✦</span>{" "}
-          {office ? "Arrange your sidebars" : "Change your drip"}
+          {office ? "Make it yours" : "Change your drip"}
         </span>
         <span
           style={{ width: 1, height: 20, background: "rgba(255,255,255,.12)", margin: "0 4px" }}
@@ -215,7 +217,7 @@ export default function ShellDesigner() {
         >
           {panelOpen ? "Hide panel" : "Show panel"}
         </button>
-        {!office && (
+        {
           <button
             type="button"
             style={chip(describeOpen, accent)}
@@ -224,7 +226,7 @@ export default function ShellDesigner() {
           >
             ✦ Describe
           </button>
-        )}
+        }
         <span style={{ flex: 1 }} />
         <span
           style={{
@@ -286,21 +288,34 @@ export default function ShellDesigner() {
         </IconBtn>
       </div>
 
-      {describeOpen && !office && (
+      {describeOpen && (
         <div className="db-dock" style={{ left: panelOpen ? "calc(50% + 166px)" : "50%" }}>
           <DescribeBox
             kind="drip"
             variant="bar"
             accent={accent}
-            placeholder="Describe your drip: “ice blue and glassy, sharp corners, light snow”"
+            placeholder={
+              office
+                ? "Describe your office: “deep green and brass, square corners, light snow”"
+                : "Describe your drip: “ice blue and glassy, sharp corners, light snow”"
+            }
             placeholderAfter="Keep going: warmer, no snow, square corners…"
             onClose={() => setDescribeOpen(false)}
             onBuild={async (prompt) => {
               const r = await dripByWords(prompt, { ...d.look });
-              const preset = r.layout ? presetLayout(r.layout) : null;
+              const made = r.layout ? presetLayout(r.layout) : null;
+              const preset = made && office ? (sanitizeOfficeShell(made) ?? null) : made;
+              // At the office a colourway comes as the office's base and accent.
+              const said = { ...(r.look as Partial<ShellLook>) };
+              if (office && said.palette && said.palette !== "custom") {
+                const c = paletteColours(said.palette, said.accent || d.look.accent, "");
+                said.accent = c.a;
+                said.base = c.bg;
+                said.palette = "custom";
+              }
               editDraft((snap) => ({
                 ...snap,
-                look: { ...snap.look, ...(r.look as Partial<ShellLook>) },
+                look: { ...snap.look, ...said },
                 ...(preset ? { layout: preset } : {}),
               }));
               return { summary: r.summary || "Done.", undo };
@@ -331,9 +346,8 @@ export default function ShellDesigner() {
         ) : (
           <>
             <div
-              hidden={office}
               style={{
-                display: office ? "none" : "flex",
+                display: "flex",
                 gap: 4,
                 padding: 8,
                 borderBottom: "1px solid rgba(255,255,255,.08)",
@@ -351,7 +365,7 @@ export default function ShellDesigner() {
               ))}
             </div>
             <div style={{ overflow: "auto", padding: "4px 14px 16px", flex: 1 }}>
-              {(office || tab === "sections") && (
+              {tab === "sections" && (
                 <SectionsTab
                   accent={accent}
                   layout={d.layout}
@@ -360,10 +374,13 @@ export default function ShellDesigner() {
                   setAddTo={setAddTo}
                 />
               )}
-              {!office && tab === "layouts" && (
-                <LayoutsTab accent={accent} hi={hi} layout={d.layout} />
-              )}
-              {!office && tab === "look" && <LookTab accent={accent} look={d.look} />}
+              {tab === "layouts" && <LayoutsTab accent={accent} hi={hi} layout={d.layout} />}
+              {tab === "look" &&
+                (office ? (
+                  <OfficeLookTab accent={accent} look={d.look} />
+                ) : (
+                  <LookTab accent={accent} look={d.look} />
+                ))}
             </div>
             <div
               style={{

@@ -4,7 +4,8 @@
 // floating by...), drawn behind the whole app over Nebula's sky. The same
 // canvas lobbies use (components/LobbyAmbient.tsx). Nebula only; lobbies
 // with their own theme keep theirs; off when Reduce motion or Light effects
-// is on.
+// is on. On the office's own host (lib/officeLook.ts) it is drawn on every
+// page there, but a firm's own floor, which wears the firm's.
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import LobbyAmbient from "../LobbyAmbient";
@@ -33,11 +34,18 @@ export default function ShellAmbient() {
     "data-weered-lobby",
     "data-weered-reduce-motion",
     "data-weered-light",
+    "data-pro-host",
+    "data-office-floor",
   ]);
   if (!look || !look.fx || look.fx === "none") return null;
-  if (html["data-weered-theme"] !== "nebula" || html["data-weered-lobby"]) return null;
+  const office = html["data-pro-host"] != null;
+  if (office) {
+    if (html["data-office-floor"] === "suite") return null;
+  } else if (html["data-weered-theme"] !== "nebula" || html["data-weered-lobby"]) return null;
   if (html["data-weered-reduce-motion"] === "1" || html["data-weered-light"] === "1") return null;
-  const c = paletteColours(look.palette, look.accent, look.accent2);
+  const c = office
+    ? paletteColours("custom", look.accent, "")
+    : paletteColours(look.palette, look.accent, look.accent2);
   return createPortal(
     <LobbyAmbient
       effect={look.fx}

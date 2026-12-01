@@ -20,13 +20,8 @@ export const OFFICE_WINDOW_CSS = String.raw`
 
 html[data-office-window] body,
 html[data-office-window]:not(#o-a):not(#o-b) .weered-shell{background:transparent!important}
-/* The office in front of it: frosted glass. */
-html[data-office-window]:not(#o-a):not(#o-b) :is(aside.weered-left, aside.weered-right){
-  background:linear-gradient(180deg,color-mix(in srgb,var(--o-152f52) 72%,transparent) 0%,color-mix(in srgb,var(--o-122a4a) 80%,transparent) 100%)!important;
-  -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
-}
-html[data-office-window]:not(#o-a):not(#o-b) .weered-lobby-body{
-  background:color-mix(in srgb,var(--o-0c2140) 70%,transparent)!important;
+/* The office in front of it: frosted glass (its colours: ./lookCss.ts). */
+html[data-office-window]:not(#o-a):not(#o-b) :is(aside.weered-left, aside.weered-right, .weered-lobby-body){
   -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
 }
 

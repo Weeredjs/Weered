@@ -40,6 +40,7 @@ import {
   isOfficeBlock,
   isOfficeCore,
   onOfficeHost,
+  sanitizeOfficeShell,
   shellWords,
 } from "../../lib/officeShell";
 import { beginLibraryDrag, justDragged } from "./ShellDesignOverlay";
@@ -310,7 +311,17 @@ export function LayoutsTab({
   hi: string;
   layout: ShellLayout;
 }) {
-  const thumbs = useMemo(() => Object.fromEntries(SHELL_PRESETS.map((p) => [p.id, p.build()])), []);
+  // At the office a preset keeps only what the office has (lib/officeShell.ts).
+  const office = onOfficeHost();
+  const fit = (l: ShellLayout | null) => (l && office ? (sanitizeOfficeShell(l) ?? l) : l);
+  const thumbs = useMemo(
+    () =>
+      Object.fromEntries(
+        SHELL_PRESETS.map((p) => [p.id, (office && fit(presetLayout(p.id))) || p.build()]),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [office],
+  );
   return (
     <div>
       <div style={{ fontSize: 12, opacity: 0.6, margin: "12px 0 2px", lineHeight: 1.45 }}>
@@ -325,7 +336,7 @@ export function LayoutsTab({
               key={p.id}
               type="button"
               onClick={() => {
-                const l = presetLayout(p.id);
+                const l = fit(presetLayout(p.id));
                 if (l) editLayout(() => l);
                 selectItem(null);
               }}
@@ -429,7 +440,15 @@ function SecondColour({ accent, look }: { accent: string; look: ShellLook }) {
 /** Section bars (99-nebula-bars.css): a bar behind every rail section's title
  *  and a band across your ID card, in the colourway or a colour of your own.
  *  James 2026-11-02: Nebula was "a lot of one color". */
-function SectionBars({ accent, look, deep }: { accent: string; look: ShellLook; deep: string }) {
+export function SectionBars({
+  accent,
+  look,
+  deep,
+}: {
+  accent: string;
+  look: ShellLook;
+  deep: string;
+}) {
   const kinds: [ShellLook["bars"], string][] = [
     ["off", "None"],
     ["solid", "Solid"],
@@ -504,7 +523,7 @@ function SectionBars({ accent, look, deep }: { accent: string; look: ShellLook; 
  *  once, outside the draft, as they did in Settings. */
 /** Size (uiPrefs Density; styles/00-base.css draws each step). James
  *  2026-11-16: Compact alone was "a negligible upscale in use of space". */
-const SIZES: { id: Density; name: string; blurb: string }[] = [
+export const SIZES: { id: Density; name: string; blurb: string }[] = [
   {
     id: "roomy",
     name: "Roomy",
@@ -519,7 +538,7 @@ const SIZES: { id: Density; name: string; blurb: string }[] = [
   },
 ];
 
-function DeviceSwitches({ accent }: { accent: string }) {
+export function DeviceSwitches({ accent }: { accent: string }) {
   const [d, setD] = useState<DisplaySwitches>({
     reduceMotion: false,
     keepDefaultTheme: false,
@@ -567,7 +586,7 @@ function DeviceSwitches({ accent }: { accent: string }) {
   );
 }
 
-function Toggle({
+export function Toggle({
   on,
   accent,
   onClick,

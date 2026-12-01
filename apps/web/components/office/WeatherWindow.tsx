@@ -91,6 +91,25 @@ export default function WeatherWindow() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const glass = useRef<HTMLDivElement>(null);
   const foyer = path.startsWith("/foyer");
+  // A member's own look (lib/officeLook.ts): the window is its backdrop "sky";
+  // clouds hold still or drift; stars at night or not.
+  const [look, setLook] = useState({ window: true, still: false, stars: true });
+  useEffect(() => {
+    const d = document.documentElement;
+    const read = () =>
+      setLook({
+        window: (d.getAttribute("data-office-backdrop") || "sky") === "sky",
+        still: d.hasAttribute("data-office-sky-still"),
+        stars: d.getAttribute("data-office-stars") !== "off",
+      });
+    read();
+    const obs = new MutationObserver(read);
+    obs.observe(d, {
+      attributes: true,
+      attributeFilter: ["data-office-backdrop", "data-office-sky-still", "data-office-stars"],
+    });
+    return () => obs.disconnect();
+  }, []);
 
   // Where it looks out, and what the sky is doing there: asked again every 10 minutes.
   useEffect(() => {
@@ -115,7 +134,7 @@ export default function WeatherWindow() {
     };
   }, []);
 
-  const showing = on && !foyer && !!sky;
+  const showing = on && !foyer && !!sky && look.window;
   useEffect(() => {
     const d = document.documentElement;
     if (showing) d.setAttribute("data-office-window", "1");
@@ -180,7 +199,9 @@ export default function WeatherWindow() {
           x: Math.random() * (w + pw) - pw,
           y: h * (Math.pow(Math.random(), 1.6) * 0.62) - pw * 0.2,
           w: pw,
-          v: (5 + sky.windKmh * 0.45) * (0.6 + Math.random() * 0.6) * (east < -0.1 ? -1 : 1),
+          v: look.still
+            ? 0
+            : (5 + sky.windKmh * 0.45) * (0.6 + Math.random() * 0.6) * (east < -0.1 ? -1 : 1),
           a: 0.45 + sky.cloud * 0.5,
           img: puffSprite(Math.round(pw), i % 3 === 0 ? warmEdge : cloudColour, i + 1),
         };
@@ -221,7 +242,7 @@ export default function WeatherWindow() {
         : [];
 
       stars = null;
-      if (sun.light < 0.35 && sky.cloud < 0.55) {
+      if (look.stars && sun.light < 0.35 && sky.cloud < 0.55) {
         stars = document.createElement("canvas");
         stars.width = w;
         stars.height = h;
@@ -412,7 +433,7 @@ export default function WeatherWindow() {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("resize", onSize);
     };
-  }, [showing, sky]);
+  }, [showing, sky, look.still, look.stars]);
 
   if (!showing || !sky) return null;
   const sun = daylight(sky);

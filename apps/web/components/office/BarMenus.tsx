@@ -11,6 +11,19 @@ import { OFFICE_LOOKS, isHex, keepMyLook, myLook } from "@/lib/officeLooks";
 import { OFFICE_LAYOUTS, applyLayout, myLayout } from "@/lib/officeLayout";
 import { CardForm } from "./MemberCard";
 import WindowPicker from "./WindowPicker";
+import { saveOfficeColours } from "@/lib/shellDesign";
+
+let colourSave = 0;
+
+/** Someone signed in to an account (not a guest) in this browser. */
+function signedIn(): boolean {
+  try {
+    const u = JSON.parse(localStorage.getItem("weered_user") || "null");
+    return !!(u && u.id && !u.isGuest);
+  } catch {
+    return false;
+  }
+}
 
 /** Tell the page the visitor's look changed (the floor decides what shows). */
 export const LOOK_EVENT = "office:look";
@@ -61,6 +74,12 @@ export function LookMenu() {
     setMine(look);
     keepMyLook(look);
     window.dispatchEvent(new CustomEvent(LOOK_EVENT));
+    // A member keeps it on their account with the rest of their office look.
+    // Once the picker is let go of: a colour dragged across saves once.
+    if (signedIn()) {
+      window.clearTimeout(colourSave);
+      colourSave = window.setTimeout(() => void saveOfficeColours(look), 900);
+    }
   };
   const base = mine?.base || OFFICE_LOOKS[0].base;
   const accent = mine?.accent || OFFICE_LOOKS[0].accent;

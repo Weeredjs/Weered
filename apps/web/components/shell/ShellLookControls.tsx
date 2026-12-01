@@ -3,6 +3,7 @@
 // Design your Weered → Look: the structure (corners, side buttons, lines, card
 // texture, backdrop) and the moving effect (with its intensity, and the symbol
 // that floats by when you pick your own). Nebula only; Classic has its own skins.
+import { onOfficeHost } from "../../lib/officeShell";
 import React from "react";
 import { chip, input, label } from "../lobby-design/designerKit";
 import { alpha } from "../composer/ui";
@@ -42,6 +43,12 @@ const TEXTURES: { id: ShellTexture; name: string }[] = [
   { id: "lines", name: "Lines" },
   { id: "dots", name: "Dots" },
   { id: "solid", name: "Solid" },
+];
+/** At the office the sky is its window onto the weather (components/office/WeatherWindow.tsx). */
+const OFFICE_BACKDROPS: { id: ShellBackdrop; name: string }[] = [
+  { id: "sky", name: "Window" },
+  { id: "grid", name: "Grid" },
+  { id: "plain", name: "Plain" },
 ];
 const BACKDROPS: { id: ShellBackdrop; name: string }[] = [
   { id: "sky", name: "Sky" },
@@ -358,7 +365,7 @@ export function StructureControls({
       />
       <div style={label}>Behind the glass</div>
       <Pick
-        items={BACKDROPS}
+        items={onOfficeHost() ? OFFICE_BACKDROPS : BACKDROPS}
         value={look.backdrop}
         accent={accent}
         cols={3}
