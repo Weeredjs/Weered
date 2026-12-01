@@ -90,6 +90,8 @@ export type UiPrefs = {
    *  look fields below and the office's base colour, kept apart so neither
    *  repaints the other. */
   officeLook?: Partial<UiPrefs> & { base?: string };
+  /** At the office: the member's own place in the menu (components/office/OfficeNav.tsx). */
+  officeHome?: { label: string; floor: string };
   /** The custom colourway's colour, when palette is "custom". */
   accent?: string;
   /** Your colour's second colour, for a two-colour gradient ("none" clears it). */

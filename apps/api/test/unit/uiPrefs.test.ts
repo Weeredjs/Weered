@@ -298,3 +298,22 @@ describe("a member's look on the office's own host", () => {
     expect(sanitizeUiPrefs({ officeLook: "nope" }).officeLook).toBeUndefined();
   });
 });
+
+describe("a member's own place in the office's menu", () => {
+  it("keeps a name and a floor, and nothing that isn't one", () => {
+    expect(
+      sanitizeUiPrefs({ officeHome: { label: "  Ravelstone   Benefits ", floor: "ravelstone" } })
+        .officeHome,
+    ).toEqual({
+      label: "Ravelstone Benefits",
+      floor: "ravelstone",
+    });
+    expect(
+      sanitizeUiPrefs({ officeHome: { label: "x", floor: "../admin" } }).officeHome,
+    ).toBeUndefined();
+    expect(
+      sanitizeUiPrefs({ officeHome: { label: "", floor: "commons" } }).officeHome,
+    ).toBeUndefined();
+    expect(sanitizeUiPrefs({ officeHome: "commons" }).officeHome).toBeUndefined();
+  });
+});

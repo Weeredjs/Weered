@@ -163,6 +163,9 @@ export type UiPrefs = {
    *  the look fields above, checked the same way, and the office's base
    *  colour. Kept apart so a look made at the office never repaints Weered. */
   officeLook?: OfficeLookPrefs;
+  /** At the office: the member's own place in the menu ("Your brokerage", or
+   *  their association), named by them, and the floor it opens. */
+  officeHome?: { label: string; floor: string };
   setup?: "done" | "skipped";
   setupAt?: string;
   interests?: (typeof UI_INTERESTS)[number][];
@@ -379,6 +382,14 @@ export function sanitizeUiPrefs(raw: unknown): UiPrefs {
   if (officeShell) out.officeShell = officeShell;
   const officeLook = sanitizeOfficeLook(src.officeLook);
   if (officeLook) out.officeLook = officeLook;
+  const home = src.officeHome;
+  if (home && typeof home === "object" && !Array.isArray(home)) {
+    const label =
+      typeof home.label === "string" ? home.label.replace(/\s+/g, " ").trim().slice(0, 48) : "";
+    const floor =
+      typeof home.floor === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(home.floor) ? home.floor : "";
+    if (label && floor) out.officeHome = { label, floor };
+  }
   const setup = oneOf(["done", "skipped"] as const, src.setup);
   if (setup) out.setup = setup;
   if (typeof src.setupAt === "string" && !Number.isNaN(Date.parse(src.setupAt)))

@@ -1123,6 +1123,7 @@ export default function LobbyIdPage() {
                         : design.setDesigning(true)
                     }
                     title="Design mode: arrange this lobby"
+                    className="weered-lobby-design"
                     style={{
                       marginLeft: "auto",
                       padding: "5px 12px",
@@ -1143,6 +1144,7 @@ export default function LobbyIdPage() {
                 {showAdmin && (
                   <a
                     href={`/lobby/${encodeURIComponent(lobbyId)}/admin`}
+                    className="weered-lobby-admin"
                     style={{
                       marginLeft: canDesign && !design.designing ? 6 : "auto",
                       padding: "5px 12px",
@@ -1226,6 +1228,7 @@ export default function LobbyIdPage() {
                   <button
                     type="button"
                     title="Report this lobby"
+                    className="weered-lobby-report"
                     aria-label="Report this lobby"
                     onClick={async () => {
                       const res = await weeredReport({ targetType: "LOBBY", targetId: lobbyId });

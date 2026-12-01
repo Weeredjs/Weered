@@ -8,4 +8,26 @@ export const OFFICE_BRAND_CSS = String.raw`
 /* ============ REPLY ALL ============ */
 html[data-pro-host] .weered-ubar-brand{display:block;height:24px;width:auto;margin:0 0 5px -3px}
 html[data-pro-host]:not(#o-a):not(#o-b) .weered-rail-logo img{content:url("/brand/replyall/icon.svg")!important;object-fit:contain}
+
+/* Home (the Commons) is the network's front room: no Design, Admin, Invite or
+   Report in its tab row. A firm's own floor keeps them for its owners. */
+html[data-pro-host][data-office-floor="commons"] :is(.weered-lobby-design, .weered-lobby-admin, .weered-lobby-invite, .weered-lobby-report){display:none!important}
+
+/* Staff wear the network's mark here, not Weered's rank badges. */
+html[data-pro-host] :is(img[src*="/brand/roles/godfather.svg"], img[src*="/brand/roles/lieutenant.svg"], img[src*="/brand/roles/enforcer.svg"], img[src*="/brand/roles/medic.svg"]){content:url("/brand/replyall/icon.svg")}
+
+/* The left rail's menu (components/office/OfficeNav.tsx). */
+.ofc-nav, .ofc-nav-mine{display:flex;flex-direction:column;gap:6px}
+.ofc-nav-head{margin:12px 2px 0;font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:rgba(163,180,202,.72)}
+.ofc-nav-hint{padding:0 4px 2px;font-size:11.5px;line-height:1.35;color:rgba(163,180,202,.7)}
+html[data-pro-host] .ofc-nav-edit{padding:3px 9px;font-size:10.5px;font-weight:700;letter-spacing:.06em;cursor:pointer;
+  color:var(--o-e6c98c);background:transparent;border:1px solid color-mix(in srgb,var(--o-c6a15b) 45%,transparent)}
+html[data-pro-host] .ofc-nav-edit:hover{background:color-mix(in srgb,var(--o-c6a15b) 16%,transparent)}
+.ofc-nav-form{display:flex;flex-direction:column;padding:10px;border:1px solid var(--o-1e3a5f);background:var(--o-0c2140)}
+
+/* The status under a member's name, in the card editor. */
+.ofc-status-picks{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+html[data-pro-host] .ofc-status-pick{min-width:30px;height:28px;padding:0 7px;font-size:14px;cursor:pointer;color:rgba(203,214,228,.9);
+  background:var(--o-0c2140);border:1px solid var(--o-1e3a5f)}
+html[data-pro-host] .ofc-status-pick.is-on{border-color:color-mix(in srgb,var(--o-c6a15b) 70%,transparent);background:color-mix(in srgb,var(--o-c6a15b) 18%,transparent)}
 `;

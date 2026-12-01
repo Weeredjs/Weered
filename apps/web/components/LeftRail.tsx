@@ -12,6 +12,7 @@ import PresenceRow from "./PresenceRow";
 import { useOfficeSkin } from "./useOfficeSkin";
 import AdvisorCredentialCard from "./AdvisorCredentialCard";
 import MemberCard from "./office/MemberCard";
+import OfficeNav from "./office/OfficeNav";
 import { useBuildingRail } from "./office/useBuildingRail";
 import { useLobbyLang, pick } from "../lib/lobbyLang";
 import { TIMBOS_NAV, TIMBOS_NAV_ICONS, TIMBOS_LOBBY_ID } from "../lib/timbosCopy";
@@ -61,7 +62,7 @@ export default function LeftRail() {
   // The Review Room gate: true only inside an office room or on the office host.
   // Every office-context divergence below checks this flag and nothing else.
   const office = useOfficeSkin();
-  const { pro, buildingNav, cards } = useBuildingRail(users, pathname);
+  const { pro, cards } = useBuildingRail(users, pathname);
 
   const [lobbyTheme, setLobbyTheme] = useState<string | null>(null);
   useEffect(() => {
@@ -719,11 +720,12 @@ export default function LeftRail() {
         data-shell-region="left"
       >
         <div className="weered-left-title">
-          {pro ? "The building" : office ? "Practice" : navLabels.communities}
+          {pro ? "Your desk" : office ? "Practice" : navLabels.communities}
         </div>
+        {pro && <OfficeNav pathname={pathname} />}
 
         {(pro
-          ? buildingNav
+          ? []
           : scopedRail
             ? // A branded lobby's rail lists THIS lobby's sections. Real links
               // carrying ?view= rather than click handlers, so a member can
@@ -888,7 +890,6 @@ export default function LeftRail() {
             )}
           </Link>
         ))}
-
         <div className="weered-left-hint mt-2">
           {sub ? (
             <span className="text-[11px] rounded-full border border-white/10 bg-black/10 px-2 py-0.5 opacity-80">

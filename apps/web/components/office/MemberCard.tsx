@@ -106,9 +106,30 @@ function useMyDress(id: string): Dress | null {
   return dress;
 }
 
-/** The three lines of a card, to fill in. */
+/** A few to start from; any emoji can be typed or pasted in. */
+const STATUS_PICKS = ["☕", "📞", "📅", "✈️", "🏖️", "🤝", "🎯", "🥞"];
+
+/** The three lines of a card, to fill in, and the status under the name. */
 export function CardForm({ onDone }: { onDone?: () => void }) {
   const { card, save } = useMyCard();
+  const w = useWeered() as any;
+  const meId = String(w?.me?.id || "");
+  const [statusText, setStatusText] = useState("");
+  const [statusEmoji, setStatusEmoji] = useState("");
+  const [statusWas, setStatusWas] = useState("");
+  useEffect(() => {
+    if (!meId) return;
+    fetch(`${API}/profile/${encodeURIComponent(meId)}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((j) => {
+        const t = String(j?.statusText || "").slice(0, 80);
+        const e = String(j?.statusEmoji || "").slice(0, 24);
+        setStatusText(t);
+        setStatusEmoji(e);
+        setStatusWas(`${e}|${t}`);
+      })
+      .catch(() => {});
+  }, [meId]);
   const [title, setTitle] = useState("");
   const [firm, setFirm] = useState("");
   const [link, setLink] = useState("");
@@ -125,7 +146,21 @@ export function CardForm({ onDone }: { onDone?: () => void }) {
     if (busy) return;
     setBusy(true);
     setNote("");
-    const problem = await save({ title, firm, link });
+    let problem = await save({ title, firm, link });
+    if (!problem && `${statusEmoji.trim()}|${statusText.trim()}` !== statusWas) {
+      const r = await fetch(`${API}/profile/me`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ statusText: statusText.trim(), statusEmoji: statusEmoji.trim() }),
+      })
+        .then((x) => x.json())
+        .catch(() => null);
+      if (r?.ok) {
+        setStatusWas(`${statusEmoji.trim()}|${statusText.trim()}`);
+        window.dispatchEvent(new CustomEvent("weered:profile:updated"));
+      } else problem = "Your status didn't save. Try again.";
+    }
     setBusy(false);
     setNote(problem || "Saved.");
     if (!problem) onDone?.();
@@ -171,6 +206,51 @@ export function CardForm({ onDone }: { onDone?: () => void }) {
         placeholder="linkedin.com/in/your-name"
         onChange={(e) => setLink(e.target.value)}
       />
+      <label className="ofc-field-label" htmlFor="ofc-card-status" style={{ marginTop: 8 }}>
+        Your status
+      </label>
+      <div style={{ display: "flex", gap: 6 }}>
+        <input
+          aria-label="Status emoji"
+          className="ofc-text"
+          style={{ width: 52, textAlign: "center", flex: "none" }}
+          value={statusEmoji}
+          maxLength={8}
+          placeholder="🙂"
+          onChange={(e) => setStatusEmoji(e.target.value)}
+        />
+        <input
+          id="ofc-card-status"
+          className="ofc-text"
+          value={statusText}
+          maxLength={80}
+          placeholder="In renewals until Friday"
+          onChange={(e) => setStatusText(e.target.value)}
+        />
+      </div>
+      <div className="ofc-status-picks" role="group" aria-label="Pick an emoji">
+        {STATUS_PICKS.map((e) => (
+          <button
+            key={e}
+            type="button"
+            className={`ofc-status-pick${statusEmoji === e ? " is-on" : ""}`}
+            aria-pressed={statusEmoji === e}
+            onClick={() => setStatusEmoji(statusEmoji === e ? "" : e)}
+          >
+            {e}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="ofc-status-pick"
+          onClick={() => {
+            setStatusEmoji("");
+            setStatusText("");
+          }}
+        >
+          Clear
+        </button>
+      </div>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
         <button type="submit" className="ofc-btn is-main" disabled={busy}>
           {busy ? "Saving…" : "Save"}
