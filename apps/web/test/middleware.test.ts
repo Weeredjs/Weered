@@ -123,4 +123,24 @@ describe("a request for a server action", () => {
     // If one is ever added, middleware.ts must stop refusing Next-Action first.
     expect(found).toEqual([]);
   });
+
+  it("opens Reply All on the Commons, and a firm's subdomain on its floor there", async () => {
+    expect(await visit("https://replyall.group/")).toMatchObject({
+      status: 307,
+      to: "https://replyall.group/lobby/commons",
+    });
+    expect(await visit("https://www.replyall.group/lobby/ravelstone?x=1")).toMatchObject({
+      status: 308,
+      to: "https://replyall.group/lobby/ravelstone?x=1",
+    });
+    expect(await visit("https://ravelstone.replyall.group/anything")).toMatchObject({
+      status: 307,
+      to: "https://replyall.group/lobby/ravelstone",
+    });
+    expect((await visit("https://replyall.group/lobby/commons")).next).toBe(true);
+    // Never the ECEB Review Room's door, which stays on the ECEB host.
+    expect((await visit("https://replyall.group/home")).to).toBe(
+      "https://replyall.group/lobby/commons",
+    );
+  });
 });

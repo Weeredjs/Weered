@@ -1,6 +1,7 @@
 /**
  * Hosts where a Weered session may live: weered.ca and its subdomains (places
- * included), the ECEB and Scotia Blue office hosts, and local development. The
+ * included), the ECEB and Scotia Blue office hosts, Reply All (replyall.group,
+ * the network on the office's code), and local development. The
  * same list as OWN_HOST in apps/web/middleware.ts.
  *
  * Any other host is a lobby's own domain, and its owner decides where that name
@@ -10,7 +11,7 @@
  * and signing in and taking part happen on weered.ca.
  */
 const OWN_HOST =
-  /(^|\.)(weered\.ca|eastcoastemployeebenefits\.com|scotiablue\.com)$|^(localhost|127\.0\.0\.1)$|\.localhost$/i;
+  /(^|\.)(weered\.ca|eastcoastemployeebenefits\.com|scotiablue\.com|replyall\.group)$|^(localhost|127\.0\.0\.1)$|\.localhost$/i;
 
 /** The host a request was made to, lower-case, without a port. */
 export function hostOfRequest(req: any): string {

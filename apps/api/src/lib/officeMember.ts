@@ -9,7 +9,8 @@
 // are the seam: nothing here reaches into Weered's sign-in.
 
 /** The office's own hosts (web middleware.ts has the same two). */
-const OFFICE_HOST = /^(office|meet)\.eastcoastemployeebenefits\.com$/i;
+// Reply All (replyall.group) is the same office, under the network's own name.
+const OFFICE_HOST = /^((office|meet)\.eastcoastemployeebenefits\.com|(www\.)?replyall\.group)$/i;
 
 export function isOfficeHost(host: string | null | undefined): boolean {
   return OFFICE_HOST.test(String(host || ""));

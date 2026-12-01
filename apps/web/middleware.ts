@@ -11,7 +11,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const OWN_HOST =
-  /(^|\.)(weered\.ca|eastcoastemployeebenefits\.com|scotiablue\.com)$|^(localhost|127\.0\.0\.1)$|\.localhost$/i;
+  /(^|\.)(weered\.ca|eastcoastemployeebenefits\.com|scotiablue\.com|replyall\.group)$|^(localhost|127\.0\.0\.1)$|\.localhost$/i;
 const PLACE_HOST = /^(?!www\.)[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?\.weered\.ca$/i;
 const API_INTERNAL = process.env.WEERED_API_INTERNAL || "http://127.0.0.1:4000";
 const TTL_MS = 60_000;
@@ -38,6 +38,9 @@ async function lobbyFor(host: string): Promise<string | null | undefined> {
 
 /** The ECEB office's own hosts (components/useOfficeSkin.ts). */
 const OFFICE_HOST = /^(office|meet)\.eastcoastemployeebenefits\.com$/i;
+/** Reply All, the network's own name, and a firm's subdomain under it. */
+const NETWORK_HOST = /^(www\.)?replyall\.group$/i;
+const NETWORK_FIRM = /^(?!www\.)([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)\.replyall\.group$/i;
 
 export async function middleware(req: NextRequest) {
   // This app has no server actions (test/middleware.test.ts keeps it so). A
@@ -50,6 +53,27 @@ export async function middleware(req: NextRequest) {
     .trim()
     .toLowerCase()
     .replace(/:\d+$/, "");
+  // Reply All (James 2026-12-01): the network on the office's code under its own
+  // name. Its root is the Commons; www goes to the bare name; a firm's own
+  // subdomain (ravelstone.replyall.group) opens that firm's floor there, where a
+  // member's session lives. Never the Review Room's door: that stays ECEB's.
+  if (NETWORK_HOST.test(host)) {
+    const path = req.nextUrl.pathname;
+    if (host.startsWith("www."))
+      return NextResponse.redirect(
+        new URL(path + req.nextUrl.search, "https://replyall.group"),
+        308,
+      );
+    if (path === "/" || path === "/home")
+      return NextResponse.redirect(new URL("/lobby/commons", "https://replyall.group"), 307);
+    return NextResponse.next();
+  }
+  const firm = host.match(NETWORK_FIRM);
+  if (firm)
+    return NextResponse.redirect(
+      new URL(`/lobby/${encodeURIComponent(firm[1])}`, "https://replyall.group"),
+      307,
+    );
   // The office's address is the one link a client gets (James 2026-11-11), so
   // its root is the Review Room's door, or the office itself for someone
   // signed in there, before any page draws. It showed Weered's front page: the

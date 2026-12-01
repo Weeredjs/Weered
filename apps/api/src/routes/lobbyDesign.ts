@@ -54,7 +54,7 @@ const MODULE_KEYS = new Set([
 ]);
 // Hosts that are ours or another tenant's, never a lobby's custom domain.
 const RESERVED_HOST =
-  /(^|\.)(weered\.ca|eastcoastemployeebenefits\.com|scotiablue\.com|localhost)$/i;
+  /(^|\.)(weered\.ca|eastcoastemployeebenefits\.com|scotiablue\.com|replyall\.group|localhost)$/i;
 const HOSTNAME = /^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 // The droplet. A custom domain is live when it resolves here (A record, or a
 // CNAME to weered.ca, which ends at the same address).

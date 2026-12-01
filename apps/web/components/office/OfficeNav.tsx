@@ -134,7 +134,8 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
 
   return (
     <div className="ofc-nav">
-      <Row href="/" icon="⌂" label="Home" active={onCommons && view !== "feed"} />
+      {/* The Commons by its own address: "/" on the ECEB host is the Review Room's door. */}
+      <Row href={`/lobby/${COMMONS}`} icon="⌂" label="Home" active={onCommons && view !== "feed"} />
 
       <div className="ofc-nav-mine">
         <Row
