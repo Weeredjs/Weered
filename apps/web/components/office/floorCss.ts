@@ -71,7 +71,8 @@ export const OFFICE_FLOOR_CSS = `
 .ofc-title{font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:19px;line-height:1.15;
   color:rgba(241,245,250,.97);font-weight:400;white-space:nowrap}
 .ofc-head-right{margin-left:auto;display:flex;align-items:center;gap:8px;min-width:0}
-.ofc-body{padding:0 16px 14px;min-height:0}
+/* Squeezed by its row, a card's body scrolls inside it, never over its foot. */
+.ofc-body{padding:0 16px 14px;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--o-c6a15b) 35%,transparent) transparent}
 .ofc-body.is-fill{flex:1;display:flex;flex-direction:column}
 .ofc-foot{margin-top:auto;padding:9px 16px 11px;border-top:1px solid color-mix(in srgb,var(--o-1e3a5f) 85%,transparent);
   font-size:11px;line-height:1.45;color:rgba(163,180,202,.72)}
