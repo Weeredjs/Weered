@@ -17,6 +17,7 @@
 import { OFFICE_FLOOR_CSS } from "./office/floorCss";
 import { OFFICE_ROOM_CSS } from "./office/roomCss";
 import { OFFICE_DESIGN_CSS } from "./office/designCss";
+import { OFFICE_SHAPE_CSS } from "./office/shapeCss";
 import { OFFICE_VARS_CSS } from "@/lib/officeLooks";
 
 const SKIN = `
@@ -433,4 +434,9 @@ html[data-office-skin][data-office-presenting] .weered-right{
 // The landing floor's panels (components/office/floorCss.ts) come last, after
 // the skin's general rules for inputs, links and buttons.
 export const OFFICE_SKIN_CSS =
-  OFFICE_VARS_CSS + SKIN + OFFICE_FLOOR_CSS + OFFICE_ROOM_CSS + OFFICE_DESIGN_CSS;
+  OFFICE_VARS_CSS +
+  SKIN +
+  OFFICE_FLOOR_CSS +
+  OFFICE_ROOM_CSS +
+  OFFICE_DESIGN_CSS +
+  OFFICE_SHAPE_CSS;
