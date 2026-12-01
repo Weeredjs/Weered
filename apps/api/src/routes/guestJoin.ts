@@ -11,6 +11,7 @@ import { cleanHost } from "../lib/build/jobs/people";
 import { rooms } from "../lib/roomState";
 import { lobbyOnlineCount } from "../lib/lobbyCount";
 import { officeWire } from "../lib/officeWire";
+import { officeWeather } from "../lib/officeWeather";
 
 // A lobby's guest link (James 2026-11-01: "a very nice Microsoft Teams/Zoom"):
 // someone without an account types a name and is in, as a guest of that one
@@ -249,6 +250,21 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
       const w = await officeWire();
       reply.header("Cache-Control", "public, max-age=120");
       return reply.send({ ok: true, items: w.items, updatedAt: new Date(w.at).toISOString() });
+    },
+  );
+
+  // The window: the sky where a member is (lib/officeWeather.ts). Asked with a
+  // place already rounded by the page; the answer is the same for everyone
+  // within half a degree.
+  app.get(
+    "/office/weather",
+    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const q = (req.query || {}) as { lat?: string; lon?: string };
+      const w = await officeWeather(q.lat, q.lon);
+      if (!w) return reply.code(503).send({ ok: false });
+      reply.header("Cache-Control", "public, max-age=600");
+      return reply.send({ ok: true, ...w });
     },
   );
 

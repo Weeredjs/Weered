@@ -9,6 +9,10 @@
 import SpaceTheme from "./SpaceTheme";
 import FloorLook from "./office/FloorLook";
 import OfficeDesigner from "./office/OfficeDesigner";
+import dynamic from "next/dynamic";
+
+// The office's window onto the weather (its own host only), loaded on its own.
+const WeatherWindow = dynamic(() => import("./office/WeatherWindow"), { ssr: false });
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { WeeredProvider } from "./WeeredProvider";
@@ -266,6 +270,7 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
           {/* On the office's host, a firm's colours through its floor and rooms. */}
           <FloorLook />
           <OfficeDesigner />
+          <WeatherWindow />
           <UsernameStep />
           <SetupGate />
           <SignupSource />

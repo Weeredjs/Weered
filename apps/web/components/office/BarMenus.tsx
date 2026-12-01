@@ -10,6 +10,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { OFFICE_LOOKS, isHex, keepMyLook, myLook } from "@/lib/officeLooks";
 import { OFFICE_LAYOUTS, applyLayout, myLayout } from "@/lib/officeLayout";
 import { CardForm } from "./MemberCard";
+import WindowPicker from "./WindowPicker";
 
 /** Tell the page the visitor's look changed (the floor decides what shows). */
 export const LOOK_EVENT = "office:look";
@@ -124,6 +125,7 @@ export function LookMenu() {
               ? "This floor wears its firm's colours. Your look shows on the open floor."
               : "Kept in this browser. A firm's own floor wears its firm's colours."}
           </div>
+          <WindowPicker />
         </div>
       )}
     </div>

@@ -18,6 +18,7 @@ import { OFFICE_FLOOR_CSS } from "./office/floorCss";
 import { OFFICE_ROOM_CSS } from "./office/roomCss";
 import { OFFICE_DESIGN_CSS } from "./office/designCss";
 import { OFFICE_SHAPE_CSS } from "./office/shapeCss";
+import { OFFICE_WINDOW_CSS } from "./office/windowCss";
 import { OFFICE_VARS_CSS } from "@/lib/officeLooks";
 
 const SKIN = `
@@ -439,4 +440,5 @@ export const OFFICE_SKIN_CSS =
   OFFICE_FLOOR_CSS +
   OFFICE_ROOM_CSS +
   OFFICE_DESIGN_CSS +
+  OFFICE_WINDOW_CSS +
   OFFICE_SHAPE_CSS;
