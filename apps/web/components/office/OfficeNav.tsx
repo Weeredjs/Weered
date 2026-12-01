@@ -220,6 +220,15 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
       ) : (
         <div className="ofc-nav-hint">Places you open show up here.</div>
       )}
+
+      {/* Reply All's own pages (app/net). */}
+      <nav className="ofc-nav-foot" aria-label="About Reply All">
+        {["About", "Features", "Pricing", "Contact", "Terms", "Privacy", "Guidelines"].map((x) => (
+          <Link key={x} href={`/${x.toLowerCase()}`}>
+            {x}
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

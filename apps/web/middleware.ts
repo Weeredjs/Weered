@@ -41,6 +41,8 @@ const OFFICE_HOST = /^(office|meet)\.eastcoastemployeebenefits\.com$/i;
 /** Reply All, the network's own name, and a firm's subdomain under it. */
 const NETWORK_HOST = /^(www\.)?replyall\.group$/i;
 const NETWORK_FIRM = /^(?!www\.)([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)\.replyall\.group$/i;
+/** Reply All's own pages (app/net), served at these paths on the office's hosts. */
+const NET_PAGE = /^\/(about|features|pricing|contact|terms|privacy|guidelines)\/?$/;
 
 export async function middleware(req: NextRequest) {
   // This app has no server actions (test/middleware.test.ts keeps it so). A
@@ -53,6 +55,17 @@ export async function middleware(req: NextRequest) {
     .trim()
     .toLowerCase()
     .replace(/:\d+$/, "");
+  // Reply All's own About, Features, Pricing, Contact and policies (2026-12-01),
+  // on its name and on the ECEB office's host, which is the same network: the
+  // address stays /terms, the page is Reply All's. Elsewhere app/net is nobody's
+  // address, so it goes to replyall.group.
+  const office = NETWORK_HOST.test(host) || OFFICE_HOST.test(host);
+  const netPage = req.nextUrl.pathname.match(NET_PAGE);
+  if (office && netPage && !host.startsWith("www."))
+    return NextResponse.rewrite(new URL(`/net/${netPage[1]}`, req.url));
+  const inNet = req.nextUrl.pathname.match(/^\/net\/([a-z]+)\/?$/);
+  if (inNet && !office)
+    return NextResponse.redirect(new URL(`/${inNet[1]}`, "https://replyall.group"), 308);
   // Reply All (James 2026-12-01): the network on the office's code under its own
   // name. Its root is the Commons; www goes to the bare name; a firm's own
   // subdomain (ravelstone.replyall.group) opens that firm's floor there, where a

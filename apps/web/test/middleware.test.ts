@@ -25,6 +25,7 @@ async function visit(url: string) {
     status: res.status,
     to: res.headers.get("location"),
     next: res.headers.get("x-middleware-next") === "1",
+    rewrite: res.headers.get("x-middleware-rewrite"),
   };
 }
 
@@ -142,5 +143,19 @@ describe("a request for a server action", () => {
     expect((await visit("https://replyall.group/home")).to).toBe(
       "https://replyall.group/lobby/commons",
     );
+  });
+
+  it("serves Reply All's own pages on the office's hosts, and leaves Weered's alone", async () => {
+    expect((await visit("https://replyall.group/terms")).rewrite).toBe(
+      "https://replyall.group/net/terms",
+    );
+    expect((await visit("https://office.eastcoastemployeebenefits.com/privacy")).rewrite).toBe(
+      "https://office.eastcoastemployeebenefits.com/net/privacy",
+    );
+    expect((await visit("https://weered.ca/terms")).next).toBe(true);
+    expect(await visit("https://weered.ca/net/features")).toMatchObject({
+      status: 308,
+      to: "https://replyall.group/features",
+    });
   });
 });

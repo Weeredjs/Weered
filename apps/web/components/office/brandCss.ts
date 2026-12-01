@@ -33,4 +33,9 @@ html[data-pro-host] .ofc-status-pick.is-on{border-color:color-mix(in srgb,var(--
 
 /* A select's list is drawn by the browser: give its options the office's ink. */
 html[data-pro-host] select.ofc-text option{background:var(--o-0c2140);color:#EEF3F9}
+
+/* The menu's foot: Reply All's own pages. */
+.ofc-nav-foot{display:flex;flex-wrap:wrap;gap:4px 10px;margin:14px 4px 2px;font-size:11.5px}
+html[data-pro-host] .ofc-nav-foot a{color:rgba(163,180,202,.72);text-decoration:none}
+html[data-pro-host] .ofc-nav-foot a:hover{color:var(--o-e6c98c)}
 `;
