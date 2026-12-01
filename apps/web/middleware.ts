@@ -61,8 +61,13 @@ export async function middleware(req: NextRequest) {
   // address, so it goes to replyall.group.
   const office = NETWORK_HOST.test(host) || OFFICE_HOST.test(host);
   const netPage = req.nextUrl.pathname.match(NET_PAGE);
-  if (office && netPage && !host.startsWith("www."))
-    return NextResponse.rewrite(new URL(`/net/${netPage[1]}`, req.url));
+  if (office && netPage && !host.startsWith("www.")) {
+    // From nextUrl, so the rewrite stays inside this app: req.url behind Caddy
+    // is https://localhost:3000, which Next took for another server to proxy.
+    const to = req.nextUrl.clone();
+    to.pathname = `/net/${netPage[1]}`;
+    return NextResponse.rewrite(to);
+  }
   const inNet = req.nextUrl.pathname.match(/^\/net\/([a-z]+)\/?$/);
   if (inNet && !office)
     return NextResponse.redirect(new URL(`/${inNet[1]}`, "https://replyall.group"), 308);
