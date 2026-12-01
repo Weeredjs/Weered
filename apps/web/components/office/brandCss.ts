@@ -30,4 +30,7 @@ html[data-pro-host] .ofc-nav-edit:hover{background:color-mix(in srgb,var(--o-c6a
 html[data-pro-host] .ofc-status-pick{min-width:30px;height:28px;padding:0 7px;font-size:14px;cursor:pointer;color:rgba(203,214,228,.9);
   background:var(--o-0c2140);border:1px solid var(--o-1e3a5f)}
 html[data-pro-host] .ofc-status-pick.is-on{border-color:color-mix(in srgb,var(--o-c6a15b) 70%,transparent);background:color-mix(in srgb,var(--o-c6a15b) 18%,transparent)}
+
+/* A select's list is drawn by the browser: give its options the office's ink. */
+html[data-pro-host] select.ofc-text option{background:var(--o-0c2140);color:#EEF3F9}
 `;
