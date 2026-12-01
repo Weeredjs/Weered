@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="128" height="128" role="img" aria-label="The Commons, East Coast Employee Benefits">
-  <defs>
-    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="1" x2="0" y2="22">
-      <stop offset="0%" stop-color="#E9D29C"/>
-      <stop offset="45%" stop-color="#C6A15B"/>
-      <stop offset="100%" stop-color="#A8853F"/>
-    </linearGradient>
-  </defs>
-  <g fill="none" stroke="url(#gold)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="3.8" r="2"/>
-    <line x1="12" y1="5.8" x2="12" y2="20.4"/>
-    <line x1="8" y1="8.5" x2="16" y2="8.5"/>
-    <path d="M12 20.4C8.3 20.4 5.8 17.9 5.3 14.4"/>
-    <path d="M12 20.4C15.7 20.4 18.2 17.9 18.7 14.4"/>
-    <path d="M5.3 14.4 3.5 15.8M5.3 14.4 7 15.6"/>
-    <path d="M18.7 14.4 20.5 15.8M18.7 14.4 17 15.6"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="128" height="128" role="img" aria-label="The Commons, Reply All"><rect x="4" y="4" width="88" height="70" rx="20" fill="#EF9F27"/><polygon points="22,68 22,92 46,70" fill="#EF9F27"/><g transform="translate(20,17) scale(0.56)"><polyline points="26,14 6,36 26,58" fill="none" stroke="#14121F" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><polygon points="52,12 28,36 52,60" fill="#14121F" stroke="#14121F" stroke-width="6" stroke-linejoin="round"/><path d="M52,36 C76,36 92,52 92,76" fill="none" stroke="#14121F" stroke-width="11" stroke-linecap="round"/></g></svg>

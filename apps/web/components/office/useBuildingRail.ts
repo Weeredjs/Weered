@@ -31,7 +31,7 @@ export function useBuildingRail(
     ...(floors || []).map((f) => ({
       href: `/lobby/${f.id}`,
       label: f.here > 0 ? `${f.name} · ${f.here}` : f.name,
-      icon: f.kind === "commons" ? "⚓" : "▤",
+      icon: f.kind === "commons" ? "⌂" : "▤",
       active: pathname === `/lobby/${f.id}`,
       onClick: undefined as any,
       key: `floor-${f.id}`,

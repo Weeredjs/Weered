@@ -51,7 +51,7 @@ export default function UniversalBar() {
     const office = isProHost();
     setPro(office);
     setMember(office && !isGuestSession() && !!w?.me?.id);
-    setHello(office ? "East Coast Employee Benefits" : greeting());
+    setHello(office ? "" : greeting());
   }, [pathname, w?.me?.id]);
   const [guide, setGuide] = React.useState(false);
   const [inviting, setInviting] = React.useState(false);
@@ -70,7 +70,18 @@ export default function UniversalBar() {
   return (
     <header className="home-topbar weered-ubar">
       <div className="home-topbar-greet weered-ubar-greet">
-        <div className="weered-ubar-hello">{hello}</div>
+        {pro ? (
+          // The network's own name (placeholder brand, James 2026-12-01).
+          <img
+            className="weered-ubar-brand"
+            src="/brand/replyall/lockup-dark.png"
+            alt="Reply All"
+            width={110}
+            height={24}
+          />
+        ) : (
+          <div className="weered-ubar-hello">{hello}</div>
+        )}
         <div className="weered-ubar-hey">
           {pro ? "Welcome, " : "Hey, "}
           <span data-boot-text>{name}</span>

@@ -20,6 +20,7 @@ import { OFFICE_DESIGN_CSS } from "./office/designCss";
 import { OFFICE_SHAPE_CSS } from "./office/shapeCss";
 import { OFFICE_WINDOW_CSS } from "./office/windowCss";
 import { OFFICE_LOOK_CSS } from "./office/lookCss";
+import { OFFICE_BRAND_CSS } from "./office/brandCss";
 import { OFFICE_VARS_CSS } from "@/lib/officeLooks";
 
 const SKIN = `
@@ -443,4 +444,5 @@ export const OFFICE_SKIN_CSS =
   OFFICE_DESIGN_CSS +
   OFFICE_WINDOW_CSS +
   OFFICE_LOOK_CSS +
+  OFFICE_BRAND_CSS +
   OFFICE_SHAPE_CSS;
