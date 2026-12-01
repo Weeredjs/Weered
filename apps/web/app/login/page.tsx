@@ -4,6 +4,7 @@
 // (styles: app/styles/55-auth.css): the pitch beside the card on wide
 // screens, sign-in services first, then a username form password managers
 // understand.
+import { isProHost } from "../../lib/officeFloors";
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { onAccent, safeAccent, safeImage } from "../../lib/brandSafe";
@@ -40,6 +41,9 @@ function rememberLogin(id: string, password: string) {
 function LoginForm() {
   const router = useRouter();
   const sp = useSearchParams();
+  // On the office's hosts the account is the network's (Reply All), not Weered's.
+  const [pro, setPro] = useState(false);
+  useEffect(() => setPro(isProHost()), []);
   const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
   // Signing in to one lobby (?lobby=, from its invite, its own domain or its
@@ -380,7 +384,9 @@ function LoginForm() {
             )}
             <h1 className="wa-headline">{brand.name}</h1>
             {brand.blurb && <p className="wa-brand-blurb">{brand.blurb}</p>}
-            <div className="wa-fine">On Weered. Free to join.</div>
+            <div className="wa-fine">
+              {pro ? "On Reply All. Free to join." : "On Weered. Free to join."}
+            </div>
           </section>
         ) : (
           <section className="wa-pitch" aria-label="What Weered is">
@@ -452,7 +458,9 @@ function LoginForm() {
           </h2>
           <p className="wa-sub">
             {brand && !isFull
-              ? "With a free Weered account. You land right in."
+              ? pro
+                ? "With a free Reply All account. You land right in."
+                : "With a free Weered account. You land right in."
               : mode === "login"
                 ? "Sign in and pick up where you left off."
                 : isFull
