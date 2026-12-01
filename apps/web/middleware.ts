@@ -62,10 +62,12 @@ export async function middleware(req: NextRequest) {
   const office = NETWORK_HOST.test(host) || OFFICE_HOST.test(host);
   const netPage = req.nextUrl.pathname.match(NET_PAGE);
   if (office && netPage && !host.startsWith("www.")) {
-    // From nextUrl, so the rewrite stays inside this app: req.url behind Caddy
-    // is https://localhost:3000, which Next took for another server to proxy.
+    // Inside this app: behind Caddy the request reads https://localhost:3000
+    // (the forwarded protocol), but Next listens on plain http, and a rewrite to
+    // any other origin is proxied, which failed on TLS and answered 500.
     const to = req.nextUrl.clone();
     to.pathname = `/net/${netPage[1]}`;
+    to.protocol = "http:";
     return NextResponse.rewrite(to);
   }
   const inNet = req.nextUrl.pathname.match(/^\/net\/([a-z]+)\/?$/);

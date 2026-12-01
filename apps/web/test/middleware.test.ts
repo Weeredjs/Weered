@@ -147,10 +147,10 @@ describe("a request for a server action", () => {
 
   it("serves Reply All's own pages on the office's hosts, and leaves Weered's alone", async () => {
     expect((await visit("https://replyall.group/terms")).rewrite).toBe(
-      "https://replyall.group/net/terms",
+      "http://replyall.group/net/terms",
     );
     expect((await visit("https://office.eastcoastemployeebenefits.com/privacy")).rewrite).toBe(
-      "https://office.eastcoastemployeebenefits.com/net/privacy",
+      "http://office.eastcoastemployeebenefits.com/net/privacy",
     );
     expect((await visit("https://weered.ca/terms")).next).toBe(true);
     expect(await visit("https://weered.ca/net/features")).toMatchObject({
