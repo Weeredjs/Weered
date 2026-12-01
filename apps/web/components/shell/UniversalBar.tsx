@@ -200,6 +200,16 @@ export default function UniversalBar() {
           </button>
         )}
         {pro && member && <MemberChip name={name} avatar={w?.me?.avatar} />}
+        {/* Someone not signed in: the way in, wearing the Commons' brand, and back here after. */}
+        {pro && !member && (
+          <a
+            className="weered-btn office-ubar-btn office-ubar-signin"
+            href={`/login?lobby=commons&next=${encodeURIComponent(pathname || "/lobby/commons")}`}
+            data-guest-hide
+          >
+            Sign in
+          </a>
+        )}
         {/* A guest has no account menu: this is their way out. */}
         <button
           type="button"

@@ -78,13 +78,14 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
   const [recent, setRecent] = useState<Place[]>([]);
   const [view, setView] = useState("");
 
-  // Their own place, as the account keeps it.
+  // Their own place, as the account keeps it. Signed out, none: the browser's
+  // copy of the last member's prefs isn't the visitor's.
   useEffect(() => {
-    const read = () => setHome(readUiPrefs().officeHome ?? null);
+    const read = () => setHome(signedIn ? (readUiPrefs().officeHome ?? null) : null);
     read();
     window.addEventListener(PREFS_EVENT, read);
     return () => window.removeEventListener(PREFS_EVENT, read);
-  }, []);
+  }, [signedIn]);
 
   // The floors they belong to.
   useEffect(() => {

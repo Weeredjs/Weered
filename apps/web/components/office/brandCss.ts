@@ -41,4 +41,10 @@ html[data-pro-host] .ofc-nav-foot a:hover{color:var(--o-e6c98c)}
 
 /* Weered's own footer strip has no place on the network's hosts. */
 html[data-pro-host] .site-footer{display:none!important}
+
+/* The bar's way in for someone not signed in: the network's amber. */
+html[data-pro-host]:not(#o-a):not(#o-b) .office-ubar-signin{background:#EF9F27!important;color:#14121F!important;border-color:#EF9F27!important;text-decoration:none}
+html[data-pro-host]:not(#o-a):not(#o-b) .office-ubar-signin:hover{background:#F6B04A!important}
+/* Weered's own sign-in services sign people in on weered.ca, not here. */
+html[data-pro-host] :is(.wa-providers, .wa-or){display:none!important}
 `;
