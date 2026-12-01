@@ -31,6 +31,7 @@ export const NET_CSS = `
 .net-menu a:hover,.net-menu a[aria-current="page"]{border-color:#EF9F27;color:#F6C36A}
 .net-cta{background:#EF9F27;color:#14121F!important;border-color:#EF9F27}
 .net-cta:hover{background:#F6B04A}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .net-sheet p a,html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .net-sheet li a{color:#F6C36A!important;text-decoration:underline;text-underline-offset:3px}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .net-cta{background:#EF9F27!important;color:#14121F!important;border-color:#EF9F27!important}
 .net-sheet{width:min(980px,100%);box-sizing:border-box;padding:34px clamp(18px,4vw,44px) 38px;border-radius:14px;
   background:linear-gradient(180deg,rgba(14,35,64,.86),rgba(10,29,53,.9));border:1px solid rgba(239,159,39,.18);
