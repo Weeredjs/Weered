@@ -6,6 +6,7 @@ import RoleGlyph from "./RoleGlyph";
 import RoleIcon, { TierIcon, roomRoleIcon } from "./RoleIcon";
 
 import { avatarFill } from "../lib/avatarColor";
+import { isProHost } from "../lib/officeFloors";
 import { frameFx, nameFx } from "../lib/looks";
 
 export function SteamIcon({ size = 14 }: { size?: number }) {
@@ -145,14 +146,14 @@ export default function PresenceRow({
   roomRole,
   online,
   roomName: _roomName,
-  livePresence,
+  livePresence: liveFeed,
   secondaryText,
   statusText,
   statusEmoji,
   nameEffect,
   avatarFrame,
   isAway,
-  platforms,
+  platforms: linked,
   onClick,
   href,
   action,
@@ -163,6 +164,12 @@ export default function PresenceRow({
   lookBg,
   bannerUrl,
 }: PresenceRowProps) {
+  // On the office's host a member's row says what they set themselves (their
+  // status), never the game or stream a linked Steam or Twitch account reports,
+  // and carries no gaming-platform badges.
+  const office = isProHost();
+  const livePresence = office ? null : liveFeed;
+  const platforms = office ? undefined : linked;
   const look = lookBgProps(lookBg, bannerUrl, "row");
   const validPillBg = pillBgColor && /^#[0-9a-f]{6}$/i.test(pillBgColor) ? pillBgColor : null;
   const validPillAccent =
