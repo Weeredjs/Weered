@@ -198,7 +198,7 @@ export default function ShellDesigner() {
           }}
         >
           <span style={{ color: accent, fontSize: 16 }}>✦</span>{" "}
-          {office ? "Make it yours" : "Change your drip"}
+          {office ? "Your office" : "Change your drip"}
         </span>
         <span
           style={{ width: 1, height: 20, background: "rgba(255,255,255,.12)", margin: "0 4px" }}

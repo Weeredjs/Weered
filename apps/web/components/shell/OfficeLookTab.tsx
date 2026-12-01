@@ -1,6 +1,6 @@
 "use client";
 
-// The Look tab of "Make it yours" on the office's own host (James 2026-12-01:
+// The Look tab of "Your office" (Customize) on the office's own host (James 2026-12-01:
 // "The Drip designer. Load the entire thing ... here it is reskinned with all
 // the tools"). Weered's own controls (./ShellDesignPanels.tsx,
 // ./ShellLookControls.tsx), painting the office (lib/officeLook.ts): its looks
