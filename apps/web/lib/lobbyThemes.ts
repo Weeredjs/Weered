@@ -46,6 +46,9 @@ export const FORCED_THEME_LOBBIES: string[] = [
 /** Marketing and legal pages that render without the app shell. */
 export const NO_SHELL_ROUTES: string[] = [
   "/",
+  // Reply All's own pages (app/net), served at /about ... on the office's hosts
+  // by a rewrite: the server renders /net/<page>, the browser shows /<page>.
+  "/net",
   "/foyer",
   "/login",
   "/register",
