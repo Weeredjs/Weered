@@ -49,6 +49,10 @@ export const NO_SHELL_ROUTES: string[] = [
   // Reply All's own pages (app/net), served at /about ... on the office's hosts
   // by a rewrite: the server renders /net/<page>, the browser shows /<page>.
   "/net",
+  // Its pages without a Weered namesake: the server renders /net/firm, the
+  // browser shows /firm, and both must draw it bare (else React error #418).
+  "/firm",
+  "/tools",
   "/foyer",
   "/login",
   "/register",

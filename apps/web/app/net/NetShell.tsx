@@ -11,6 +11,7 @@ export const NET_PLACE = "Halifax, Nova Scotia";
 
 const MENU = [
   { href: "/features", label: "Features" },
+  { href: "/tools", label: "Tools" },
   { href: "/pricing", label: "Pricing" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
@@ -68,7 +69,16 @@ export default function NetShell({
   page,
   children,
 }: {
-  page: "features" | "pricing" | "about" | "contact" | "terms" | "privacy" | "guidelines" | "firm";
+  page:
+    | "features"
+    | "pricing"
+    | "about"
+    | "contact"
+    | "terms"
+    | "privacy"
+    | "guidelines"
+    | "firm"
+    | "tools";
   children: ReactNode;
 }) {
   return (

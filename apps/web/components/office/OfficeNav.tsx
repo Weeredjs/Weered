@@ -9,6 +9,7 @@
 //   Your brokerage    the member's own place, named by them, with Edit on it
 //                     (uiPrefs.officeHome, kept on their account)
 //   Forum             the Commons' forum
+//   Tools             the network's free tools (app/net/tools), the paycheque calculator first
 //   My places         the office floors they belong to (api GET /me/lobbies)
 //   Recent            the floors and rooms they last opened here (this browser:
 //                     the office's host keeps its own, so only office places)
@@ -252,6 +253,7 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
         label="Forum"
         active={onCommons && view === "feed"}
       />
+      <Row href="/tools" icon="⚒" label="Tools" active={pathname.startsWith("/tools")} />
 
       {rail && createPortal(lower, rail)}
     </div>
