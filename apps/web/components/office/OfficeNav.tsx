@@ -13,7 +13,8 @@
 //   Recent            the floors and rooms they last opened here (this browser:
 //                     the office's host keeps its own, so only office places)
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useWeered } from "../WeeredProvider";
 import { useFloors } from "./useOffice";
 import { readUiPrefs, saveUiPrefsToAccount, PREFS_EVENT } from "@/lib/uiPrefs";
@@ -133,8 +134,60 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
   const onCommons = pathname === `/lobby/${COMMONS}` || pathname === "/";
   const shownRecent = recent.filter((p) => p.href !== pathname).slice(0, 5);
 
+  // My places, Recent and Reply All's pages are a section of their own
+  // ("recent"), so "On this floor" sits right under the menu as on Weered
+  // (James 2026-12-02); drawn into the rail beside the others, in the order the
+  // member's layout gives it.
+  const box = useRef<HTMLDivElement | null>(null);
+  const [rail, setRail] = useState<Element | null>(null);
+  useEffect(() => setRail(box.current?.closest(".weered-left-inner") ?? null), []);
+
+  const lower = (
+    <div
+      className="weered-left-section ofc-places"
+      data-rail="recent"
+      data-shell-key="recent"
+      data-shell-region="left"
+    >
+      <div className="ofc-nav">
+        <div className="ofc-nav-head">My places</div>
+        {places.length ? (
+          places.map((f) => (
+            <Row
+              key={f.id}
+              href={`/lobby/${f.id}`}
+              icon="◇"
+              label={f.name}
+              active={pathname === `/lobby/${f.id}`}
+            />
+          ))
+        ) : (
+          <div className="ofc-nav-hint">Floors you join land here.</div>
+        )}
+
+        <div className="ofc-nav-head">Recent</div>
+        {shownRecent.length ? (
+          shownRecent.map((p) => <Row key={p.href} href={p.href} icon="↺" label={p.label} />)
+        ) : (
+          <div className="ofc-nav-hint">Places you open show up here.</div>
+        )}
+
+        {/* Reply All's own pages (app/net). */}
+        <nav className="ofc-nav-foot" aria-label="About Reply All">
+          {["About", "Features", "Pricing", "Contact", "Terms", "Privacy", "Guidelines"].map(
+            (x) => (
+              <Link key={x} href={`/${x.toLowerCase()}`}>
+                {x}
+              </Link>
+            ),
+          )}
+        </nav>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="ofc-nav">
+    <div className="ofc-nav" ref={box}>
       {/* The Commons by its own address: "/" on the ECEB host is the Review Room's door. */}
       <Row href={`/lobby/${COMMONS}`} icon="⌂" label="Home" active={onCommons && view !== "feed"} />
 
@@ -200,36 +253,7 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
         active={onCommons && view === "feed"}
       />
 
-      <div className="ofc-nav-head">My places</div>
-      {places.length ? (
-        places.map((f) => (
-          <Row
-            key={f.id}
-            href={`/lobby/${f.id}`}
-            icon="◇"
-            label={f.name}
-            active={pathname === `/lobby/${f.id}`}
-          />
-        ))
-      ) : (
-        <div className="ofc-nav-hint">Floors you join land here.</div>
-      )}
-
-      <div className="ofc-nav-head">Recent</div>
-      {shownRecent.length ? (
-        shownRecent.map((p) => <Row key={p.href} href={p.href} icon="↺" label={p.label} />)
-      ) : (
-        <div className="ofc-nav-hint">Places you open show up here.</div>
-      )}
-
-      {/* Reply All's own pages (app/net). */}
-      <nav className="ofc-nav-foot" aria-label="About Reply All">
-        {["About", "Features", "Pricing", "Contact", "Terms", "Privacy", "Guidelines"].map((x) => (
-          <Link key={x} href={`/${x.toLowerCase()}`}>
-            {x}
-          </Link>
-        ))}
-      </nav>
+      {rail && createPortal(lower, rail)}
     </div>
   );
 }

@@ -47,4 +47,21 @@ html[data-pro-host]:not(#o-a):not(#o-b) .office-ubar-signin{background:#EF9F27!i
 html[data-pro-host]:not(#o-a):not(#o-b) .office-ubar-signin:hover{background:#F6B04A!important}
 /* Weered's own sign-in services sign people in on weered.ca, not here. */
 html[data-pro-host] :is(.wa-providers, .wa-or){display:none!important}
+
+/* Paper on the member's card: the balance, glowing when today's 25 waits. */
+html[data-pro-host] .ofc-mcard{position:relative}
+html[data-pro-host] .ofc-mcard-paper{position:absolute;top:8px;right:8px;z-index:3;display:inline-flex;align-items:center;gap:5px;
+  padding:3px 9px;font-size:12px;font-weight:700;cursor:pointer;color:var(--o-e6c98c);
+  background:color-mix(in srgb,var(--o-0c2140) 85%,transparent);border:1px solid color-mix(in srgb,var(--o-c6a15b) 40%,transparent)}
+html[data-pro-host] .ofc-mcard-paper.is-ready{border-color:#EF9F27;box-shadow:0 0 12px rgba(239,159,39,.45)}
+.ofc-mcard-paper-plus{font-size:10.5px;color:#EF9F27}
+
+/* My places and Recent are the office's own "recent" section (OfficeNav):
+   Weered's own Recent list never shows here. */
+html[data-pro-host] .weered-left-inner > [data-rail="recent"]:not(.ofc-places){display:none!important}
+
+/* The menu's buttons fill the rail evenly: the same margin either side. */
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link{margin-left:0!important;margin-right:0!important;width:100%;box-sizing:border-box}
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav{padding:0 10px}
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-places{padding-top:4px}
 `;

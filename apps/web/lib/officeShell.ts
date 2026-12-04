@@ -29,8 +29,12 @@ export const onOfficeHost = (): boolean =>
 /** The sections a sidebar can hold at the office, and what each is called. */
 export const OFFICE_CORE: Partial<Record<CoreId, { name: string; blurb: string }>> = {
   card: { name: "Your card", blurb: "Your picture, name, title and firm." },
-  nav: { name: "The building", blurb: "Every floor of the building. Always on." },
+  nav: { name: "Your desk", blurb: "Home, your firm and the forum. Always on." },
   presence: { name: "On this floor", blurb: "Who is on the floor or in the room you are in." },
+  recent: {
+    name: "My places",
+    blurb: "Your floors, where you've been, and Reply All's own pages.",
+  },
   whoshere: { name: "Here now", blurb: "Faces on this floor." },
   rooms: { name: "Rooms", blurb: "The rooms where you are, and who is in them." },
   friends: { name: "Contacts", blurb: "Your contacts, and which of them are in." },
@@ -107,6 +111,20 @@ export function sanitizeOfficeShell(raw: unknown): ShellLayout | null {
     });
   }
   l.hidden = [...l.hidden, ...off.filter((id) => !l.hidden.includes(id))];
+  // A layout saved before "My places" was the office's (2026-12-04) never
+  // named it: it goes under "On this floor", or at the foot of the left rail,
+  // and the order the member chose for everything else stays as it was.
+  const named = (list: unknown) =>
+    Array.isArray(list) && list.some((x) => x === "recent" || (x as any)?.type === "recent");
+  const r0 = (raw || {}) as Record<string, unknown>;
+  if (!named(r0.left) && !named(r0.right) && !named(r0.hidden)) {
+    l.left = l.left.filter((x) => x !== "recent");
+    l.right = l.right.filter((x) => x !== "recent");
+    l.hidden = l.hidden.filter((x) => x !== "recent");
+    const at = l.left.indexOf("presence");
+    if (at >= 0) l.left.splice(at + 1, 0, "recent");
+    else l.left.push("recent");
+  }
   return l;
 }
 

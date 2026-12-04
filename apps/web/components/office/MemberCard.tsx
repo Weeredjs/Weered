@@ -16,6 +16,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useWeered } from "../WeeredProvider";
 import { useOverlay } from "../overlays/OverlayProvider";
 import { frameFx, nameFx } from "@/lib/looks";
+import { usePaperBalance } from "@/lib/paperBalance";
+import { weeredToast } from "@/lib/toast";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 /** Told to every card on the page when one of them saves. */
@@ -273,6 +275,9 @@ export default function MemberCard() {
   const { card } = useMyCard(!!id);
   const dress = useMyDress(id);
   const [editing, setEditing] = useState(false);
+  // Weered's play money on the card (James 2026-12-02: "Add the money balance
+  // back"): the balance, and today's 25 to claim when it's waiting.
+  const { balance: paper, dailyReady, claimDaily } = usePaperBalance();
   if (!id) return null;
 
   const picture = dress?.avatar || safePicture(me?.avatar);
@@ -295,6 +300,29 @@ export default function MemberCard() {
         style={banner ? { backgroundImage: `url(${banner})` } : undefined}
         aria-hidden
       />
+      {paper !== null && (
+        <button
+          type="button"
+          className={`ofc-mcard-paper${dailyReady ? " is-ready" : ""}`}
+          title={
+            dailyReady
+              ? `Paper: ${paper.toLocaleString()}. Claim today's 25`
+              : `Paper: ${paper.toLocaleString()}`
+          }
+          onClick={async () => {
+            const r = await claimDaily();
+            if (r.ok) weeredToast.success(`+${r.awarded} Paper. Back tomorrow for more.`);
+            else if (r.nextAt) {
+              const h = Math.max(1, Math.ceil((Date.parse(r.nextAt) - Date.now()) / 3600000));
+              weeredToast(`Today's Paper is claimed. More in ${h}h.`);
+            }
+          }}
+        >
+          <span aria-hidden>💵</span>
+          {paper.toLocaleString()}
+          {dailyReady && <span className="ofc-mcard-paper-plus">+25</span>}
+        </button>
+      )}
       <div className="ofc-mcard-row">
         <span className={`ofc-mcard-face${frame.className ? " has-frame" : ""}`} aria-hidden>
           <span className={`ofc-mcard-pic ${frame.className || ""}`} style={frame.style}>

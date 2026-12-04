@@ -15,16 +15,17 @@ const keys = (list: unknown[]) => list.map((x: any) => (typeof x === "string" ? 
 describe("a member's sidebars on the office's host", () => {
   it("starts from Weered's stock, less what the office does not have", () => {
     const s = officeStockShell();
-    expect(s.left).toEqual(["card", "nav", "presence"]);
+    // My places and Recent sit under "On this floor", as Weered's Recent does.
+    expect(s.left).toEqual(["card", "nav", "presence", "recent"]);
     expect(s.right).toEqual(["whoshere", "rooms", "friends"]);
-    for (const gone of ["favs", "recent", "crew", "discover"]) expect(s.hidden).toContain(gone);
+    for (const gone of ["favs", "crew", "discover"]) expect(s.hidden).toContain(gone);
     // Weered's own stock is left as it was.
     expect(stockShell().left).toContain("favs");
   });
 
   it("names the office's sections and offers only desk blocks", () => {
     expect(Object.keys(OFFICE_CORE).sort()).toEqual(
-      ["card", "friends", "nav", "presence", "rooms", "whoshere"].sort(),
+      ["card", "friends", "nav", "presence", "recent", "rooms", "whoshere"].sort(),
     );
     expect(isOfficeCore("crew")).toBe(false);
     expect(isOfficeBlock("links")).toBe(true);
@@ -48,7 +49,8 @@ describe("a member's sidebars on the office's host", () => {
       home: [],
       hidden: ["presence"],
     })!;
-    expect(keys(l.left)).toEqual(["card", "nav", "links"]);
+    // My places (never named in a layout saved before it was the office's) lands at the foot.
+    expect(keys(l.left)).toEqual(["card", "nav", "links", "recent"]);
     expect(keys(l.right).filter((k) => k !== "whoshere" && k !== "rooms")).toEqual(["friends"]);
     expect(keys(l.left)).not.toContain("stats");
     expect(keys(l.right)).not.toContain("feed");

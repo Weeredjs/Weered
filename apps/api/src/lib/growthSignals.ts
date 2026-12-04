@@ -3,6 +3,7 @@ import { sendMail } from "./email";
 import { createNotification, sendPush } from "./notifications";
 import { log, swallow } from "./logger";
 import { LISTING_MEMBERS } from "./listingHold";
+import { commonsLobbyId } from "./officeFloors";
 
 // The two moments that decide whether a new lobby lives (2026-11-12, James:
 // "Not a traffic or product problem. It is exposure"). Two strangers built
@@ -96,6 +97,9 @@ export async function tellOwnerOfJoin(opts: {
   joinerId: string;
   joinerName: string;
 }): Promise<boolean> {
+  // The office's Commons is the network's open floor (Reply All): everyone
+  // walks in, so its owner isn't pinged for each one (James 2026-12-03).
+  if (opts.lobbyId === commonsLobbyId()) return false;
   try {
     const lobby = await prisma.lobby.findUnique({
       where: { id: opts.lobbyId },

@@ -161,8 +161,8 @@ export default function PresenceRow({
   compact,
   pillBgColor,
   pillAccentColor,
-  lookBg,
-  bannerUrl,
+  lookBg: lookFeed,
+  bannerUrl: bannerFeed,
 }: PresenceRowProps) {
   // On the office's host a member's row says what they set themselves (their
   // status), never the game or stream a linked Steam or Twitch account reports,
@@ -170,6 +170,9 @@ export default function PresenceRow({
   const office = isProHost();
   const livePresence = office ? null : liveFeed;
   const platforms = office ? undefined : linked;
+  // Nor a Weered card's banner or backdrop (a game's art, a rifle): the person, plainly.
+  const lookBg = office ? undefined : lookFeed;
+  const bannerUrl = office ? undefined : bannerFeed;
   const look = lookBgProps(lookBg, bannerUrl, "row");
   const validPillBg = pillBgColor && /^#[0-9a-f]{6}$/i.test(pillBgColor) ? pillBgColor : null;
   const validPillAccent =
