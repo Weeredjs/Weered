@@ -33,7 +33,7 @@ export const OFFICE_CORE: Partial<Record<CoreId, { name: string; blurb: string }
   presence: { name: "On this floor", blurb: "Who is on the floor or in the room you are in." },
   recent: {
     name: "My places",
-    blurb: "Your floors, where you've been, and Reply All's own pages.",
+    blurb: "Your floors, where you've been, and Reply All's own pages. Always on.",
   },
   whoshere: { name: "Here now", blurb: "Faces on this floor." },
   rooms: { name: "Rooms", blurb: "The rooms where you are, and who is in them." },
@@ -117,7 +117,9 @@ export function sanitizeOfficeShell(raw: unknown): ShellLayout | null {
   const named = (list: unknown) =>
     Array.isArray(list) && list.some((x) => x === "recent" || (x as any)?.type === "recent");
   const r0 = (raw || {}) as Record<string, unknown>;
-  if (!named(r0.left) && !named(r0.right) && !named(r0.hidden)) {
+  // Always on, like the menu: a layout that has it switched off (the office's
+  // default did, before it was the office's) gets it back in the same place.
+  if (!named(r0.left) && !named(r0.right)) {
     l.left = l.left.filter((x) => x !== "recent");
     l.right = l.right.filter((x) => x !== "recent");
     l.hidden = l.hidden.filter((x) => x !== "recent");

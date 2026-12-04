@@ -61,7 +61,8 @@ html[data-pro-host] .ofc-mcard-paper.is-ready{border-color:#EF9F27;box-shadow:0 
 html[data-pro-host] .weered-left-inner > [data-rail="recent"]:not(.ofc-places){display:none!important}
 
 /* The menu's buttons fill the rail evenly: the same margin either side. */
-html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link{margin-left:0!important;margin-right:0!important;width:100%;box-sizing:border-box}
-html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav{padding:0 10px}
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link{margin-left:0!important;margin-right:0!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav{padding:0!important;margin:0 25px 0 0!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-left-inner > :is([data-rail="nav"], .ofc-places){padding-left:12px!important;padding-right:12px!important}
 html[data-pro-host]:not(#o-a):not(#o-b) .ofc-places{padding-top:4px}
 `;
