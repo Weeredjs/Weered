@@ -153,10 +153,41 @@ export default function NotFound() {
           text-transform: uppercase;
           font-family: 'DM Mono', monospace;
         }
+        /* On Reply All's hosts (the boot script marks <html data-pro-host> before
+           paint) the network's own card shows instead of Weered's: one page,
+           both cards, so the server and the browser draw the same thing. */
+        .nf-net { display: none; }
+        html[data-pro-host] .nf-weered { display: none !important; }
+        html[data-pro-host] .nf-net { display: flex; }
+        html[data-pro-host] .nf-root { background: transparent; }
+        html[data-pro-host] .nf-root::before, html[data-pro-host] .nf-root::after { display: none; }
+        .nf-net { flex-direction: column; align-items: center; text-align: center; gap: 10px;
+          max-width: 460px; padding: 34px 30px; border-radius: 14px;
+          background: rgba(14,35,64,.9); border: 1px solid rgba(239,159,39,.28);
+          font-family: var(--font-rajdhani), "Rajdhani", system-ui, sans-serif; color: #E9EEF5; }
+        .nf-net img { width: 64px; height: 64px; }
+        .nf-net-404 { font-size: 13px; font-weight: 700; letter-spacing: .2em; color: #F6C36A; }
+        .nf-net-title { font-size: 30px; font-weight: 700; line-height: 1.1; color: #fff; }
+        .nf-net p { margin: 0; font-size: 16px; line-height: 1.55; color: rgba(233,238,245,.78); }
+        .nf-net-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+        .nf-net-acts a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px;
+          border-radius: 8px; font-weight: 700; font-size: 15px; text-decoration: none;
+          color: #F6C36A; border: 1px solid rgba(239,159,39,.5); }
+        .nf-net-acts a:first-child { background: #EF9F27; color: #14121F; border-color: #EF9F27; }
       `}</style>
 
       <div className="nf-root">
-        <div className="nf-card">
+        <div className="nf-net">
+          <img src="/brand/replyall/icon.svg" alt="Reply All" />
+          <div className="nf-net-404">404 · Not here</div>
+          <div className="nf-net-title">That page isn&apos;t in the building.</div>
+          <p>It may have moved, or the address has a typo.</p>
+          <div className="nf-net-acts">
+            <Link href="/lobby/commons">Back to the Commons</Link>
+            <Link href="/tools">Tools</Link>
+          </div>
+        </div>
+        <div className="nf-card nf-weered">
           <img src="/brand/logo/weered-logo-128.png" alt="Weered" className="nf-shield" />
           <div className="nf-404">404</div>
           <div className="nf-title">Wrong turn, exile.</div>

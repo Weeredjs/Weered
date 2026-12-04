@@ -104,7 +104,7 @@ function writeLink(f: Form): string {
   return `${window.location.origin}${window.location.pathname}#p=${b}`;
 }
 
-function Field({
+export function Field({
   label,
   k,
   f,
@@ -455,7 +455,7 @@ export default function PaychequeCalc() {
   );
 }
 
-const PC_CSS = `
+export const PC_CSS = `
 .pc{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start;margin-top:6px}
 @media (max-width:860px){.pc{grid-template-columns:1fr}}
 .pc-in{display:flex;flex-direction:column;gap:14px}
@@ -492,6 +492,9 @@ html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .pc-input input{background:non
 .pc-table tfoot td{font-weight:700;color:#fff;border-bottom:0}
 .pc-notes{margin:0!important;padding-left:18px!important}
 .pc-notes li{font-size:13.5px!important;line-height:1.5!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .pc-notes{list-style:disc!important;padding-left:18px!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .pc-notes li{display:list-item!important;margin:0 0 6px!important}
+.pc-notes li::marker{color:#EF9F27}
 .pc-acts{display:flex;gap:8px;flex-wrap:wrap}
 .pc-acts button{min-height:40px;padding:0 16px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;color:#14121F;background:#EF9F27;border:0;border-radius:8px}
 .pc-acts .pc-ghost{color:#F6C36A;background:transparent;border:1px solid rgba(239,159,39,.5)}

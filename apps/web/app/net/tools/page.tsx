@@ -14,6 +14,11 @@ const TOOLS = [
     name: "Paycheque calculator",
     what: "What a group plan does to one employee's pay: each line's premium, the province's tax on it, who pays what, the deduction each paycheque, and the taxable benefit.",
   },
+  {
+    href: "/tools/hsa",
+    name: "HSA calculator",
+    what: "A health spending account against paying the same care out of pay: the administrator's fee, its tax, the province's taxes on claims, and what the account saves.",
+  },
 ];
 
 export default function Tools() {

@@ -43,7 +43,7 @@ const NETWORK_HOST = /^(www\.)?replyall\.group$/i;
 const NETWORK_FIRM = /^(?!www\.)([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)\.replyall\.group$/i;
 /** Reply All's own pages (app/net), served at these paths on the office's hosts. */
 const NET_PAGE =
-  /^\/(about|features|pricing|contact|terms|privacy|guidelines|firm|tools|tools\/paycheque)\/?$/;
+  /^\/(about|features|pricing|contact|terms|privacy|guidelines|firm|tools|tools\/(?:paycheque|hsa))\/?$/;
 
 export async function middleware(req: NextRequest) {
   // This app has no server actions (test/middleware.test.ts keeps it so). A
