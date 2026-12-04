@@ -73,4 +73,12 @@ describe("a firm's own floor", () => {
     expect(floorOrigin("evil.example")).toBe("https://replyall.group");
     expect(floorOrigin("ravelstone.replyall.group")).toBe("https://replyall.group");
   });
+
+  it("keeps a floor while Stripe still holds the subscription, and lets it go when it ends", async () => {
+    const { subscriptionHolds } = await import("../../src/lib/officeFloorBilling");
+    for (const held of ["active", "trialing", "past_due"])
+      expect(subscriptionHolds(held)).toBe(true);
+    for (const ended of ["canceled", "unpaid", "incomplete_expired"])
+      expect(subscriptionHolds(ended)).toBe(false);
+  });
 });

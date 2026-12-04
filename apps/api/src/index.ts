@@ -108,6 +108,7 @@ import invitesRoutes from "./routes/invites";
 import discordAuthRoutes from "./routes/discordAuth";
 import guestJoinRoutes from "./routes/guestJoin";
 import officeFloorBuyRoutes from "./routes/officeFloorBuy";
+import { checkFloorSubscriptions } from "./lib/officeFloorBilling";
 import officeAuthRoutes from "./routes/officeAuth";
 import { guestMayEnter, isLobbyGuest } from "./lib/guestScope";
 import chessRoutes from "./routes/chess";
@@ -1319,6 +1320,10 @@ async function main() {
   setInterval(() => void runVaDispatchWorker({ ensureRoomLoaded, broadcastToRoom }), 60_000);
   // Lobby automations: scheduled posts, alerts, feeds (lib/lobbyAutomations.ts).
   setInterval(() => void runLobbyAutomations(), 60_000);
+  // A Reply All firm floor whose subscription has ended leaves the building
+  // (lib/officeFloorBilling.ts): first a minute after start, then every 6 hours.
+  setTimeout(() => void checkFloorSubscriptions().catch(swallow), 60_000);
+  setInterval(() => void checkFloorSubscriptions().catch(swallow), 6 * 60 * 60_000);
 
   await app.register(forumRoutes, {
     authFromHeader,

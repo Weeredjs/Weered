@@ -49,7 +49,8 @@ export function floorOrigin(host: unknown): string {
 /** Why an address can't be a new floor, or null when it can. */
 export async function floorAddressProblem(id: string): Promise<string | null> {
   const bad = lobbyAddressProblem(id, false);
-  if (bad) return bad.message || "That address can't be used.";
+  // Weered's own words for its lobbies; here the network's name is Reply All.
+  if (bad) return (bad.message || "That address can't be used.").replace(/Weered/g, "Reply All");
   if (id.startsWith("u-")) return "Addresses starting with u- are for members' places.";
   if (officeFloors().some((f) => f.id === id)) return "That floor is already in the building.";
   if (heldByCheckout(id)) return "Someone is opening a floor at that address right now.";
@@ -164,13 +165,11 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
       if (b.code) {
         const code = freeCode(b.code);
         if (!code)
-          return reply
-            .code(400)
-            .send({
-              ok: false,
-              error: "code",
-              message: "That code isn't one we have, or it's been used.",
-            });
+          return reply.code(400).send({
+            ok: false,
+            error: "code",
+            message: "That code isn't one we have, or it's been used.",
+          });
         await openFloor(
           { id, name, tier, plan: "founding", ownerId: u.id, code: code.code },
           ownerName,
@@ -207,13 +206,11 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
         cancel_url: `${origin}/firm?cancelled=1`,
       });
       if (!session?.id || !session?.url)
-        return reply
-          .code(502)
-          .send({
-            ok: false,
-            error: "checkout",
-            message: "The checkout didn't open. Try again in a minute.",
-          });
+        return reply.code(502).send({
+          ok: false,
+          error: "checkout",
+          message: "The checkout didn't open. Try again in a minute.",
+        });
       const store = readTenants();
       store.pending.push({
         session: session.id,
