@@ -12,7 +12,14 @@ const FLOOR = /^\/(lobby|room)\/[A-Za-z0-9_-]{1,64}$/;
 
 export default function OfficeWelcome() {
   const [name, setName] = useState("");
+  // Signed in on Reply All's own name, the welcome is Reply All's (2026-12-04).
+  const [house, setHouse] = useState("");
   useEffect(() => {
+    setHouse(
+      /(^|\.)replyall\.group$/i.test(window.location.hostname)
+        ? "Reply All"
+        : "East Coast Employee Benefits",
+    );
     let to = "/foyer";
     try {
       const q = new URLSearchParams(window.location.search);
@@ -53,7 +60,7 @@ export default function OfficeWelcome() {
           color: "rgba(163,180,202,.8)",
         }}
       >
-        East Coast Employee Benefits
+        {house}
       </div>
       <div
         style={{

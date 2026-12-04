@@ -40,13 +40,19 @@ import { OFFICE_SOURCE, cardLine, linkedinPage, officeHandle, safeNext } from ".
 //   LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET
 //   OFFICE_GOOGLE_CLIENT_ID, OFFICE_GOOGLE_CLIENT_SECRET
 //   OFFICE_ORIGIN (default https://office.eastcoastemployeebenefits.com)
+//   NETWORK_ORIGIN (default https://replyall.group)
+//
+// Two hosts (James 2026-12-04, both return addresses saved with LinkedIn and
+// Google): the office's and Reply All's own name. A sign-in goes back to the
+// host it started on, named in the signed state and checked on the way back;
+// it fails to that host's own page (the office's door, Reply All's sign-in).
 type Opts = {
   JWT_SECRET: string;
   getSiteConfig: (key: string) => Promise<string | null>;
   authFromHeader: (h?: string) => { id: string; isGuest?: boolean } | null;
   /** Tests stand in for LinkedIn and Google here. */
   fetchImpl?: typeof fetch;
-  googleIdentity?: (code: string) => Promise<Identity | null>;
+  googleIdentity?: (code: string, callback: string) => Promise<Identity | null>;
 };
 
 type Identity = {
@@ -74,21 +80,41 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
   const G_SECRET = process.env.OFFICE_GOOGLE_CLIENT_SECRET || "";
   const linkedinOn = !!(LI_ID && LI_SECRET);
   const googleOn = !!(G_ID && G_SECRET);
-  const LI_CALLBACK = `${ORIGIN}/api/auth/linkedin/callback`;
+  const NETWORK_ORIGIN = (process.env.NETWORK_ORIGIN || "https://replyall.group")
+    .trim()
+    .replace(/\/+$/, "");
+  const ORIGINS = [ORIGIN, NETWORK_ORIGIN];
+  const hostOf = (o: string) => new URL(o).host.toLowerCase();
+  /** The host this request came in on, as one of ours; the office's otherwise. */
+  const originOf = (req: any): string => {
+    const h = String(req?.headers?.["x-forwarded-host"] || req?.headers?.host || "")
+      .split(",")[0]
+      .trim()
+      .toLowerCase()
+      .replace(/:\d+$/, "");
+    return ORIGINS.find((o) => hostOf(o) === h) || ORIGIN;
+  };
+  const liCallback = (o: string) => `${o}/api/auth/linkedin/callback`;
   // The address Google sends the browser back to must be one saved on the
   // office's Google client, to the letter. The one saved there (2026-11-30) is
   // <office>/api/auth/google/callback, so that is what is asked for; set
   // OFFICE_GOOGLE_CALLBACK to another saved address to change it. Both that
   // path (on the office's host only, see below) and /auth/office/google/callback
   // are answered here.
-  const G_CALLBACK = (
-    process.env.OFFICE_GOOGLE_CALLBACK || `${ORIGIN}/api/auth/google/callback`
-  ).trim();
-  const OFFICE_HOSTNAME = new URL(ORIGIN).host.toLowerCase();
+  const gCallback = (o: string) =>
+    o === ORIGIN && process.env.OFFICE_GOOGLE_CALLBACK
+      ? process.env.OFFICE_GOOGLE_CALLBACK.trim()
+      : `${o}/api/auth/google/callback`;
+  const escapeHost = (o: string) => hostOf(o).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const OUR_HOSTS = new RegExp(`^(${ORIGINS.map(escapeHost).join("|")})$`, "i");
 
   // The door, with what went wrong in words it can show.
-  const fail = (reply: any, error: string) =>
-    reply.redirect(`${ORIGIN}/foyer?signin=${encodeURIComponent(error)}`);
+  const fail = (reply: any, error: string, origin = ORIGIN) =>
+    reply.redirect(
+      origin === ORIGIN
+        ? `${origin}/foyer?signin=${encodeURIComponent(error)}`
+        : `${origin}/login?lobby=commons&error=${encodeURIComponent(error)}`,
+    );
   const home = () => {
     const commons = commonsLobbyId();
     return commons ? `/lobby/${commons}` : "/foyer";
@@ -97,11 +123,13 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
   app.get("/office/signin", async () => ({ ok: true, linkedin: linkedinOn, google: googleOn }));
 
   /** Out to a provider: the nonce in a cookie, the nonce and the way back in the state. */
-  function leave(reply: any, provider: "linkedin" | "google", next: unknown) {
+  function leave(reply: any, provider: "linkedin" | "google", next: unknown, origin: string) {
     const nonce = randomBytes(16).toString("hex");
-    const state = jwt.sign({ p: provider, n: nonce, to: safeNext(next, home()) }, JWT_SECRET, {
-      expiresIn: "10m",
-    });
+    const state = jwt.sign(
+      { p: provider, n: nonce, to: safeNext(next, home()), o: origin },
+      JWT_SECRET,
+      { expiresIn: "10m" },
+    );
     // The browser sees the API under /api on the office's host.
     reply.header(
       "Set-Cookie",
@@ -111,12 +139,15 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
   }
 
   /** Back from a provider: the state must be ours, for this provider, and this browser's. */
-  function back(req: any, provider: "linkedin" | "google"): { to: string } | null {
+  function back(req: any, provider: "linkedin" | "google"): { to: string; origin: string } | null {
     try {
       const d: any = jwt.verify(String(req.query?.state || ""), JWT_SECRET);
       if (d?.p !== provider || !d.n) return null;
       if (readCookie(req, STATE_COOKIE) !== String(d.n)) return null;
-      return { to: safeNext(d.to, home()) };
+      // Back on the host it left from (a state from before two hosts is the office's).
+      const origin = originOf(req);
+      if ((d.o || ORIGIN) !== origin) return null;
+      return { to: safeNext(d.to, home()), origin };
     } catch {
       return null;
     }
@@ -124,7 +155,13 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
 
   /** Sign the person in as the account this identity belongs to, making one if
    *  it is new, and send the browser to the office's landing page for it. */
-  async function arrive(reply: any, field: ProviderField, who: Identity, to: string) {
+  async function arrive(
+    reply: any,
+    field: ProviderField,
+    who: Identity,
+    to: string,
+    origin: string,
+  ) {
     const found = await accountForIdentity(
       prisma,
       field,
@@ -135,7 +172,7 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
     const isNew = !user;
     if (!user) {
       const blocked = await registrationBlock(getSiteConfig);
-      if (blocked) return fail(reply, blocked);
+      if (blocked) return fail(reply, blocked, origin);
       const name = (await cleanDisplayName(who.name)) || "Member";
       user = await prisma.user.create({
         data: {
@@ -148,7 +185,7 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
         } as any,
       });
     }
-    if (user.banned) return fail(reply, "account_suspended");
+    if (user.banned) return fail(reply, "account_suspended", origin);
     // The provider's picture is copied in and screened (lib/adoptPicture.ts).
     adoptAvatarSoon(user.id).catch(swallow);
     const token = jwt.sign({ sub: user.id, name: user.name }, JWT_SECRET, { expiresIn: "7d" });
@@ -156,19 +193,20 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
     // The session is the cookie; the page only needs who signed in and where to.
     const who_ = encodeURIComponent(JSON.stringify({ id: user.id, name: user.name }));
     return reply.redirect(
-      `${ORIGIN}/foyer/welcome?user=${who_}&to=${encodeURIComponent(to)}${isNew ? "&new=1" : ""}`,
+      `${origin}/foyer/welcome?user=${who_}&to=${encodeURIComponent(to)}${isNew ? "&new=1" : ""}`,
     );
   }
 
   // ── LinkedIn (OpenID Connect) ─────────────────────────────────────────────
 
   app.get("/auth/linkedin", async (req, reply) => {
-    if (!linkedinOn) return fail(reply, "linkedin_unavailable");
-    const state = leave(reply, "linkedin", (req as any).query?.next);
+    const origin = originOf(req);
+    if (!linkedinOn) return fail(reply, "linkedin_unavailable", origin);
+    const state = leave(reply, "linkedin", (req as any).query?.next, origin);
     const u = new URL("https://www.linkedin.com/oauth/v2/authorization");
     u.searchParams.set("response_type", "code");
     u.searchParams.set("client_id", LI_ID);
-    u.searchParams.set("redirect_uri", LI_CALLBACK);
+    u.searchParams.set("redirect_uri", liCallback(origin));
     u.searchParams.set("scope", "openid profile email");
     u.searchParams.set("state", state);
     return reply.redirect(u.toString());
@@ -176,10 +214,11 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
 
   app.get("/auth/linkedin/callback", async (req, reply) => {
     const q: any = (req as any).query || {};
-    if (q.error) return fail(reply, "cancelled");
+    const here = originOf(req);
+    if (q.error) return fail(reply, "cancelled", here);
     const ok = back(req, "linkedin");
-    if (!ok) return fail(reply, "oauth_state");
-    if (!linkedinOn || !q.code) return fail(reply, "no_code");
+    if (!ok) return fail(reply, "oauth_state", here);
+    if (!linkedinOn || !q.code) return fail(reply, "no_code", here);
     try {
       const tok = await http("https://www.linkedin.com/oauth/v2/accessToken", {
         method: "POST",
@@ -189,19 +228,19 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
           code: String(q.code),
           client_id: LI_ID,
           client_secret: LI_SECRET,
-          redirect_uri: LI_CALLBACK,
+          redirect_uri: liCallback(ok.origin),
         }).toString(),
       });
-      if (!tok.ok) return fail(reply, "oauth_failed");
+      if (!tok.ok) return fail(reply, "oauth_failed", here);
       const access = String(((await tok.json()) as any)?.access_token || "");
-      if (!access) return fail(reply, "oauth_failed");
+      if (!access) return fail(reply, "oauth_failed", here);
       const meRes = await http("https://api.linkedin.com/v2/userinfo", {
         headers: { Authorization: `Bearer ${access}` },
       });
-      if (!meRes.ok) return fail(reply, "oauth_failed");
+      if (!meRes.ok) return fail(reply, "oauth_failed", here);
       const me: any = await meRes.json();
       const id = String(me?.sub || "");
-      if (!/^[A-Za-z0-9_-]{4,64}$/.test(id)) return fail(reply, "oauth_failed");
+      if (!/^[A-Za-z0-9_-]{4,64}$/.test(id)) return fail(reply, "oauth_failed", here);
       return await arrive(
         reply,
         "linkedinId",
@@ -214,10 +253,11 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
           picture: httpsPicture(me.picture),
         },
         ok.to,
+        ok.origin,
       );
     } catch (e) {
       log.error("[linkedin callback]", e);
-      return fail(reply, "oauth_failed");
+      return fail(reply, "oauth_failed", here);
     }
   });
 
@@ -225,8 +265,8 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
 
   const googleIdentity =
     opts.googleIdentity ||
-    (async (code: string): Promise<Identity | null> => {
-      const client = new OAuth2Client(G_ID, G_SECRET, G_CALLBACK);
+    (async (code: string, callback: string): Promise<Identity | null> => {
+      const client = new OAuth2Client(G_ID, G_SECRET, callback);
       const { tokens } = await client.getToken(code);
       if (!tokens.id_token) return null;
       const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: G_ID });
@@ -242,9 +282,10 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
     });
 
   app.get("/auth/office/google", async (req, reply) => {
-    if (!googleOn) return fail(reply, "google_unavailable");
-    const state = leave(reply, "google", (req as any).query?.next);
-    const client = new OAuth2Client(G_ID, G_SECRET, G_CALLBACK);
+    const origin = originOf(req);
+    if (!googleOn) return fail(reply, "google_unavailable", origin);
+    const state = leave(reply, "google", (req as any).query?.next, origin);
+    const client = new OAuth2Client(G_ID, G_SECRET, gCallback(origin));
     return reply.redirect(
       client.generateAuthUrl({ scope: ["profile", "email"], prompt: "select_account", state }),
     );
@@ -252,25 +293,26 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
 
   const googleBack = async (req: any, reply: any) => {
     const q: any = (req as any).query || {};
-    if (q.error) return fail(reply, "cancelled");
+    const here = originOf(req);
+    if (q.error) return fail(reply, "cancelled", here);
     const ok = back(req, "google");
-    if (!ok) return fail(reply, "oauth_state");
-    if (!googleOn || !q.code) return fail(reply, "no_code");
+    if (!ok) return fail(reply, "oauth_state", here);
+    if (!googleOn || !q.code) return fail(reply, "no_code", here);
     try {
-      const who = await googleIdentity(String(q.code));
-      if (!who) return fail(reply, "oauth_failed");
-      return await arrive(reply, "googleId", who, ok.to);
+      const who = await googleIdentity(String(q.code), gCallback(ok.origin));
+      if (!who) return fail(reply, "oauth_failed", here);
+      return await arrive(reply, "googleId", who, ok.to, ok.origin);
     } catch (e) {
       log.error("[office google callback]", e);
-      return fail(reply, "oauth_failed");
+      return fail(reply, "oauth_failed", here);
     }
   };
   app.get("/auth/office/google/callback", googleBack);
-  // The same, at the address saved on the office's Google client. Weered's own
+  // The same, at the addresses saved on the office's Google client. Weered's own
   // Google sign-in comes back to this path too, on api.weered.ca: the host is
-  // what tells them apart, so this one answers only on the office's own host
+  // what tells them apart, so this one answers only on the office's hosts
   // and Weered's handler (routes/auth.ts) is as it was everywhere else.
-  app.get("/auth/google/callback", { constraints: { host: OFFICE_HOSTNAME } }, googleBack);
+  app.get("/auth/google/callback", { constraints: { host: OUR_HOSTS } }, googleBack);
 
   // ── The member's own card ─────────────────────────────────────────────────
 

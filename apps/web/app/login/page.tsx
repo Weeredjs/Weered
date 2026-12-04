@@ -44,6 +44,16 @@ function LoginForm() {
   // On the office's hosts the account is the network's (Reply All), not Weered's.
   const [pro, setPro] = useState(false);
   useEffect(() => setPro(isProHost()), []);
+  // Reply All's own ways in, LinkedIn and Google (api routes/officeAuth.ts),
+  // where they're switched on; Weered's are hidden on its hosts.
+  const [ways, setWays] = useState({ linkedin: false, google: false });
+  useEffect(() => {
+    if (!pro) return;
+    fetch("/api/office/signin")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => j?.ok && setWays({ linkedin: !!j.linkedin, google: !!j.google }))
+      .catch(() => {});
+  }, [pro]);
   const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
   // Signing in to one lobby (?lobby=, from its invite, its own domain or its
@@ -320,6 +330,7 @@ function LoginForm() {
     if (e === "registration_full") return ""; // the full panel says it
     if (e === "account_suspended") return "This account is suspended.";
     if (e === "discord_cancelled") return "Discord sign-in was cancelled.";
+    if (e === "cancelled") return "Sign-in was cancelled.";
     if (e === "session_ended") return "Your session ran out. Sign in again.";
     if (e === "guest_ended") return "Your guest pass ran out.";
     if (e) return "That sign-in didn't finish. Try again.";
@@ -526,6 +537,57 @@ function LoginForm() {
                   That didn&apos;t go through. Check the address and try again.
                 </div>
               )}
+            </div>
+          )}
+
+          {pro && (ways.linkedin || ways.google) && (
+            <div className="ofc-providers">
+              {ways.linkedin && (
+                <a
+                  className="wa-provider ofc-provider"
+                  href={`/api/auth/linkedin?next=${encodeURIComponent(nextPath)}`}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+                    <rect width="24" height="24" rx="4" fill="#0A66C2" />
+                    <path
+                      fill="#fff"
+                      d="M7.1 9.6h2.6V18H7.1zM8.4 5.6a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM11.3 9.6h2.5v1.2c.4-.7 1.3-1.4 2.6-1.4 2.7 0 3.2 1.8 3.2 4.1V18H17v-4c0-1 0-2.2-1.4-2.2s-1.6 1-1.6 2.1V18h-2.6z"
+                    />
+                  </svg>
+                  Continue with LinkedIn
+                </a>
+              )}
+              {ways.google && (
+                <a
+                  className="wa-provider ofc-provider"
+                  href={`/api/auth/office/google?next=${encodeURIComponent(nextPath)}`}
+                >
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+                    <path
+                      d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"
+                      fill="#4285F4"
+                    />
+                    <path
+                      d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"
+                      fill="#34A853"
+                    />
+                    <path
+                      d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"
+                      fill="#FBBC05"
+                    />
+                    <path
+                      d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 6.29C4.672 4.163 6.656 3.58 9 3.58z"
+                      fill="#EA4335"
+                    />
+                  </svg>
+                  Continue with Google
+                </a>
+              )}
+              <div className="ofc-or">
+                <span>
+                  {mode === "login" ? "or sign in with your username" : "or make a username"}
+                </span>
+              </div>
             </div>
           )}
 

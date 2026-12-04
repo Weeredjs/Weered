@@ -83,6 +83,16 @@ html[data-pro-host]:not(#o-a):not(#o-b) .weered-lstack-me{
 html[data-pro-host]:not(#o-a):not(#o-b) .weered-lstack-me:hover{box-shadow:0 0 12px rgba(239,159,39,.35)!important}
 html[data-pro-host]:not(#o-a):not(#o-b) .weered-lstack-badge{border-color:var(--o-0a1d35)!important}
 html[data-pro-host]:not(#o-a):not(#o-b) .weered-lstack-sep{background:var(--o-1e3a5f)!important}
+/* Reply All's sign-in page (app/login) on the office's navy, its fine print amber. */
+html[data-pro-host]:not(#o-a):not(#o-b) .wa{background:#0a1d35!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .wa-fine{color:#F6C36A!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .wa-card{background:rgba(12,33,64,.92)!important;border:1px solid rgba(239,159,39,.28)!important}
+html[data-pro-host]:not(#o-a):not(#o-b) :is(.wa-forgot, .wa-switch button){color:#F6C36A!important}
+/* Reply All's own ways in on its sign-in page (app/login): LinkedIn and Google. */
+.ofc-providers{display:grid;gap:8px}
+html[data-pro-host] a.ofc-provider{text-decoration:none!important}
+.ofc-or{display:flex;align-items:center;gap:12px;margin:18px 0 4px;font-size:13px;color:rgba(163,180,202,.6)}
+.ofc-or::before,.ofc-or::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.1)}
 /* The Menu and Panel tabs that open the sidebars: the office's navy, not near-black. */
 html[data-pro-host]:not(#o-a):not(#o-b) .weered-rail-tab{background:var(--o-0f2440)!important}
 html[data-pro-host]:not(#o-a):not(#o-b) .weered-rail-tab:hover{background:color-mix(in srgb,var(--o-c6a15b) 8%,var(--o-0f2440))!important}

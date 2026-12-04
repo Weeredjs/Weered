@@ -143,6 +143,57 @@ describe("signing in at the office", () => {
     expect(away.to.searchParams.get("to")).toBe("/lobby/commons");
   });
 
+  it("goes back to Reply All when the sign-in starts there, and only there", async () => {
+    // NETWORK_ORIGIN is left at its default, https://replyall.group.
+    const host = { host: "replyall.group" };
+    me = { sub: `li${stamp}r`, name: "Rae Network", email: null, email_verified: false };
+    const out = await app.inject({ method: "GET", url: "/auth/linkedin", headers: host });
+    const u = new URL(String(out.headers.location));
+    expect(u.searchParams.get("redirect_uri")).toBe(
+      "https://replyall.group/api/auth/linkedin/callback",
+    );
+    const state = u.searchParams.get("state") || "";
+    const nonce = /office_oauth=([^;]+)/.exec(String(out.headers["set-cookie"]))?.[1] || "";
+    const at = `/auth/linkedin/callback?code=c&state=${encodeURIComponent(state)}`;
+    // Its state is Reply All's: coming back on the office's host, it's refused.
+    const wrong = await app.inject({
+      method: "GET",
+      url: at,
+      headers: { host: "office.test", cookie: `office_oauth=${nonce}` },
+    });
+    expect(new URL(String(wrong.headers.location)).searchParams.get("signin")).toBe("oauth_state");
+    const back = await app.inject({
+      method: "GET",
+      url: at,
+      headers: { ...host, cookie: `office_oauth=${nonce}` },
+    });
+    const to = new URL(String(back.headers.location));
+    expect(to.origin + to.pathname).toBe("https://replyall.group/foyer/welcome");
+    expect(asked.token).toContain("redirect_uri=https%3A%2F%2Freplyall.group%2Fapi");
+    const user = JSON.parse(to.searchParams.get("user") || "null");
+    if (user?.id) made.add(user.id);
+    expect(user?.name).toBe("Rae Network");
+    // A failure there lands on Reply All's own sign-in page, not the office's door.
+    const failed = await app.inject({ method: "GET", url: at, headers: host });
+    const f = new URL(String(failed.headers.location));
+    expect(f.origin + f.pathname).toBe("https://replyall.group/login");
+    expect(f.searchParams.get("error")).toBe("oauth_state");
+    // Google's saved address answers on Reply All's host too.
+    const g = await app.inject({ method: "GET", url: "/auth/office/google", headers: host });
+    expect(new URL(String(g.headers.location)).searchParams.get("redirect_uri")).toBe(
+      "https://replyall.group/api/auth/google/callback",
+    );
+    const gBack = await app.inject({
+      method: "GET",
+      url: "/auth/google/callback?error=access_denied",
+      headers: host,
+    });
+    expect(gBack.statusCode).toBe(302);
+    expect(String(gBack.headers.location)).toBe(
+      "https://replyall.group/login?lobby=commons&error=cancelled",
+    );
+  });
+
   it("makes a member from a Google sign-in with the office's own client", async () => {
     const id = `g${stamp}1`;
     const { to, user } = await signIn("/auth/office/google", {
