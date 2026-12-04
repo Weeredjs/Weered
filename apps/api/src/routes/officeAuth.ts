@@ -105,8 +105,6 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
     o === ORIGIN && process.env.OFFICE_GOOGLE_CALLBACK
       ? process.env.OFFICE_GOOGLE_CALLBACK.trim()
       : `${o}/api/auth/google/callback`;
-  const escapeHost = (o: string) => hostOf(o).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const OUR_HOSTS = new RegExp(`^(${ORIGINS.map(escapeHost).join("|")})$`, "i");
 
   // The door, with what went wrong in words it can show.
   const fail = (reply: any, error: string, origin = ORIGIN) =>
@@ -312,7 +310,8 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
   // Google sign-in comes back to this path too, on api.weered.ca: the host is
   // what tells them apart, so this one answers only on the office's hosts
   // and Weered's handler (routes/auth.ts) is as it was everywhere else.
-  app.get("/auth/google/callback", { constraints: { host: OUR_HOSTS } }, googleBack);
+  for (const o of ORIGINS)
+    app.get("/auth/google/callback", { constraints: { host: hostOf(o) } }, googleBack);
 
   // ── The member's own card ─────────────────────────────────────────────────
 
