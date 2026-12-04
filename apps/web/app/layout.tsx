@@ -207,9 +207,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <link key={href} rel="preload" href={href} as="font" type="font/woff2" crossOrigin="" />
         ))}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        {/* On the network's hosts (Reply All, the ECEB office) the page arrives in
+            Weered's look and takes the office's once the app starts, which showed
+            Weered for a moment (James 2026-12-04, on both PCs). Until
+            components/RootFrame.tsx marks the page data-office-skin, the body
+            stays hidden on the office's navy; after six seconds it shows
+            whatever there is, so a page that never starts isn't left blank. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(localStorage.getItem('weered_token')){localStorage.removeItem('weered_token');}}catch(e){}if(typeof window==='undefined'||window.__wfp)return;window.__wfp=1;try{if(/^((office|meet)\\.eastcoastemployeebenefits\\.com|(www\\.)?replyall\\.group)$/.test(location.hostname)){var _de=document.documentElement;_de.setAttribute('data-pro-host','1');_de.setAttribute('data-weered-theme','press');try{localStorage.setItem('weered_theme_v2','press');}catch(e2){}_de.style.background='#1a1a1c';}}catch(e){}var _wl=/^(www\\.)?weered\\.ca$/.test(location.hostname)||location.hostname==='localhost'||location.hostname==='127.0.0.1';var _f=window.fetch;window.fetch=function(i,o){o=o||{};var u=typeof i==='string'?i:(i&&i.url)||'';if(u.indexOf('api.weered.ca')!==-1){if(!_wl){var p=u.replace(/^https?:\\/\\/api\\.weered\\.ca/,'/api');if(typeof i==='string'){i=p;}else{try{i=new Request(p,i);}catch(e){}}}o.credentials='include';try{var h=new Headers(o.headers||{});h.delete('authorization');h.set('x-client','web');o.headers=h;}catch(e){}}return _f.call(this,i,o);};})();`,
+            __html: `(function(){try{if(localStorage.getItem('weered_token')){localStorage.removeItem('weered_token');}}catch(e){}if(typeof window==='undefined'||window.__wfp)return;window.__wfp=1;try{if(/^((office|meet)\\.eastcoastemployeebenefits\\.com|(www\\.)?replyall\\.group)$/.test(location.hostname)){var _de=document.documentElement;_de.setAttribute('data-pro-host','1');_de.setAttribute('data-weered-theme','press');try{localStorage.setItem('weered_theme_v2','press');}catch(e2){}_de.style.background='#0a1d35';var _cl=document.createElement('style');_cl.id='office-cloak';_cl.textContent='html[data-pro-host]:not([data-office-skin]) body{visibility:hidden!important}';document.head.appendChild(_cl);setTimeout(function(){_cl.textContent='';},6000);}}catch(e){}var _wl=/^(www\\.)?weered\\.ca$/.test(location.hostname)||location.hostname==='localhost'||location.hostname==='127.0.0.1';var _f=window.fetch;window.fetch=function(i,o){o=o||{};var u=typeof i==='string'?i:(i&&i.url)||'';if(u.indexOf('api.weered.ca')!==-1){if(!_wl){var p=u.replace(/^https?:\\/\\/api\\.weered\\.ca/,'/api');if(typeof i==='string'){i=p;}else{try{i=new Request(p,i);}catch(e){}}}o.credentials='include';try{var h=new Headers(o.headers||{});h.delete('authorization');h.set('x-client','web');o.headers=h;}catch(e){}}return _f.call(this,i,o);};})();`,
           }}
         />
       </head>

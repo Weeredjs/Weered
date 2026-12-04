@@ -3,6 +3,7 @@ import LobbySeoSlab from "./LobbySeoSlab";
 import SyncAuthedAttribute from "./SyncAuthedAttribute";
 import RequireAuth from "../../../components/RequireAuth";
 import { safeJsonLd } from "@/lib/jsonLd";
+import { NETWORK_ORIGIN, networkMetadata, onNetwork } from "@/lib/networkHost";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const SITE = "https://weered.ca";
@@ -37,6 +38,7 @@ export async function generateMetadata(props: {
   // The owner's Who can find it (api lib/discoverability.ts).
   let indexable = true;
   let description = `Join the ${id} lobby on Weered. Live rooms, real-time chat, and community presence.`;
+  let own = "";
 
   try {
     const res = await fetch(`${API}/lobbies/${encodeURIComponent(id)}`, {
@@ -46,10 +48,22 @@ export async function generateMetadata(props: {
       const data = await res.json();
       const lobby = data?.lobby ?? data;
       if (lobby?.name) name = lobby.name;
-      if (lobby?.description) description = lobby.description;
+      if (lobby?.description) description = own = lobby.description;
       if (lobby?.indexable === false) indexable = false;
     }
   } catch {}
+
+  // On Reply All's hosts the floor is Reply All's, in the tab and in a shared
+  // link's card (lib/networkHost.ts).
+  if (await onNetwork())
+    return networkMetadata({
+      title: name,
+      description: own || `${name} on Reply All. Rooms, chat, and whoever's around.`,
+      path: `/lobby/${encodeURIComponent(id)}`,
+      image: `${NETWORK_ORIGIN}/og/lobby/${encodeURIComponent(id)}?brand=replyall`,
+      imageAlt: `${name} on Reply All`,
+      indexable,
+    });
 
   const override = LOBBY_OG_OVERRIDES[id];
   const title = override?.title ?? `${name} — Weered`;

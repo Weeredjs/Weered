@@ -4,8 +4,9 @@
 // "Reply All ... Brand away"): the tab's icon and the page title say Reply
 // All, not Weered. The Review Room (/foyer and its booking page) stays East
 // Coast Employee Benefits and is left alone. The site's metadata is Weered's,
-// set on the server for every host, so this rewrites it in the browser; link
-// previews of an office page still read Weered until that is host-aware.
+// set on the server for every host, so this rewrites it in the browser. A
+// lobby or a room already answers as Reply All from the server
+// (lib/networkHost.ts, 2026-12-04), in the tab and in a shared link's card.
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { isProHost } from "@/lib/officeFloors";

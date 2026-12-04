@@ -1,5 +1,6 @@
 import { Metadata } from "next";
 import RoomCanvas from "../../../components/room/RoomCanvas";
+import { NETWORK_ORIGIN, networkMetadata, onNetwork } from "@/lib/networkHost";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -17,6 +18,17 @@ export async function generateMetadata(props: {
       if (j?.room?.name) name = String(j.room.name);
     }
   } catch {}
+  // A room on Reply All's hosts is Reply All's (lib/networkHost.ts); the
+  // Review Room's own meeting rooms (mtg-*) are left as they were.
+  if (!params.roomId.startsWith("mtg-") && (await onNetwork()))
+    return networkMetadata({
+      title: name,
+      description: `${name}, a room on Reply All. Voice, video and chat in the browser.`,
+      path: `/room/${encodeURIComponent(params.roomId)}`,
+      image: `${NETWORK_ORIGIN}/og/lobby/commons?brand=replyall`,
+      imageAlt: "Reply All",
+      indexable: false,
+    });
   return {
     title: `${name} — Weered Room`,
     description: `Join the ${name} room on Weered. Real-time chat, modules, and presence.`,

@@ -15,6 +15,31 @@ const W = 1200;
 const H = 630;
 const VIOLET = "#7c3aed";
 
+// Reply All's card (?brand=replyall, from lib/networkHost.ts): a floor on the
+// network unfolds into the network's colours, mark and address, not Weered's.
+const BRANDS = {
+  weered: {
+    name: "Weered",
+    logo: "https://weered.ca/brand/logo/weered-logo-128.png",
+    accent: VIOLET,
+    ground: "linear-gradient(135deg, #07050f 0%, #130a26 55%, #1c0d38 100%)",
+    site: "weered.ca",
+    fallback: "A place for anything. Voice, video and chat in the browser.",
+    badge: ["A LOBBY", "A PLACE FOR ANYTHING"],
+    foot: "In your browser. No download.",
+  },
+  replyall: {
+    name: "Reply All",
+    logo: "https://replyall.group/brand/replyall/icon-512.png",
+    accent: "#EF9F27",
+    ground: "linear-gradient(135deg, #071426 0%, #0a1d35 55%, #122a4a 100%)",
+    site: "replyall.group",
+    fallback: "The network for people in group benefits and insurance.",
+    badge: ["A FLOOR", "THE NETWORK"],
+    foot: "Where insurance people meet.",
+  },
+} as const;
+
 type Lobby = {
   id: string;
   name?: string;
@@ -35,15 +60,19 @@ async function fetchLobby(id: string): Promise<Lobby | null> {
   }
 }
 
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
+  const b =
+    new URL(req.url).searchParams.get("brand") === "replyall" ? BRANDS.replyall : BRANDS.weered;
   const lobbyId = decodeURIComponent(id);
   const lobby = await fetchLobby(lobbyId);
-  const name = (lobby?.name || "Weered").slice(0, 60);
-  const accent = /^#[0-9a-f]{6}$/i.test(lobby?.accentColor || "") ? lobby!.accentColor! : VIOLET;
-  const about = lobby?.description
-    ? descriptionLead(lobby.description).slice(0, 150)
-    : "A place for anything. Voice, video and chat in the browser.";
+  const name = (lobby?.name || b.name).slice(0, 60);
+  // On Reply All the card keeps the network's amber; a Weered lobby wears its own colour.
+  const accent =
+    b === BRANDS.weered && /^#[0-9a-f]{6}$/i.test(lobby?.accentColor || "")
+      ? lobby!.accentColor!
+      : b.accent;
+  const about = lobby?.description ? descriptionLead(lobby.description).slice(0, 150) : b.fallback;
 
   return new ImageResponse(
     <div
@@ -54,7 +83,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
         flexDirection: "column",
         justifyContent: "space-between",
         padding: "56px 64px",
-        background: "linear-gradient(135deg, #07050f 0%, #130a26 55%, #1c0d38 100%)",
+        background: b.ground,
         color: "#fff",
         fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
         position: "relative",
@@ -85,15 +114,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       />
 
       <div style={{ display: "flex", alignItems: "center" }}>
-        <img
-          src="https://weered.ca/brand/logo/weered-logo-128.png"
-          alt=""
-          width={56}
-          height={56}
-          style={{ marginRight: 16 }}
-        />
+        <img src={b.logo} alt="" width={56} height={56} style={{ marginRight: 16 }} />
         <div style={{ display: "flex", fontSize: 30, fontWeight: 800, letterSpacing: 1 }}>
-          Weered
+          {b.name}
         </div>
         <div
           style={{
@@ -108,7 +131,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
             color: "rgba(255,255,255,.86)",
           }}
         >
-          {lobby ? "A LOBBY" : "A PLACE FOR ANYTHING"}
+          {lobby ? b.badge[0] : b.badge[1]}
         </div>
       </div>
 
@@ -150,10 +173,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
             fontFamily: "ui-monospace, Menlo, Monaco, monospace",
           }}
         >
-          {lobby ? `weered.ca/lobby/${lobbyId}`.slice(0, 52) : "weered.ca"}
+          {lobby ? `${b.site}/lobby/${lobbyId}`.slice(0, 52) : b.site}
         </div>
         <div style={{ display: "flex", fontSize: 24, fontWeight: 700, color: accent }}>
-          In your browser. No download.
+          {b.foot}
         </div>
       </div>
     </div>,
