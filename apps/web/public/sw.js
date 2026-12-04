@@ -64,6 +64,27 @@ self.addEventListener("fetch", (event) => {
 });
 
 // ── Push notification handler ────────────────────────────────────────────
+// On the network's hosts (Reply All: replyall.group and the ECEB office) a
+// notification wears Reply All's mark and name and opens the Commons by
+// default; "/home" there is the Review Room's door (2026-12-04).
+const NETWORK_HOST =
+  /^((www\.)?replyall\.group|(office|meet)\.eastcoastemployeebenefits\.com)$/.test(
+    self.location.hostname,
+  );
+const BRAND = NETWORK_HOST
+  ? {
+      name: "Reply All",
+      icon: "/brand/replyall/icon-512.png",
+      badge: "/brand/replyall/icon-32.png",
+      home: "/lobby/commons",
+    }
+  : {
+      name: "Weered",
+      icon: "/brand/logo/weered-logo-128.png",
+      badge: "/brand/logo/weered-logo-128.png",
+      home: "/home",
+    };
+
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
   event.waitUntil(
@@ -82,12 +103,12 @@ self.addEventListener("push", (event) => {
         }
         return;
       }
-      await self.registration.showNotification(data.title || "Weered", {
+      await self.registration.showNotification(data.title || BRAND.name, {
         body: data.body || "",
-        icon: "/brand/logo/weered-logo-128.png",
-        badge: "/brand/logo/weered-logo-128.png",
+        icon: BRAND.icon,
+        badge: BRAND.badge,
         tag: data.tag || "weered",
-        data: { url: data.url || "/home" },
+        data: { url: data.url || BRAND.home },
       });
     })(),
   );
@@ -96,7 +117,7 @@ self.addEventListener("push", (event) => {
 // ── Notification click — focus or open window ────────────────────────────
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = event.notification.data?.url || "/home";
+  const url = event.notification.data?.url || BRAND.home;
   event.waitUntil(
     self.clients.matchAll({ type: "window" }).then((wins) => {
       for (const w of wins) {
