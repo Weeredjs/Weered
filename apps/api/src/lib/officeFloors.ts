@@ -14,9 +14,14 @@
 // yes: it is reached by its own link (/suite/<id>) and is on no directory, so
 // nobody is shown as a tenant before they are one.
 //
+// Firms that open their own floor through the builder (2026-12-04) are added
+// from lib/officeTenants.ts, after these.
+//
 // Unset both and the office is the Review Room alone, as before. A floor is
 // entered as a guest of that one lobby (routes/guestJoin.ts), so nothing here
 // widens what a guest can reach.
+
+import { activeTenantFloors } from "./officeTenants";
 
 export type FloorTier = "" | "carrier" | "mga" | "brokerage";
 export type FloorRef = {
@@ -37,7 +42,9 @@ let cached: { key: string; floors: FloorRef[] } | null = null;
 export function officeFloors(): FloorRef[] {
   const commons = String(process.env.OFFICE_COMMONS_LOBBY || "").trim();
   const suites = String(process.env.OFFICE_SUITES || "").trim();
-  const key = `${commons}|${suites}`;
+  // Firms' own floors from the builder (lib/officeTenants.ts) join the list.
+  const tenants = activeTenantFloors();
+  const key = `${commons}|${suites}|${tenants.map((t) => `${t.id}:${t.tier}`).join(",")}`;
   if (cached?.key === key) return cached.floors;
   const floors: FloorRef[] = [];
   const seen = new Set<string>();
@@ -57,6 +64,11 @@ export function officeFloors(): FloorRef[] {
       tier: (flags.find((f) => TIERS.has(f)) || "") as FloorTier,
       preview: flags.includes("preview"),
     });
+  }
+  for (const t of tenants) {
+    if (!ID.test(t.id) || seen.has(t.id)) continue;
+    seen.add(t.id);
+    floors.push({ id: t.id, kind: "suite", demo: false, tier: t.tier || "", preview: false });
   }
   cached = { key, floors };
   return floors;

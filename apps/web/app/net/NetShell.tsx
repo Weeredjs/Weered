@@ -68,7 +68,7 @@ export default function NetShell({
   page,
   children,
 }: {
-  page: "features" | "pricing" | "about" | "contact" | "terms" | "privacy" | "guidelines";
+  page: "features" | "pricing" | "about" | "contact" | "terms" | "privacy" | "guidelines" | "firm";
   children: ReactNode;
 }) {
   return (

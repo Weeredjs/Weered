@@ -1,0 +1,108 @@
+// Firms' own floors on Reply All (James 2026-12-04: the lobby builder "with
+// the $100 gate at the end", $100 a month or $1,000 a year to Scotia Blue's
+// Stripe, founding firms through a code). A floor opened here joins the
+// building beside the ones OFFICE_SUITES names (lib/officeFloors.ts), with no
+// change to the database's shape: the list lives in a small file next to the
+// office's bookings.
+//
+//   floors     every firm floor opened through the builder, and how it's held
+//   codes      founding-firm codes James hands out, one floor each
+//   pending    checkouts on their way, which hold the address for an hour
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import type { FloorTier } from "./officeFloors";
+
+export const TENANTS_FILE = () =>
+  process.env.OFFICE_FLOORS_FILE || "/opt/weered/office-floors.json";
+
+export type FloorPlan = "founding" | "month" | "year";
+export type TenantFloor = {
+  id: string;
+  name: string;
+  tier: FloorTier;
+  plan: FloorPlan;
+  ownerId: string;
+  status: "active" | "lapsed";
+  /** Stripe's, for a paid floor. */
+  customer?: string;
+  subscription?: string;
+  /** The founding code it came in on. */
+  code?: string;
+  at: string;
+};
+export type FoundingCode = {
+  code: string;
+  note?: string;
+  usedBy?: string;
+  floor?: string;
+  usedAt?: string;
+};
+export type PendingFloor = {
+  session: string;
+  id: string;
+  name: string;
+  tier: FloorTier;
+  plan: "month" | "year";
+  userId: string;
+  at: string;
+};
+export type TenantStore = { floors: TenantFloor[]; codes: FoundingCode[]; pending: PendingFloor[] };
+
+const HOLD_MS = 60 * 60_000;
+const empty = (): TenantStore => ({ floors: [], codes: [], pending: [] });
+
+let cache: { at: number; store: TenantStore } | null = null;
+
+export function readTenants(): TenantStore {
+  if (cache && Date.now() - cache.at < 5_000) return cache.store;
+  const file = TENANTS_FILE();
+  let store = empty();
+  try {
+    if (existsSync(file)) {
+      const j = JSON.parse(readFileSync(file, "utf8"));
+      store = {
+        floors: Array.isArray(j?.floors) ? j.floors : [],
+        codes: Array.isArray(j?.codes) ? j.codes : [],
+        pending: Array.isArray(j?.pending) ? j.pending : [],
+      };
+    }
+  } catch {
+    // An unreadable file opens no floor, and never takes the building down.
+  }
+  cache = { at: Date.now(), store };
+  return store;
+}
+
+export function writeTenants(store: TenantStore) {
+  const file = TENANTS_FILE();
+  const tmp = `${file}.tmp`;
+  const now = Date.now();
+  const clean: TenantStore = {
+    floors: store.floors,
+    codes: store.codes,
+    pending: store.pending.filter((p) => now - Date.parse(p.at) < HOLD_MS),
+  };
+  writeFileSync(tmp, JSON.stringify(clean, null, 2));
+  renameSync(tmp, file);
+  cache = { at: now, store: clean };
+}
+
+/** The firms' floors the building shows: every active one. */
+export function activeTenantFloors(): TenantFloor[] {
+  return readTenants().floors.filter((f) => f.status === "active");
+}
+
+/** An address held by a checkout still on its way. */
+export function heldByCheckout(id: string, now = Date.now()): boolean {
+  return readTenants().pending.some((p) => p.id === id && now - Date.parse(p.at) < HOLD_MS);
+}
+
+/** A founding code that's still unused, matched without regard to case. */
+export function freeCode(code: unknown): FoundingCode | null {
+  const c = String(code || "")
+    .trim()
+    .toUpperCase();
+  if (!c) return null;
+  return readTenants().codes.find((x) => x.code.toUpperCase() === c && !x.usedBy) || null;
+}
+
+export const FLOOR_PRICES = { month: 10_000, year: 100_000 } as const;

@@ -25,10 +25,17 @@ export default function Pricing() {
           </p>
         </div>
         <div className="net-card">
+          <h3>A firm&apos;s floor</h3>
+          <p>
+            <strong>$100 a month, or $1,000 a year.</strong> Your firm&apos;s own floor at its own
+            address, your branding, your rooms, your people. <Link href="/firm">Open yours</Link>.
+          </p>
+        </div>
+        <div className="net-card">
           <h3>Founding firms</h3>
           <p>
-            <strong>Free while we build it together.</strong> Your firm&apos;s own floor at its own
-            address, your branding, your rooms. In return, tell us what to build next.
+            <strong>Free, with a founding code.</strong> The firms building Reply All with us get
+            their floor free. In return, tell us what to build next.
           </p>
         </div>
         <div className="net-card">
@@ -38,13 +45,14 @@ export default function Pricing() {
           </p>
         </div>
       </div>
-      <h2>If firm floors ever cost something</h2>
+      <h2>How paying works</h2>
       <p>
-        We&apos;ll say what and when, well before anything is charged, and nothing is billed without
-        you agreeing to it first. Founding firms keep the deal they joined on.
+        You pay through Stripe at the end of opening your floor, in Canadian dollars. To cancel,
+        write to us and it&apos;s done. Founding firms keep the deal they joined on.
       </p>
       <p>
-        <Link href="/contact">Ask about a floor for your firm</Link>.
+        <Link href="/firm">Open your firm&apos;s floor</Link> or{" "}
+        <Link href="/contact">ask us about a founding code</Link>.
       </p>
     </NetShell>
   );
