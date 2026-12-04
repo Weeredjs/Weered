@@ -741,9 +741,10 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          {/* At the office the dock is Reply All's, not a Weered burner phone. */}
           <img
-            src="/brand/logo/weered-logo-32.png"
-            alt="Weered"
+            src={office ? "/brand/replyall/icon-32.png" : "/brand/logo/weered-logo-32.png"}
+            alt={office ? "Reply All" : "Weered"}
             style={{ width: 22, height: 22, borderRadius: 5 }}
           />
           <span
@@ -755,9 +756,9 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
               color: "var(--weered-text)",
             }}
           >
-            {phone}
+            {office ? "Reply All" : phone}
           </span>
-          {phone === "Phone" && (
+          {!office && phone === "Phone" && (
             <span
               className="weered-dock-subtitle"
               style={{
@@ -809,7 +810,7 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
         <SegmentedControl
           tabs={[
             { id: "dms", label: "Messages", badge: totalUnread, tone: "red" },
-            { id: "friends", label: "Friends" },
+            { id: "friends", label: office ? "People" : "Friends" },
             { id: "crew", label: office ? "Team" : "Crew" },
           ]}
           active={tab}
@@ -1756,6 +1757,7 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
       >
         <a
           href="/lobby"
+          hidden={office}
           onClick={(e) => {
             e.preventDefault();
             window.dispatchEvent(new CustomEvent("weered:lobby:browse"));
@@ -1775,7 +1777,7 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
         >
           Downtown
         </a>
-        <span style={{ opacity: 0.3 }}>·</span>
+        {!office && <span style={{ opacity: 0.3 }}>·</span>}
         <a
           href="#"
           onClick={(e) => {
@@ -1795,7 +1797,7 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
             (e.currentTarget as HTMLElement).style.opacity = ".75";
           }}
         >
-          Add friends
+          {office ? "Add people" : "Add friends"}
         </a>
         <span style={{ opacity: 0.3 }}>·</span>
         <a
@@ -1820,17 +1822,19 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
           {office ? "Teams" : "Crews"}
         </a>
         <span style={{ flex: 1 }} />
-        <span
-          style={{
-            fontSize: 9,
-            opacity: 0.4,
-            fontWeight: 700,
-            letterSpacing: ".08em",
-            textTransform: "uppercase",
-          }}
-        >
-          BURNER
-        </span>
+        {!office && (
+          <span
+            style={{
+              fontSize: 9,
+              opacity: 0.4,
+              fontWeight: 700,
+              letterSpacing: ".08em",
+              textTransform: "uppercase",
+            }}
+          >
+            BURNER
+          </span>
+        )}
       </div>
     </div>
   );

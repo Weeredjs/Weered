@@ -1153,7 +1153,15 @@ function CrewEmptyDiscovery({ lobbyId }: { lobbyId: string }) {
         </div>
         <div className="ofc-rail-empty">
           Your firm&apos;s people in one list, with who&apos;s in.{" "}
-          <a href="/crew" style={{ color: "var(--o-e6c98c)" }}>Start a team</a>
+          {/* Teams start in the dock's Team tab; there was no /crew page (a 404). */}
+          <button
+            type="button"
+            className="ofc-rail-link"
+            onClick={() => window.dispatchEvent(new CustomEvent("weered:dock:open", { detail: { tab: "crew" } }))}
+            style={{ color: "var(--o-e6c98c)", background: "none", border: 0, padding: 0, font: "inherit", cursor: "pointer", textDecoration: "underline", textUnderlineOffset: 3 }}
+          >
+            Start a team
+          </button>
         </div>
       </div>
     );

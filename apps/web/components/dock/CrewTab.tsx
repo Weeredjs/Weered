@@ -8,6 +8,54 @@ import EmptyState from "../EmptyState";
 import { weeredConfirm } from "../../lib/confirm";
 import { onActivate } from "@/lib/a11y";
 import { plural } from "../../lib/plural";
+import { isProHost } from "../../lib/officeFloors";
+
+// On the network's hosts a crew is a firm's Team (James 2026-12-02): the same
+// list and chat, in the office's words, without the game's.
+const WORDS = {
+  crew: {
+    title: "Establish Crew",
+    go: "⚔ Establish Crew",
+    going: "Establishing…",
+    another: "+ Start another crew",
+    name: "The 8 Meter",
+    tag: "W8M",
+    about: "What's your crew about",
+    free: "It's yours once you establish.",
+    emptyIcon: "⚔",
+    empty: "No crew yet.",
+    emptyHint: "Start one, or get invited. Reputation compounds.",
+    leave: [
+      "Leave this crew?",
+      "You'll stop seeing crew chat and presence. You can be re-invited later.",
+    ],
+    disband: [
+      "Disband this crew?",
+      "Everyone gets removed and the crew is gone. This can't be undone.",
+    ],
+  },
+  team: {
+    title: "Start a team",
+    go: "Start the team",
+    going: "Starting…",
+    another: "+ Start another team",
+    name: "Corrievale Partners",
+    tag: "CVP",
+    about: "Who's on it, and what it's for",
+    free: "It's yours once you start the team.",
+    emptyIcon: "👥",
+    empty: "No team yet.",
+    emptyHint: "Start one for your firm, or get invited to one.",
+    leave: [
+      "Leave this team?",
+      "You'll stop seeing the team's chat and who's in. You can be invited back.",
+    ],
+    disband: [
+      "Close this team?",
+      "Everyone is taken off and the team is gone. This can't be undone.",
+    ],
+  },
+} as const;
 
 // Crew tab extracted from DockShell.
 
@@ -26,6 +74,9 @@ export function CrewTab({
 }) {
   const [crews, setCrews] = React.useState<any[]>([]);
   const [view, setView] = React.useState<"list" | "create">("list");
+  const [team, setTeam] = React.useState(false);
+  React.useEffect(() => setTeam(isProHost()), []);
+  const W = team ? WORDS.team : WORDS.crew;
   const [newName, setNewName] = React.useState("");
   const [newTag, setNewTag] = React.useState("");
   const [newDesc, setNewDesc] = React.useState("");
@@ -150,8 +201,8 @@ export function CrewTab({
 
   async function leaveCrew(crewId: string) {
     const ok = await weeredConfirm({
-      title: "Leave this crew?",
-      body: "You'll stop seeing crew chat and presence. You can be re-invited later.",
+      title: W.leave[0],
+      body: W.leave[1],
       confirmLabel: "Leave",
       destructive: true,
     });
@@ -164,8 +215,8 @@ export function CrewTab({
   }
   async function disbandCrew(crewId: string) {
     const ok = await weeredConfirm({
-      title: "Disband this crew?",
-      body: "Everyone gets removed and the crew is gone. This can't be undone.",
+      title: W.disband[0],
+      body: W.disband[1],
       confirmLabel: "Disband",
       destructive: true,
     });
@@ -224,15 +275,13 @@ export function CrewTab({
           >
             ←
           </button>
-          <span style={{ fontWeight: 800, fontSize: 14, letterSpacing: "-0.2px" }}>
-            Establish Crew
-          </span>
+          <span style={{ fontWeight: 800, fontSize: 14, letterSpacing: "-0.2px" }}>{W.title}</span>
         </div>
         {(
           [
-            ["Name", "name", newName, setNewName, 40, "The 8 Meter"],
-            ["Tag", "tag", newTag, setNewTag, 6, "W8M"],
-            ["Description", "desc", newDesc, setNewDesc, 200, "What's your crew about"],
+            ["Name", "name", newName, setNewName, 40, W.name],
+            ["Tag", "tag", newTag, setNewTag, 6, W.tag],
+            ["Description", "desc", newDesc, setNewDesc, 200, W.about],
           ] as any[]
         ).map(([label, key, val, set, max, ph]) => (
           <div key={key}>
@@ -264,7 +313,7 @@ export function CrewTab({
             }}
           >
             {tagCheck.available
-              ? `[${newTag.trim().toUpperCase()}] is free. It's yours once you establish.`
+              ? `[${newTag.trim().toUpperCase()}] is free. ${W.free}`
               : tagCheck.message || "That tag can't be used."}
           </div>
         )}
@@ -283,7 +332,7 @@ export function CrewTab({
             color: "#D4A017",
           }}
         >
-          {creating ? "Establishing…" : "⚔ Establish Crew"}
+          {creating ? W.going : W.go}
         </button>
       </div>
     );
@@ -323,7 +372,7 @@ export function CrewTab({
                 }
           }
         >
-          {crews.length ? "+ Start another crew" : "⚔ Establish Crew"}
+          {crews.length ? W.another : W.go}
         </button>
       </div>
       {presenceToast && (
@@ -359,13 +408,7 @@ export function CrewTab({
         </div>
       )}
       <div style={{ flex: 1, overflowY: "auto" }}>
-        {!crews.length && (
-          <EmptyState
-            icon="⚔"
-            title="No crew yet."
-            hint="Start one, or get invited. Reputation compounds."
-          />
-        )}
+        {!crews.length && <EmptyState icon={W.emptyIcon} title={W.empty} hint={W.emptyHint} />}
         {crews.map((crew) => {
           const isLeader = crew.myRole === "LEADER";
           const isOfficer = crew.myRole === "OFFICER";
@@ -540,27 +583,30 @@ export function CrewTab({
                 <div style={{ padding: "0 14px 12px" }}>
                   {/* The crew's page: its look, roster and, for its leader, the
                       editor (James 2026-11-05: "No link to crew dojo in crew"). */}
-                  <a
-                    href={`/crew/${encodeURIComponent(crew.tag ? String(crew.tag).toLowerCase() : crew.id)}`}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 8,
-                      marginBottom: 10,
-                      padding: "8px 10px",
-                      borderRadius: 8,
-                      background: "rgba(212,160,23,.08)",
-                      border: "1px solid rgba(212,160,23,.25)",
-                      color: "rgba(243,244,246,.92)",
-                      fontSize: 12,
-                      fontWeight: 700,
-                      textDecoration: "none",
-                    }}
-                  >
-                    <span>Crew page</span>
-                    <span style={{ color: "#D4A017" }}>Open →</span>
-                  </a>
+                  {/* The crew's own page is Weered's; a firm's team lives in this tab. */}
+                  {!team && (
+                    <a
+                      href={`/crew/${encodeURIComponent(crew.tag ? String(crew.tag).toLowerCase() : crew.id)}`}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        marginBottom: 10,
+                        padding: "8px 10px",
+                        borderRadius: 8,
+                        background: "rgba(212,160,23,.08)",
+                        border: "1px solid rgba(212,160,23,.25)",
+                        color: "rgba(243,244,246,.92)",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        textDecoration: "none",
+                      }}
+                    >
+                      <span>Crew page</span>
+                      <span style={{ color: "#D4A017" }}>Open →</span>
+                    </a>
+                  )}
                   {crew.description && (
                     <div
                       style={{

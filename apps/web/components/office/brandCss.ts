@@ -65,4 +65,25 @@ html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link{margin-left:0
 html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav{padding:0!important;margin:0 25px 0 0!important}
 html[data-pro-host]:not(#o-a):not(#o-b) .weered-left-inner > :is([data-rail="nav"], .ofc-places){padding-left:12px!important;padding-right:12px!important}
 html[data-pro-host]:not(#o-a):not(#o-b) .ofc-places{padding-top:4px}
+
+/* The sidebar folded to its icons (shell/LeftRailStack) took Weered's violet
+   (--nb-a): the office's panel and muted ink, gold when pointed at or open. */
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-lstack-btn{
+  background:var(--o-122a4a)!important;border-color:var(--o-1e3a5f)!important;
+  color:rgba(163,180,202,.78)!important;box-shadow:none!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-lstack-btn:is(:hover,:focus-visible){
+  background:color-mix(in srgb,var(--o-c6a15b) 12%,var(--o-122a4a))!important;
+  border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent)!important;
+  color:var(--o-d9b878)!important;box-shadow:none!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-lstack-btn.is-active{
+  background:color-mix(in srgb,var(--o-c6a15b) 16%,var(--o-122a4a))!important;
+  border-color:color-mix(in srgb,var(--o-c6a15b) 60%,transparent)!important;color:var(--o-d9b878)!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-lstack-me{
+  border-color:color-mix(in srgb,var(--o-c6a15b) 70%,transparent)!important;box-shadow:none!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-lstack-me:hover{box-shadow:0 0 12px rgba(239,159,39,.35)!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-lstack-badge{border-color:var(--o-0a1d35)!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-lstack-sep{background:var(--o-1e3a5f)!important}
+/* The Menu and Panel tabs that open the sidebars: the office's navy, not near-black. */
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-rail-tab{background:var(--o-0f2440)!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-rail-tab:hover{background:color-mix(in srgb,var(--o-c6a15b) 8%,var(--o-0f2440))!important}
 `;
