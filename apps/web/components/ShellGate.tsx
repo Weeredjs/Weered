@@ -606,11 +606,11 @@ export default function ShellGate({
         {rightCollapsed && !designing ? (
           <div className="weered-rail-stack">
             <LogoMenu />
-            {!proHost && (
+            {
               <RailQuickButton
                 kind="crew"
-                label="Crew"
-                title="Open Crew"
+                label={proHost ? "Team" : "Crew"}
+                title={proHost ? "Open Team" : "Open Crew"}
                 onClick={() => {
                   try {
                     window.dispatchEvent(
@@ -619,7 +619,7 @@ export default function ShellGate({
                   } catch {}
                 }}
               />
-            )}
+            }
             <RailQuickButton
               kind="friends"
               label={proHost ? "People" : "Friends"}

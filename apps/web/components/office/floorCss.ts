@@ -249,11 +249,10 @@ html[data-office-skin] .ofc-sheet-close{position:absolute;top:8px;right:8px;z-in
    Weered back into it. Rails."). Someone signed in has both, in the office's
    skin; a visitor with a name only has none, as before. What is Weered's own
    stays off them: its join bar, the lists of gaming lobbies (favourites,
-   recent rooms), crews and its hot spots. ---- */
+   recent rooms) and its hot spots. Crews show, as a firm's Team. ---- */
 html[data-pro-host] .weered-joinbar,
 html[data-pro-host] .weered-left-section[data-rail="favs"],
 html[data-pro-host] .weered-left-section[data-rail="recent"]:not(.ofc-places),
-html[data-pro-host] [data-rr="crew"],
 html[data-pro-host] [data-rr="hotspots"]{display:none!important}
 .ofc-rail-empty{padding:10px 12px;border-radius:10px;border:1px dashed var(--o-2c4e7c);font-size:12px;line-height:1.45;color:rgba(163,180,202,.8)}
 

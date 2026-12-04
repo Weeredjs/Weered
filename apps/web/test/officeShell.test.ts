@@ -17,17 +17,18 @@ describe("a member's sidebars on the office's host", () => {
     const s = officeStockShell();
     // My places and Recent sit under "On this floor", as Weered's Recent does.
     expect(s.left).toEqual(["card", "nav", "presence", "recent"]);
-    expect(s.right).toEqual(["whoshere", "rooms", "friends"]);
-    for (const gone of ["favs", "crew", "discover"]) expect(s.hidden).toContain(gone);
+    expect(s.right).toEqual(["whoshere", "rooms", "friends", "crew"]);
+    for (const gone of ["favs", "discover"]) expect(s.hidden).toContain(gone);
     // Weered's own stock is left as it was.
     expect(stockShell().left).toContain("favs");
   });
 
   it("names the office's sections and offers only desk blocks", () => {
     expect(Object.keys(OFFICE_CORE).sort()).toEqual(
-      ["card", "friends", "nav", "presence", "recent", "rooms", "whoshere"].sort(),
+      ["card", "crew", "friends", "nav", "presence", "recent", "rooms", "whoshere"].sort(),
     );
-    expect(isOfficeCore("crew")).toBe(false);
+    expect(isOfficeCore("crew")).toBe(true);
+    expect(isOfficeCore("favs")).toBe(false);
     expect(isOfficeBlock("links")).toBe(true);
     // Nothing that reads from a Weered lobby. A live stream is a webinar here.
     for (const t of ["rooms", "events", "stats", "feed", "requests"])
@@ -51,10 +52,14 @@ describe("a member's sidebars on the office's host", () => {
     })!;
     // My places (never named in a layout saved before it was the office's) lands at the foot.
     expect(keys(l.left)).toEqual(["card", "nav", "links", "recent"]);
-    expect(keys(l.right).filter((k) => k !== "whoshere" && k !== "rooms")).toEqual(["friends"]);
+    // Crew is the office's Team now: it stays where it was put.
+    expect(keys(l.right).filter((k) => k !== "whoshere" && k !== "rooms")).toEqual([
+      "crew",
+      "friends",
+    ]);
     expect(keys(l.left)).not.toContain("stats");
     expect(keys(l.right)).not.toContain("feed");
-    for (const off of ["favs", "crew", "presence"]) expect(l.hidden).toContain(off);
+    for (const off of ["favs", "presence"]) expect(l.hidden).toContain(off);
     // Each section is in one place only.
     const all = [...keys(l.left), ...keys(l.right), ...l.hidden];
     expect(all.filter((k) => k === "favs").length).toBe(1);

@@ -38,6 +38,7 @@ export const OFFICE_CORE: Partial<Record<CoreId, { name: string; blurb: string }
   whoshere: { name: "Here now", blurb: "Faces on this floor." },
   rooms: { name: "Rooms", blurb: "The rooms where you are, and who is in them." },
   friends: { name: "Contacts", blurb: "Your contacts, and which of them are in." },
+  crew: { name: "Team", blurb: "Your firm's people, and who's in. Always on." },
 };
 export const isOfficeCore = (id: unknown): id is CoreId =>
   typeof id === "string" && Object.prototype.hasOwnProperty.call(OFFICE_CORE, id);
@@ -126,6 +127,15 @@ export function sanitizeOfficeShell(raw: unknown): ShellLayout | null {
     const at = l.left.indexOf("presence");
     if (at >= 0) l.left.splice(at + 1, 0, "recent");
     else l.left.push("recent");
+  }
+  // Team, likewise (2026-12-04): always on, at the foot of the right rail.
+  const team = (list: unknown) =>
+    Array.isArray(list) && list.some((x) => x === "crew" || (x as any)?.type === "crew");
+  if (!team(r0.left) && !team(r0.right)) {
+    l.left = l.left.filter((x) => x !== "crew");
+    l.right = l.right.filter((x) => x !== "crew");
+    l.hidden = l.hidden.filter((x) => x !== "crew");
+    l.right.push("crew");
   }
   return l;
 }

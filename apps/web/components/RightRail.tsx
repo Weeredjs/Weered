@@ -1,5 +1,6 @@
 "use client";
 
+import { isProHost } from "../lib/officeFloors";
 import { floodOn, hiddenTab, poll } from "@/lib/floodMode";
 import React from "react";
 import Link from "next/link";
@@ -1142,6 +1143,20 @@ function CrewEmptyDiscovery({ lobbyId }: { lobbyId: string }) {
     .slice()
     .sort((a, b) => (Number(b?.recruiting) - Number(a?.recruiting)) || ((b?.memberCount || 0) - (a?.memberCount || 0)))
     .slice(0, 3);
+  // On the office's hosts crews are a firm's Team (James 2026-12-02): no
+  // gaming demo, just the way to start one.
+  if (isProHost())
+    return (
+      <div className="weered-rr-section" data-rr="crew" style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase", marginBottom: 8 }}>
+          Team
+        </div>
+        <div className="ofc-rail-empty">
+          Your firm&apos;s people in one list, with who&apos;s in.{" "}
+          <a href="/crew" style={{ color: "var(--o-e6c98c)" }}>Start a team</a>
+        </div>
+      </div>
+    );
   return (
     <div className="weered-rr-section" data-rr="crew" style={{ marginBottom: 16 }}>
       <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase", marginBottom: 8 }}>
@@ -1248,7 +1263,7 @@ function CrewPanel({ lobbyId }: { lobbyId: string }) {
   return (
     <div className="weered-rr-section" data-rr="crew" style={{ marginBottom: 16 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: open ? 8 : 0, cursor: "pointer", background: "none", border: "none", borderRadius: 0, boxShadow: "none", padding: 0, filter: "none" }} onClick={() => setOpen(o => !o)} onKeyDown={onActivate(() => setOpen(o => !o))} tabIndex={0} role="button">
-        <div className="weered-rr-section-title" style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase" }}>Crew · {online.length} online</div>
+        <div className="weered-rr-section-title" style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase" }}>{isProHost() ? "Team" : "Crew"} · {online.length} online</div>
         <span style={{ fontSize: 10, opacity: 0.4 }}>{open ? "▲" : "▼"}</span>
       </div>
       {open && (
@@ -1271,7 +1286,7 @@ function CrewPanel({ lobbyId }: { lobbyId: string }) {
                   avatarColor={m.avatarColor}
                   online={!!m.online}
                   roleIcon={m.role === "LEADER" ? "★" : undefined}
-                  roleTitle={m.role === "LEADER" ? "Crew leader" : undefined}
+                  roleTitle={m.role === "LEADER" ? (isProHost() ? "Team lead" : "Crew leader") : undefined}
                   secondaryText={
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 5, minWidth: 0 }}>
                       {m.crew.tag && <CrewBadge crew={m.crew} size={11} />}

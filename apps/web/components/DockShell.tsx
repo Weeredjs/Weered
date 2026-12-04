@@ -1,5 +1,6 @@
 "use client";
 
+import { isProHost } from "../lib/officeFloors";
 import { poll } from "@/lib/floodMode";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWeered } from "./WeeredProvider";
@@ -53,6 +54,10 @@ type GroupThreadLite = {
 
 export default function DockShell(props: { forceMode?: "rail" | "floating" } = {}) {
   const phone = usePhoneLabel();
+  // The office's hosts call crews a Team; read after mount, so the server's
+  // first draw (which can't know the host) matches the browser's.
+  const [office, setOffice] = useState(false);
+  useEffect(() => setOffice(isProHost()), []);
   const ctx: any = (useWeered?.() as any) || {};
   const {
     me,
@@ -805,7 +810,7 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
           tabs={[
             { id: "dms", label: "Messages", badge: totalUnread, tone: "red" },
             { id: "friends", label: "Friends" },
-            { id: "crew", label: "Crew" },
+            { id: "crew", label: office ? "Team" : "Crew" },
           ]}
           active={tab}
           onChange={(id) => setTab(id as any)}
@@ -1812,7 +1817,7 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
             (e.currentTarget as HTMLElement).style.opacity = ".75";
           }}
         >
-          Crews
+          {office ? "Teams" : "Crews"}
         </a>
         <span style={{ flex: 1 }} />
         <span
