@@ -35,7 +35,7 @@ import { DISCOVER_MODES, discoverMode, indexable, placedByWeered } from "../lib/
 import type { DiscoverMode } from "../lib/discoverability";
 import { endLobbyTier } from "../lib/lobbyTierEnd";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
-import { floatingOfficeIds } from "../lib/myOffice";
+import { officeListed, privacyOf } from "../lib/officeRoomAccess";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -101,10 +101,8 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
     // throw it away, on one of the API's busiest calls.
     const lobby = await prisma.lobby.findUnique({ where: { id: lobbyId }, select: { id: true } });
     if (!lobby) return reply.code(404).send({ ok: false, error: "lobby_not_found" });
-    // A member's own office that floats is on no room list (lib/myOffice.ts).
-    const floating = [...floatingOfficeIds()];
-    const list = await prisma.room.findMany({
-      where: floating.length ? { lobbyId, id: { notIn: floating } } : { lobbyId },
+    const found = await prisma.room.findMany({
+      where: { lobbyId },
       orderBy: [{ isEvent: "desc" }, { pinned: "desc" }, { updatedAt: "desc" }],
       select: {
         id: true,
@@ -122,6 +120,7 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         _count: { select: { members: true } },
       },
     });
+    const list = officeListed(found, authFromHeader(req.headers.authorization));
     const lastMsgByRoom = await lastMessageMap(list.map((r) => r.id));
     const out = list.map((r) => {
       const wsRoom = rooms.get(r.id);
@@ -338,6 +337,7 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
     // it from Ops.
     if (!lobby || lobby.deletedAt) return reply.code(404).send({ ok: false, error: "not_found" });
 
+    (lobby as any).rooms = officeListed(lobby.rooms, authFromHeader(req.headers.authorization));
     const lastMsgByRoom = await lastMessageMap(lobby.rooms.map((r: any) => r.id));
     const enrichedRooms = lobby.rooms.map((r: any) => {
       const wsRoom = rooms.get(r.id);
@@ -356,6 +356,7 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         onlineUsers,
         lastMessageAt: lastMsgByRoom.get(r.id)?.toISOString() ?? null,
         lastActiveAt: wsRoom?.lastActiveAt ?? null,
+        privacy: privacyOf(r.id),
       };
     });
 

@@ -10,6 +10,7 @@ import bcrypt from "bcryptjs";
 import { lobbyOnlineCount } from "../lib/lobbyCount";
 import { BoundedMap } from "../lib/boundedMap";
 import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "../lib/myOffice";
+import { doorFor, isInvited } from "../lib/officeRoomAccess";
 
 /** Wrong room-password guesses, by room and account (see the join below). */
 const passwordGuesses = new BoundedMap<string, number[]>(20_000);
@@ -193,6 +194,8 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
     const passes = async () => {
       if (staffHere === undefined) {
         staffHere = isModOrOwner(room, uid, ws.user?.globalRole);
+        // Invited through Reply All's room setup (lib/officeRoomAccess.ts).
+        if (!staffHere && isInvited(roomId, uid)) staffHere = true;
         // A member's own office (lib/myOffice.ts): its floor's admins don't
         // pass its door.
         if (!staffHere && room.lobbyId && !(ws.user as any)?.guest && !isMyOfficeRoom(roomId))
@@ -229,6 +232,11 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
     }
 
     if (room.locked && !(await passes())) {
+      // A confidential room turns away members who weren't invited; a guest knocks.
+      if (doorFor(roomId, uid, !!(ws.user as any)?.guest) === "refuse") {
+        send(ws, { type: "room:denied", roomId, reason: "confidential" });
+        return;
+      }
       // Do not disturb on a member's own office: no knocking.
       if (isMyOfficeRoom(roomId)) {
         const owner = ownerOfOffice(roomId);

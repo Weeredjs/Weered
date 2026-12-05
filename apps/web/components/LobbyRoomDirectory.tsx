@@ -9,6 +9,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWeered } from "./WeeredProvider";
 import { sizedImage } from "../lib/sizedImage";
+import RoomSetup from "./office/RoomSetup";
+import { isProHost } from "@/lib/officeFloors";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -44,6 +46,8 @@ interface RoomData {
   lastActiveAt?: number | null;
   pinned?: boolean;
   isEvent?: boolean;
+  /** Reply All's room setup: how private (api lib/officeRoomAccess.ts). */
+  privacy?: "open" | "private" | "confidential";
   iconUrl?: string | null;
   bannerUrl?: string | null;
   accentColor?: string | null;
@@ -312,6 +316,8 @@ export default function LobbyRoomDirectory({
   const [lobbyBanner, setLobbyBanner] = useState<string | null>(bannerUrl || null);
 
   const [showCreate, setShowCreate] = useState(false);
+  // On Reply All's floors, Create opens the room setup window (office/RoomSetup.tsx).
+  const [setupOpen, setSetupOpen] = useState(false);
   const [showAlerts, setShowAlerts] = useState(false);
   const [lobbyName, setLobbyName] = useState("");
   const [newName, setNewName] = useState("");
@@ -826,6 +832,11 @@ export default function LobbyRoomDirectory({
             className="weered-rooms-create-btn"
             data-guest-hide
             onClick={() => {
+              if (isProHost()) {
+                setSetupOpen(true);
+                setShowAlerts(false);
+                return;
+              }
               setShowCreate((v) => !v);
               setShowAlerts(false);
               setCreateError("");
@@ -864,6 +875,20 @@ export default function LobbyRoomDirectory({
           </button>
         </div>
 
+        {setupOpen && (
+          <RoomSetup
+            lobbyId={lobbyId}
+            floorName={lobbyName}
+            onClose={() => setSetupOpen(false)}
+            onMade={(id) => {
+              setSetupOpen(false);
+              try {
+                join?.(`room:${id}`);
+              } catch {}
+              router.push(`/room/${encodeURIComponent(id)}`);
+            }}
+          />
+        )}
         {showAlerts && (
           <AlertsPanel
             lobbyId={lobbyId}
@@ -1193,6 +1218,18 @@ export default function LobbyRoomDirectory({
                         >
                           {room.name}
                         </span>
+                        {room.privacy === "confidential" ? (
+                          <span
+                            className="ofc-room-privacy"
+                            title="Confidential: invited people only"
+                          >
+                            🛡
+                          </span>
+                        ) : room.privacy === "private" ? (
+                          <span className="ofc-room-privacy" title="Private: invited people only">
+                            🔒
+                          </span>
+                        ) : null}
                       </div>
                       {!tiny && (
                         <div

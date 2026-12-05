@@ -13,6 +13,7 @@ import { lobbyOnlineCount } from "../lib/lobbyCount";
 import { officeWire } from "../lib/officeWire";
 import { officeWeather } from "../lib/officeWeather";
 import { floatingOfficeIds } from "../lib/myOffice";
+import { listedFor } from "../lib/officeRoomAccess";
 
 // A lobby's guest link (James 2026-11-01: "a very nice Microsoft Teams/Zoom"):
 // someone without an account types a name and is in, as a guest of that one
@@ -231,7 +232,13 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
             rooms: r._count?.rooms ?? 0,
             here: lobbyOnlineCount(rooms, r.id),
             roomList: roomRows
-              .filter((x) => x.lobbyId === r.id && x.id !== r.id && !floating.has(x.id))
+              .filter(
+                (x) =>
+                  x.lobbyId === r.id &&
+                  x.id !== r.id &&
+                  !floating.has(x.id) &&
+                  listedFor(x.id, null),
+              )
               .slice(0, 12)
               .map((x) => ({ id: x.id, name: x.name || "Room", here: inRoom(x.id) })),
             concierge:

@@ -30,6 +30,32 @@ html[data-pro-host] .ofc-nav-edit:hover{background:color-mix(in srgb,var(--o-c6a
 html[data-pro-host] .ofc-seg-btn{padding:5px 9px;font-size:11.5px;font-weight:600;cursor:pointer;color:rgba(203,214,228,.9);
   background:var(--o-0a1d35,#0a1d35);border:1px solid var(--o-1e3a5f);border-radius:8px}
 html[data-pro-host] .ofc-seg-btn.is-on{color:#fff;border-color:color-mix(in srgb,var(--o-c6a15b) 75%,transparent);background:color-mix(in srgb,var(--o-c6a15b) 22%,transparent)}
+/* Reply All's room setup (components/office/RoomSetup.tsx). */
+.ofc-setup-veil{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(3,8,18,.72);backdrop-filter:blur(6px)}
+.ofc-setup{width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto;display:flex;flex-direction:column;padding:20px 22px;border-radius:16px;
+  background:var(--o-0c2140,#0c2140);border:1px solid var(--o-1e3a5f,#1e3a5f);box-shadow:0 30px 80px rgba(0,0,0,.5);color:#EEF3F9}
+.ofc-setup-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
+.ofc-setup-head h2{margin:2px 0 0;font-size:20px;font-weight:700}
+.ofc-setup-kicker{font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:rgba(163,180,202,.72)}
+.ofc-setup-privacy{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:560px){.ofc-setup-privacy{grid-template-columns:1fr}}
+.ofc-setup-card{display:flex;flex-direction:column;gap:4px;text-align:left;padding:11px 12px;border-radius:12px;cursor:pointer;color:#EEF3F9;
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1);font-size:12px;line-height:1.35}
+.ofc-setup-card b{font-size:13.5px}
+.ofc-setup-card span{color:rgba(203,214,228,.78)}
+.ofc-setup-card .ofc-setup-card-icon{font-size:18px;color:inherit}
+.ofc-setup-card.is-on{border-color:color-mix(in srgb,var(--o-c6a15b,#EF9F27) 80%,transparent);background:color-mix(in srgb,var(--o-c6a15b,#EF9F27) 14%,transparent)}
+.ofc-setup-people{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:150px;overflow:auto}
+.ofc-setup-person{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px;cursor:pointer;font-size:12.5px;color:#EEF3F9;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)}
+.ofc-setup-person img,.ofc-setup-person>span{width:22px;height:22px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;background:#1e3a5f;font-size:11px}
+.ofc-setup-person.is-on{border-color:#3fb950;background:rgba(63,185,80,.14)}
+.ofc-setup-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.ofc-setup-chip{padding:3px 9px;border-radius:999px;font-size:11.5px;cursor:pointer;color:#EEF3F9;background:rgba(63,185,80,.16);border:1px solid rgba(63,185,80,.4)}
+.ofc-setup-check{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:5px;cursor:pointer}
+.ofc-setup-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:18px}
+.ofc-setup-foot .ofc-nav-hint{margin-right:auto}
+.ofc-room-privacy{flex-shrink:0;margin-left:6px;font-size:12px}
 .ofc-office-bar{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;
   padding:7px 8px 7px 14px;border-radius:999px;background:rgba(6,16,32,.88);border:1px solid rgba(255,255,255,.1);
   box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(10px);font-size:13px;color:#EEF3F9;max-width:calc(100vw - 24px)}

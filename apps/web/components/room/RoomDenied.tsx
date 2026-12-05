@@ -25,43 +25,48 @@ export default function RoomDenied({ roomIds }: { roomIds: string[] }) {
   const kicked = info.reason === "kicked";
   const banned = info.reason === "banned";
   const dnd = info.reason === "dnd";
+  const conf = info.reason === "confidential";
 
-  const title = dnd
-    ? "Do not disturb"
-    : kicked
-      ? "You were removed from this room"
-      : banned
-        ? "You're banned from this room"
-        : place
-          ? "Not open to you"
-          : gated
-            ? staff
-              ? "Staff only"
-              : "Members only"
-            : removed
-              ? "Removed from this community"
-              : "Entry denied";
-  const body = dnd
-    ? "Their door is closed for now. Send them a message, or try again later."
-    : kicked
-      ? `A moderator${info.by ? ` (${info.by})` : ""} removed you. You can come back in ${Number(info.minutes) || 10} minute${Number(info.minutes) === 1 ? "" : "s"}.`
-      : banned
-        ? `A moderator${info.by ? ` (${info.by})` : ""} banned you from this room. Its moderators can lift it.`
-        : place
-          ? "Whoever lives here decides who comes in: friends only, ask first, or closed. Their Home page says which."
-          : gated
-            ? staff
-              ? `This room is for ${lobby}'s staff.`
-              : `This room opens once ${lobby}'s staff give you access.`
-            : info.reason === "lobby_banned"
-              ? `${lobby}'s staff have banned you from its rooms.`
-              : info.reason === "lobby_kicked"
-                ? `${lobby}'s staff removed you from the community.`
-                : info.reason === "private_meeting"
-                  ? "This is a private meeting room."
-                  : info.reason === "rate_limited"
-                    ? "You've opened a lot of new rooms in the last hour. Try again in a little while."
-                    : "A moderator declined your request";
+  const title = conf
+    ? "Confidential room"
+    : dnd
+      ? "Do not disturb"
+      : kicked
+        ? "You were removed from this room"
+        : banned
+          ? "You're banned from this room"
+          : place
+            ? "Not open to you"
+            : gated
+              ? staff
+                ? "Staff only"
+                : "Members only"
+              : removed
+                ? "Removed from this community"
+                : "Entry denied";
+  const body = conf
+    ? "Only the people invited can come in. Ask whoever opened it to add you."
+    : dnd
+      ? "Their door is closed for now. Send them a message, or try again later."
+      : kicked
+        ? `A moderator${info.by ? ` (${info.by})` : ""} removed you. You can come back in ${Number(info.minutes) || 10} minute${Number(info.minutes) === 1 ? "" : "s"}.`
+        : banned
+          ? `A moderator${info.by ? ` (${info.by})` : ""} banned you from this room. Its moderators can lift it.`
+          : place
+            ? "Whoever lives here decides who comes in: friends only, ask first, or closed. Their Home page says which."
+            : gated
+              ? staff
+                ? `This room is for ${lobby}'s staff.`
+                : `This room opens once ${lobby}'s staff give you access.`
+              : info.reason === "lobby_banned"
+                ? `${lobby}'s staff have banned you from its rooms.`
+                : info.reason === "lobby_kicked"
+                  ? `${lobby}'s staff removed you from the community.`
+                  : info.reason === "private_meeting"
+                    ? "This is a private meeting room."
+                    : info.reason === "rate_limited"
+                      ? "You've opened a lot of new rooms in the last hour. Try again in a little while."
+                      : "A moderator declined your request";
 
   return (
     <div
