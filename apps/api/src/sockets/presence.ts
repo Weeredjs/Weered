@@ -9,6 +9,7 @@ import { isStaffRoomId, mayEnterStaffRoom } from "../lib/staffRooms";
 import bcrypt from "bcryptjs";
 import { lobbyOnlineCount } from "../lib/lobbyCount";
 import { BoundedMap } from "../lib/boundedMap";
+import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "../lib/myOffice";
 
 /** Wrong room-password guesses, by room and account (see the join below). */
 const passwordGuesses = new BoundedMap<string, number[]>(20_000);
@@ -192,7 +193,9 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
     const passes = async () => {
       if (staffHere === undefined) {
         staffHere = isModOrOwner(room, uid, ws.user?.globalRole);
-        if (!staffHere && room.lobbyId && !(ws.user as any)?.guest)
+        // A member's own office (lib/myOffice.ts): its floor's admins don't
+        // pass its door.
+        if (!staffHere && room.lobbyId && !(ws.user as any)?.guest && !isMyOfficeRoom(roomId))
           staffHere = (await lobbyLevelOf(uid, room.lobbyId).catch(() => 0)) >= 3;
       }
       return staffHere;
@@ -226,6 +229,14 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
     }
 
     if (room.locked && !(await passes())) {
+      // Do not disturb on a member's own office: no knocking.
+      if (isMyOfficeRoom(roomId)) {
+        const owner = ownerOfOffice(roomId);
+        if (owner && officeOfUser(owner)?.door === "dnd") {
+          send(ws, { type: "room:denied", roomId, reason: "dnd" });
+          return;
+        }
+      }
       // A knock already at the door isn't announced again: repeats used to send
       // every moderator a knock and every occupant the full state each time
       // (red team 2026-11-01, finding 14).

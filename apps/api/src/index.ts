@@ -110,6 +110,7 @@ import guestJoinRoutes from "./routes/guestJoin";
 import officeFloorBuyRoutes from "./routes/officeFloorBuy";
 import officeAppealRoutes from "./routes/officeAppeal";
 import fathomLinkRoutes from "./routes/fathomLink";
+import myOfficeRoutes from "./routes/myOffice";
 import { checkFloorSubscriptions } from "./lib/officeFloorBilling";
 import officeAuthRoutes from "./routes/officeAuth";
 import { guestMayEnter, isLobbyGuest } from "./lib/guestScope";
@@ -1074,6 +1075,8 @@ async function main() {
   await app.register(officeAppealRoutes, { authFromHeader });
   // Reply All <-> Fathom: the link, the desk, cases in rooms (routes/fathomLink.ts).
   await app.register(fathomLinkRoutes, { authFromHeader });
+  // Reply All: a member's own office (routes/myOffice.ts).
+  await app.register(myOfficeRoutes, { authFromHeader });
   await app.register(officeAuthRoutes, { JWT_SECRET, getSiteConfig, authFromHeader });
   await app.register(lobbyDeleteRoutes, { authFromHeader, getGlobalRole });
   // A prebuilt lobby handed to its person by a one-time link (routes/handover.ts).

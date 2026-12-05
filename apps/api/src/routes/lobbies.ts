@@ -35,6 +35,7 @@ import { DISCOVER_MODES, discoverMode, indexable, placedByWeered } from "../lib/
 import type { DiscoverMode } from "../lib/discoverability";
 import { endLobbyTier } from "../lib/lobbyTierEnd";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
+import { floatingOfficeIds } from "../lib/myOffice";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -100,8 +101,10 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
     // throw it away, on one of the API's busiest calls.
     const lobby = await prisma.lobby.findUnique({ where: { id: lobbyId }, select: { id: true } });
     if (!lobby) return reply.code(404).send({ ok: false, error: "lobby_not_found" });
+    // A member's own office that floats is on no room list (lib/myOffice.ts).
+    const floating = [...floatingOfficeIds()];
     const list = await prisma.room.findMany({
-      where: { lobbyId },
+      where: floating.length ? { lobbyId, id: { notIn: floating } } : { lobbyId },
       orderBy: [{ isEvent: "desc" }, { pinned: "desc" }, { updatedAt: "desc" }],
       select: {
         id: true,

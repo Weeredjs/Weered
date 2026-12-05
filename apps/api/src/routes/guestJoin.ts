@@ -12,6 +12,7 @@ import { rooms } from "../lib/roomState";
 import { lobbyOnlineCount } from "../lib/lobbyCount";
 import { officeWire } from "../lib/officeWire";
 import { officeWeather } from "../lib/officeWeather";
+import { floatingOfficeIds } from "../lib/myOffice";
 
 // A lobby's guest link (James 2026-11-01: "a very nice Microsoft Teams/Zoom"):
 // someone without an account types a name and is in, as a guest of that one
@@ -195,6 +196,7 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
       orderBy: { name: "asc" },
       take: 200,
     });
+    const floating = floatingOfficeIds(); // members' own offices that float (lib/myOffice.ts)
     const inRoom = (roomId: string): number => {
       const users: Map<string, any> | undefined = (rooms.get(roomId) as any)?.users;
       if (!users) return 0;
@@ -229,7 +231,7 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
             rooms: r._count?.rooms ?? 0,
             here: lobbyOnlineCount(rooms, r.id),
             roomList: roomRows
-              .filter((x) => x.lobbyId === r.id && x.id !== r.id)
+              .filter((x) => x.lobbyId === r.id && x.id !== r.id && !floating.has(x.id))
               .slice(0, 12)
               .map((x) => ({ id: x.id, name: x.name || "Room", here: inRoom(x.id) })),
             concierge:

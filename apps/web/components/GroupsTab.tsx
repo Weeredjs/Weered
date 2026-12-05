@@ -6,6 +6,7 @@ import { hideSpoilers } from "./chat/chatShared";
 import LoadingState from "./LoadingState";
 import { weeredConfirm } from "../lib/confirm";
 import { plural } from "../lib/plural";
+import StatusDot from "./office/StatusDot";
 
 function fmtRel(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
@@ -800,7 +801,7 @@ function SettingsView({ apiBase, token, meId, thread, onClose, onLeft }: {
               return (
                 <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, background: "rgba(255,255,255,.03)", border: "1px solid var(--weered-bd)" }}>
                   <div style={{ width: 30, height: 30, borderRadius: "50%", background: m.avatar ? `url(${m.avatar}) center/cover` : "linear-gradient(135deg,#7c3aed,#5800e5)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800, color: "#fff", flexShrink: 0 }}>{!m.avatar && initial}</div>
-                  <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: "var(--weered-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}{isMe ? " (you)" : ""}</span>
+                  <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: "var(--weered-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}{isMe ? " (you)" : ""}</span><StatusDot userId={m.id} size={8} />
                   {isOwnerRow && <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", padding: "2px 6px", borderRadius: 6, background: "rgba(245,158,11,.15)", color: "rgba(253,224,71,.95)", border: "1px solid rgba(245,158,11,.3)" }}>Owner</span>}
                   {canKick && (
                     <button

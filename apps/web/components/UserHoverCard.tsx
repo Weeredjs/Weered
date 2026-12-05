@@ -10,6 +10,7 @@ import { SteamIcon, TwitchIcon, XboxIcon } from "./PresenceRow";
 import { onActivate } from "@/lib/a11y";
 import { placeAddress, placeOf, type Place } from "../lib/place";
 import { noun } from "../lib/plural";
+import StatusDot from "./office/StatusDot";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 const FONT =
@@ -500,6 +501,7 @@ export default function UserHoverCard({
           <div style={{ flex: 1, minWidth: 0, paddingBottom: 2 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
               <span style={{ fontSize: 13, fontWeight: 800 }}>{profile?.name || userName}</span>
+              <StatusDot userId={userId} withLabel size={8} style={{ marginLeft: 6 }} />
               {isOnline && !isAway && (
                 <span
                   style={{

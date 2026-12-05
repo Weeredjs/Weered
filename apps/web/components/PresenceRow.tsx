@@ -8,6 +8,7 @@ import RoleIcon, { TierIcon, roomRoleIcon } from "./RoleIcon";
 import { avatarFill } from "../lib/avatarColor";
 import { isProHost } from "../lib/officeFloors";
 import { frameFx, nameFx } from "../lib/looks";
+import StatusDot from "./office/StatusDot";
 
 export function SteamIcon({ size = 14 }: { size?: number }) {
   return (
@@ -450,6 +451,8 @@ export default function PresenceRow({
           >
             {name}
           </span>
+          {/* Reply All: their office status (components/office/StatusDot.tsx). */}
+          <StatusDot userId={_userId} size={8} />
           {roleIcon ? (
             <span
               title={roleTitle || undefined}

@@ -33,6 +33,7 @@ import type { DmMsg, DmThread } from "./dock/types";
 import { useSteady } from "../lib/useSteady";
 import { plural } from "../lib/plural";
 import { usePhoneLabel } from "../lib/phoneLabel";
+import OfficeStatusDot from "./office/StatusDot";
 
 type GroupMemberLite = { id: string; name: string; avatar?: string | null };
 type GroupThreadLite = {
@@ -1511,6 +1512,7 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
                                   >
                                     {t.peerName}
                                   </span>
+                                  <OfficeStatusDot userId={t.peerId} size={8} />
                                   {time && (
                                     <span
                                       style={{

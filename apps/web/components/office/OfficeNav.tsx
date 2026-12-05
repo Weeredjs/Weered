@@ -14,6 +14,7 @@
 //   Recent            the floors and rooms they last opened here (this browser:
 //                     the office's host keeps its own, so only office places)
 import FathomRow from "./FathomRow";
+import MyOfficeRow from "./MyOfficeRow";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -192,6 +193,9 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
     <div className="ofc-nav" ref={box}>
       {/* The Commons by its own address: "/" on the ECEB host is the Review Room's door. */}
       <Row href={`/lobby/${COMMONS}`} icon="⌂" label="Home" active={onCommons && view !== "feed"} />
+
+      {/* Their own office, the briefcase (James 2026-12-05). */}
+      <MyOfficeRow pathname={pathname} />
 
       <div className="ofc-nav-mine">
         <Row

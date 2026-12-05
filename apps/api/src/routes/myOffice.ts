@@ -1,0 +1,215 @@
+// My office routes (lib/myOffice.ts).
+//
+//   GET   /office/mine            the member's own office, or none yet
+//   POST  /office/mine            open it (once): { lobbyId? } the floor to pin it to
+//   PATCH /office/mine            { door?, mode?, text?, pin? }  pin: a floor id, or "" to float
+//   GET   /office/status?ids=     the office status of members who have an office
+//
+// Members only, except the status read, which says nothing about anyone who
+// hasn't opened an office (no one's Weered presence is shown through it).
+import type { FastifyInstance } from "fastify";
+import { prisma } from "../lib/prisma";
+import { log, swallow } from "../lib/logger";
+import { isUserOnline } from "../lib/notifications";
+import { rooms, broadcast, publishState } from "../lib/roomState";
+import { commonsLobbyId, isOfficeFloor } from "../lib/officeFloors";
+import { lobbyLevelOf } from "../lib/lobbyAccess";
+import {
+  DOORS,
+  STATUS_MODES,
+  cleanStatusText,
+  newOfficeRoomId,
+  officeOfUser,
+  saveOffice,
+  shownStatus,
+  type Door,
+  type MyOffice,
+  type StatusMode,
+} from "../lib/myOffice";
+
+type Opts = {
+  authFromHeader: (h?: string) => { id: string; name?: string; guest?: boolean } | null;
+};
+
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** Who is in an office now, its owner apart. */
+function whoIsIn(roomId: string, ownerId: string) {
+  const users: Map<string, any> | undefined = (rooms.get(roomId) as any)?.users;
+  let others = 0;
+  let owner = false;
+  for (const uid of users?.keys() || []) {
+    if (uid === "operator") continue;
+    if (uid === ownerId) owner = true;
+    else others++;
+  }
+  return { owner, others };
+}
+
+/** A floor the member may pin their office to: the Commons, or one they belong to. */
+async function mayPinTo(userId: string, lobbyId: string): Promise<boolean> {
+  if (!ID.test(lobbyId) || !isOfficeFloor(lobbyId)) return false;
+  if (lobbyId === commonsLobbyId()) return true;
+  return (await lobbyLevelOf(userId, lobbyId).catch(() => 0)) >= 1;
+}
+
+/** The room follows the office: its floor and its door. */
+async function applyToRoom(o: MyOffice) {
+  const locked = o.door !== "open";
+  try {
+    await prisma.room.update({
+      where: { id: o.roomId },
+      data: { lobbyId: o.lobbyId, locked },
+    });
+  } catch (e) {
+    swallow(e);
+  }
+  const live: any = rooms.get(o.roomId);
+  if (!live) return;
+  live.lobbyId = o.lobbyId;
+  if (live.locked !== locked) {
+    live.locked = locked;
+    broadcast(live, { type: "room:locked", roomId: o.roomId, locked });
+  }
+  publishState(live);
+}
+
+export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
+  const member = (req: any) => {
+    const u = opts.authFromHeader(req.headers.authorization);
+    return u && !(u as any).guest && !(u as any).isGuest ? u : null;
+  };
+
+  const view = async (userId: string, o: MyOffice | null) => {
+    if (!o) return { ok: true, office: null };
+    const row = await prisma.room
+      .findUnique({ where: { id: o.roomId }, select: { name: true } })
+      .catch(() => null);
+    const floor = await prisma.lobby
+      .findUnique({ where: { id: o.lobbyId }, select: { name: true } })
+      .catch(() => null);
+    return {
+      ok: true,
+      office: {
+        roomId: o.roomId,
+        name: row?.name || "My office",
+        lobbyId: o.lobbyId,
+        floorName: floor?.name || "",
+        pinned: o.pinned,
+        door: o.door,
+        mode: o.mode,
+        text: o.text,
+        status: shownStatus(o, isUserOnline(userId), whoIsIn(o.roomId, userId)),
+      },
+    };
+  };
+
+  app.get("/office/mine", async (req, reply) => {
+    const u = member(req);
+    if (!u) return reply.send({ ok: true, office: null, signedIn: false });
+    return reply.send(await view(u.id, officeOfUser(u.id)));
+  });
+
+  app.post(
+    "/office/mine",
+    { config: { rateLimit: { max: 10, timeWindow: "10 minutes" } } },
+    async (req, reply) => {
+      const u = member(req);
+      if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
+      const have = officeOfUser(u.id);
+      if (have) return reply.send(await view(u.id, have));
+      const want = String(((req as any).body || {}).lobbyId || "");
+      const pinned = !!want && (await mayPinTo(u.id, want));
+      const lobbyId = pinned ? want : commonsLobbyId();
+      if (!lobbyId) return reply.code(503).send({ ok: false, error: "no_floor" });
+      let roomId = newOfficeRoomId();
+      for (let i = 0; i < 3; i++) {
+        const clash = await prisma.room.findUnique({ where: { id: roomId }, select: { id: true } });
+        if (!clash) break;
+        roomId = newOfficeRoomId();
+      }
+      const first =
+        String(u.name || "")
+          .trim()
+          .split(/\s+/)[0] || "My";
+      const name = `${first.slice(0, 30)}'s office`;
+      const o: MyOffice = {
+        roomId,
+        lobbyId,
+        pinned,
+        door: "knock",
+        mode: "auto",
+        text: "",
+        at: Date.now(),
+      };
+      await prisma.room.create({
+        data: { id: roomId, name, ownerId: u.id, lobbyId, locked: true },
+      });
+      saveOffice(u.id, o);
+      await applyToRoom(o);
+      log.info("[my-office] opened", { pinned });
+      return reply.send(await view(u.id, o));
+    },
+  );
+
+  app.patch(
+    "/office/mine",
+    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const u = member(req);
+      if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
+      const cur = officeOfUser(u.id);
+      if (!cur) return reply.code(404).send({ ok: false, error: "no_office" });
+      const b = ((req as any).body || {}) as Record<string, unknown>;
+      const next: MyOffice = { ...cur };
+      if (b.door !== undefined) {
+        if (!DOORS.includes(b.door as Door))
+          return reply.code(400).send({ ok: false, error: "door" });
+        next.door = b.door as Door;
+      }
+      if (b.mode !== undefined) {
+        if (!STATUS_MODES.includes(b.mode as StatusMode))
+          return reply.code(400).send({ ok: false, error: "mode" });
+        next.mode = b.mode as StatusMode;
+      }
+      if (b.text !== undefined) next.text = cleanStatusText(b.text);
+      if (b.pin !== undefined) {
+        const pin = String(b.pin || "");
+        if (!pin) next.pinned = false;
+        else if (await mayPinTo(u.id, pin)) {
+          next.lobbyId = pin;
+          next.pinned = true;
+        } else
+          return reply
+            .code(403)
+            .send({ ok: false, error: "floor", message: "Pin it to a floor you belong to." });
+      }
+      saveOffice(u.id, next);
+      if (next.door !== cur.door || next.lobbyId !== cur.lobbyId) await applyToRoom(next);
+      else {
+        const live: any = rooms.get(next.roomId);
+        if (live) publishState(live);
+      }
+      return reply.send(await view(u.id, next));
+    },
+  );
+
+  app.get(
+    "/office/status",
+    { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const ids = String((req.query as any)?.ids || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => ID.test(s))
+        .slice(0, 80);
+      const out: Record<string, { state: string; label: string; roomId: string }> = {};
+      for (const id of ids) {
+        const o = officeOfUser(id);
+        if (o) out[id] = shownStatus(o, isUserOnline(id), whoIsIn(o.roomId, id));
+      }
+      reply.header("Cache-Control", "no-store");
+      return reply.send({ ok: true, statuses: out });
+    },
+  );
+}

@@ -15,6 +15,7 @@ import { BoundedMap } from "../lib/boundedMap";
 import { getAI } from "../lib/ai";
 import { isSafeLink } from "../lib/brandValues";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
+import { isMyOfficeRoom } from "../lib/myOffice";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -84,7 +85,14 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
     });
     const roomOut = roomList
       // Office rooms are the private meeting namespace (client consults): never listed.
-      .filter((r) => !r.id.includes("%") && !lobbyIds.has(r.id) && !isOfficeRoom(r.id))
+      // Nor a member's own office (lib/myOffice.ts): pinned ones show on their floor.
+      .filter(
+        (r) =>
+          !r.id.includes("%") &&
+          !lobbyIds.has(r.id) &&
+          !isOfficeRoom(r.id) &&
+          !isMyOfficeRoom(r.id),
+      )
       .map((r) => ({
         id: r.id,
         roomId: r.id,

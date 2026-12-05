@@ -5,6 +5,7 @@ import React from "react";
 import EmptyState from "../EmptyState";
 import CrewBadge from "../crew/CrewBadge";
 import { Avatar } from "./shellHelpers";
+import StatusDot from "../office/StatusDot";
 
 // Friends tab (+ FriendRow + labels + lastSeenAgo) extracted from DockShell.
 
@@ -444,6 +445,7 @@ export function FriendRow({
           >
             {f.name}
           </span>
+          <StatusDot userId={f.id} size={8} />
           {f.primaryCrew && <CrewBadge crew={f.primaryCrew} size={12} />}
           {roleChip && (
             <span

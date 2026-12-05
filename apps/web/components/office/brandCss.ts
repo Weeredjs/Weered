@@ -25,6 +25,19 @@ html[data-pro-host] .ofc-nav-edit{padding:3px 9px;font-size:10.5px;font-weight:7
 html[data-pro-host] .ofc-nav-edit:hover{background:color-mix(in srgb,var(--o-c6a15b) 16%,transparent)}
 .ofc-nav-form{display:flex;flex-direction:column;padding:10px;border:1px solid var(--o-1e3a5f);background:var(--o-0c2140)}
 
+/* My office's settings (components/office/OfficeSettings.tsx) and its bar in the room. */
+.ofc-seg{display:flex;flex-wrap:wrap;gap:4px}
+html[data-pro-host] .ofc-seg-btn{padding:5px 9px;font-size:11.5px;font-weight:600;cursor:pointer;color:rgba(203,214,228,.9);
+  background:var(--o-0a1d35,#0a1d35);border:1px solid var(--o-1e3a5f);border-radius:8px}
+html[data-pro-host] .ofc-seg-btn.is-on{color:#fff;border-color:color-mix(in srgb,var(--o-c6a15b) 75%,transparent);background:color-mix(in srgb,var(--o-c6a15b) 22%,transparent)}
+.ofc-office-bar{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;
+  padding:7px 8px 7px 14px;border-radius:999px;background:rgba(6,16,32,.88);border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(10px);font-size:13px;color:#EEF3F9;max-width:calc(100vw - 24px)}
+.ofc-office-bar b{font-weight:700}
+.ofc-office-bar .ofc-office-door{font-size:12px;opacity:.75}
+.ofc-office-pop{position:fixed;left:50%;top:108px;transform:translateX(-50%);z-index:61;width:min(380px,calc(100vw - 24px));
+  box-shadow:0 18px 48px rgba(0,0,0,.45);border-radius:14px}
+
 /* The status under a member's name, in the card editor. */
 .ofc-status-picks{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 html[data-pro-host] .ofc-status-pick{min-width:30px;height:28px;padding:0 7px;font-size:14px;cursor:pointer;color:rgba(203,214,228,.9);
