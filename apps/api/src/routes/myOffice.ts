@@ -4,6 +4,8 @@
 //   POST  /office/mine            open it (once): { lobbyId? } the floor to pin it to
 //   PATCH /office/mine            { door?, mode?, text?, pin? }  pin: a floor id, or "" to float
 //   GET   /office/member-status?ids=     the office status of members who have an office
+//   GET   /office/spots?userId=          a member's favourite spots, for their card
+//   PUT   /office/spots                  { roomIds }  set mine (up to three)
 //
 // Members only, except the status read, which says nothing about anyone who
 // hasn't opened an office (no one's Weered presence is shown through it).
@@ -14,6 +16,7 @@ import { isUserOnline } from "../lib/notifications";
 import { rooms, broadcast, publishState } from "../lib/roomState";
 import { commonsLobbyId, isOfficeFloor } from "../lib/officeFloors";
 import { lobbyLevelOf } from "../lib/lobbyAccess";
+import { listedFor } from "../lib/officeRoomAccess";
 import {
   DOORS,
   STATUS_MODES,
@@ -21,6 +24,8 @@ import {
   newOfficeRoomId,
   officeOfUser,
   saveOffice,
+  saveSpots,
+  spotsOf,
   shownStatus,
   type Door,
   type MyOffice,
@@ -210,6 +215,62 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
       }
       reply.header("Cache-Control", "no-store");
       return reply.send({ ok: true, statuses: out });
+    },
+  );
+
+  /** Rooms that may be a favourite spot: on a Reply All floor, not a private room. */
+  const spotRows = async (ids: string[]) => {
+    if (!ids.length) return [];
+    const rows = await prisma.room.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, name: true, lobbyId: true },
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return ids
+      .map((id) => byId.get(id))
+      .filter((r): r is { id: string; name: string; lobbyId: string | null } => !!r)
+      .filter((r) => isOfficeFloor(r.lobbyId) && listedFor(r.id, null));
+  };
+
+  app.get(
+    "/office/spots",
+    { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const userId = String((req.query as any)?.userId || "");
+      if (!ID.test(userId)) return reply.send({ ok: true, spots: [] });
+      const rows = await spotRows(spotsOf(userId));
+      return reply.send({
+        ok: true,
+        spots: rows.map((r) => ({
+          roomId: r.id,
+          name: r.name || "Room",
+          here: whoIsIn(r.id, "").others,
+        })),
+      });
+    },
+  );
+
+  app.put(
+    "/office/spots",
+    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const u = member(req);
+      if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
+      const want = (
+        Array.isArray(((req as any).body || {}).roomIds) ? (req as any).body.roomIds : []
+      )
+        .map((x: unknown) => String(x || ""))
+        .filter((x: string) => ID.test(x))
+        .slice(0, 3);
+      const rows = await spotRows(want);
+      saveSpots(
+        u.id,
+        rows.map((r) => r.id),
+      );
+      return reply.send({
+        ok: true,
+        spots: rows.map((r) => ({ roomId: r.id, name: r.name || "Room" })),
+      });
     },
   );
 }

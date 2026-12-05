@@ -4,6 +4,9 @@
 // and where the office sits. Used under the menu's "My office" row and on the
 // office's own bar in the room.
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useWeered } from "../WeeredProvider";
+import { loadSpots, saveMySpots } from "./FavouriteSpots";
 import {
   DOOR_LABEL,
   MODE_LABEL,
@@ -40,6 +43,23 @@ export default function OfficeSettings({
   };
 
   const canPinHere = !!here && !(office.pinned && office.lobbyId === here);
+
+  // Favourite spots: up to three rooms, on their card.
+  const w = useWeered() as any;
+  const me = w?.me?.id ? String(w.me.id) : "";
+  const path = usePathname() || "";
+  const roomHere = (path.match(/^\/room\/([A-Za-z0-9_-]{1,64})$/) || [])[1] || "";
+  const [spots, setSpots] = useState<{ roomId: string; name: string }[]>([]);
+  useEffect(() => {
+    if (me) void loadSpots(me).then(setSpots);
+  }, [me]);
+  const setSpotIds = async (ids: string[]) => {
+    const got = await saveMySpots(ids);
+    if (got) setSpots(got);
+    else setNote("That spot can't be added (private rooms can't).");
+    if (got && roomHere && ids.includes(roomHere) && !got.some((g) => g.roomId === roomHere))
+      setNote("That room can't be a favourite spot.");
+  };
 
   return (
     <div className={"ofc-nav-form ofc-office-set" + (compact ? " is-compact" : "")}>
@@ -114,6 +134,39 @@ export default function OfficeSettings({
           <button type="button" className="ofc-btn" onClick={() => save({ pin: "" })}>
             Float it
           </button>
+        )}
+      </div>
+      <div className="ofc-field-label" style={{ marginTop: 9 }}>
+        Favourite spots
+      </div>
+      <div className="ofc-nav-hint" style={{ padding: "2px 0 4px" }}>
+        Up to three rooms, on your card for anyone to drop into.
+      </div>
+      <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+        {spots.map((sp) => (
+          <button
+            key={sp.roomId}
+            type="button"
+            className="ofc-seg-btn is-on"
+            onClick={() =>
+              void setSpotIds(spots.filter((x) => x.roomId !== sp.roomId).map((x) => x.roomId))
+            }
+            aria-label={`Remove ${sp.name}`}
+          >
+            {sp.name} ✕
+          </button>
+        ))}
+        {roomHere && spots.length < 3 && !spots.some((x) => x.roomId === roomHere) && (
+          <button
+            type="button"
+            className="ofc-btn"
+            onClick={() => void setSpotIds([...spots.map((x) => x.roomId), roomHere])}
+          >
+            + This room
+          </button>
+        )}
+        {!roomHere && !spots.length && (
+          <span className="ofc-nav-hint">Open a room you like and add it here.</span>
         )}
       </div>
       {note && (

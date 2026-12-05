@@ -11,6 +11,7 @@ import { onActivate } from "@/lib/a11y";
 import { placeAddress, placeOf, type Place } from "../lib/place";
 import { noun } from "../lib/plural";
 import StatusDot from "./office/StatusDot";
+import FavouriteSpots from "./office/FavouriteSpots";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 const FONT =
@@ -553,6 +554,9 @@ export default function UserHoverCard({
             </div>
           </div>
         </div>
+
+        {/* Reply All: their favourite spots (components/office/FavouriteSpots.tsx). */}
+        <FavouriteSpots userId={userId} />
 
         {profile?.bio && (
           <div

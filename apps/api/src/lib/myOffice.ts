@@ -139,3 +139,30 @@ export function shownStatus(
       : o.text || (state === "busy" && o.door === "dnd" ? "Do not disturb" : LABEL[state]);
   return { state, label, roomId: o.roomId };
 }
+
+// ---- Favourite spots (James 2026-12-05: "people can see a few favorite spots")
+// Up to three rooms a member picks, shown on their card for anyone to go to.
+
+type Spots = { spots: Record<string, string[]> };
+const SPOTS_FILE = () => process.env.OFFICE_SPOTS_FILE || "/opt/weered/office-spots.json";
+
+function readSpots(): Spots {
+  try {
+    const j = JSON.parse(fs.readFileSync(SPOTS_FILE(), "utf8"));
+    return j && typeof j.spots === "object" ? j : { spots: {} };
+  } catch {
+    return { spots: {} };
+  }
+}
+
+export function spotsOf(userId: string): string[] {
+  return (readSpots().spots[userId] || []).slice(0, 3);
+}
+
+export function saveSpots(userId: string, roomIds: string[]) {
+  const s = readSpots();
+  s.spots[userId] = [...new Set(roomIds)].slice(0, 3);
+  const tmp = `${SPOTS_FILE()}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(s));
+  fs.renameSync(tmp, SPOTS_FILE());
+}

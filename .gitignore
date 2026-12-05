@@ -124,6 +124,8 @@ my-offices.json
 my-offices.json.*.tmp
 office-room-access.json
 office-room-access.json.*.tmp
+office-spots.json
+office-spots.json.*.tmp
 arsenal
 
 # The voice server's settings hold the key that signs every voice pass. The

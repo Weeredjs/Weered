@@ -56,6 +56,11 @@ html[data-pro-host] .ofc-seg-btn.is-on{color:#fff;border-color:color-mix(in srgb
 .ofc-setup-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:18px}
 .ofc-setup-foot .ofc-nav-hint{margin-right:auto}
 .ofc-room-privacy{flex-shrink:0;margin-left:6px;font-size:12px}
+.ofc-spots{margin:2px 0 8px}
+.ofc-spots-h{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.55;margin-bottom:4px}
+.ofc-spots-row{display:flex;flex-wrap:wrap;gap:4px}
+.ofc-spot{padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600;text-decoration:none;color:#F6C36A;background:rgba(239,159,39,.1);border:1px solid rgba(239,159,39,.35)}
+.ofc-spot small{opacity:.7;font-weight:500}
 .ofc-office-bar{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;
   padding:7px 8px 7px 14px;border-radius:999px;background:rgba(6,16,32,.88);border:1px solid rgba(255,255,255,.1);
   box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(10px);font-size:13px;color:#EEF3F9;max-width:calc(100vw - 24px)}
