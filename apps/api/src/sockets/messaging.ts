@@ -6,6 +6,14 @@ import { mayAct } from "../lib/roomGate";
 import { takeAiBudget } from "../lib/aiBudget";
 import { answerOperatorDm } from "../lib/operatorDm";
 import { answerMention } from "../lib/lobbyHost";
+import { isOfficeFloor } from "../lib/officeFloors";
+import {
+  FATHOM_MODEL,
+  FATHOM_USER,
+  buildFathomPrompt,
+  fathomQuestion,
+  trimToSentence,
+} from "../lib/fathomAgent";
 import { isLobbyGuest } from "../lib/guestScope";
 import { hideSpoilers } from "../lib/spoilers";
 import { blockedEitherWay } from "../lib/blocks";
@@ -364,8 +372,80 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
         getAI,
         refuse: (reason) => send(ws, { type: "chat:rejected", roomId, reason }),
       }).catch(() => false));
+    // Reply All's floors have Fathom, not the Operator (lib/fathomAgent.ts).
+    const onFloor = isOfficeFloor(room.lobbyId);
+    const fathomAsk = !hostTook && onFloor ? fathomQuestion(body) : null;
+    if (fathomAsk) {
+      const isGuest = !!(ws.user as any)?.guest;
+      const allowed = !isGuest && takeAiBudget(ws.user!.id, "fathom");
+      if (isGuest) {
+        send(ws, { type: "chat:rejected", roomId, reason: "Sign in to ask Fathom." });
+      } else if (!allowed) {
+        send(ws, {
+          type: "chat:rejected",
+          roomId,
+          reason: "Fathom has answered all your questions for today. Try again tomorrow.",
+        });
+      } else {
+        void (async () => {
+          try {
+            const ai = await getAI();
+            if (!ai) return;
+            const response = await ai.messages.create(
+              {
+                model: FATHOM_MODEL,
+                max_tokens: 500,
+                thinking: { type: "between_tools" },
+                system: [
+                  {
+                    type: "text",
+                    text: buildFathomPrompt(room.name || ""),
+                    cache_control: { type: "ephemeral" },
+                  },
+                ],
+                messages: [{ role: "user", content: fathomAsk.slice(0, 1500) }],
+              },
+              { timeout: 45_000, maxRetries: 0 },
+            );
+            const reply = trimToSentence(
+              (response?.content || [])
+                .filter((c: any) => c?.type === "text")
+                .map((c: any) => String(c.text || ""))
+                .join(""),
+              response?.stop_reason === "max_tokens",
+            );
+            if (!reply) return;
+            const botMsg = {
+              id: randomUUID(),
+              user: { ...FATHOM_USER } as any,
+              body: reply,
+              ts: Date.now(),
+            };
+            room.msgs.push(botMsg);
+            if (room.msgs.length > 200) room.msgs.splice(0, room.msgs.length - 200);
+            void prisma.roomMessage
+              .create({
+                data: {
+                  id: botMsg.id,
+                  roomId: room.roomId,
+                  userId: "operator",
+                  userName: "Fathom",
+                  body: botMsg.body,
+                  ts: new Date(botMsg.ts),
+                } as any,
+              })
+              .catch(swallow);
+            broadcast(room, { type: "chat:new", roomId, msg: botMsg });
+          } catch (e) {
+            log.error("[fathom]", e);
+          }
+        })();
+      }
+      return;
+    }
     if (
       !hostTook &&
+      !onFloor &&
       (body.toLowerCase().includes("@operator") || body.toLowerCase().startsWith("/ask "))
     ) {
       const question = body

@@ -15,6 +15,8 @@ export const AI_DAILY = {
   search: 50,
   quiz: 20,
   operator: 30,
+  // Fathom on Reply All's floors (lib/fathomAgent.ts).
+  fathom: 30,
   // The builder (routes/aiBuild.ts) passes its own cap: 60 paid, 10 free.
   build: 60,
 } as const;

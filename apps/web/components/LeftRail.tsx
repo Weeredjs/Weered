@@ -963,7 +963,7 @@ export default function LeftRail() {
               office && (isOperator || String(u?.username || "").toLowerCase() === "operator");
             const displayName = isFathom ? "Fathom" : nm;
             const secondary: React.ReactNode | undefined = isFathom ? (
-              <span style={{ color: "rgba(163,180,202,.72)" }}>Analyst</span>
+              <span style={{ color: "rgba(163,180,202,.72)" }}>Analyst · ask @fathom</span>
             ) : isOperator ? (
               <span style={{ color: "rgba(212,160,23,.7)", fontStyle: "italic" }}>
                 AI · @operator

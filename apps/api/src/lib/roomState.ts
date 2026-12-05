@@ -4,6 +4,7 @@ import { displayName, resolveUserProfiles, namesOf } from "./userNames";
 import { swallow } from "./logger";
 import { isOfficeRoom } from "./officeRooms";
 import { isOfficeFloor } from "./officeFloors";
+import { FATHOM_PRESENCE, FATHOM_USER } from "./fathomAgent";
 import { doorShouldBeLocked, walkInsOn } from "./officeDoor";
 
 /** The room everyone on Weered shares (id "lobby"). Its name reaches presence
@@ -462,7 +463,9 @@ async function loadRoom(roomId: string): Promise<RoomState> {
       id: m.id,
       user:
         m.userId === "operator"
-          ? OPERATOR_USER
+          ? m.userName === "Fathom"
+            ? { ...FATHOM_USER }
+            : OPERATOR_USER
           : isServerAuthor(m.userId)
             ? serverAuthorOf(m.userId, m.userName, hostFace)
             : {
@@ -920,8 +923,11 @@ export function buildStatePayload(room: RoomState, opts?: { sample?: number; inc
     pillAccentColor:
       (u.id ? pillAccentMap.get(u.id) : undefined) ?? (u as any).pillAccentColor ?? undefined,
   }));
-  // The office's floors show their people only (lib/officeFloors.ts).
-  if (_isAIAvailable() && !isOfficeFloor(room.lobbyId)) {
+  // The office's floors show their people and Fathom (lib/fathomAgent.ts),
+  // never Weered's Operator (lib/officeFloors.ts).
+  if (_isAIAvailable() && isOfficeFloor(room.lobbyId)) {
+    users.push({ ...FATHOM_PRESENCE } as any);
+  } else if (_isAIAvailable()) {
     users.push({
       id: "operator",
       name: "The Operator",

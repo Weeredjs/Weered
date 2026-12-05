@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { isAIAvailable, OPERATOR_PRESENCE, roleOf } from "../lib/roomState";
+import { FATHOM_PRESENCE } from "../lib/fathomAgent";
 import { lobbyLevelOf } from "../lib/lobbyAccess";
 import { isOfficeFloor } from "../lib/officeFloors";
 
@@ -78,8 +79,13 @@ export function registerLobbyPresence(app: FastifyInstance, deps: Deps) {
     // so anon viewers see it too and the lobby never reads as fully empty.
     // Not on the office's floors (lib/officeFloors.ts): a Weered robot reads
     // as a games site in a room of insurance people (James 2026-11-29).
-    if (isAIAvailable() && !seen.has("operator") && !isOfficeFloor(lobbyId)) {
-      users.push({ ...OPERATOR_PRESENCE, isAway: false });
+    if (isAIAvailable() && !seen.has("operator")) {
+      // Reply All's floors list Fathom in its place (lib/fathomAgent.ts).
+      users.push(
+        isOfficeFloor(lobbyId)
+          ? { ...FATHOM_PRESENCE, isAway: false }
+          : { ...OPERATOR_PRESENCE, isAway: false },
+      );
     }
     // `count` is the headline number: people only, never The Operator (it made
     // every lobby read "1 online" on Home; James's walkthrough 2026-11-09). The
