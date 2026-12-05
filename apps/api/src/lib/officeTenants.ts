@@ -27,6 +27,9 @@ export type TenantFloor = {
   subscription?: string;
   /** The founding code it came in on. */
   code?: string;
+  /** Made ready for a firm before it's a tenant (lib/officeFloors.ts ":preview"):
+   *  reached by its own link only, on no directory. */
+  preview?: boolean;
   at: string;
 };
 export type FoundingCode = {

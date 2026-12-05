@@ -44,7 +44,7 @@ export function officeFloors(): FloorRef[] {
   const suites = String(process.env.OFFICE_SUITES || "").trim();
   // Firms' own floors from the builder (lib/officeTenants.ts) join the list.
   const tenants = activeTenantFloors();
-  const key = `${commons}|${suites}|${tenants.map((t) => `${t.id}:${t.tier}`).join(",")}`;
+  const key = `${commons}|${suites}|${tenants.map((t) => `${t.id}:${t.tier}:${t.preview ? "p" : ""}`).join(",")}`;
   if (cached?.key === key) return cached.floors;
   const floors: FloorRef[] = [];
   const seen = new Set<string>();
@@ -68,7 +68,7 @@ export function officeFloors(): FloorRef[] {
   for (const t of tenants) {
     if (!ID.test(t.id) || seen.has(t.id)) continue;
     seen.add(t.id);
-    floors.push({ id: t.id, kind: "suite", demo: false, tier: t.tier || "", preview: false });
+    floors.push({ id: t.id, kind: "suite", demo: false, tier: t.tier || "", preview: !!t.preview });
   }
   cached = { key, floors };
   return floors;
