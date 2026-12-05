@@ -109,6 +109,7 @@ import discordAuthRoutes from "./routes/discordAuth";
 import guestJoinRoutes from "./routes/guestJoin";
 import officeFloorBuyRoutes from "./routes/officeFloorBuy";
 import officeAppealRoutes from "./routes/officeAppeal";
+import fathomLinkRoutes from "./routes/fathomLink";
 import { checkFloorSubscriptions } from "./lib/officeFloorBilling";
 import officeAuthRoutes from "./routes/officeAuth";
 import { guestMayEnter, isLobbyGuest } from "./lib/guestScope";
@@ -1071,6 +1072,8 @@ async function main() {
   await app.register(officeFloorBuyRoutes, { authFromHeader, shortRoomId });
   // Reply All's appeal-letter tool (routes/officeAppeal.ts).
   await app.register(officeAppealRoutes, { authFromHeader });
+  // Reply All <-> Fathom: the link, the desk, cases in rooms (routes/fathomLink.ts).
+  await app.register(fathomLinkRoutes, { authFromHeader });
   await app.register(officeAuthRoutes, { JWT_SECRET, getSiteConfig, authFromHeader });
   await app.register(lobbyDeleteRoutes, { authFromHeader, getGlobalRole });
   // A prebuilt lobby handed to its person by a one-time link (routes/handover.ts).

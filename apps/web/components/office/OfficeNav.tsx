@@ -13,6 +13,7 @@
 //   My places         the office floors they belong to (api GET /me/lobbies)
 //   Recent            the floors and rooms they last opened here (this browser:
 //                     the office's host keeps its own, so only office places)
+import FathomRow from "./FathomRow";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -254,6 +255,7 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
         active={onCommons && view === "feed"}
       />
       <Row href="/tools" icon="⚒" label="Tools" active={pathname.startsWith("/tools")} />
+      {signedIn && <FathomRow />}
 
       {rail && createPortal(lower, rail)}
     </div>

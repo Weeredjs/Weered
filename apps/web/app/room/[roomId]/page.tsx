@@ -1,5 +1,6 @@
 import { Metadata } from "next";
 import RoomCanvas from "../../../components/room/RoomCanvas";
+import FathomRoomLayer from "../../../components/office/FathomRoomLayer";
 import { NETWORK_ORIGIN, networkMetadata, onNetwork } from "@/lib/networkHost";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -43,5 +44,11 @@ export async function generateMetadata(props: {
 
 export default async function RoomPage(props: { params: Promise<{ roomId: string }> }) {
   const params = await props.params;
-  return <RoomCanvas roomId={params.roomId} />;
+  return (
+    <>
+      <RoomCanvas roomId={params.roomId} />
+      {/* A Fathom case opened in a room on Reply All's floors; nothing elsewhere. */}
+      <FathomRoomLayer roomId={params.roomId} />
+    </>
+  );
 }

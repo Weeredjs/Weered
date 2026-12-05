@@ -37,6 +37,11 @@ export const GUEST_ALLOWED_PATHS = new Set([
   "/auth/linkedin/callback",
   "/auth/office/google",
   "/auth/office/google/callback",
+  // A Fathom case shown in a floor's room (routes/fathomLink.ts): a visitor
+  // (the client) reads what's open and gets the client deck the host chose;
+  // the route re-checks that they're in that room.
+  "/fathom/room",
+  "/fathom/room/view",
   // Where Google sends the office's members back (and Weered's own, on its own
   // host, where no guest of the office ever is).
   "/auth/google/callback",

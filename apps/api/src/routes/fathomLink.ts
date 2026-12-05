@@ -1,0 +1,279 @@
+// Reply All ↔ Fathom routes (lib/fathomLink.ts, lib/fathomRooms.ts).
+//
+//   GET  /fathom/link?next=        a member starts a link: off to Fathom's sign-in
+//   GET  /fathom/callback          Fathom sends them back (/api/fathom/callback)
+//   GET  /fathom/me                linked or not, and to what (never a token)
+//   POST /fathom/unlink            forget the link here
+//   GET  /fathom/cases?q=          the member's Fathom cases
+//   GET  /fathom/room?roomId=      the case open in a room, for someone in it
+//   POST /fathom/room/open         a floor's host opens a case in a room
+//   POST /fathom/room/close        and closes it
+//   POST /fathom/room/view         a fresh single-use view for someone in it
+//
+// The two room reads are on the guest allowlist: the client in the room is a
+// guest. Everything else is for signed-in members.
+import type { FastifyInstance } from "fastify";
+import crypto from "node:crypto";
+import { BoundedMap } from "../lib/boundedMap";
+import { log } from "../lib/logger";
+import {
+  authorizeUrl,
+  checkedLink,
+  completeLink,
+  dropLink,
+  fathomCall,
+  fathomLinkOn,
+  linkOf,
+  pkcePair,
+  publicLink,
+  FATHOM_ORIGIN,
+} from "../lib/fathomLink";
+import { caseFrame, presentIds, roomCase, setRoomCase, teamAllowed } from "../lib/fathomRooms";
+import { rooms } from "../lib/roomState";
+import { isOfficeFloor } from "../lib/officeFloors";
+import { lobbyLevelOf } from "../lib/lobbyAccess";
+
+type Opts = {
+  authFromHeader: (h?: string) => { id: string; name?: string; guest?: boolean } | null;
+};
+
+// Fathom's registered return addresses, exactly (Fathom Build 4d8a1e66).
+const ORIGINS = ["https://replyall.group", "https://office.eastcoastemployeebenefits.com"];
+const hostOf = (o: string) => new URL(o).host;
+function originOf(req: any): string {
+  const h = String(req.headers["x-forwarded-host"] || req.headers.host || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, "")
+    .replace(/^www\./, "");
+  return ORIGINS.find((o) => hostOf(o) === h) || ORIGINS[0];
+}
+const callbackOf = (origin: string) => `${origin}/api/fathom/callback`;
+/** Where to land: a path on the same host, nothing else. */
+export function safeNext(v: unknown): string {
+  const s = String(v || "");
+  return /^\/(?!\/)[A-Za-z0-9/_\-?=&.%]{0,300}$/.test(s) ? s : "/lobby/commons";
+}
+const withParam = (path: string, k: string, v: string) =>
+  `${path}${path.includes("?") ? "&" : "?"}${k}=${encodeURIComponent(v)}`;
+
+/** The host's floor role needed to open a case in a room: a floor admin. */
+export const HOST_LEVEL = 3;
+
+type Pending = { userId: string; verifier: string; origin: string; next: string; at: number };
+
+export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts) {
+  const pending = new BoundedMap<string, Pending>(5000);
+  const member = (req: any) => {
+    const u = opts.authFromHeader(req.headers.authorization);
+    return u && !(u as any).guest && !(u as any).isGuest ? u : null;
+  };
+  const anyone = (req: any) => opts.authFromHeader(req.headers.authorization);
+
+  app.get(
+    "/fathom/link",
+    { config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } },
+    async (req, reply) => {
+      const origin = originOf(req);
+      const next = safeNext((req.query as any)?.next);
+      const u = member(req);
+      if (!u)
+        return reply.redirect(`${origin}/login?lobby=commons&next=${encodeURIComponent(next)}`);
+      if (!fathomLinkOn()) return reply.redirect(withParam(next, "fathom", "off"));
+      const { verifier, challenge } = pkcePair();
+      const state = crypto.randomBytes(24).toString("base64url");
+      pending.set(state, { userId: u.id, verifier, origin, next, at: Date.now() });
+      return reply.redirect(authorizeUrl({ redirectUri: callbackOf(origin), challenge, state }));
+    },
+  );
+
+  app.get(
+    "/fathom/callback",
+    { config: { rateLimit: { max: 30, timeWindow: "10 minutes" } } },
+    async (req, reply) => {
+      const q = (req.query || {}) as Record<string, string>;
+      const p = pending.get(String(q.state || ""));
+      if (p) pending.delete(String(q.state || ""));
+      const origin = p?.origin || originOf(req);
+      const back = (outcome: string) =>
+        reply.redirect(`${origin}${withParam(p?.next || "/lobby/commons", "fathom", outcome)}`);
+      if (!p || Date.now() - p.at > 10 * 60_000) return back("expired");
+      if (q.error) return back(q.error === "access_denied" ? "declined" : "failed");
+      if (q.iss && q.iss !== FATHOM_ORIGIN) return back("failed");
+      // The member who started it, on this browser.
+      const u = member(req);
+      if (!u || u.id !== p.userId) return back("failed");
+      const done = await completeLink(p.userId, {
+        code: String(q.code || ""),
+        redirectUri: callbackOf(p.origin),
+        verifier: p.verifier,
+      });
+      if (!done.ok) {
+        log.warn("[fathom] link not made", { reason: done.reason });
+        return back(
+          done.reason === "contributor" || done.reason === "subscriber"
+            ? "not_subscriber"
+            : "failed",
+        );
+      }
+      log.info("[fathom] linked", { tenant: done.link.tenantId });
+      return back("linked");
+    },
+  );
+
+  app.get("/fathom/me", async (req, reply) => {
+    const u = member(req);
+    if (!u) return reply.send({ ok: true, on: fathomLinkOn(), linked: false });
+    return reply.send({ ok: true, on: fathomLinkOn(), ...publicLink(await checkedLink(u.id)) });
+  });
+
+  app.post("/fathom/unlink", async (req, reply) => {
+    const u = member(req);
+    if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
+    dropLink(u.id);
+    return reply.send({ ok: true, linked: false });
+  });
+
+  app.get(
+    "/fathom/cases",
+    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const u = member(req);
+      if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
+      if (!linkOf(u.id)) return reply.code(409).send({ ok: false, error: "not_linked" });
+      const q = String((req.query as any)?.q || "").slice(0, 80);
+      const r = await fathomCall(
+        u.id,
+        `/api/replyall/cases?limit=50${q ? `&q=${encodeURIComponent(q)}` : ""}`,
+      );
+      if (r.status === 401) return reply.code(409).send({ ok: false, error: "not_linked" });
+      if (r.status !== 200) return reply.code(502).send({ ok: false, error: "fathom" });
+      return reply.send({ ok: true, cases: Array.isArray(r.json?.cases) ? r.json.cases : [] });
+    },
+  );
+
+  /** The room, when the asker is in it. */
+  const roomWith = (roomId: string, userId: string) => {
+    const room: any = rooms.get(roomId);
+    return room && room.users?.has(userId) ? room : null;
+  };
+
+  app.get("/fathom/room", async (req, reply) => {
+    const u = anyone(req);
+    const roomId = String((req.query as any)?.roomId || "").slice(0, 80);
+    if (!u || !roomWith(roomId, u.id)) return reply.send(caseFrame(roomId, null));
+    return reply.send(caseFrame(roomId, roomCase(roomId)));
+  });
+
+  app.post(
+    "/fathom/room/open",
+    { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const u = member(req);
+      if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
+      const b = ((req as any).body || {}) as Record<string, unknown>;
+      const roomId = String(b.roomId || "").slice(0, 80);
+      const caseId = String(b.caseId || "").slice(0, 64);
+      const audience = b.audience === "client" ? "client" : "team";
+      const room = roomWith(roomId, u.id);
+      if (!room)
+        return reply
+          .code(403)
+          .send({ ok: false, error: "not_here", message: "Be in the room first." });
+      if (!room.lobbyId || !isOfficeFloor(room.lobbyId))
+        return reply
+          .code(403)
+          .send({ ok: false, error: "not_a_floor", message: "Cases open on Reply All's floors." });
+      if ((await lobbyLevelOf(u.id, room.lobbyId)) < HOST_LEVEL)
+        return reply
+          .code(403)
+          .send({ ok: false, error: "role", message: "Only the floor's admins open cases." });
+      const link = await checkedLink(u.id);
+      if (!link)
+        return reply
+          .code(409)
+          .send({ ok: false, error: "not_linked", message: "Link your Fathom desk first." });
+      if (audience === "client" && !link.canHostClients)
+        return reply
+          .code(403)
+          .send({
+            ok: false,
+            error: "role",
+            message: "Your Fathom login can't show clients a deck.",
+          });
+      const r = await fathomCall(u.id, `/api/replyall/cases?limit=100`);
+      const found = (Array.isArray(r.json?.cases) ? r.json.cases : []).find(
+        (c: any) => c?.caseId === caseId,
+      );
+      if (!found)
+        return reply
+          .code(404)
+          .send({ ok: false, error: "case", message: "That case isn't on your desk." });
+      if (audience === "client" && !found.clientDeck)
+        return reply
+          .code(409)
+          .send({
+            ok: false,
+            error: "no_client_deck",
+            message: "That case has no client deck yet.",
+          });
+      setRoomCase(roomId, {
+        caseId,
+        client: String(found.client || "Case").slice(0, 120),
+        audience,
+        hostId: u.id,
+        hostName: String(u.name || link.name || "The host").slice(0, 60),
+        tenantId: link.tenantId,
+        at: Date.now(),
+        paused: false,
+      });
+      return reply.send({ ok: true, ...caseFrame(roomId, roomCase(roomId)) });
+    },
+  );
+
+  app.post("/fathom/room/close", async (req, reply) => {
+    const u = member(req);
+    if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
+    const roomId = String(((req as any).body || {}).roomId || "").slice(0, 80);
+    const room = roomWith(roomId, u.id);
+    const c = roomCase(roomId);
+    if (!room || !c) return reply.send({ ok: true });
+    if (c.hostId !== u.id && (await lobbyLevelOf(u.id, room.lobbyId)) < HOST_LEVEL)
+      return reply.code(403).send({ ok: false, error: "role" });
+    setRoomCase(roomId, null);
+    return reply.send({ ok: true });
+  });
+
+  app.post(
+    "/fathom/room/view",
+    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const u = anyone(req);
+      const roomId = String(((req as any).body || {}).roomId || "").slice(0, 80);
+      const room = u ? roomWith(roomId, u.id) : null;
+      const c = roomCase(roomId);
+      if (!u || !room || !c) return reply.code(404).send({ ok: false, error: "closed" });
+      let asUser: string;
+      if (c.audience === "team") {
+        if (!teamAllowed(presentIds(room), c.tenantId))
+          return reply.code(409).send({ ok: false, error: "paused" });
+        asUser = u.id;
+      } else asUser = c.hostId;
+      const r = await fathomCall(asUser, "/api/replyall/views", {
+        method: "POST",
+        body: { caseId: c.caseId, audience: c.audience },
+      });
+      if (
+        r.status === 200 &&
+        typeof r.json?.url === "string" &&
+        r.json.url.startsWith(`${FATHOM_ORIGIN}/`)
+      )
+        return reply.send({ ok: true, url: r.json.url, expiresAt: r.json.expiresAt });
+      if (r.status === 401 && asUser === c.hostId) setRoomCase(roomId, null); // the host's link is gone
+      return reply
+        .code(r.status === 429 ? 429 : 502)
+        .send({ ok: false, error: r.status === 429 ? "busy" : "fathom", status: r.status });
+    },
+  );
+}

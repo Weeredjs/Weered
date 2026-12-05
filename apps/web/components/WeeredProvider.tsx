@@ -459,6 +459,10 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
       ) {
         try { window.dispatchEvent(new CustomEvent(`weered:${msg.type}`, { detail: msg })); } catch {}
       }
+      // A Fathom case opened in a room (components/office/FathomRoomLayer.tsx).
+      if (msg.type === "fathom:case") {
+        try { window.dispatchEvent(new CustomEvent("weered:fathom:case", { detail: msg })); } catch {}
+      }
       if (msg.type?.startsWith("map:")) {
         try { window.dispatchEvent(new CustomEvent(`weered:${msg.type}`, { detail: msg })); } catch {}
       }

@@ -683,7 +683,21 @@ const sampleSize = () => (floodOn() ? 40 : 60);
 
 /** A join, leave or away change: to everyone at once in a small room; folded
  *  into the next state update in a big one. */
+// Who's in a room changed: features that hang on it (lib/fathomRooms.ts closes a
+// Fathom team view the moment someone without access walks in) listen here.
+const presenceHooks: ((room: RoomState) => void)[] = [];
+export function onPresenceChange(fn: (room: RoomState) => void) {
+  presenceHooks.push(fn);
+}
+
 export function announcePresence(room: RoomState, msg: any) {
+  for (const fn of presenceHooks) {
+    try {
+      fn(room);
+    } catch (e) {
+      swallow(e);
+    }
+  }
   if (isBigRoom(room)) {
     pingLobbyActivity(room);
     scheduleState(room, "people");
