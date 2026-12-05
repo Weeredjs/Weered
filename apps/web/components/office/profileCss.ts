@@ -55,6 +55,7 @@ html[data-pro-host] .ofc-pp-none a{color:var(--o-e6c98c,#F6C36A)}
 .ofc-pp-firm-head span{font-size:12px;color:rgba(163,180,202,.8)}
 .ofc-pp-firm-mark{flex:0 0 auto;width:38px;height:38px;display:inline-flex!important;align-items:center;justify-content:center;font-size:17px!important;font-weight:700;
   color:#14121F!important;background:#EF9F27}
+.ofc-pp-firm-mark.is-logo{object-fit:cover;background:#fff;padding:0}
 .ofc-pp-chips{display:flex;flex-wrap:wrap;gap:5px}
 .ofc-pp-chip{padding:3px 9px;font-size:12px;font-weight:500;color:rgba(226,234,244,.92);background:rgba(255,255,255,.05);border:1px solid var(--o-2c4e7c,#2c4e7c)}
 .ofc-pp-chip.is-gold{color:#F6C36A;background:rgba(239,159,39,.1);border-color:rgba(239,159,39,.35)}
@@ -69,6 +70,10 @@ html[data-pro-host] .ofc-pp-posts a:hover b{color:var(--o-e6c98c,#F6C36A)}
 .ofc-pp-side .ofc-spots{margin:0}
 .ofc-pp-side .ofc-spots-h{display:none}
 .ofc-pp-empty{padding:40px 10px;text-align:center;font-size:13px;color:rgba(163,180,202,.75)}
+/* The member's own picture and look (ProfileSheet's tools). */
+.ofc-pp-face.is-mine{cursor:pointer}
+.ofc-pp-tools{margin:16px 4px 0;display:flex;flex-direction:column;gap:2px}
+.ofc-pp-tools-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
 /* The member's own editor. */
 .ofc-pp-edit{margin:16px 4px 0;padding:14px 15px;background:rgba(239,159,39,.05);border:1px solid rgba(239,159,39,.3)}
 .ofc-pp-edit-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}

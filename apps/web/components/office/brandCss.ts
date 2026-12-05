@@ -70,6 +70,8 @@ html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-room-card-name > .weer
 html[data-pro-host] .weered-room-card-name > .weered-event-badge + span{flex:1 1 auto;min-width:0}
 /* A floor without Fathom (api lib/officeTenants.ts) shows no Fathom row. */
 html[data-office-fathom="off"] .ofc-fathom-row{display:none!important}
+/* A place's floor mark in My places and Recent shows at full strength. */
+html[data-pro-host] .ofc-places .weered-left-link > span:first-child{opacity:1!important;display:inline-flex}
 /* A floor's own block says who made it in the network's name. */
 html[data-pro-host] .weered-block-made-w{display:none}
 html[data-pro-host] .weered-block-made-ra{display:inline!important}

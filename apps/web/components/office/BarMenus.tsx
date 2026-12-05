@@ -220,7 +220,16 @@ export function CustomizeMenu({ member, onSidebars }: { member: boolean; onSideb
         aria-haspopup="dialog"
         aria-expanded={open}
         title="Colours, layout and your sidebars"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          // A member goes straight to the designer, on its Look tab (James
+          // 2026-12-05); it needs the width for its panel beside the page.
+          if (member && window.innerWidth >= 1180) {
+            setOpen(false);
+            onSidebars();
+            return;
+          }
+          setOpen((v) => !v);
+        }}
       >
         {ICO_LOOK}
         <span className="office-ubar-word">Customize</span>

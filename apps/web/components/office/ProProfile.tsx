@@ -100,6 +100,8 @@ export default function ProProfile({
   banner,
   onMessage,
   actions,
+  ownTools,
+  firmLogo,
 }: {
   userId: string;
   isMe: boolean;
@@ -109,6 +111,10 @@ export default function ProProfile({
   onMessage?: () => void;
   /** Friend and block, from the sheet (someone else's profile only). */
   actions?: React.ReactNode;
+  /** Their team's logo (the Team tab's editor uploads it), on the firm's card. */
+  firmLogo?: string | null;
+  /** The member's own picture and look tools, shown in the editor. */
+  ownTools?: React.ReactNode;
 }) {
   const { data, failed, read } = useCardData(userId);
   const [editing, setEditing] = useState(false);
@@ -146,7 +152,11 @@ export default function ProProfile({
       </div>
 
       <div className="ofc-pp-head">
-        <div className="ofc-pp-face">
+        <div
+          className={`ofc-pp-face${isMe ? " is-mine" : ""}`}
+          title={isMe ? "Change your picture and look" : undefined}
+          onClick={isMe ? () => setEditing(true) : undefined}
+        >
           {pic ? <img src={pic} alt="" /> : <span>{(name || "?").charAt(0).toUpperCase()}</span>}
         </div>
         <div className="ofc-pp-who">
@@ -210,6 +220,7 @@ export default function ProProfile({
         )}
       </div>
 
+      {isMe && editing && ownTools}
       {isMe && editing && (
         <ProEditor
           pro={pro}
@@ -240,7 +251,11 @@ export default function ProProfile({
               <h3>The firm</h3>
               {card.firm && (
                 <div className="ofc-pp-firm-head">
-                  <span className="ofc-pp-firm-mark">{card.firm.charAt(0).toUpperCase()}</span>
+                  {safePicture(firmLogo) ? (
+                    <img className="ofc-pp-firm-mark is-logo" src={safePicture(firmLogo)} alt="" />
+                  ) : (
+                    <span className="ofc-pp-firm-mark">{card.firm.charAt(0).toUpperCase()}</span>
+                  )}
                   <div>
                     <b>{card.firm}</b>
                     <span>
@@ -272,6 +287,12 @@ export default function ProProfile({
                 </>
               )}
               {!hasFirm && <p className="ofc-pp-none">Your firm, what it does and its website.</p>}
+              {isMe && !safePicture(firmLogo) && (
+                <p className="ofc-pp-none">
+                  Your firm&apos;s logo is your team&apos;s: open Team on the right, then &quot;Edit
+                  your team&apos;s look and logo&quot;.
+                </p>
+              )}
             </section>
           )}
 

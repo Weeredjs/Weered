@@ -9,7 +9,7 @@ export type OfficeFloor = {
   kind: "commons" | "suite";
   demo: boolean;
   /** What kind of firm a suite is, when it says (api lib/officeFloors.ts). */
-  tier?: "" | "carrier" | "mga" | "brokerage";
+  tier?: "" | "carrier" | "mga" | "brokerage" | "space";
   /** Made ready for a firm that hasn't said yes: on no directory but its own. */
   preview?: boolean;
   /** The base colour its owner chose for the floor (lib/officeLooks.ts). */
@@ -131,6 +131,7 @@ export function tierLabel(f: Pick<OfficeFloor, "kind" | "tier">): string {
   if (f.tier === "carrier") return "Insurer";
   if (f.tier === "mga") return "MGA";
   if (f.tier === "brokerage") return "Brokerage";
+  if (f.tier === "space") return "Common space";
   return "Suite";
 }
 

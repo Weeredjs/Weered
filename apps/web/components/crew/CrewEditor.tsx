@@ -44,7 +44,10 @@ const label: React.CSSProperties = {
 export default function CrewEditor({
   crew,
   onSaved,
+  noun = "crew",
 }: {
+  /** What it's called where it's shown: "team" on the network's hosts. */
+  noun?: string;
   crew: {
     id: string;
     name: string;
@@ -168,7 +171,7 @@ export default function CrewEditor({
           cursor: "pointer",
         }}
       >
-        ✦ Edit your crew&apos;s look
+        ✦ Edit your {noun}&apos;s look and logo
       </button>
     );
 

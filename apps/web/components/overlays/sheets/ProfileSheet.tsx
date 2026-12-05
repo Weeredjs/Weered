@@ -608,29 +608,6 @@ export default function ProfileSheet({ userId }: { userId: string }) {
     </div>
   );
 
-  // Reply All: the person's professional profile, in place of Weered's
-  // (components/office/ProProfile.tsx).
-  if (pro) return (
-    <div style={wrap}>
-      <ProProfile
-        userId={String(profile.id)}
-        isMe={isMe}
-        name={profile.name}
-        avatar={avatarUrl}
-        banner={(profile as any).bannerUrl}
-        onMessage={isBlocked ? undefined : openDM}
-        actions={!isMe ? (
-          <>
-            <FriendButton profile={profile} apiBase={apiBase} />
-            <button type="button" className="ofc-pp-btn" onClick={toggleBlock} disabled={blockBusy}>
-              {isBlocked ? "Unblock" : "Block"}
-            </button>
-          </>
-        ) : null}
-      />
-    </div>
-  );
-
   const tier      = TIERS[profile.tier] || TIERS.INNOCENT;
   const roleColor = ROLE_COLORS[profile.globalRole] || null;
   const aColor    = avatarColor || avatarBg(profile.name);
@@ -640,129 +617,11 @@ export default function ProfileSheet({ userId }: { userId: string }) {
   const rank      = notorietyRank(profile.notoriety);
   const hasAvatar = !!avatarUrl;
 
-  // A paid member's background on the header (lib/lookBg.ts).
-  const look = mayPickLookBg(profile) ? lookBgProps((profile as any).lookBg, (profile as any).bannerUrl, "card") : null;
-  return (
-    <div style={wrap}>
-
-      <div className={look?.className} style={{
-        ...(look?.style || {}),
-        margin: "-16px -16px 0",
-        height: 110,
-        background: `radial-gradient(120% 140% at 18% 0%, ${tier.accent}3a 0%, transparent 55%), radial-gradient(120% 160% at 100% 0%, ${tier.color}26 0%, transparent 60%), linear-gradient(180deg, #16121f 0%, #0b0b0d 100%)`,
-        position: "relative",
-        overflow: "hidden",
-      }}>
-        {(profile as any).bannerUrl && !look && (
-          <img src={(profile as any).bannerUrl} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.85 }} />
-        )}
-        <div style={{
-          position: "absolute", inset: 0, opacity: 0.05, color: tier.color,
-          backgroundImage: "radial-gradient(circle, currentColor 1px, transparent 1px)",
-          backgroundSize: "22px 22px",
-        }} />
-        <div style={{
-          position: "absolute", inset: 0,
-          background: "linear-gradient(180deg, transparent 42%, rgba(0,0,0,0.18) 62%, rgba(0,0,0,0.5) 100%)",
-        }} />
-        <div style={{
-          position: "absolute", right: 16, top: 14,
-          fontSize: 11, fontWeight: 900, letterSpacing: "3px",
-          textTransform: "uppercase", color: tier.color,
-          textShadow: `0 0 14px ${tier.glow}`, opacity: 0.92,
-        }}>
-          {tier.label}
-        </div>
-      </div>
-
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 16, marginTop: -44, marginBottom: 12 }}>
-        <div
-          onClick={isMe ? () => setShowGallery(!showGallery) : undefined}
-          onKeyDown={isMe ? onActivate(() => { setShowGallery(!showGallery); }) : undefined}
-          tabIndex={0}
-          role="button"
-          className={frameFx((profile as any).avatarFrame).className}
-          style={{
-            ...frameFx((profile as any).avatarFrame).style,
-            width: 96, height: 96, borderRadius: "50%", flexShrink: 0,
-            background: avatarFill(hasAvatar, profile.name, false, (profile as any).avatarColor),
-            border: `3px solid ${tier.color}`,
-            boxShadow: `0 0 30px ${tier.glow}, 0 0 0 4px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.5)`,
-            display: "flex", alignItems: "center", justifyContent: "center",
-            fontSize: hasAvatar ? 0 : 38, fontWeight: 900, color: "#fff",
-            overflow: "hidden",
-            cursor: isMe ? "pointer" : "default",
-            transition: "transform 0.2s, box-shadow 0.2s",
-            position: "relative",
-          }}
-        >
-          {hasAvatar ? (
-            <img src={avatarUrl} alt={profile.name + " avatar"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-          ) : (
-            initial
-          )}
-          {isMe && (
-            <div style={{
-              position: "absolute", inset: 0,
-              background: "rgba(0,0,0,.5)",
-              display: "flex", alignItems: "center", justifyContent: "center",
-              opacity: 0, transition: "opacity 0.15s",
-              fontSize: 11, fontWeight: 700, color: "#fff",
-              pointerEvents: "none",
-            }}
-            className="avatar-edit-overlay"
-            >
-              Edit
-            </div>
-          )}
-        </div>
-
-        <div style={{ flex: 1, minWidth: 0, paddingBottom: 2 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <span className={nameFx((profile as any).nameEffect).className} style={{ ...nameFx((profile as any).nameEffect).style, fontSize: 25, fontWeight: 900, letterSpacing: "-0.4px" }}>{profile.name}</span>
-            <span data-pro-hide style={{
-              padding: "1px 8px", borderRadius: 999, fontSize: 10, fontWeight: 900,
-              background: `${tier.color}12`, border: `1px solid ${tier.color}30`, color: tier.color,
-            }}>{tier.label}</span>
-            {roleColor && (
-              <span style={{
-                padding: "1px 8px", borderRadius: 999, fontSize: 10, fontWeight: 900,
-                background: `${roleColor}12`, border: `1px solid ${roleColor}30`, color: roleColor,
-              }}>{profile.globalRole}</span>
-            )}
-          </div>
-          <div data-pro-hide style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 6 }}>
-            <span style={{ color: "#D4A017", fontSize: 14, lineHeight: 1, textShadow: "0 0 12px rgba(212,160,23,.6)" }}>★</span>
-            <span style={{ fontFamily: "ui-monospace, monospace", fontSize: 12, fontWeight: 900, letterSpacing: "2px", textTransform: "uppercase", color: "#D4A017" }}>{rank.name}</span>
-          </div>
-        </div>
-      </div>
-
-      <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 2, marginBottom: 16 }}>
-        {((profile as any).statusText || (profile as any).statusEmoji) && (
-          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
-            {(profile as any).statusEmoji && <span style={{ fontSize: 15 }}>{(profile as any).statusEmoji}</span>}
-            {(profile as any).statusText && <span style={{ fontStyle: "italic", color: "rgba(243,244,246,.85)", paddingRight: 3 }}>{(profile as any).statusText}</span>}
-          </div>
-        )}
-        {(profile as any).primaryCrew?.name && (
-          <a data-pro-hide href={`/crew/${encodeURIComponent((profile as any).primaryCrew.id)}`} style={{ display: "inline-flex", alignItems: "center", gap: 7, textDecoration: "none", width: "fit-content" }}>
-            {(profile as any).primaryCrew.tag && <CrewBadge crew={(profile as any).primaryCrew} size={14} />}
-            <span style={{ fontSize: 13, fontStyle: "italic", color: "rgba(240,232,214,.78)", paddingRight: 3 }}>{(profile as any).primaryCrew.name}</span>
-          </a>
-        )}
-        {pro && (officeCard.line || officeCard.link) && (
-          <div className="ofc-pcard">
-            {officeCard.line && <span>{officeCard.line}</span>}
-            {officeCard.link && <a href={officeCard.link} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
-          </div>
-        )}
-        <div style={{ fontSize: 11, opacity: 0.4, fontFamily: "monospace" }}>
-          Since {joinDate}
-          {lastSeen && <span style={{ marginLeft: 10, color: lastSeen === "Active now" ? "#22c55e" : "inherit", opacity: lastSeen === "Active now" ? 1 : 0.7 }}>{lastSeen}</span>}
-        </div>
-      </div>
-
+  // The member's own picture and look tools: on Weered's sheet, and inside
+  // Edit profile on Reply All's (James 2026-12-05: "Can't change your avatar,
+  // colors or anything now").
+  const galleryEl = (
+    <>
       {isMe && showGallery && (
         <div style={section}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
@@ -913,6 +772,189 @@ export default function ProfileSheet({ userId }: { userId: string }) {
           ) : null}
         </div>
       )}
+    </>
+  );
+  const lookEl = (
+    <>
+      {isMe && (
+        <div style={{ ...section, marginTop: 10 }}>
+          <div style={sectionLabel}>Your look</div>
+          <LookStudio
+            name={profile.name}
+            avatar={hasAvatar ? avatarUrl : null}
+            avatarColor={(profile as any).avatarColor || null}
+            nameEffect={(profile as any).nameEffect || null}
+            avatarFrame={(profile as any).avatarFrame || null}
+            onSave={saveLook}
+          />
+          <div data-pro-hide><YourColours nebula={nebulaOn} /></div>
+        </div>
+      )}
+    </>
+  );
+
+  // Reply All: the person's professional profile, in place of Weered's
+  // (components/office/ProProfile.tsx).
+  if (pro) return (
+    <div style={wrap}>
+      <ProProfile
+        userId={String(profile.id)}
+        isMe={isMe}
+        name={profile.name}
+        avatar={avatarUrl}
+        banner={(profile as any).bannerUrl}
+        firmLogo={(profile as any).primaryCrew?.logoUrl || null}
+        onMessage={isBlocked ? undefined : openDM}
+        actions={!isMe ? (
+          <>
+            <FriendButton profile={profile} apiBase={apiBase} />
+            <button type="button" className="ofc-pp-btn" onClick={toggleBlock} disabled={blockBusy}>
+              {isBlocked ? "Unblock" : "Block"}
+            </button>
+          </>
+        ) : null}
+        ownTools={isMe ? (
+          <div className="ofc-pp-tools">
+            <div className="ofc-pp-tools-row">
+              <button type="button" className="ofc-pp-btn" onClick={() => { setActiveTab("upload"); setShowGallery((v) => !v); }}>
+                {showGallery ? "Done with the picture" : "Change your picture"}
+              </button>
+              <button type="button" className="ofc-pp-btn" onClick={() => openSheet("settings", { tab: "appearance" })}>
+                Banner and colours
+              </button>
+            </div>
+            {galleryEl}
+            {lookEl}
+          </div>
+        ) : null}
+      />
+    </div>
+  );
+
+  // A paid member's background on the header (lib/lookBg.ts).
+  const look = mayPickLookBg(profile) ? lookBgProps((profile as any).lookBg, (profile as any).bannerUrl, "card") : null;
+  return (
+    <div style={wrap}>
+
+      <div className={look?.className} style={{
+        ...(look?.style || {}),
+        margin: "-16px -16px 0",
+        height: 110,
+        background: `radial-gradient(120% 140% at 18% 0%, ${tier.accent}3a 0%, transparent 55%), radial-gradient(120% 160% at 100% 0%, ${tier.color}26 0%, transparent 60%), linear-gradient(180deg, #16121f 0%, #0b0b0d 100%)`,
+        position: "relative",
+        overflow: "hidden",
+      }}>
+        {(profile as any).bannerUrl && !look && (
+          <img src={(profile as any).bannerUrl} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.85 }} />
+        )}
+        <div style={{
+          position: "absolute", inset: 0, opacity: 0.05, color: tier.color,
+          backgroundImage: "radial-gradient(circle, currentColor 1px, transparent 1px)",
+          backgroundSize: "22px 22px",
+        }} />
+        <div style={{
+          position: "absolute", inset: 0,
+          background: "linear-gradient(180deg, transparent 42%, rgba(0,0,0,0.18) 62%, rgba(0,0,0,0.5) 100%)",
+        }} />
+        <div style={{
+          position: "absolute", right: 16, top: 14,
+          fontSize: 11, fontWeight: 900, letterSpacing: "3px",
+          textTransform: "uppercase", color: tier.color,
+          textShadow: `0 0 14px ${tier.glow}`, opacity: 0.92,
+        }}>
+          {tier.label}
+        </div>
+      </div>
+
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 16, marginTop: -44, marginBottom: 12 }}>
+        <div
+          onClick={isMe ? () => setShowGallery(!showGallery) : undefined}
+          onKeyDown={isMe ? onActivate(() => { setShowGallery(!showGallery); }) : undefined}
+          tabIndex={0}
+          role="button"
+          className={frameFx((profile as any).avatarFrame).className}
+          style={{
+            ...frameFx((profile as any).avatarFrame).style,
+            width: 96, height: 96, borderRadius: "50%", flexShrink: 0,
+            background: avatarFill(hasAvatar, profile.name, false, (profile as any).avatarColor),
+            border: `3px solid ${tier.color}`,
+            boxShadow: `0 0 30px ${tier.glow}, 0 0 0 4px rgba(0,0,0,.4), 0 10px 28px rgba(0,0,0,.5)`,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            fontSize: hasAvatar ? 0 : 38, fontWeight: 900, color: "#fff",
+            overflow: "hidden",
+            cursor: isMe ? "pointer" : "default",
+            transition: "transform 0.2s, box-shadow 0.2s",
+            position: "relative",
+          }}
+        >
+          {hasAvatar ? (
+            <img src={avatarUrl} alt={profile.name + " avatar"} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          ) : (
+            initial
+          )}
+          {isMe && (
+            <div style={{
+              position: "absolute", inset: 0,
+              background: "rgba(0,0,0,.5)",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              opacity: 0, transition: "opacity 0.15s",
+              fontSize: 11, fontWeight: 700, color: "#fff",
+              pointerEvents: "none",
+            }}
+            className="avatar-edit-overlay"
+            >
+              Edit
+            </div>
+          )}
+        </div>
+
+        <div style={{ flex: 1, minWidth: 0, paddingBottom: 2 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <span className={nameFx((profile as any).nameEffect).className} style={{ ...nameFx((profile as any).nameEffect).style, fontSize: 25, fontWeight: 900, letterSpacing: "-0.4px" }}>{profile.name}</span>
+            <span data-pro-hide style={{
+              padding: "1px 8px", borderRadius: 999, fontSize: 10, fontWeight: 900,
+              background: `${tier.color}12`, border: `1px solid ${tier.color}30`, color: tier.color,
+            }}>{tier.label}</span>
+            {roleColor && (
+              <span style={{
+                padding: "1px 8px", borderRadius: 999, fontSize: 10, fontWeight: 900,
+                background: `${roleColor}12`, border: `1px solid ${roleColor}30`, color: roleColor,
+              }}>{profile.globalRole}</span>
+            )}
+          </div>
+          <div data-pro-hide style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 6 }}>
+            <span style={{ color: "#D4A017", fontSize: 14, lineHeight: 1, textShadow: "0 0 12px rgba(212,160,23,.6)" }}>★</span>
+            <span style={{ fontFamily: "ui-monospace, monospace", fontSize: 12, fontWeight: 900, letterSpacing: "2px", textTransform: "uppercase", color: "#D4A017" }}>{rank.name}</span>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 2, marginBottom: 16 }}>
+        {((profile as any).statusText || (profile as any).statusEmoji) && (
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+            {(profile as any).statusEmoji && <span style={{ fontSize: 15 }}>{(profile as any).statusEmoji}</span>}
+            {(profile as any).statusText && <span style={{ fontStyle: "italic", color: "rgba(243,244,246,.85)", paddingRight: 3 }}>{(profile as any).statusText}</span>}
+          </div>
+        )}
+        {(profile as any).primaryCrew?.name && (
+          <a data-pro-hide href={`/crew/${encodeURIComponent((profile as any).primaryCrew.id)}`} style={{ display: "inline-flex", alignItems: "center", gap: 7, textDecoration: "none", width: "fit-content" }}>
+            {(profile as any).primaryCrew.tag && <CrewBadge crew={(profile as any).primaryCrew} size={14} />}
+            <span style={{ fontSize: 13, fontStyle: "italic", color: "rgba(240,232,214,.78)", paddingRight: 3 }}>{(profile as any).primaryCrew.name}</span>
+          </a>
+        )}
+        {pro && (officeCard.line || officeCard.link) && (
+          <div className="ofc-pcard">
+            {officeCard.line && <span>{officeCard.line}</span>}
+            {officeCard.link && <a href={officeCard.link} target="_blank" rel="noopener noreferrer">LinkedIn</a>}
+          </div>
+        )}
+        <div style={{ fontSize: 11, opacity: 0.4, fontFamily: "monospace" }}>
+          Since {joinDate}
+          {lastSeen && <span style={{ marginLeft: 10, color: lastSeen === "Active now" ? "#22c55e" : "inherit", opacity: lastSeen === "Active now" ? 1 : 0.7 }}>{lastSeen}</span>}
+        </div>
+      </div>
+
+      {galleryEl}
 
       <div style={section}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -1049,20 +1091,7 @@ export default function ProfileSheet({ userId }: { userId: string }) {
 
       <div data-pro-hide><BarProfileCard name={(profile as any).barUsername} section={section} label={sectionLabel} /></div>
 
-      {isMe && (
-        <div style={{ ...section, marginTop: 10 }}>
-          <div style={sectionLabel}>Your look</div>
-          <LookStudio
-            name={profile.name}
-            avatar={hasAvatar ? avatarUrl : null}
-            avatarColor={(profile as any).avatarColor || null}
-            nameEffect={(profile as any).nameEffect || null}
-            avatarFrame={(profile as any).avatarFrame || null}
-            onSave={saveLook}
-          />
-          <div data-pro-hide><YourColours nebula={nebulaOn} /></div>
-        </div>
-      )}
+      {lookEl}
 
       {profile?.id && (
         <div data-pro-hide style={{ marginTop: 14 }}>

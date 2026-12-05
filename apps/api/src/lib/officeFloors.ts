@@ -23,7 +23,9 @@
 
 import { activeTenantFloors } from "./officeTenants";
 
-export type FloorTier = "" | "carrier" | "mga" | "brokerage";
+// "space": one of the building's shared rooms that isn't a firm (poker, co-work,
+// study, FakeOut: James 2026-12-05).
+export type FloorTier = "" | "carrier" | "mga" | "brokerage" | "space";
 export type FloorRef = {
   id: string;
   kind: "commons" | "suite";
@@ -34,7 +36,7 @@ export type FloorRef = {
   preview: boolean;
 };
 
-const TIERS = new Set(["carrier", "mga", "brokerage"]);
+const TIERS = new Set(["carrier", "mga", "brokerage", "space"]);
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 let cached: { key: string; floors: FloorRef[] } | null = null;

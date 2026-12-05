@@ -177,7 +177,7 @@ export default function UniversalBar() {
         </button>
         {/* Colours, the floor's layout and a member's own sidebars, in one menu
             (components/office/BarMenus.tsx; the sidebars: OfficeDesigner.tsx). */}
-        {pro && <CustomizeMenu member={!!member} onSidebars={() => startDesign()} />}
+        {pro && <CustomizeMenu member={!!member} onSidebars={() => startDesign("look")} />}
         {pro && (
           <button
             type="button"

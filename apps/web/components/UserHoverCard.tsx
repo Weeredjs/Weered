@@ -12,6 +12,8 @@ import { placeAddress, placeOf, type Place } from "../lib/place";
 import { noun } from "../lib/plural";
 import StatusDot from "./office/StatusDot";
 import FavouriteSpots from "./office/FavouriteSpots";
+import { usePersonCard } from "./office/useOffice";
+import { isProHost } from "@/lib/officeFloors";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 const FONT =
@@ -408,6 +410,9 @@ export default function UserHoverCard({
 
   const tier = TIER_CONFIG[profile?.tier || "INNOCENT"] || TIER_CONFIG.INNOCENT;
   const roleColor = ROLE_COLORS[profile?.globalRole || ""] || null;
+  const [onPro, setOnPro] = useState(false);
+  useEffect(() => setOnPro(isProHost()), []);
+  const proCard = usePersonCard(onPro && userId ? String(userId) : "");
   const aColor = profile?.avatarColor || avatarBg(userName);
   const lastSeen = profile?.lastSeen ? lastSeenText(profile.lastSeen) : null;
   const isOnline = lastSeen === "Online now";
@@ -539,6 +544,22 @@ export default function UserHoverCard({
                 </span>
               )}
             </div>
+            {/* Reply All: what they do and where (their card, api routes/officeAuth.ts). */}
+            {proCard.line && (
+              <div
+                style={{
+                  fontSize: 11.5,
+                  lineHeight: 1.3,
+                  marginTop: 3,
+                  color: "rgba(226,234,244,.85)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {proCard.line}
+              </div>
+            )}
             <div style={{ fontSize: 9, opacity: 0.35, marginTop: 1 }}>
               {lastSeen && !isOnline && lastSeen}
               {profile?.globalRole && profile.globalRole !== "USER" && (
@@ -576,8 +597,10 @@ export default function UserHoverCard({
           </div>
         )}
 
+        {/* Weered's points and ranks aren't a professional's card (data-pro-hide). */}
         {profile && (
           <div
+            data-pro-hide
             style={{
               display: "flex",
               gap: 12,
@@ -722,6 +745,7 @@ export default function UserHoverCard({
             if (rows.length === 0) return null;
             return (
               <div
+                data-pro-hide
                 style={{
                   marginBottom: 10,
                   padding: "6px 10px",

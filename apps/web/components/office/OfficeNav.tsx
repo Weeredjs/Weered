@@ -20,6 +20,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useWeered } from "../WeeredProvider";
 import { useFloors } from "./useOffice";
+import { FloorMark } from "./OfficeDirectory";
+import type { OfficeFloor } from "@/lib/officeFloors";
 import { readUiPrefs, saveUiPrefsToAccount, PREFS_EVENT } from "@/lib/uiPrefs";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -48,7 +50,7 @@ function Row({
   children,
 }: {
   href: string;
-  icon: string;
+  icon: React.ReactNode;
   label: string;
   active?: boolean;
   onClick?: (e: React.MouseEvent) => void;
@@ -115,6 +117,18 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
     }
     return m;
   }, [floors]);
+  // Which floor a place is on, for its logo (James 2026-12-05: "Those return
+  // icons will have to be the logos").
+  const floorAt = useMemo(() => {
+    const m = new Map<string, OfficeFloor>();
+    for (const f of floors || []) {
+      m.set(`/lobby/${f.id}`, f);
+      for (const r of f.roomList || []) m.set(`/room/${r.id}`, f);
+    }
+    return m;
+  }, [floors]);
+  const mark = (f: OfficeFloor | undefined, fallback: string) =>
+    f ? <FloorMark floor={f} size={20} /> : fallback;
   useEffect(() => {
     setView(new URLSearchParams(window.location.search).get("view") || "");
     const at = (pathname.match(/^\/(?:lobby|room)\/[A-Za-z0-9_-]{1,64}$/) || [])[0];
@@ -159,7 +173,7 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
             <Row
               key={f.id}
               href={`/lobby/${f.id}`}
-              icon="◇"
+              icon={mark(f, "◇")}
               label={f.name}
               active={pathname === `/lobby/${f.id}`}
             />
@@ -170,7 +184,9 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
 
         <div className="ofc-nav-head">Recent</div>
         {shownRecent.length ? (
-          shownRecent.map((p) => <Row key={p.href} href={p.href} icon="↺" label={p.label} />)
+          shownRecent.map((p) => (
+            <Row key={p.href} href={p.href} icon={mark(floorAt.get(p.href), "↺")} label={p.label} />
+          ))
         ) : (
           <div className="ofc-nav-hint">Places you open show up here.</div>
         )}

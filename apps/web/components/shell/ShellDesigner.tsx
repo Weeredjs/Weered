@@ -20,6 +20,7 @@ import {
   saveDesign,
   selectItem,
   startDesign,
+  takeDesignTab,
   stopDesign,
   undo,
   useShellDesign,
@@ -53,6 +54,12 @@ export default function ShellDesigner() {
   useEffect(() => {
     if (s.selected) setPanelOpen(true);
   }, [s.selected]);
+  // Opened on a given tab (startDesign("look")).
+  useEffect(() => {
+    if (!s.designing) return;
+    const t = takeDesignTab();
+    if (t) setTab(t);
+  }, [s.designing]);
   useEffect(() => {
     const d = document.documentElement;
     if (s.designing && !panelOpen) d.setAttribute("data-weered-shell-design-panel", "off");

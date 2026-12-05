@@ -9,6 +9,7 @@ import { weeredConfirm } from "../../lib/confirm";
 import { onActivate } from "@/lib/a11y";
 import { plural } from "../../lib/plural";
 import { isProHost } from "../../lib/officeFloors";
+import CrewEditor from "../crew/CrewEditor";
 
 // On the network's hosts a crew is a firm's Team (James 2026-12-02): the same
 // list and chat, in the office's words, without the game's.
@@ -760,6 +761,11 @@ export function CrewTab({
                     })}
                   </div>
 
+                  {/* On Reply All the team's page isn't linked, so its look and
+                      logo are edited here (components/crew/CrewEditor.tsx). */}
+                  {canManage && team && (
+                    <CrewEditor crew={crew} noun="team" onSaved={() => void load()} />
+                  )}
                   {canManage && (
                     <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
                       <input

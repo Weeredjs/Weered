@@ -300,8 +300,19 @@ const paintLook = (l: ShellLook) => {
   else paintUiPrefs({ ...l });
 };
 
-export function startDesign() {
-  if (typeof window === "undefined" || state.designing) return;
+/** The tab the designer opens on: Customize on Reply All opens it on Look
+ *  (James 2026-12-05). Read once by components/shell/ShellDesigner.tsx. */
+let openOn: "sections" | "layouts" | "look" | "" = "";
+export function takeDesignTab(): "sections" | "layouts" | "look" | "" {
+  const t = openOn;
+  openOn = "";
+  return t;
+}
+
+export function startDesign(tab?: "sections" | "layouts" | "look") {
+  if (typeof window === "undefined") return;
+  if (tab) openOn = tab;
+  if (state.designing) return;
   ensureStarted();
   const prefs = readUiPrefs();
   const base: ShellSnap = { layout: layoutFromPrefs(prefs), look: lookFromPrefs(prefs) };
