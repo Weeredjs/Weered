@@ -216,7 +216,7 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
       <div className="ofc-nav-mine">
         <Row
           href={home ? `/lobby/${home.floor}` : "#"}
-          icon="▤"
+          icon={mark(firmFloor, "▤")}
           label={home?.label || "Your brokerage"}
           // Not set yet: the button itself opens the editor.
           onClick={

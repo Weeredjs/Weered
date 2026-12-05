@@ -24,6 +24,14 @@ html[data-pro-host] .ofc-nav-edit{padding:3px 9px;font-size:10.5px;font-weight:7
   color:var(--o-e6c98c);background:transparent;border:1px solid color-mix(in srgb,var(--o-c6a15b) 45%,transparent)}
 html[data-pro-host] .ofc-nav-edit:hover{background:color-mix(in srgb,var(--o-c6a15b) 16%,transparent)}
 .ofc-nav-form{display:flex;flex-direction:column;padding:10px;border:1px solid var(--o-1e3a5f);background:var(--o-0c2140)}
+/* Buttons in the left rail, readable: Weered's slim rail (80-chrome-min.css)
+   wipes every background in it, a gold Save included. */
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn{padding:6px 14px!important;font-size:12.5px!important;font-weight:700!important;
+  opacity:1!important;cursor:pointer}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn.is-main{background:#EF9F27!important;color:#14121F!important;border:1px solid #EF9F27!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn.is-main:hover{background:#F6B04A!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn:not(.is-main){background:transparent!important;color:rgba(236,242,250,.92)!important;
+  border:1px solid var(--o-2c4e7c)!important}
 
 /* My office's settings (components/office/OfficeSettings.tsx) and its bar in the room. */
 .ofc-seg{display:flex;flex-wrap:wrap;gap:4px}
@@ -119,7 +127,12 @@ html[data-pro-host] .ofc-status-pick{min-width:30px;height:28px;padding:0 7px;fo
 html[data-pro-host] .ofc-status-pick.is-on{border-color:color-mix(in srgb,var(--o-c6a15b) 70%,transparent);background:color-mix(in srgb,var(--o-c6a15b) 18%,transparent)}
 
 /* A select's list is drawn by the browser: give its options the office's ink. */
-html[data-pro-host] select.ofc-text option{background:var(--o-0c2140);color:#EEF3F9}
+/* Every dropdown's list on the office's ink (James 2026-12-05: white on white).
+   The browser draws the list: a dark colour scheme and plain colours, no
+   variables, so every select on these hosts gets it. */
+html[data-pro-host] select{color-scheme:dark}
+html[data-pro-host] select option,html[data-pro-host] select optgroup{background-color:#0c2140!important;color:#EEF3F9!important}
+html[data-pro-host] select option:checked{background-color:#1e3a5f!important;color:#fff!important}
 
 /* The menu's foot: Reply All's own pages. */
 .ofc-nav-foot{display:flex;flex-wrap:wrap;gap:4px 10px;margin:14px 4px 2px;font-size:11.5px}
