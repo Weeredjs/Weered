@@ -95,6 +95,8 @@ html[data-pro-host] .ofc-desk-tag.is-live{background:rgba(63,185,80,.18);color:#
 html[data-pro-host] .ofc-desk-tag.is-new{background:rgba(88,166,255,.14);color:#a5cdff;border:1px solid rgba(88,166,255,.35)}
 html[data-pro-host] .ofc-desk-text{flex:1 1 auto;min-width:0;color:inherit;text-decoration:none}
 .ofc-desk-text b{font-weight:600;color:rgba(241,245,250,.97)}
+/* One line each until the visitor asks for them in full. */
+html[data-pro-host] .ofc-desk-board:not(.is-open) .ofc-desk-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-pro-host] a.ofc-desk-text:hover b{color:var(--o-e6c98c)}
 .ofc-desk-when{flex-shrink:0;padding-top:1px;font-size:11px;color:rgba(163,180,202,.6)}
 .ofc-desk-foot{display:flex;align-items:center;gap:14px}

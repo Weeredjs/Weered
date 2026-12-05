@@ -113,7 +113,7 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
           </div>
         )}
         {(notices.length > 0 || busy.length > 0 || news.length > 0) && (
-          <ul className="ofc-desk-board">
+          <ul className={`ofc-desk-board${allNews ? " is-open" : ""}`}>
             {notices.map((n) => (
               <li key={n.id}>
                 <span className="ofc-desk-tag is-notice">Notice</span>
@@ -134,7 +134,7 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
             {news.map((n) => (
               <li key={n.title}>
                 <span className="ofc-desk-tag is-new">New</span>
-                <span className="ofc-desk-text">
+                <span className="ofc-desk-text" title={`${n.title}. ${n.line}`}>
                   <b>{n.title}.</b> {n.line}
                 </span>
                 <span className="ofc-desk-when">{ago(n.date)}</span>
@@ -152,7 +152,7 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
           </button>
           {floor.kind === "commons" && OFFICE_NEWS.length > 2 && (
             <button type="button" className="ofc-desk-more" onClick={() => setAllNews((v) => !v)}>
-              {allNews ? "Fewer updates" : `All ${OFFICE_NEWS.length} updates`}
+              {allNews ? "Fewer updates" : `All ${OFFICE_NEWS.length} updates in full`}
             </button>
           )}
         </div>
