@@ -228,11 +228,17 @@ export default function CustomBlockFrame({
           background: "transparent",
         }}
       />
+      {/* On the network's hosts the owner is a floor and the platform Reply All
+          (html[data-pro-host], components/office/brandCss.ts). */}
       <div
+        className="weered-block-made"
         title="Weered didn't write this block. Never type a password into one."
         style={{ fontSize: 10, letterSpacing: ".04em", opacity: 0.5, padding: "4px 2px 0" }}
       >
-        Made by this lobby, not Weered
+        <span className="weered-block-made-w">Made by this lobby, not Weered</span>
+        <span className="weered-block-made-ra" style={{ display: "none" }}>
+          Made by this floor, not Reply All
+        </span>
       </div>
     </div>
   );
