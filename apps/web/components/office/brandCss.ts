@@ -68,6 +68,8 @@ html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-event-badge{display:in
 html[data-pro-host] .weered-room-card-name:has(> .weered-event-badge){flex-wrap:wrap;row-gap:3px}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-room-card-name > .weered-event-badge{margin-right:calc(100% - 50px)}
 html[data-pro-host] .weered-room-card-name > .weered-event-badge + span{flex:1 1 auto;min-width:0}
+/* A floor without Fathom (api lib/officeTenants.ts) shows no Fathom row. */
+html[data-office-fathom="off"] .ofc-fathom-row{display:none!important}
 /* Weered's tiers aren't a professional's card. */
 html[data-pro-host] .uhc-tier{display:none}
 .ofc-spots{margin:2px 0 8px}

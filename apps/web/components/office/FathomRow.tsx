@@ -49,7 +49,7 @@ export default function FathomRow() {
   const here =
     typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
   return (
-    <>
+    <div className="ofc-fathom-row" style={{ display: "contents" }}>
       {me.linked ? (
         <a
           className={CLS}
@@ -82,6 +82,6 @@ export default function FathomRow() {
       {(note || (!me.linked && !note)) && (
         <div className="ofc-nav-hint">{note || "For Fathom subscribers."}</div>
       )}
-    </>
+    </div>
   );
 }

@@ -319,6 +319,12 @@ function OfficeFloorHall({
   const floor = floors?.find((f) => f.id === lobbyId) || null;
   const kind = floor?.kind || "";
   const commons = kind === "commons";
+  const noFathom = floor?.fathom === false;
+  useEffect(() => {
+    if (!noFathom) return;
+    document.documentElement.setAttribute("data-office-fathom", "off");
+    return () => document.documentElement.removeAttribute("data-office-fathom");
+  }, [noFathom]);
 
   useEffect(() => {
     if (!kind) return;

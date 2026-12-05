@@ -90,11 +90,31 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
 
   useEffect(() => {
     if (!isProHost() || roomId.startsWith("mtg-")) return;
-    setOn(true);
-    fetch(`${API}/fathom/me`, { credentials: "include", cache: "no-store" })
+    let live = true;
+    const de = document.documentElement;
+    // A floor without Fathom (api lib/officeTenants.ts) shows none of it.
+    fetch(`${API}/fathom/room?roomId=${encodeURIComponent(roomId)}`, {
+      credentials: "include",
+      cache: "no-store",
+    })
       .then((r) => r.json())
-      .then((j) => setMe(j || {}))
+      .catch(() => null)
+      .then((j) => {
+        if (!live) return;
+        if (j?.off) {
+          de.setAttribute("data-office-fathom", "off");
+          return;
+        }
+        setOn(true);
+        return fetch(`${API}/fathom/me`, { credentials: "include", cache: "no-store" })
+          .then((r) => r.json())
+          .then((m) => live && setMe(m || {}));
+      })
       .catch(() => {});
+    return () => {
+      live = false;
+      if (de.getAttribute("data-office-fathom") === "off") de.removeAttribute("data-office-fathom");
+    };
   }, [roomId]);
 
   // What's open here: asked once we're likely seated, then told live.

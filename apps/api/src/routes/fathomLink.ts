@@ -36,6 +36,7 @@ import {
 import { caseFrame, presentIds, roomCase, setRoomCase, teamAllowed } from "../lib/fathomRooms";
 import { rooms } from "../lib/roomState";
 import { isOfficeFloor } from "../lib/officeFloors";
+import { fathomOffOn } from "../lib/officeTenants";
 import { lobbyLevelOf } from "../lib/lobbyAccess";
 
 type Opts = {
@@ -181,6 +182,9 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
   app.get("/fathom/room", async (req, reply) => {
     const u = anyone(req);
     const roomId = String((req.query as any)?.roomId || "").slice(0, 80);
+    // A floor without Fathom says so, and its rooms show no Fathom at all.
+    const lobbyId = (rooms.get(roomId) as any)?.lobbyId;
+    if (fathomOffOn(lobbyId)) return reply.send({ ...caseFrame(roomId, null), off: true });
     if (!u || !roomWith(roomId, u.id)) return reply.send(caseFrame(roomId, null));
     return reply.send(caseFrame(roomId, roomCase(roomId)));
   });
@@ -204,6 +208,10 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
         return reply
           .code(403)
           .send({ ok: false, error: "not_a_floor", message: "Cases open on Reply All's floors." });
+      if (fathomOffOn(room.lobbyId))
+        return reply
+          .code(403)
+          .send({ ok: false, error: "no_fathom", message: "Fathom isn't on this floor." });
       if ((await lobbyLevelOf(u.id, room.lobbyId)) < HOST_LEVEL)
         return reply
           .code(403)

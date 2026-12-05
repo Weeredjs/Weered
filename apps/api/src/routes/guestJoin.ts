@@ -7,6 +7,7 @@ import { isOfficeRoom } from "../lib/officeRooms";
 import { isStaffRole } from "../lib/lobbyAuth";
 import { cleanDisplayName } from "../lib/displayName";
 import { commonsLobbyId, listedFloors, officeFloors } from "../lib/officeFloors";
+import { fathomOffOn } from "../lib/officeTenants";
 import { cleanHost } from "../lib/build/jobs/people";
 import { rooms } from "../lib/roomState";
 import { lobbyOnlineCount } from "../lib/lobbyCount";
@@ -241,6 +242,8 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
               )
               .slice(0, 12)
               .map((x) => ({ id: x.id, name: x.name || "Room", here: inRoom(x.id) })),
+            // No Fathom on this floor (lib/officeTenants.ts).
+            fathom: !fathomOffOn(r.id),
             concierge:
               host?.on && host.name
                 ? { name: host.name, emoji: host.emoji || "", line: host.welcomeLines[0] || "" }

@@ -22,6 +22,8 @@ export type OfficeFloor = {
   /** The floor's rooms and who is in each now: the building's lit windows. */
   roomList?: { id: string; name: string; here: number }[];
   concierge: { name: string; emoji: string; line: string } | null;
+  /** false: the floor carries no Fathom. */
+  fathom?: boolean;
 };
 
 // The office host's fetch shim sends api.weered.ca to its own /api.

@@ -30,6 +30,9 @@ export type TenantFloor = {
   /** Made ready for a firm before it's a tenant (lib/officeFloors.ts ":preview"):
    *  reached by its own link only, on no directory. */
   preview?: boolean;
+  /** false: no Fathom on this floor (no desk row, no case in its rooms), for
+   *  a firm Fathom isn't for (James 2026-12-05, Eau Claire, Benefits Alliance). */
+  fathom?: boolean;
   at: string;
 };
 export type FoundingCode = {
@@ -92,6 +95,12 @@ export function writeTenants(store: TenantStore) {
 /** The firms' floors the building shows: every active one. */
 export function activeTenantFloors(): TenantFloor[] {
   return readTenants().floors.filter((f) => f.status === "active");
+}
+
+/** A floor that carries no Fathom (TenantFloor.fathom false). */
+export function fathomOffOn(lobbyId: string | null | undefined): boolean {
+  if (!lobbyId) return false;
+  return readTenants().floors.some((f) => f.id === lobbyId && f.fathom === false);
 }
 
 /** An address held by a checkout still on its way. */
