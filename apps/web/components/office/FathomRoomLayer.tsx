@@ -33,6 +33,15 @@ type Pulse = {
   shown?: boolean;
   here?: { fathomUserId: string; name: string; where: string; section?: string | null }[];
   items?: { at: string; text: string; detail?: string | null; who?: string | null }[];
+  people?: { id: string; name: string; guest: boolean }[];
+};
+type Draft = {
+  subject: string;
+  text: string;
+  eml: string;
+  fileName: string;
+  to?: any[];
+  pdfAttached?: boolean;
 };
 const FATHOM = "https://fathom.scotiablue.com";
 const ago = (iso: string) => {
@@ -70,6 +79,14 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
   // frames it for Reply All's two hosts, in its own partitioned session).
   const [desk, setDesk] = useState<"off" | "open" | "small">("off");
   const [pulse, setPulse] = useState<Pulse>({});
+  // The client email from the room (api /fathom/room/email): never sent from here.
+  const [mail, setMail] = useState(false);
+  const [mailPeople, setMailPeople] = useState<Set<string>>(new Set());
+  const [mailTo, setMailTo] = useState("");
+  const [mailCc, setMailCc] = useState("");
+  const [mailNote, setMailNote] = useState("");
+  const [mailBusy, setMailBusy] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
 
   useEffect(() => {
     if (!isProHost() || roomId.startsWith("mtg-")) return;
@@ -163,6 +180,38 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
       window.clearInterval(t);
     };
   }, [frame.open, frame.caseId, me.linked, roomId]);
+
+  const addrs = (v: string) =>
+    v
+      .split(/[,;\n]/)
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((x) => {
+        const m = x.match(/^(.*)<([^>]+)>$/);
+        return m ? { name: m[1].trim() || undefined, email: m[2].trim() } : { email: x };
+      });
+  const writeEmail = async () => {
+    setMailNote("");
+    setMailBusy(true);
+    const { status, j } = await post("/fathom/room/email", {
+      roomId,
+      people: [...mailPeople],
+      to: addrs(mailTo),
+      cc: addrs(mailCc),
+    }).catch(() => ({ status: 0, j: {} as any }));
+    setMailBusy(false);
+    if (status === 200 && j?.eml) setDraft(j as Draft);
+    else setMailNote(j?.message || "Fathom couldn't write the email.");
+  };
+  const saveDraft = () => {
+    if (!draft) return;
+    const bytes = Uint8Array.from(atob(draft.eml), (c) => c.charCodeAt(0));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([bytes], { type: "message/rfc822" }));
+    a.download = draft.fileName || "client-email.eml";
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
 
   const openPicker = async () => {
     setPicking(true);
@@ -364,6 +413,18 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
                 Reload
               </button>
             )}
+            {pulse.shown && frame.audience && (
+              <button
+                className="frl-btn"
+                onClick={() => {
+                  setMail(true);
+                  setDraft(null);
+                  setMailNote("");
+                }}
+              >
+                Draft the email
+              </button>
+            )}
             <button className="frl-btn" onClick={() => setSmall(true)}>
               Minimize
             </button>
@@ -422,6 +483,106 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
           </div>
         </div>
       )}
+      {mail && (
+        <div className="frl-scrim" onClick={() => setMail(false)}>
+          <div
+            className="frl-pick"
+            role="dialog"
+            aria-label="Draft the client email"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="frl-head">
+              <b>The client email · {frame.client}</b>
+              <button className="frl-x" onClick={() => setMail(false)} aria-label="Close">
+                ×
+              </button>
+            </div>
+            {!draft ? (
+              <>
+                <p className="frl-note">
+                  Fathom writes it as its composer&apos;s Mail to client does. You get a draft to
+                  send from your own mail; nothing is sent from here.
+                </p>
+                <div className="frl-pulse-h">To: people in this room</div>
+                <div className="frl-people">
+                  {(pulse.people || []).length ? (
+                    (pulse.people || []).map((p) => (
+                      <label key={p.id} className={p.guest ? "is-off" : ""}>
+                        <input
+                          type="checkbox"
+                          disabled={p.guest}
+                          checked={mailPeople.has(p.id)}
+                          onChange={() =>
+                            setMailPeople((cur) => {
+                              const n = new Set(cur);
+                              if (n.has(p.id)) n.delete(p.id);
+                              else n.add(p.id);
+                              return n;
+                            })
+                          }
+                        />
+                        {p.name}
+                        {p.guest && <small> · a guest: type their address below</small>}
+                      </label>
+                    ))
+                  ) : (
+                    <p className="frl-note">Nobody else is here.</p>
+                  )}
+                </div>
+                <div className="frl-pulse-h">To: others</div>
+                <input
+                  className="frl-q"
+                  placeholder="name@firm.ca, Pat Lee <pat@client.ca>"
+                  value={mailTo}
+                  onChange={(e) => setMailTo(e.target.value)}
+                />
+                <div className="frl-pulse-h">Cc</div>
+                <input
+                  className="frl-q"
+                  placeholder="Optional"
+                  value={mailCc}
+                  onChange={(e) => setMailCc(e.target.value)}
+                />
+                <button
+                  className="frl-btn frl-close"
+                  disabled={mailBusy}
+                  onClick={() => void writeEmail()}
+                >
+                  {mailBusy ? "Fathom is writing…" : "Write the email"}
+                </button>
+              </>
+            ) : (
+              <>
+                <div className="frl-pulse-h">Subject</div>
+                <b>{draft.subject}</b>
+                <pre className="frl-mail">{draft.text}</pre>
+                {draft.pdfAttached && <p className="frl-note">The deck PDF is attached.</p>}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button className="frl-btn frl-close" onClick={saveDraft}>
+                    Save the draft (.eml)
+                  </button>
+                  <button
+                    className="frl-btn"
+                    onClick={() =>
+                      void navigator.clipboard?.writeText(`${draft.subject}\n\n${draft.text}`)
+                    }
+                  >
+                    Copy the email
+                  </button>
+                  <button className="frl-btn" onClick={() => setDraft(null)}>
+                    Change recipients
+                  </button>
+                </div>
+                <p className="frl-note">
+                  Open the .eml and it opens in your mail as a draft, addressed, ready for you to
+                  send.
+                </p>
+              </>
+            )}
+            {mailNote && <p className="frl-note frl-warn">{mailNote}</p>}
+          </div>
+        </div>
+      )}
     </>,
     document.body,
   );
@@ -474,6 +635,12 @@ const CSS = `
 .frl-desk.is-small{height:auto}
 .frl-desk.is-small .frl-frame{display:none}
 @media (max-width:900px){.frl-pulse{display:none}}
+.frl-people{display:flex;flex-direction:column;gap:4px;max-height:150px;overflow:auto}
+.frl-people label{display:flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+.frl-people label.is-off{opacity:.6;cursor:default}
+.frl-people small{font-size:11.5px;color:rgba(233,238,245,.55)}
+.frl-people input{accent-color:#EF9F27}
+.frl-mail{margin:0;max-height:38vh;overflow:auto;padding:10px;white-space:pre-wrap;font:inherit;font-size:13px;line-height:1.45;color:#EEF3F9;background:rgba(6,20,42,.7);border:1px solid rgba(255,255,255,.1);border-radius:8px}
 .frl-wait{flex:1;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:15px;color:rgba(233,238,245,.75)}
 @media (max-width:700px){.frl-aud{grid-template-columns:1fr}.frl-by{display:none}}
 `;

@@ -9,6 +9,8 @@
 //   POST /fathom/room/open         a floor's host opens a case in a room
 //   POST /fathom/room/close        and closes it
 //   POST /fathom/room/view         a fresh single-use view for someone in it
+//   POST /fathom/room/email        the client email, drafted by Fathom, to people here
+//                                  and any others; it lands as a draft, never sent
 //   GET  /fathom/room/pulse        who's on the case and what was done lately, for
 //                                  someone here linked to the case's workspace
 //
@@ -17,6 +19,7 @@
 import type { FastifyInstance } from "fastify";
 import crypto from "node:crypto";
 import { BoundedMap } from "../lib/boundedMap";
+import { prisma } from "../lib/prisma";
 import { log } from "../lib/logger";
 import {
   authorizeUrl,
@@ -253,9 +256,19 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
       const u = member(req);
       const roomId = String((req.query as any)?.roomId || "").slice(0, 80);
       const c = roomCase(roomId);
-      if (!u || !c || !roomWith(roomId, u.id)) return reply.send({ ok: true, shown: false });
+      const room = u ? roomWith(roomId, u.id) : null;
+      if (!u || !c || !room) return reply.send({ ok: true, shown: false });
       const link = linkOf(u.id);
       if (!link || link.tenantId !== c.tenantId) return reply.send({ ok: true, shown: false });
+      // The people here, for the email's "to": names only; a guest has no address.
+      const people: { id: string; name: string; guest: boolean }[] = [];
+      for (const [id, x] of room.users as Map<string, any>)
+        if (id !== "operator" && id !== u.id)
+          people.push({
+            id,
+            name: String(x?.name || "Someone").slice(0, 60),
+            guest: !!(x?.guest || x?.isGuest || id.startsWith("guest")),
+          });
       const id = encodeURIComponent(c.caseId);
       const [act, pres] = await Promise.all([
         fathomCall(u.id, `/api/replyall/cases/${id}/activity?limit=12`),
@@ -269,6 +282,99 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
         here:
           pres.status === 200 && Array.isArray(pres.json?.here) ? pres.json.here.slice(0, 20) : [],
       });
+    },
+  );
+
+  // The client email from the room (James 2026-12-05): Fathom writes it, as its
+  // composer's Mail to client does, to the people chosen here (those in the room
+  // by name, their addresses looked up here) and any typed in. The broker gets
+  // a draft (.eml) to send from their own mail; nothing is sent.
+  app.post(
+    "/fathom/room/email",
+    { config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } },
+    async (req, reply) => {
+      const u = member(req);
+      const b = ((req as any).body || {}) as Record<string, unknown>;
+      const roomId = String(b.roomId || "").slice(0, 80);
+      const c = roomCase(roomId);
+      const room = u ? roomWith(roomId, u.id) : null;
+      if (!u || !c || !room) return reply.code(404).send({ ok: false, error: "closed" });
+      const link = linkOf(u.id);
+      if (!link || link.tenantId !== c.tenantId)
+        return reply
+          .code(403)
+          .send({
+            ok: false,
+            error: "workspace",
+            message: "Only the case's own team drafts its email.",
+          });
+      const EMAIL = /^[^\s@<>",;]{1,64}@[^\s@<>",;]{1,190}\.[A-Za-z]{2,24}$/;
+      const pick = (v: unknown) => (Array.isArray(v) ? v.slice(0, 20) : []);
+      // People in the room, by id: their addresses from their accounts.
+      const ids = pick(b.people)
+        .map((x) => String(x || ""))
+        .filter((id) => room.users.has(id));
+      const users = ids.length
+        ? await prisma.user.findMany({
+            where: { id: { in: ids } },
+            select: { name: true, email: true },
+          })
+        : [];
+      const to = [
+        ...users
+          .filter((x: any) => x.email && EMAIL.test(x.email))
+          .map((x: any) => ({ name: x.name || undefined, email: x.email })),
+        ...pick(b.to)
+          .map((x: any) => ({
+            name: x?.name ? String(x.name).slice(0, 80) : undefined,
+            email: String(x?.email || "").trim(),
+          }))
+          .filter((x) => EMAIL.test(x.email)),
+      ];
+      const cc = pick(b.cc)
+        .map((x: any) => ({
+          name: x?.name ? String(x.name).slice(0, 80) : undefined,
+          email: String(x?.email || "").trim(),
+        }))
+        .filter((x) => EMAIL.test(x.email));
+      if (!to.length)
+        return reply
+          .code(400)
+          .send({
+            ok: false,
+            error: "to",
+            message: "Choose at least one person with an email address.",
+          });
+      const r = await fathomCall(
+        u.id,
+        `/api/replyall/cases/${encodeURIComponent(c.caseId)}/email`,
+        {
+          method: "POST",
+          body: { to, ...(cc.length ? { cc } : {}) },
+        },
+      );
+      if (r.status === 200 && r.json?.eml)
+        return reply.send({
+          ok: true,
+          subject: r.json.subject,
+          text: r.json.text,
+          eml: r.json.eml,
+          fileName: r.json.fileName || "client-email.eml",
+          to: r.json.to,
+          cc: r.json.cc,
+          pdfAttached: !!r.json.pdfAttached,
+        });
+      const message =
+        r.status === 409
+          ? String(r.json?.error_description || "The client deck isn't ready for an email yet.")
+          : r.status === 403
+            ? "Your Fathom login can't write the client email."
+            : r.status === 429
+              ? "That's a lot of drafts this hour. Try again later."
+              : "Fathom couldn't write the email.";
+      return reply
+        .code(r.status === 400 ? 400 : r.status === 409 ? 409 : 502)
+        .send({ ok: false, error: "fathom", message });
     },
   );
 
