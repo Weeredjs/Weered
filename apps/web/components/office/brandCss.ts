@@ -56,11 +56,18 @@ html[data-pro-host] .ofc-seg-btn.is-on{color:#fff;border-color:color-mix(in srgb
 .ofc-setup-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:18px}
 .ofc-setup-foot .ofc-nav-hint{margin-right:auto}
 .ofc-room-privacy{flex-shrink:0;margin-left:6px;font-size:12px}
-/* A room card's EVENT tag: small, so the room's name keeps its room. */
-html[data-pro-host] .weered-room-card-name .weered-event-badge{font-size:9px!important;line-height:1!important;padding:3px 6px!important;
-  border-radius:999px!important;border:0!important;background:#EF9F27!important;color:#14121F!important;letter-spacing:.1em!important;
-  font-weight:800!important;box-shadow:none!important;min-width:0!important;width:auto!important;height:auto!important}
-html[data-pro-host] .weered-room-card-name > span:last-child{flex:1 1 auto;min-width:0}
+/* The EVENT tag, wherever a room is listed: a small amber tag, its word
+   centred (the trailing letter-space is made up on the left). Three ids: the
+   corners sheet holds every corner with two. */
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-event-badge{display:inline-flex!important;align-items:center;justify-content:center;
+  height:16px;padding:0 5px 0 6px!important;margin-right:6px;vertical-align:1px;font-size:9px!important;line-height:1!important;font-weight:800!important;
+  letter-spacing:.1em!important;text-transform:uppercase;border:0!important;background:#EF9F27!important;color:#14121F!important;
+  box-shadow:none!important;min-width:0!important;width:auto!important;flex-shrink:0}
+/* On a floor's room card the tag sits over the name, so the name keeps the
+   whole line: a narrow card no longer cuts "Lounge" to "L". */
+html[data-pro-host] .weered-room-card-name:has(> .weered-event-badge){flex-wrap:wrap;row-gap:3px}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-room-card-name > .weered-event-badge{margin-right:calc(100% - 50px)}
+html[data-pro-host] .weered-room-card-name > .weered-event-badge + span{flex:1 1 auto;min-width:0}
 /* Weered's tiers aren't a professional's card. */
 html[data-pro-host] .uhc-tier{display:none}
 .ofc-spots{margin:2px 0 8px}
@@ -77,6 +84,22 @@ html[data-pro-host] .uhc-tier{display:none}
 .ofc-office-knock{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 16px;border-radius:999px;font-size:13.5px;color:#EEF3F9;
   background:rgba(10,29,53,.96);border:1px solid rgba(239,159,39,.6);box-shadow:0 10px 30px rgba(0,0,0,.45);animation:ofcKnock .35s ease-out}
 @keyframes ofcKnock{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
+/* The front desk's board (components/office/FrontDesk.tsx): notices, rooms
+   with people in them, what's new. */
+.ofc-desk-board{list-style:none;margin:10px 0 0;padding:9px 0 0;display:flex;flex-direction:column;gap:7px;border-top:1px solid var(--o-1e3a5f,#1e3a5f)}
+.ofc-desk-board li{display:flex;align-items:flex-start;gap:9px;font-size:12.5px;line-height:1.4;color:rgba(203,214,228,.86)}
+html[data-pro-host] .ofc-desk-tag{flex:0 0 46px;display:inline-flex;align-items:center;justify-content:center;height:16px;margin-top:1px;
+  padding-left:1px;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+html[data-pro-host] .ofc-desk-tag.is-notice{background:#EF9F27;color:#14121F}
+html[data-pro-host] .ofc-desk-tag.is-live{background:rgba(63,185,80,.18);color:#7ee787;border:1px solid rgba(63,185,80,.4)}
+html[data-pro-host] .ofc-desk-tag.is-new{background:rgba(88,166,255,.14);color:#a5cdff;border:1px solid rgba(88,166,255,.35)}
+html[data-pro-host] .ofc-desk-text{flex:1 1 auto;min-width:0;color:inherit;text-decoration:none}
+.ofc-desk-text b{font-weight:600;color:rgba(241,245,250,.97)}
+html[data-pro-host] a.ofc-desk-text:hover b{color:var(--o-e6c98c)}
+.ofc-desk-when{flex-shrink:0;padding-top:1px;font-size:11px;color:rgba(163,180,202,.6)}
+.ofc-desk-foot{display:flex;align-items:center;gap:14px}
+html[data-pro-host] .ofc-desk-more{margin-top:8px;padding:0;border:0;background:none;cursor:pointer;font-size:12px;font-weight:600;color:var(--o-d9b878)}
+html[data-pro-host] .ofc-desk-more:hover{text-decoration:underline}
 .ofc-office-pop{position:fixed;left:50%;top:108px;transform:translateX(-50%);z-index:61;width:min(380px,calc(100vw - 24px));
   box-shadow:0 18px 48px rgba(0,0,0,.45);border-radius:14px}
 
@@ -116,7 +139,10 @@ html[data-pro-host] .ofc-mcard-paper.is-ready{border-color:#EF9F27;box-shadow:0 
 html[data-pro-host] .weered-left-inner > [data-rail="recent"]:not(.ofc-places){display:none!important}
 
 /* The menu's buttons fill the rail evenly: the same margin either side. */
-html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link{margin-left:0!important;margin-right:0!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link{margin:0!important}
+/* Closer together (James 2026-12-05): Weered's 8px above and below each, on
+   top of the gap, left 22px between them. */
+html[data-pro-host]:not(#o-a):not(#o-b) :is(.ofc-nav, .ofc-nav-mine){gap:5px}
 html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav{padding:0!important;margin:0 25px 0 0!important}
 html[data-pro-host]:not(#o-a):not(#o-b) .weered-left-inner > :is([data-rail="nav"], .ofc-places){padding-left:12px!important;padding-right:12px!important}
 html[data-pro-host]:not(#o-a):not(#o-b) .ofc-places{padding-top:4px}

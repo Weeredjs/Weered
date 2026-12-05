@@ -356,11 +356,15 @@ html[data-office-skin] .ofc-member:hover{border-color:color-mix(in srgb,var(--o-
 .ofc-member-face{width:26px;height:26px;border-radius:50%;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;
   background:color-mix(in srgb,var(--o-c6a15b) 18%,transparent);color:var(--o-e6c98c);font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:13px;font-weight:400}
 .ofc-member-face img{width:100%;height:100%;object-fit:cover}
-/* Layout is the board's, so it is offered where the board is: the open floor, on a wide screen. */
-html:not([data-office-floor="commons"]) .office-ubar-layout{display:none}
-@media (max-width:1279px){.office-ubar-layout{display:none}}
-/* Arranging the sidebars needs the room for its panel beside them. */
-@media (max-width:1179px){.office-ubar-arrange{display:none!important}}
+/* Customize's menu (BarMenus.tsx): Colours and, on the open floor, Layout;
+   a member's sidebars at its foot. */
+.ofc-menu-tabs{display:flex;gap:4px;margin:-2px 0 10px}
+html[data-office-skin] .ofc-menu-tabs button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:6px 8px;
+  cursor:pointer;font-size:12px;font-weight:600;color:rgba(163,180,202,.85);background:transparent;border:1px solid var(--o-2c4e7c)}
+html[data-office-skin] .ofc-menu-tabs button.is-on{color:var(--o-d9b878);border-color:var(--o-d9b878);background:color-mix(in srgb,var(--o-c6a15b) 12%,transparent)}
+html[data-office-skin] .ofc-menu-item.ofc-menu-sidebars{margin-top:12px}
+.ofc-menu-sidebars b{display:block;font-size:13px;font-weight:600}
+.ofc-menu-sidebars i{display:block;margin-top:2px;font-style:normal;font-size:11px;color:rgba(163,180,202,.8)}
 @media (max-width:640px){.office-ubar-word{display:none}}
 
 /* ---- the board's arrangements (lib/officeLayout.ts) ---- */

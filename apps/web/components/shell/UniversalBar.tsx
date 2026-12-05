@@ -22,7 +22,7 @@ import { GUEST_LOBBY_KEY, guestLobbyId } from "../../lib/guestSession";
 import { joinSignupPath } from "../../lib/afterAuth";
 import { isProHost } from "../../lib/officeFloors";
 import OfficeDirectory, { OPEN_DIRECTORY } from "../office/OfficeDirectory";
-import { LayoutMenu, LookMenu, MemberChip } from "../office/BarMenus";
+import { CustomizeMenu, MemberChip } from "../office/BarMenus";
 import { isGuestSession } from "../../lib/guestSession";
 
 function greeting(): string {
@@ -175,20 +175,9 @@ export default function UniversalBar() {
         >
           Make an account
         </button>
-        {pro && <LookMenu />}
-        {pro && <LayoutMenu />}
-        {/* A member's own sidebars (components/office/OfficeDesigner.tsx). */}
-        {pro && member && (
-          <button
-            type="button"
-            className="weered-btn office-ubar-btn office-ubar-arrange"
-            title="Arrange your own sidebars: move things, add links, lists, pictures"
-            onClick={() => startDesign()}
-          >
-            <span aria-hidden>✦</span>
-            <span className="office-ubar-word">Customize</span>
-          </button>
-        )}
+        {/* Colours, the floor's layout and a member's own sidebars, in one menu
+            (components/office/BarMenus.tsx; the sidebars: OfficeDesigner.tsx). */}
+        {pro && <CustomizeMenu member={!!member} onSidebars={() => startDesign()} />}
         {pro && (
           <button
             type="button"

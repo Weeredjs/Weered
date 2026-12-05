@@ -48,7 +48,8 @@ html[data-pro-host]:not(#o-a):not(#o-b) :is(.ofc-card, .ofc-lead, .ofc-mcard, .o
 /* No slanted or cut-off bars: section heads are plain soft bars. */
 html[data-pro-host]:not(#o-a):not(#o-b) body *:not(svg):not(svg *):not([class*="sr-only"]):not(.visually-hidden):not([data-keep-shape]){clip-path:none!important}
 html[data-pro-host]:not(#o-a):not(#o-b) [class*="-section"]::before, html[data-pro-host]:not(#o-a):not(#o-b) [class*="-section"]::after,
-html[data-pro-host]:not(#o-a):not(#o-b) [class*="-head"]::before, html[data-pro-host]:not(#o-a):not(#o-b) [class*="-head"]::after{border-radius:var(--o-r-s)!important;clip-path:none!important}
+html[data-pro-host]:not(#o-a):not(#o-b) [class*="-head"]::before, html[data-pro-host]:not(#o-a):not(#o-b) [class*="-head"]::after,
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-presence::before, html[data-pro-host]:not(#o-a):not(#o-b) .weered-presence::after{border-radius:var(--o-r-s)!important;clip-path:none!important}
 
 /* Type: Weered's own, everywhere but code. */
 html[data-pro-host]:not(#o-a):not(#o-b) body, html[data-pro-host]:not(#o-a):not(#o-b) body svg :is(text, tspan), html[data-pro-host]:not(#o-a):not(#o-b) body *:not(svg *):not(code):not(pre):not(kbd):not(samp):not([class*="mono"]){

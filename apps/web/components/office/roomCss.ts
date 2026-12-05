@@ -45,7 +45,7 @@ html[data-pro-host] .ofc-floor .weered-room-card *{
   font-family:'Segoe UI',Inter,system-ui,-apple-system,sans-serif!important;letter-spacing:0!important;
 }
 html[data-pro-host] .ofc-floor .weered-room-card div:has(+ .weered-room-subtitle),
-html[data-pro-host] .ofc-floor .weered-room-card div:has(+ .weered-room-subtitle) *{
+html[data-pro-host] .ofc-floor .weered-room-card div:has(+ .weered-room-subtitle) *:not(.weered-event-badge):not(.ofc-room-privacy){
   font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif!important;
   font-weight:500!important;font-size:15.5px!important;color:rgba(236,242,250,.96)!important;
 }

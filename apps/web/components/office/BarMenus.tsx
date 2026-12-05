@@ -1,8 +1,8 @@
 "use client";
 
 // The building bar's own buttons (James 2026-11-30: "Add back customize layout
-// (drip) just buttons"): Look, Layout and, for someone signed in, their name
-// with the way out. Each opens a small menu under it. A look and a layout are
+// (drip) just buttons"; 12-05: one button, not three): Customize and, for
+// someone signed in, their name with the way out. Each opens a small menu under it. A look and a layout are
 // the visitor's own and stay in their browser; a firm's floor wears the firm's
 // colours whatever the visitor chose (lib/officeLooks.ts).
 
@@ -60,15 +60,14 @@ const ICO_LAYOUT = (
   </svg>
 );
 
-export function LookMenu() {
-  const { open, setOpen, box } = useMenu();
+/** Colours: the visitor's base and accent, and the window behind the floor. */
+function LookPanel() {
   const [mine, setMine] = useState<{ base: string; accent: string } | null>(null);
   const [onSuite, setOnSuite] = useState(false);
   useEffect(() => {
-    if (!open) return;
     setMine(myLook());
     setOnSuite(document.documentElement.getAttribute("data-office-floor") === "suite");
-  }, [open]);
+  }, []);
 
   const pick = (look: { base: string; accent: string } | null) => {
     setMine(look);
@@ -85,69 +84,51 @@ export function LookMenu() {
   const accent = mine?.accent || OFFICE_LOOKS[0].accent;
 
   return (
-    <div className="ofc-menu-box" ref={box}>
-      <button
-        type="button"
-        className="weered-btn office-ubar-btn"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        title="Pick a look"
-        onClick={() => setOpen((v) => !v)}
-      >
-        {ICO_LOOK}
-        <span className="office-ubar-word">Look</span>
-      </button>
-      {open && (
-        <div className="ofc-menu" role="dialog" aria-label="Pick a look">
-          <div className="ofc-menu-title">Pick a look</div>
-          <div className="ofc-swatches">
-            {OFFICE_LOOKS.map((l) => {
-              const on = base.toUpperCase() === l.base && accent.toUpperCase() === l.accent;
-              return (
-                <button
-                  key={l.id}
-                  type="button"
-                  className={`ofc-swatch${on ? " is-on" : ""}`}
-                  aria-pressed={on}
-                  onClick={() =>
-                    pick(l.id === "harbour" ? null : { base: l.base, accent: l.accent })
-                  }
-                >
-                  <span className="ofc-swatch-chip" style={{ background: l.base }}>
-                    <i style={{ background: l.accent }} />
-                  </span>
-                  {l.name}
-                </button>
-              );
-            })}
-          </div>
-          <div className="ofc-menu-row">
-            <label>
-              Your own base
-              <input
-                type="color"
-                value={base}
-                onChange={(e) => isHex(e.target.value) && pick({ base: e.target.value, accent })}
-              />
-            </label>
-            <label>
-              Accent
-              <input
-                type="color"
-                value={accent}
-                onChange={(e) => isHex(e.target.value) && pick({ base, accent: e.target.value })}
-              />
-            </label>
-          </div>
-          <div className="ofc-menu-note">
-            {onSuite
-              ? "This floor wears its firm's colours. Your look shows on the open floor."
-              : "Kept in this browser. A firm's own floor wears its firm's colours."}
-          </div>
-          <WindowPicker />
-        </div>
-      )}
-    </div>
+    <>
+      <div className="ofc-swatches">
+        {OFFICE_LOOKS.map((l) => {
+          const on = base.toUpperCase() === l.base && accent.toUpperCase() === l.accent;
+          return (
+            <button
+              key={l.id}
+              type="button"
+              className={`ofc-swatch${on ? " is-on" : ""}`}
+              aria-pressed={on}
+              onClick={() => pick(l.id === "harbour" ? null : { base: l.base, accent: l.accent })}
+            >
+              <span className="ofc-swatch-chip" style={{ background: l.base }}>
+                <i style={{ background: l.accent }} />
+              </span>
+              {l.name}
+            </button>
+          );
+        })}
+      </div>
+      <div className="ofc-menu-row">
+        <label>
+          Your own base
+          <input
+            type="color"
+            value={base}
+            onChange={(e) => isHex(e.target.value) && pick({ base: e.target.value, accent })}
+          />
+        </label>
+        <label>
+          Accent
+          <input
+            type="color"
+            value={accent}
+            onChange={(e) => isHex(e.target.value) && pick({ base, accent: e.target.value })}
+          />
+        </label>
+      </div>
+      <div className="ofc-menu-note">
+        {onSuite
+          ? "This floor wears its firm's colours. Your look shows on the open floor."
+          : "Kept in this browser. A firm's own floor wears its firm's colours."}
+      </div>
+      <WindowPicker />
+    </>
   );
 }
 
@@ -185,48 +166,104 @@ function LayoutGlyph({ id }: { id: string }) {
   );
 }
 
-export function LayoutMenu() {
-  const { open, setOpen, box } = useMenu();
+/** The open floor's arrangements (lib/officeLayout.ts). */
+function LayoutPanel() {
   const [mine, setMine] = useState("board");
+  useEffect(() => setMine(myLayout()), []);
+  return (
+    <>
+      {OFFICE_LAYOUTS.map((l) => (
+        <button
+          key={l.id}
+          type="button"
+          className={`ofc-layout${mine === l.id ? " is-on" : ""}`}
+          aria-pressed={mine === l.id}
+          onClick={() => {
+            setMine(l.id);
+            applyLayout(l.id, true);
+          }}
+        >
+          <LayoutGlyph id={l.id} />
+          <span>
+            <b>{l.name}</b>
+            <i>{l.note}</i>
+          </span>
+        </button>
+      ))}
+      <div className="ofc-menu-note">Kept in this browser.</div>
+    </>
+  );
+}
+
+/** The bar's one way to make the office yours (James 2026-12-05: "too many
+ *  appearance options at the top. Look, Layout and Customize"): colours, the
+ *  open floor's arrangement where the board is, and a member's own sidebars. */
+export function CustomizeMenu({ member, onSidebars }: { member: boolean; onSidebars: () => void }) {
+  const { open, setOpen, box } = useMenu();
+  const [tab, setTab] = useState<"look" | "layout">("look");
+  const [canLayout, setCanLayout] = useState(false);
+  const [canSidebars, setCanSidebars] = useState(false);
   useEffect(() => {
-    if (open) setMine(myLayout());
-  }, [open]);
+    if (!open) return;
+    const wide = window.innerWidth;
+    const commons = document.documentElement.getAttribute("data-office-floor") === "commons";
+    setCanLayout(commons && wide >= 1280);
+    setCanSidebars(member && wide >= 1180);
+  }, [open, member]);
+  const shown = canLayout ? tab : "look";
 
   return (
-    <div className="ofc-menu-box office-ubar-layout" ref={box}>
+    <div className="ofc-menu-box" ref={box}>
       <button
         type="button"
-        className="weered-btn office-ubar-btn"
+        className="weered-btn office-ubar-btn office-ubar-customize"
         aria-haspopup="dialog"
         aria-expanded={open}
-        title="Arrange this floor"
+        title="Colours, layout and your sidebars"
         onClick={() => setOpen((v) => !v)}
       >
-        {ICO_LAYOUT}
-        <span className="office-ubar-word">Layout</span>
+        {ICO_LOOK}
+        <span className="office-ubar-word">Customize</span>
       </button>
       {open && (
-        <div className="ofc-menu" role="dialog" aria-label="Arrange this floor">
-          <div className="ofc-menu-title">Arrange this floor</div>
-          {OFFICE_LAYOUTS.map((l) => (
+        <div className="ofc-menu" role="dialog" aria-label="Customize">
+          <div className="ofc-menu-title">Make it yours</div>
+          {canLayout && (
+            <div className="ofc-menu-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={shown === "look"}
+                className={shown === "look" ? "is-on" : ""}
+                onClick={() => setTab("look")}
+              >
+                {ICO_LOOK} Colours
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={shown === "layout"}
+                className={shown === "layout" ? "is-on" : ""}
+                onClick={() => setTab("layout")}
+              >
+                {ICO_LAYOUT} Layout
+              </button>
+            </div>
+          )}
+          {shown === "layout" ? <LayoutPanel /> : <LookPanel />}
+          {canSidebars && (
             <button
-              key={l.id}
               type="button"
-              className={`ofc-layout${mine === l.id ? " is-on" : ""}`}
-              aria-pressed={mine === l.id}
+              className="ofc-menu-item ofc-menu-sidebars"
               onClick={() => {
-                setMine(l.id);
-                applyLayout(l.id, true);
+                setOpen(false);
+                onSidebars();
               }}
             >
-              <LayoutGlyph id={l.id} />
-              <span>
-                <b>{l.name}</b>
-                <i>{l.note}</i>
-              </span>
+              <b>✦ Arrange your sidebars</b>
+              <i>Move things, add links, lists and pictures.</i>
             </button>
-          ))}
-          <div className="ofc-menu-note">Kept in this browser.</div>
+          )}
         </div>
       )}
     </div>

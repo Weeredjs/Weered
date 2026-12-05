@@ -1,0 +1,43 @@
+// What's new in the building, for the open floor's front desk
+// (components/office/FrontDesk.tsx). Newest first. Each is something a member
+// can use today: add one here when it ships, in the building's own words.
+export type OfficeNews = { date: string; title: string; line: string; href?: string };
+
+export const OFFICE_NEWS: OfficeNews[] = [
+  {
+    date: "2026-12-05",
+    title: "Your own office",
+    line: "A room of your own that floats with you or pins to your firm's floor. Your status shows wherever your name does.",
+  },
+  {
+    date: "2026-12-05",
+    title: "Private and Confidential rooms",
+    line: "Choose who's invited as you open a room. Confidential is locked from the start and carries a shield.",
+  },
+  {
+    date: "2026-12-05",
+    title: "The Arsenal",
+    line: "Upload a PDF, a picture or a spreadsheet, and put it on the room's screen for everyone in it.",
+  },
+  {
+    date: "2026-12-05",
+    title: "Fathom in the room",
+    line: "Link your Fathom desk, then bring a renewal to the room: the team works one case together.",
+  },
+  {
+    date: "2026-12-05",
+    title: "Favourite spots",
+    line: "Pin the rooms you're usually in to your card, so people know where to find you.",
+  },
+];
+
+/** "today", "yesterday", "3 days ago", or the date itself after a fortnight. */
+export function ago(iso: string, now = Date.now()): string {
+  const t = Date.parse(iso.length === 10 ? `${iso}T12:00:00` : iso);
+  if (!Number.isFinite(t)) return "";
+  const days = Math.floor((now - t) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 14) return `${days} days ago`;
+  return new Date(t).toLocaleDateString("en-CA", { month: "short", day: "numeric" });
+}

@@ -5,11 +5,53 @@
 // Host) welcomes the visitor by name and says what the rooms are for, and the
 // building directory is one press away. It says, posts and asks nothing else:
 // no model is called and nothing lands in the chat.
+//
+// Under the welcome (James 2026-12-05: "just more. Announcements, updates"):
+// the floor's own notices (its forum's Announcements, which its owner and
+// moderators post), the rooms with people in them now, and on the open floor
+// what's new in the building (lib/officeNews.ts).
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { FloorMark, OPEN_DIRECTORY } from "./OfficeDirectory";
 import { conciergeLine, floorKind, visitorName } from "@/lib/officeFloors";
+import { OFFICE_NEWS, ago } from "@/lib/officeNews";
 import { useFloors } from "./useOffice";
+
+// The office host's fetch shim sends api.weered.ca to its own /api.
+const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
+
+type Notice = { id: string; title: string; createdAt: string; authorName?: string };
+
+/** The floor's latest notices: its forum's Announcements, newest first. */
+function useNotices(lobbyId: string): Notice[] {
+  const [list, setList] = useState<Notice[]>([]);
+  useEffect(() => {
+    let live = true;
+    setList([]);
+    const q = new URLSearchParams({ lobbyId, category: "ANNOUNCEMENT", sort: "new", limit: "2" });
+    fetch(`${API}/forum/posts?${q}`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!live || !Array.isArray(j?.posts)) return;
+        setList(
+          j.posts
+            .filter((p: any) => p && typeof p.id === "string" && typeof p.title === "string")
+            .map((p: any) => ({
+              id: p.id,
+              title: p.title,
+              createdAt: String(p.createdAt || ""),
+              authorName: p.authorName,
+            })),
+        );
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [lobbyId]);
+  return list;
+}
 
 export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   const floors = useFloors();
@@ -17,8 +59,17 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   const [name, setName] = useState("");
   useEffect(() => setName(visitorName()), [lobbyId]);
 
+  const notices = useNotices(lobbyId);
+  const [allNews, setAllNews] = useState(false);
+
   if (!floor) return null;
   const line = conciergeLine(floor, name);
+  const busy = (floor.roomList || [])
+    .filter((r) => r.here > 0)
+    .sort((a, b) => b.here - a.here)
+    .slice(0, 2);
+  const news =
+    floor.kind === "commons" ? OFFICE_NEWS.slice(0, allNews ? OFFICE_NEWS.length : 2) : [];
 
   return (
     <div
@@ -61,13 +112,50 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
             {floorKind(floor)}: a made-up firm, to show what a partner's own space looks like.
           </div>
         )}
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new CustomEvent(OPEN_DIRECTORY))}
-          className="office-frontdesk-btn"
-        >
-          Building directory
-        </button>
+        {(notices.length > 0 || busy.length > 0 || news.length > 0) && (
+          <ul className="ofc-desk-board">
+            {notices.map((n) => (
+              <li key={n.id}>
+                <span className="ofc-desk-tag is-notice">Notice</span>
+                <Link href={`/forum/${n.id}`} className="ofc-desk-text">
+                  <b>{n.title}</b>
+                </Link>
+                <span className="ofc-desk-when">{ago(n.createdAt)}</span>
+              </li>
+            ))}
+            {busy.map((r) => (
+              <li key={r.id}>
+                <span className="ofc-desk-tag is-live">Live</span>
+                <Link href={`/room/${r.id}`} className="ofc-desk-text">
+                  <b>{r.name}</b> · {r.here} {r.here === 1 ? "person" : "people"} in there now
+                </Link>
+              </li>
+            ))}
+            {news.map((n) => (
+              <li key={n.title}>
+                <span className="ofc-desk-tag is-new">New</span>
+                <span className="ofc-desk-text">
+                  <b>{n.title}.</b> {n.line}
+                </span>
+                <span className="ofc-desk-when">{ago(n.date)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="ofc-desk-foot">
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent(OPEN_DIRECTORY))}
+            className="office-frontdesk-btn"
+          >
+            Building directory
+          </button>
+          {floor.kind === "commons" && OFFICE_NEWS.length > 2 && (
+            <button type="button" className="ofc-desk-more" onClick={() => setAllNews((v) => !v)}>
+              {allNews ? "Fewer updates" : `All ${OFFICE_NEWS.length} updates`}
+            </button>
+          )}
+        </div>
       </div>
       <style>{`
         @media (max-width: 1100px) {
