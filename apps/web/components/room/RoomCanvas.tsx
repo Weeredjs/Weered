@@ -224,9 +224,18 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
         return skin ? { ...m, label: skin.label, icon: skin.icon ?? m.icon } : m;
       });
     }
+    // What the room offers, for its owner's Modules list (RightRailRoom.tsx).
+    try {
+      (window as any).__weeredRoomModules = { roomId, list: base.filter((m) => m.id !== "office").map((m) => ({ id: m.id, label: m.label })) };
+      window.dispatchEvent(new CustomEvent("weered:room:modules"));
+    } catch {}
+    // A module the room's owner switched off is gone from its tabs, for
+    // everyone (the People tab stays).
+    const off: string[] = Array.isArray(w?.meta?.disabledModules) ? (w.meta.disabledModules as string[]) : [];
+    if (off.length) base = base.filter((m) => m.id === "voice" || m.id === "office" || !off.includes(m.id));
     return base;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lobbyContext?.moduleType, lobbyContext?.enabledModules, currentLobbyId, isOfficeRoom, w?.me?.id, w?.globalRole, w?.meta?.ownerId, w?.meta?.mods]);
+  }, [lobbyContext?.moduleType, lobbyContext?.enabledModules, currentLobbyId, isOfficeRoom, w?.me?.id, w?.globalRole, w?.meta?.ownerId, w?.meta?.mods, w?.meta?.disabledModules, roomId]);
 
   // A tool the lobby switched off never takes the stage, whether it arrives as
   // the room's default, from the room's shared state or from a link.

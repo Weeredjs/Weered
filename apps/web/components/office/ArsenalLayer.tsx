@@ -28,8 +28,10 @@ type Screen = {
 };
 
 // On Reply All's hosts the API is the same origin, under /api, with the
-// session's cookie: what an <iframe> or <img> needs.
-const API = "/api";
+// session's cookie: what an <iframe> or <img> needs. Someone in the same room
+// from Weered's own site sees the screen too, from Weered's API.
+const apiBase = () =>
+  isProHost() ? "/api" : process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const ICON: Record<File["kind"], string> = { pdf: "📄", image: "🖼", sheet: "📊", csv: "📊" };
 
 const kb = (n: number) =>
@@ -56,13 +58,19 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
   const [rows, setRows] = useState<string[][] | null>(null);
   const pick = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => setOn(isProHost() && !roomId.startsWith("mtg-")), [roomId]);
+  // The screen shows for anyone in the room, on either site; the Arsenal
+  // itself (the button) is Reply All's.
+  const [pro, setPro] = useState(false);
+  useEffect(() => {
+    setOn(!roomId.startsWith("mtg-"));
+    setPro(isProHost());
+  }, [roomId]);
 
   // What's up on the screen: asked once seated, then told live.
   useEffect(() => {
     if (!on) return;
     const ask = () =>
-      fetch(`${API}/arsenal/screen?roomId=${encodeURIComponent(roomId)}`, {
+      fetch(`${apiBase()}/arsenal/screen?roomId=${encodeURIComponent(roomId)}`, {
         credentials: "include",
         cache: "no-store",
       })
@@ -88,7 +96,7 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
 
   const src =
     screen.open && screen.fileId
-      ? `${API}/arsenal/file/${screen.fileId}?roomId=${encodeURIComponent(roomId)}`
+      ? `${apiBase()}/arsenal/file/${screen.fileId}?roomId=${encodeURIComponent(roomId)}`
       : "";
 
   // A spreadsheet is read here and drawn as a table.
@@ -110,7 +118,7 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
   }, [src, screen.kind]);
 
   const load = useCallback(() => {
-    fetch(`${API}/arsenal`, { credentials: "include", cache: "no-store" })
+    fetch(`${apiBase()}/arsenal`, { credentials: "include", cache: "no-store" })
       .then((r) => r.json())
       .then((j) => setFiles(Array.isArray(j?.files) ? j.files : []))
       .catch(() => setFiles([]));
@@ -122,7 +130,7 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
     setBusy(true);
     try {
       const data = toBase64(await f.arrayBuffer());
-      const r = await fetch(`${API}/arsenal`, {
+      const r = await fetch(`${apiBase()}/arsenal`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
@@ -138,7 +146,7 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
 
   const putUp = async (fileId: string | null) => {
     setNote("");
-    const r = await fetch(`${API}/arsenal/screen`, {
+    const r = await fetch(`${apiBase()}/arsenal/screen`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -150,7 +158,7 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
   };
 
   const remove = async (id: string) => {
-    await fetch(`${API}/arsenal/${id}`, { method: "DELETE", credentials: "include" });
+    await fetch(`${apiBase()}/arsenal/${id}`, { method: "DELETE", credentials: "include" });
     load();
   };
 
@@ -160,7 +168,7 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
   return createPortal(
     <>
       <style>{CSS}</style>
-      {me && (
+      {me && pro && (
         <button
           className="ars-pill"
           onClick={() => {

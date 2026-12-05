@@ -56,6 +56,11 @@ html[data-pro-host] .ofc-seg-btn.is-on{color:#fff;border-color:color-mix(in srgb
 .ofc-setup-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:18px}
 .ofc-setup-foot .ofc-nav-hint{margin-right:auto}
 .ofc-room-privacy{flex-shrink:0;margin-left:6px;font-size:12px}
+/* A room card's EVENT tag: small, so the room's name keeps its room. */
+html[data-pro-host] .weered-room-card-name .weered-event-badge{font-size:9px!important;line-height:1!important;padding:3px 6px!important;
+  border-radius:999px!important;border:0!important;background:#EF9F27!important;color:#14121F!important;letter-spacing:.1em!important;
+  font-weight:800!important;box-shadow:none!important;min-width:0!important;width:auto!important;height:auto!important}
+html[data-pro-host] .weered-room-card-name > span:last-child{flex:1 1 auto;min-width:0}
 /* Weered's tiers aren't a professional's card. */
 html[data-pro-host] .uhc-tier{display:none}
 .ofc-spots{margin:2px 0 8px}

@@ -3,7 +3,7 @@ import InviteModal from "./InviteModal";
 import { LogoMenu } from "./LogoMenu";
 import { useOverlay } from "./overlays/OverlayProvider";
 import { useWeered, useRoomUsers } from "./WeeredProvider";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { weeredConfirm } from "../lib/confirm";
 import CrewBadge from "./crew/CrewBadge";
 import EmptyState from "./EmptyState";
@@ -736,6 +736,16 @@ function RoomAppearanceEditor({
   const [description, setDescription] = useState(initial.description || "");
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  // The room's own values arrive after this mounts (and change when someone
+  // saves): a field nobody is editing follows them, so it never shows blank
+  // over a picture the room already has (James 2026-12-05).
+  const touched = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!touched.current.has("icon")) setIconUrl(initial.iconUrl || "");
+    if (!touched.current.has("banner")) setBannerUrl(initial.bannerUrl || "");
+    if (!touched.current.has("accent")) setAccentColor(initial.accentColor || "");
+    if (!touched.current.has("desc")) setDescription(initial.description || "");
+  }, [initial.iconUrl, initial.bannerUrl, initial.accentColor, initial.description]);
 
   const dirty =
     iconUrl !== (initial.iconUrl || "") ||
@@ -750,15 +760,20 @@ function RoomAppearanceEditor({
       const r = await fetch(`${API_BASE}/rooms/${encodeURIComponent(roomId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        // Only what changed: a field left alone is never sent, so saving one
+        // can't blank another.
         body: JSON.stringify({
-          iconUrl: iconUrl.trim() || null,
-          bannerUrl: bannerUrl.trim() || null,
-          accentColor: accentColor.trim() || null,
-          description,
+          ...(iconUrl !== (initial.iconUrl || "") ? { iconUrl: iconUrl.trim() || null } : {}),
+          ...(bannerUrl !== (initial.bannerUrl || "") ? { bannerUrl: bannerUrl.trim() || null } : {}),
+          ...(accentColor !== (initial.accentColor || "") ? { accentColor: accentColor.trim() || null } : {}),
+          ...(description !== (initial.description || "") ? { description } : {}),
         }),
       });
       const j = await r.json();
-      if (j?.ok) setMsg({ kind: "ok", text: "Saved." });
+      if (j?.ok) {
+        touched.current.clear();
+        setMsg({ kind: "ok", text: "Saved." });
+      }
       else setMsg({ kind: "err", text: j?.error || "Save failed." });
     } catch { setMsg({ kind: "err", text: "Network error." }); }
     finally { setSaving(false); }
@@ -770,7 +785,7 @@ function RoomAppearanceEditor({
         <div style={{ fontSize: 10, opacity: 0.5, letterSpacing: ".5px", textTransform: "uppercase", marginBottom: 4 }}>Icon URL</div>
         <input
           value={iconUrl}
-          onChange={e => setIconUrl(e.target.value)}
+          onChange={e => { touched.current.add("icon"); setIconUrl(e.target.value); }}
           placeholder="https://…/icon.png"
           style={{ width: "100%", padding: "6px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,.10)", background: "var(--weered-room-scrim-2)", fontSize: 11, color: "var(--weered-room-text-2)", outline: "none", boxSizing: "border-box", fontFamily: "monospace" }}
         />
@@ -779,7 +794,7 @@ function RoomAppearanceEditor({
         <div style={{ fontSize: 10, opacity: 0.5, letterSpacing: ".5px", textTransform: "uppercase", marginBottom: 4 }}>Banner URL</div>
         <input
           value={bannerUrl}
-          onChange={e => setBannerUrl(e.target.value)}
+          onChange={e => { touched.current.add("banner"); setBannerUrl(e.target.value); }}
           placeholder="https://…/banner.jpg"
           style={{ width: "100%", padding: "6px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,.10)", background: "var(--weered-room-scrim-2)", fontSize: 11, color: "var(--weered-room-text-2)", outline: "none", boxSizing: "border-box", fontFamily: "monospace" }}
         />
@@ -787,16 +802,16 @@ function RoomAppearanceEditor({
       <div>
         <div style={{ fontSize: 10, opacity: 0.5, letterSpacing: ".5px", textTransform: "uppercase", marginBottom: 4 }}>Accent color</div>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <input type="color" value={accentColor && /^#[0-9a-f]{6}$/i.test(accentColor) ? accentColor : "#5800E5"} onChange={e => setAccentColor(e.target.value)} style={{ width: 36, height: 28, borderRadius: 6, border: "1px solid rgba(255,255,255,.10)", background: "transparent", cursor: "pointer" }} />
-          <input value={accentColor} onChange={e => setAccentColor(e.target.value)} placeholder="#5800E5" style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,.10)", background: "var(--weered-room-scrim-2)", fontSize: 11, color: "var(--weered-room-text-2)", outline: "none", fontFamily: "monospace" }} />
-          {accentColor && (<button type="button" onClick={() => setAccentColor("")} style={{ background: "none", border: "none", color: "rgba(255,255,255,.4)", fontSize: 10, cursor: "pointer" }}>clear</button>)}
+          <input type="color" value={accentColor && /^#[0-9a-f]{6}$/i.test(accentColor) ? accentColor : "#5800E5"} onChange={e => { touched.current.add("accent"); setAccentColor(e.target.value); }} style={{ width: 36, height: 28, borderRadius: 6, border: "1px solid rgba(255,255,255,.10)", background: "transparent", cursor: "pointer" }} />
+          <input value={accentColor} onChange={e => { touched.current.add("accent"); setAccentColor(e.target.value); }} placeholder="#5800E5" style={{ flex: 1, padding: "6px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,.10)", background: "var(--weered-room-scrim-2)", fontSize: 11, color: "var(--weered-room-text-2)", outline: "none", fontFamily: "monospace" }} />
+          {accentColor && (<button type="button" onClick={() => { touched.current.add("accent"); setAccentColor(""); }} style={{ background: "none", border: "none", color: "rgba(255,255,255,.4)", fontSize: 10, cursor: "pointer" }}>clear</button>)}
         </div>
       </div>
       <div>
         <div style={{ fontSize: 10, opacity: 0.5, letterSpacing: ".5px", textTransform: "uppercase", marginBottom: 4 }}>Description</div>
         <textarea
           value={description}
-          onChange={e => setDescription(e.target.value)}
+          onChange={e => { touched.current.add("desc"); setDescription(e.target.value); }}
           rows={2}
           placeholder="What is this room about?"
           style={{ width: "100%", padding: "6px 10px", borderRadius: 8, border: "1px solid rgba(255,255,255,.10)", background: "var(--weered-room-scrim-2)", fontSize: 12, color: "var(--weered-room-text-2)", outline: "none", boxSizing: "border-box", resize: "none" }}
@@ -831,46 +846,63 @@ function RoomModulesEditor({
   const [disabled, setDisabled] = useState<Set<string>>(() => new Set(initial.disabledModules || []));
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
-  const initialSet = useMemo(() => new Set(initial.disabledModules || []), [initial.disabledModules]);
-  const dirty = disabled.size !== initialSet.size || Array.from(disabled).some(m => !initialSet.has(m));
+  // Follow the room's own list when it arrives, or someone else changes it.
+  const key = (initial.disabledModules || []).slice().sort().join(",");
+  useEffect(() => {
+    setDisabled(new Set(initial.disabledModules || []));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  // The modules this room actually offers (RoomCanvas publishes them); the
+  // People tab is always on.
+  const [offered, setOffered] = useState<{ id: string; label: string }[] | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const m = (window as any).__weeredRoomModules;
+      if (m && m.roomId === roomId && Array.isArray(m.list))
+        setOffered(m.list.filter((x: any) => x.id !== "voice"));
+    };
+    read();
+    window.addEventListener("weered:room:modules", read);
+    return () => window.removeEventListener("weered:room:modules", read);
+  }, [roomId]);
+  const list = offered ?? TOGGLEABLE_MODULES;
 
-  function toggle(mod: string) {
-    setDisabled(prev => {
-      const next = new Set(prev);
-      if (next.has(mod)) next.delete(mod); else next.add(mod);
-      return next;
-    });
-    setMsg(null);
-  }
-  async function save() {
+  // A click saves at once: the tab goes, or comes back, for everyone.
+  async function toggle(mod: string) {
+    const before = disabled;
+    const next = new Set(disabled);
+    if (next.has(mod)) next.delete(mod); else next.add(mod);
+    setDisabled(next);
     setSaving(true); setMsg(null);
     try {
       const token = typeof window !== "undefined" ? localStorage.getItem("weered_token") || "" : "";
       const r = await fetch(`${API_BASE}/rooms/${encodeURIComponent(roomId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ disabledModules: Array.from(disabled) }),
+        body: JSON.stringify({ disabledModules: Array.from(next) }),
       });
       const j = await r.json();
-      if (j?.ok) setMsg({ kind: "ok", text: "Saved." });
-      else setMsg({ kind: "err", text: j?.error || "Save failed." });
-    } catch { setMsg({ kind: "err", text: "Network error." }); }
+      if (j?.ok) setMsg({ kind: "ok", text: next.has(mod) ? "Off for this room." : "On for this room." });
+      else { setDisabled(before); setMsg({ kind: "err", text: j?.error || "That didn't save." }); }
+    } catch { setDisabled(before); setMsg({ kind: "err", text: "Network error." }); }
     finally { setSaving(false); }
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ fontSize: 10, opacity: 0.55, lineHeight: 1.4 }}>
-        Click a module to disable it in this room. Members get a toast if they try to switch to it.
+        Switch a module off and its tab is gone from this room for everyone. Switch it back on any time.
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4 }}>
-        {TOGGLEABLE_MODULES.map(m => {
+        {list.map(m => {
           const isOff = disabled.has(m.id);
           return (
             <button
               key={m.id}
               type="button"
-              onClick={() => toggle(m.id)}
+              disabled={saving}
+              aria-pressed={!isOff}
+              onClick={() => void toggle(m.id)}
               style={{
                 padding: "5px 8px",
                 borderRadius: 6,
@@ -885,15 +917,13 @@ function RoomModulesEditor({
               }}
             >
               <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 2, border: "1px solid", borderColor: isOff ? "rgba(252,165,165,.6)" : "rgba(255,255,255,.2)", background: isOff ? "rgba(239,68,68,.4)" : "transparent" }} />
-              {m.label}{isOff && " ×"}
+              <span style={{ flex: 1 }}>{m.label}</span>
+              <span style={{ fontSize: 9, fontWeight: 800, opacity: 0.8 }}>{isOff ? "OFF" : "ON"}</span>
             </button>
           );
         })}
       </div>
       <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-        <button type="button" disabled={!dirty || saving} onClick={save} style={{ padding: "6px 14px", borderRadius: 8, border: "1px solid rgba(245,158,11,.30)", background: "rgba(245,158,11,.10)", color: "rgb(253,230,138)", fontSize: 11, fontWeight: 700, cursor: !dirty || saving ? "default" : "pointer", opacity: !dirty || saving ? 0.4 : 1 }}>
-          {saving ? "Saving…" : dirty ? "Save" : "Saved"}
-        </button>
         {msg && <span style={{ fontSize: 10, color: msg.kind === "ok" ? "rgb(110,231,183)" : "rgba(252,165,165,.9)" }}>{msg.text}</span>}
       </div>
     </div>
