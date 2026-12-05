@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import RoomCanvas from "../../../components/room/RoomCanvas";
 import FathomRoomLayer from "../../../components/office/FathomRoomLayer";
 import MyOfficeBar from "../../../components/office/MyOfficeBar";
+import ArsenalLayer from "../../../components/office/ArsenalLayer";
 import { NETWORK_ORIGIN, networkMetadata, onNetwork } from "@/lib/networkHost";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -52,6 +53,8 @@ export default async function RoomPage(props: { params: Promise<{ roomId: string
       <FathomRoomLayer roomId={params.roomId} />
       {/* A member's own office: its status and door (Reply All only). */}
       <MyOfficeBar roomId={params.roomId} />
+      {/* A file from someone's Arsenal on the room's screen (Reply All only). */}
+      <ArsenalLayer roomId={params.roomId} />
     </>
   );
 }

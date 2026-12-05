@@ -463,6 +463,10 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
       if (msg.type === "fathom:case") {
         try { window.dispatchEvent(new CustomEvent("weered:fathom:case", { detail: msg })); } catch {}
       }
+      // A file put on a room's screen from someone's Arsenal (components/office/ArsenalLayer.tsx).
+      if (msg.type === "arsenal:screen") {
+        try { window.dispatchEvent(new CustomEvent("weered:arsenal:screen", { detail: msg })); } catch {}
+      }
       if (msg.type?.startsWith("map:")) {
         try { window.dispatchEvent(new CustomEvent(`weered:${msg.type}`, { detail: msg })); } catch {}
       }

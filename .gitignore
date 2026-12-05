@@ -124,6 +124,7 @@ my-offices.json
 my-offices.json.*.tmp
 office-room-access.json
 office-room-access.json.*.tmp
+arsenal
 
 # The voice server's settings hold the key that signs every voice pass. The
 # repository keeps services/livekit/livekit.example.yaml; the real file lives

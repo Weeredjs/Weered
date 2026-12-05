@@ -112,6 +112,7 @@ import officeAppealRoutes from "./routes/officeAppeal";
 import fathomLinkRoutes from "./routes/fathomLink";
 import myOfficeRoutes from "./routes/myOffice";
 import officeRoomRoutes from "./routes/officeRooms";
+import arsenalRoutes from "./routes/arsenal";
 import { checkFloorSubscriptions } from "./lib/officeFloorBilling";
 import officeAuthRoutes from "./routes/officeAuth";
 import { guestMayEnter, isLobbyGuest } from "./lib/guestScope";
@@ -1080,6 +1081,8 @@ async function main() {
   await app.register(myOfficeRoutes, { authFromHeader });
   // Reply All: who may come into a room made through its room setup.
   await app.register(officeRoomRoutes, { authFromHeader });
+  // Reply All: a member's Arsenal, and putting a file on a room's screen.
+  await app.register(arsenalRoutes, { authFromHeader });
   await app.register(officeAuthRoutes, { JWT_SECRET, getSiteConfig, authFromHeader });
   await app.register(lobbyDeleteRoutes, { authFromHeader, getGlobalRole });
   // A prebuilt lobby handed to its person by a one-time link (routes/handover.ts).
