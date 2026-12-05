@@ -9,6 +9,8 @@
 //   POST /fathom/room/open         a floor's host opens a case in a room
 //   POST /fathom/room/close        and closes it
 //   POST /fathom/room/view         a fresh single-use view for someone in it
+//   GET  /fathom/room/pulse        who's on the case and what was done lately, for
+//                                  someone here linked to the case's workspace
 //
 // The two room reads are on the guest allowlist: the client in the room is a
 // guest. Everything else is for signed-in members.
@@ -195,13 +197,11 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
           .code(409)
           .send({ ok: false, error: "not_linked", message: "Link your Fathom desk first." });
       if (audience === "client" && !link.canHostClients)
-        return reply
-          .code(403)
-          .send({
-            ok: false,
-            error: "role",
-            message: "Your Fathom login can't show clients a deck.",
-          });
+        return reply.code(403).send({
+          ok: false,
+          error: "role",
+          message: "Your Fathom login can't show clients a deck.",
+        });
       const r = await fathomCall(u.id, `/api/replyall/cases?limit=100`);
       const found = (Array.isArray(r.json?.cases) ? r.json.cases : []).find(
         (c: any) => c?.caseId === caseId,
@@ -211,13 +211,11 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
           .code(404)
           .send({ ok: false, error: "case", message: "That case isn't on your desk." });
       if (audience === "client" && !found.clientDeck)
-        return reply
-          .code(409)
-          .send({
-            ok: false,
-            error: "no_client_deck",
-            message: "That case has no client deck yet.",
-          });
+        return reply.code(409).send({
+          ok: false,
+          error: "no_client_deck",
+          message: "That case has no client deck yet.",
+        });
       setRoomCase(roomId, {
         caseId,
         client: String(found.client || "Case").slice(0, 120),
@@ -244,6 +242,35 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
     setRoomCase(roomId, null);
     return reply.send({ ok: true });
   });
+
+  // The duplicate-work answer (James 2026-12-05): who has the case open in
+  // Fathom, and what was done on it lately. Read with the viewer's own link, so
+  // only someone in the case's workspace ever sees it; never the client.
+  app.get(
+    "/fathom/room/pulse",
+    { config: { rateLimit: { max: 40, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const u = member(req);
+      const roomId = String((req.query as any)?.roomId || "").slice(0, 80);
+      const c = roomCase(roomId);
+      if (!u || !c || !roomWith(roomId, u.id)) return reply.send({ ok: true, shown: false });
+      const link = linkOf(u.id);
+      if (!link || link.tenantId !== c.tenantId) return reply.send({ ok: true, shown: false });
+      const id = encodeURIComponent(c.caseId);
+      const [act, pres] = await Promise.all([
+        fathomCall(u.id, `/api/replyall/cases/${id}/activity?limit=12`),
+        fathomCall(u.id, `/api/replyall/cases/${id}/presence`),
+      ]);
+      return reply.send({
+        ok: true,
+        shown: true,
+        items:
+          act.status === 200 && Array.isArray(act.json?.items) ? act.json.items.slice(0, 12) : [],
+        here:
+          pres.status === 200 && Array.isArray(pres.json?.here) ? pres.json.here.slice(0, 20) : [],
+      });
+    },
+  );
 
   app.post(
     "/fathom/room/view",

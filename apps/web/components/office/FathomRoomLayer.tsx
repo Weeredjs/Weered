@@ -28,7 +28,22 @@ type Case = {
   status?: string;
   clientDeck?: boolean;
 };
-type Me = { linked?: boolean; canHostClients?: boolean };
+type Me = { linked?: boolean; canHostClients?: boolean; deskUrl?: string };
+type Pulse = {
+  shown?: boolean;
+  here?: { fathomUserId: string; name: string; where: string; section?: string | null }[];
+  items?: { at: string; text: string; detail?: string | null; who?: string | null }[];
+};
+const FATHOM = "https://fathom.scotiablue.com";
+const ago = (iso: string) => {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (!Number.isFinite(m)) return "";
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return `${Math.round(h / 24)} d ago`;
+};
 
 const post = (path: string, body: unknown) =>
   fetch(`${API}${path}`, {
@@ -51,6 +66,10 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
   const [audience, setAudience] = useState<"team" | "client">("client");
   const [pickNote, setPickNote] = useState("");
   const minted = useRef("");
+  // The host's own Fathom desk, tablet size, on their screen only (Fathom
+  // frames it for Reply All's two hosts, in its own partitioned session).
+  const [desk, setDesk] = useState<"off" | "open" | "small">("off");
+  const [pulse, setPulse] = useState<Pulse>({});
 
   useEffect(() => {
     if (!isProHost() || roomId.startsWith("mtg-")) return;
@@ -124,6 +143,27 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
     void mint();
   }, [frame, mint]);
 
+  // Who's on the case in Fathom and what was done lately (api /fathom/room/pulse):
+  // for the case's own workspace only.
+  useEffect(() => {
+    if (!frame.open || !me.linked) return setPulse({});
+    let off = false;
+    const ask = () =>
+      fetch(`${API}/fathom/room/pulse?roomId=${encodeURIComponent(roomId)}`, {
+        credentials: "include",
+        cache: "no-store",
+      })
+        .then((r) => r.json())
+        .then((j) => !off && setPulse(j || {}))
+        .catch(() => {});
+    void ask();
+    const t = window.setInterval(ask, 15_000);
+    return () => {
+      off = true;
+      window.clearInterval(t);
+    };
+  }, [frame.open, frame.caseId, me.linked, roomId]);
+
   const openPicker = async () => {
     setPicking(true);
     setPickNote("");
@@ -165,13 +205,57 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
     <>
       <style>{CSS}</style>
       {me.linked && !frame.open && (
-        <button
-          className="frl-pill"
-          onClick={() => void openPicker()}
-          title="Open one of your Fathom cases in this room"
+        <div className="frl-bar">
+          <button
+            className="frl-pill"
+            onClick={() => setDesk(desk === "open" ? "small" : "open")}
+            title="Your own Fathom desk, on your screen only"
+          >
+            <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} /> My Fathom desk
+          </button>
+          <button
+            className="frl-pill"
+            onClick={() => void openPicker()}
+            title="Open one of your Fathom cases for everyone in this room"
+          >
+            Bring a case to the room
+          </button>
+        </div>
+      )}
+
+      {me.linked && desk !== "off" && (
+        <div
+          className={"frl-desk" + (desk === "small" ? " is-small" : "")}
+          role="region"
+          aria-label="Your Fathom desk"
         >
-          <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} /> Open a Fathom case
-        </button>
+          <div className="frl-head">
+            <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} />
+            <b>Your Fathom desk</b>
+            <span className="frl-by">only you see this</span>
+            <span style={{ flex: 1 }} />
+            <button className="frl-btn" onClick={() => void openPicker()}>
+              Bring a case to the room
+            </button>
+            <button
+              className="frl-btn"
+              onClick={() => setDesk(desk === "small" ? "open" : "small")}
+            >
+              {desk === "small" ? "Show" : "Minimize"}
+            </button>
+            <button className="frl-x" onClick={() => setDesk("off")} aria-label="Close your desk">
+              ×
+            </button>
+          </div>
+          <iframe
+            className="frl-frame"
+            src={me.deskUrl && me.deskUrl.startsWith(`${FATHOM}/`) ? me.deskUrl : `${FATHOM}/desk`}
+            title="Your Fathom desk"
+            referrerPolicy="no-referrer"
+            allow="clipboard-write"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
+          />
+        </div>
       )}
 
       {picking && (
@@ -289,18 +373,53 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
               </button>
             )}
           </div>
-          {url ? (
-            <iframe
-              key={url}
-              className="frl-frame"
-              src={url}
-              title={`Fathom: ${frame.client}`}
-              referrerPolicy="no-referrer"
-              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"
-            />
-          ) : (
-            <div className="frl-wait">{viewNote}</div>
-          )}
+          <div className="frl-body">
+            {url ? (
+              <iframe
+                key={url}
+                className="frl-frame"
+                src={url}
+                title={`Fathom: ${frame.client}`}
+                referrerPolicy="no-referrer"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+              />
+            ) : (
+              <div className="frl-wait">{viewNote}</div>
+            )}
+            {pulse.shown && (
+              <aside className="frl-pulse" aria-label="On this case">
+                <div className="frl-pulse-h">On this case now</div>
+                {pulse.here?.length ? (
+                  pulse.here.map((p) => (
+                    <div key={p.fathomUserId} className="frl-here">
+                      <span className="frl-live" aria-hidden />
+                      <b>{p.name}</b>
+                      <small>
+                        {p.where === "composer"
+                          ? `in the composer${p.section ? `: ${p.section}` : ""}`
+                          : "on the case"}
+                      </small>
+                    </div>
+                  ))
+                ) : (
+                  <p className="frl-note">Nobody has it open in Fathom.</p>
+                )}
+                <div className="frl-pulse-h" style={{ marginTop: 14 }}>
+                  Activity
+                </div>
+                {pulse.items?.length ? (
+                  pulse.items.map((it, i) => (
+                    <div key={i} className="frl-act">
+                      <span>{it.text}</span>
+                      <small>{[it.who, ago(it.at)].filter(Boolean).join(" · ")}</small>
+                    </div>
+                  ))
+                ) : (
+                  <p className="frl-note">Nothing yet.</p>
+                )}
+              </aside>
+            )}
+          </div>
         </div>
       )}
     </>,
@@ -338,7 +457,23 @@ const CSS = `
 .frl-by{font-size:12px;color:rgba(233,238,245,.55)}
 .frl-btn{padding:5px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;color:#F6C36A;background:transparent;border:1px solid rgba(239,159,39,.45);border-radius:8px}
 .frl-close{color:#14121F;background:#EF9F27;border-color:#EF9F27}
-.frl-frame{flex:1;width:100%;border:0;background:#fff}
+.frl-frame{flex:1;width:100%;min-width:0;border:0;background:#fff}
+.frl-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:70;display:flex;gap:8px}
+.frl-bar .frl-pill{position:static;transform:none}
+.frl-body{flex:1;display:flex;min-height:0}
+.frl-pulse{width:250px;flex-shrink:0;overflow:auto;padding:12px;background:#0C2140;border-left:1px solid #1E3A5F;color:#EEF3F9}
+.frl-pulse-h{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(233,238,245,.55);margin-bottom:6px}
+.frl-here{display:grid;grid-template-columns:10px 1fr;column-gap:7px;align-items:center;padding:4px 0}
+.frl-here small{grid-column:2;font-size:11.5px;color:rgba(233,238,245,.6)}
+.frl-live{width:8px;height:8px;border-radius:50%;background:#3fb950;box-shadow:0 0 0 3px rgba(63,185,80,.2)}
+.frl-act{display:flex;flex-direction:column;gap:1px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:12.5px;line-height:1.35}
+.frl-act small{font-size:11px;color:rgba(233,238,245,.5)}
+.frl-desk{position:fixed;right:18px;bottom:72px;z-index:76;width:min(900px,96vw);height:min(640px,78vh);display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:#0A1D35;border:1px solid rgba(239,159,39,.45);box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.frl-desk > .frl-head{padding:7px 10px;background:#0C2140;border-bottom:1px solid #1E3A5F;color:#EEF3F9}
+.frl-desk > .frl-head img{border-radius:4px}
+.frl-desk.is-small{height:auto}
+.frl-desk.is-small .frl-frame{display:none}
+@media (max-width:900px){.frl-pulse{display:none}}
 .frl-wait{flex:1;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:15px;color:rgba(233,238,245,.75)}
 @media (max-width:700px){.frl-aud{grid-template-columns:1fr}.frl-by{display:none}}
 `;
