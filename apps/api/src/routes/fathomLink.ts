@@ -362,6 +362,8 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
         {
           method: "POST",
           body: { to, ...(cc.length ? { cc } : {}) },
+          // Fathom prints the deck's PDF for it, which can take a while.
+          timeoutMs: 75_000,
         },
       );
       if (r.status === 200 && r.json?.eml)

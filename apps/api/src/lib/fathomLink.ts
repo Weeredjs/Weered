@@ -262,7 +262,7 @@ async function accessFor(userId: string): Promise<string | null> {
 export async function fathomCall(
   userId: string,
   path: string,
-  init: { method?: string; body?: unknown } = {},
+  init: { method?: string; body?: unknown; timeoutMs?: number } = {},
 ): Promise<{ status: number; json: any }> {
   let access = await accessFor(userId);
   if (!access) return { status: 401, json: null };
@@ -278,7 +278,7 @@ export async function fathomCall(
         },
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       },
-      15_000,
+      init.timeoutMs || 15_000,
     ).catch(() => null);
   let r = await go(access);
   if (r && r.status === 401) {
