@@ -120,7 +120,9 @@ function flush() {
   queue = new Set([...queue].slice(80));
   if (queue.size) timer = setTimeout(flush, 50);
   if (!ids.length) return;
-  fetch(`${API}/office/status?ids=${encodeURIComponent(ids.join(","))}`, { cache: "no-store" })
+  fetch(`${API}/office/member-status?ids=${encodeURIComponent(ids.join(","))}`, {
+    cache: "no-store",
+  })
     .then((r) => r.json())
     .then((j) => {
       const got = (j?.statuses || {}) as Record<string, ShownStatus>;

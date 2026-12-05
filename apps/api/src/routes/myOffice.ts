@@ -3,7 +3,7 @@
 //   GET   /office/mine            the member's own office, or none yet
 //   POST  /office/mine            open it (once): { lobbyId? } the floor to pin it to
 //   PATCH /office/mine            { door?, mode?, text?, pin? }  pin: a floor id, or "" to float
-//   GET   /office/status?ids=     the office status of members who have an office
+//   GET   /office/member-status?ids=     the office status of members who have an office
 //
 // Members only, except the status read, which says nothing about anyone who
 // hasn't opened an office (no one's Weered presence is shown through it).
@@ -195,7 +195,7 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
   );
 
   app.get(
-    "/office/status",
+    "/office/member-status",
     { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const ids = String((req.query as any)?.ids || "")
