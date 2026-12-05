@@ -20,6 +20,7 @@ import {
 import { doorShouldBeLocked, officeStateFile, walkInsOn } from "../lib/officeDoor";
 import { settleOfficeDoor } from "../lib/roomState";
 import { BoundedMap } from "../lib/boundedMap";
+import { officeFloors } from "../lib/officeFloors";
 import officeBookingRoutes from "./officeBooking";
 
 type Opts = {
@@ -235,6 +236,31 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
   });
 
   // Host-only: flip the office open/closed (or set the schedule/note).
+  // GET /office/floors/all: every floor of the building, previews included,
+  // for the host's "Take everyone to a floor" (sockets/roomMod.ts room:lead).
+  // Host only: a preview floor is on no public list.
+  app.get("/office/floors/all", async (req, reply) => {
+    const u = await officeHostFromReq(req);
+    if (!u) return reply.code(403).send({ ok: false, error: "host_only" });
+    const ids = officeFloors().map((f) => f.id);
+    const rows = await prisma.lobby
+      .findMany({ where: { id: { in: ids }, deletedAt: null }, select: { id: true, name: true } })
+      .catch(() => [] as { id: string; name: string }[]);
+    const name = new Map(rows.map((r) => [r.id, r.name]));
+    return reply.send({
+      ok: true,
+      floors: officeFloors()
+        .filter((f) => name.has(f.id))
+        .map((f) => ({
+          id: f.id,
+          name: name.get(f.id),
+          kind: f.kind,
+          demo: f.demo,
+          preview: f.preview,
+        })),
+    });
+  });
+
   app.post("/office/set", async (req, reply) => {
     const u = await officeHostFromReq(req);
     if (!u) return reply.code(403).send({ ok: false, error: "host_only" });

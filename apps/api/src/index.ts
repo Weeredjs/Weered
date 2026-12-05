@@ -2008,6 +2008,7 @@ async function main() {
           msg.type === "room:admit" ||
           msg.type === "room:deny" ||
           msg.type === "room:release" ||
+          msg.type === "room:lead" ||
           msg.type === "staff:kick" ||
           msg.type === "mod:mute" ||
           msg.type === "mod:unmute" ||

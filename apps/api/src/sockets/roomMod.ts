@@ -4,6 +4,7 @@ import { RoomRole } from "@prisma/client";
 import { removeFromVoice } from "../lib/livekitAdmin";
 import { leaveRoom, rankIn, rankOf, roleOf } from "../lib/roomState";
 import { isOfficeRoom } from "../lib/officeRooms";
+import { isOfficeFloor } from "../lib/officeFloors";
 import { roomForOneMore } from "../lib/socketFrames";
 import { mayActOn } from "../lib/roleLadder";
 
@@ -275,6 +276,43 @@ export async function handleRoomMod(
     }
     audit(room, { type: "room:release", actorId, actorName, targetId });
     publishState(room);
+    return;
+  }
+
+  // The office host takes everyone in the room to a floor of the building
+  // (James 2026-12-05: "take them to their lobby from my office during the
+  // next scheduled meeting"). Host only, from an office (not its foyer), to an
+  // office floor; it lands on the floor's Boardroom when it has one. Everyone
+  // in the room hears where to go; each visitor's page walks in as a guest of
+  // that floor under the name they came with (web lib/officeFloors.ts).
+  if (msg.type === "room:lead") {
+    if (!actorIsMod || !isOfficeRoom(roomId) || roomId.endsWith("-foyer")) return;
+    const lobby = String(msg.lobby || "").slice(0, 64);
+    if (!lobby || !isOfficeFloor(lobby)) return;
+    const [lb, floorRooms] = await Promise.all([
+      prisma.lobby
+        .findFirst({ where: { id: lobby, deletedAt: null }, select: { name: true } })
+        .catch(() => null),
+      prisma.room
+        .findMany({ where: { lobbyId: lobby }, select: { id: true, name: true } })
+        .catch(() => [] as { id: string; name: string | null }[]),
+    ]);
+    if (!lb) return;
+    const want = String(msg.room || "");
+    const target =
+      floorRooms.find((r) => r.id === want) ||
+      floorRooms.find((r) => /boardroom/i.test(String(r.name || ""))) ||
+      null;
+    broadcast(room, {
+      type: "room:lead",
+      roomId,
+      lobby,
+      room: target?.id || "",
+      roomName: target?.name || "",
+      lobbyName: lb.name || lobby,
+      by: actorName,
+    });
+    audit(room, { type: "room:lead", actorId, actorName, lobby });
     return;
   }
 

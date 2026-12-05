@@ -76,7 +76,7 @@ export function visitorName(): string {
 /** Walk in to a floor: a fresh guest session for it, then its lobby, loaded
  *  whole so nothing of the last floor (its socket, its voice) carries on.
  *  Resolves only when it didn't work, with what to tell the visitor. */
-export async function enterFloor(id: string, name: string): Promise<string> {
+export async function enterFloor(id: string, name: string, room = ""): Promise<string> {
   const r = await fetch(`${API}/office/enter`, {
     method: "POST",
     credentials: "include",
@@ -89,7 +89,7 @@ export async function enterFloor(id: string, name: string): Promise<string> {
       localStorage.setItem("weered_user", JSON.stringify(j.user));
       localStorage.setItem("weered_guest_lobby", String(j.lobbyId)); // lib/guestSession.ts
     } catch {}
-    window.location.assign(`/lobby/${encodeURIComponent(j.lobbyId)}`);
+    window.location.assign(floorPath(String(j.lobbyId), room));
     return "";
   }
   if (r?.status === 429) return "Too many tries from here. Give it a few minutes.";
@@ -99,21 +99,28 @@ export async function enterFloor(id: string, name: string): Promise<string> {
 /** Go to a floor from inside the building, whoever is asking. A visitor walks
  *  in under the name they came with; someone signed in (the host) just opens
  *  the floor, and keeps their own session. Resolves only when it didn't work. */
-export async function goToFloor(id: string): Promise<string> {
+export async function goToFloor(id: string, room = "", fallbackName = ""): Promise<string> {
   let user: any = null;
   try {
     user = JSON.parse(localStorage.getItem("weered_user") || "null");
   } catch {}
   if (user && !user.isGuest) {
-    window.location.assign(`/lobby/${encodeURIComponent(id)}`);
+    window.location.assign(floorPath(id, room));
     return "";
   }
-  const name = String(user?.name || "").trim();
+  const name = String(user?.name || fallbackName || "").trim();
   if (!name) {
     window.location.assign("/foyer");
     return "";
   }
-  return enterFloor(id, name);
+  return enterFloor(id, name, room);
+}
+
+/** A floor's address: one of its rooms when named, else its lobby. */
+export function floorPath(id: string, room = ""): string {
+  return /^[A-Za-z0-9_-]{1,64}$/.test(room)
+    ? `/room/${encodeURIComponent(room)}`
+    : `/lobby/${encodeURIComponent(id)}`;
 }
 
 /** What kind of firm a suite is, as the building labels it. */

@@ -19,7 +19,7 @@ import { BookFollowUp, BookingsDesk } from "./BookingPanel";
 import { Faces } from "./Faces";
 import { ScreenStage } from "./ScreenStage";
 import { FloorMark } from "@/components/office/OfficeDirectory";
-import { enterFloor, loadFloors, type OfficeFloor } from "@/lib/officeFloors";
+import { enterFloor, goToFloor, loadFloors, type OfficeFloor } from "@/lib/officeFloors";
 
 const YT_FRAMES = new Set([
   "youtube:state",
@@ -1076,6 +1076,20 @@ function ClientView({
             setPhase("error");
           }
           break;
+        case "room:lead":
+          // The host is taking everyone in the office to a floor of the
+          // building (api sockets/roomMod.ts): walk in there under the name we
+          // came with, landing in the room they named (its Boardroom).
+          if (m.roomId === officeRoom.current && m.lobby) {
+            setInfo(`Taking you to ${m.lobbyName || "the next floor"}…`);
+            leaving.current = true;
+            void goToFloor(String(m.lobby), String(m.room || ""), name).then((problem) => {
+              if (!problem) return;
+              leaving.current = false;
+              setInfo(problem);
+            });
+          }
+          break;
         case "room:locked":
           // informational; the office may toggle while we wait.
           break;
@@ -1801,6 +1815,13 @@ function HostView({ jwt, title, accent }: { jwt: string; title: string; accent: 
   const [menuFor, setMenuFor] = useState<string | null>(null);
   // Bookings (BookingPanel.tsx): the desk, and a follow-up for someone.
   const [deskOpen, setDeskOpen] = useState(false);
+  // "Take everyone to a floor" (James 2026-12-05): the building's floors,
+  // previews included (api GET /office/floors/all), and the one being led to.
+  const [leadOpen, setLeadOpen] = useState(false);
+  const [leadFloors, setLeadFloors] = useState<
+    { id: string; name: string; preview: boolean; kind: string }[] | null
+  >(null);
+  const [leading, setLeading] = useState("");
   const [bookFor, setBookFor] = useState<{ name: string } | null>(null);
   useEffect(() => {
     if (!menuFor) return;
@@ -1904,6 +1925,27 @@ function HostView({ jwt, title, accent }: { jwt: string; title: string; accent: 
     } catch {}
   };
   void sendFoyer; // reserved for host->foyer broadcasts; keep the symmetric helper
+
+  const openLead = async () => {
+    setLeadOpen((o) => !o);
+    if (leadFloors) return;
+    try {
+      const r = await fetch(`${API}/office/floors/all`, {
+        headers: { Authorization: `Bearer ${jwt}` },
+        credentials: "include",
+      });
+      const j = await r.json();
+      setLeadFloors(j?.ok && Array.isArray(j.floors) ? j.floors : []);
+    } catch {
+      setLeadFloors([]);
+    }
+  };
+  const leadTo = (id: string) => {
+    if (leading) return;
+    setLeading(id);
+    setLeadOpen(false);
+    sendOffice({ type: "room:lead", roomId: officeRoom, lobby: id });
+  };
 
   // Track foyer roster from presence:state / presence:join / presence:leave.
   function applyFoyerState(users: any[]) {
@@ -2075,6 +2117,18 @@ function HostView({ jwt, title, accent }: { jwt: string; title: string; accent: 
                   return merged;
                 });
                 if (typeof m.locked === "boolean") setLocked(m.locked);
+              }
+              break;
+            case "room:lead":
+              // Our own lead, echoed: everyone has heard; the host goes too.
+              if (m.roomId === officeRoom && m.lobby) {
+                leaving.current = true;
+                void goToFloor(String(m.lobby), String(m.room || ""), hostName).then((problem) => {
+                  if (!problem) return;
+                  leaving.current = false;
+                  setLeading("");
+                  setErr(problem);
+                });
               }
               break;
             case "room:knock":
@@ -2335,6 +2389,39 @@ function HostView({ jwt, title, accent }: { jwt: string; title: string; accent: 
                   : "Walk-ins on"
                 : "Walk-ins off: they knock"}
           </button>
+          <span style={{ position: "relative", display: "inline-flex" }}>
+            <button
+              style={{ ...S.ctl, ...(leading ? { color: "#D9B878" } : {}) }}
+              onClick={() => void openLead()}
+              disabled={!!leading}
+              title="Take everyone in the office to a floor of the building: they walk in with you, to its Boardroom"
+            >
+              {leading ? "Taking everyone…" : "Take everyone to…"}
+            </button>
+            {leadOpen && (
+              <div role="menu" style={S.leadMenu}>
+                {leadFloors === null && <div style={S.leadNote}>Loading the floors…</div>}
+                {leadFloors?.length === 0 && <div style={S.leadNote}>No floors open.</div>}
+                {leadFloors?.map((f) => (
+                  <button
+                    key={f.id}
+                    role="menuitem"
+                    style={S.leadItem}
+                    onClick={() => leadTo(f.id)}
+                  >
+                    {f.name}
+                    <small style={{ display: "block", opacity: 0.6, fontSize: 11 }}>
+                      {f.kind === "commons"
+                        ? "Open floor"
+                        : f.preview
+                          ? "Preview · by its own link"
+                          : "Suite"}
+                    </small>
+                  </button>
+                ))}
+              </div>
+            )}
+          </span>
           <button
             style={S.ctl}
             onClick={() => setDeskOpen(true)}
@@ -2884,6 +2971,33 @@ const S: Record<string, CSSProperties> = {
     flexShrink: 0,
   },
   paperTitle: { fontFamily: SERIF, fontSize: 14, color: PAPER_INK, letterSpacing: ".01em" },
+  leadMenu: {
+    position: "absolute",
+    top: "calc(100% + 6px)",
+    left: 0,
+    zIndex: 60,
+    minWidth: 240,
+    display: "flex",
+    flexDirection: "column",
+    gap: 2,
+    padding: 6,
+    borderRadius: 10,
+    background: "#0C2140",
+    border: "1px solid #1E3A5F",
+    boxShadow: "0 12px 30px rgba(0,0,0,.45)",
+  },
+  leadItem: {
+    textAlign: "left",
+    padding: "8px 10px",
+    borderRadius: 8,
+    border: 0,
+    cursor: "pointer",
+    font: "inherit",
+    fontSize: 14,
+    color: "#EEF3F9",
+    background: "transparent",
+  },
+  leadNote: { padding: "8px 10px", fontSize: 13, color: "rgba(163,180,202,.8)" },
   ctl: {
     display: "inline-flex",
     alignItems: "center",
