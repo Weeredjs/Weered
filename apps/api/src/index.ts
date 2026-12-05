@@ -108,6 +108,7 @@ import invitesRoutes from "./routes/invites";
 import discordAuthRoutes from "./routes/discordAuth";
 import guestJoinRoutes from "./routes/guestJoin";
 import officeFloorBuyRoutes from "./routes/officeFloorBuy";
+import officeAppealRoutes from "./routes/officeAppeal";
 import { checkFloorSubscriptions } from "./lib/officeFloorBilling";
 import officeAuthRoutes from "./routes/officeAuth";
 import { guestMayEnter, isLobbyGuest } from "./lib/guestScope";
@@ -1068,6 +1069,8 @@ async function main() {
   await app.register(guestJoinRoutes, { JWT_SECRET });
   // A firm opening its own floor on Reply All (routes/officeFloorBuy.ts).
   await app.register(officeFloorBuyRoutes, { authFromHeader, shortRoomId });
+  // Reply All's appeal-letter tool (routes/officeAppeal.ts).
+  await app.register(officeAppealRoutes, { authFromHeader });
   await app.register(officeAuthRoutes, { JWT_SECRET, getSiteConfig, authFromHeader });
   await app.register(lobbyDeleteRoutes, { authFromHeader, getGlobalRole });
   // A prebuilt lobby handed to its person by a one-time link (routes/handover.ts).
