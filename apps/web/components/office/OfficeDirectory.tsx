@@ -10,6 +10,7 @@ import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { guestLobbyId } from "@/lib/guestSession";
 import { goToFloor, loadFloors, tierLabel, type OfficeFloor } from "@/lib/officeFloors";
+import { sizedImage } from "@/lib/sizedImage";
 
 export const OPEN_DIRECTORY = "office:directory";
 
@@ -49,6 +50,79 @@ export function FloorMark({ floor, size = 38 }: { floor: OfficeFloor; size?: num
         </span>
       )}
     </span>
+  );
+}
+
+/** The board's sections (James 2026-12-05: "Full profile squares"). */
+const GROUPS: { key: string; title: string; has: (f: OfficeFloor) => boolean }[] = [
+  { key: "open", title: "Open floor", has: (f) => f.kind === "commons" },
+  { key: "firms", title: "Firms", has: (f) => f.kind !== "commons" && f.tier !== "space" },
+  { key: "spaces", title: "Common spaces", has: (f) => f.tier === "space" },
+];
+
+/** A floor as a card: its banner, its mark, its name, what it is, who's on it. */
+function FloorCard({
+  floor: f,
+  current,
+  busy,
+  onGo,
+}: {
+  floor: OfficeFloor;
+  current: boolean;
+  busy: string;
+  onGo: () => void;
+}) {
+  const accent = /^#[0-9a-f]{6}$/i.test(f.accentColor || "")
+    ? (f.accentColor as string)
+    : "#C6A15B";
+  const banner =
+    f.bannerUrl && /^(https:\/\/|\/(?!\/))/.test(f.bannerUrl) ? sizedImage(f.bannerUrl, 640) : "";
+  const logo = f.logoUrl && /^(https:\/\/|\/(?!\/))/.test(f.logoUrl) ? f.logoUrl : "";
+  return (
+    <button
+      type="button"
+      className={`ofc-dir-card${current ? " is-here" : ""}`}
+      disabled={current || !!busy}
+      onClick={onGo}
+      style={{ ["--fa" as any]: accent, opacity: busy && busy !== f.id ? 0.55 : 1 }}
+    >
+      {banner ? (
+        <span
+          className="ofc-dir-art"
+          style={{ backgroundImage: `url("${banner.replace(/["\\]/g, "")}")` }}
+        />
+      ) : (
+        <span className="ofc-dir-art is-plain" aria-hidden>
+          {logo ? (
+            <img src={logo} alt="" />
+          ) : (
+            <b>{(f.name.replace(/^the\s+/i, "") || f.id).charAt(0)}</b>
+          )}
+        </span>
+      )}
+      <span className="ofc-dir-shade" />
+      {f.here > 0 && (
+        <span className="ofc-dir-live">
+          <i /> {f.here} here
+        </span>
+      )}
+      <span className="ofc-dir-body">
+        <span className="ofc-dir-title">
+          <FloorMark floor={f} size={40} />
+          <span className="ofc-dir-name">{f.name}</span>
+        </span>
+        {f.description && <span className="ofc-dir-desc">{f.description}</span>}
+        <span className="ofc-dir-foot">
+          <span className="ofc-dir-chip">
+            {tierLabel(f)}
+            {f.demo ? " · demo" : ""}
+          </span>
+          <span className="ofc-dir-go">
+            {current ? "You're here" : busy === f.id ? "Going…" : "Go →"}
+          </span>
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -105,14 +179,14 @@ export default function OfficeDirectory() {
         display: "flex",
         alignItems: "flex-start",
         justifyContent: "center",
-        padding: "72px 16px 16px",
+        padding: "56px 16px 16px",
       }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "100%",
-          maxWidth: 460,
+          maxWidth: 1120,
           maxHeight: "calc(100vh - 100px)",
           overflow: "auto",
           borderRadius: 14,
@@ -154,129 +228,61 @@ export default function OfficeDirectory() {
         <div style={{ fontFamily: SERIF, fontSize: 24, marginBottom: 14 }}>Building directory</div>
 
         {floors === null ? (
-          <div style={{ fontSize: 13, color: "rgba(163,180,202,.8)", padding: "8px 0 14px" }}>
-            Reading the board…
-          </div>
+          <div className="ofc-dir-wait">Reading the board…</div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {floors.map((f) => {
-              const current = f.id === here;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  disabled={current || !!busy}
-                  onClick={() => go(f)}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    width: "100%",
-                    textAlign: "left",
-                    padding: "10px 12px",
-                    borderRadius: 10,
-                    cursor: current ? "default" : "pointer",
-                    border: `1px solid ${current ? "color-mix(in srgb,var(--o-c6a15b) 55%,transparent)" : "rgba(255,255,255,.08)"}`,
-                    background: current
-                      ? "color-mix(in srgb,var(--o-c6a15b) 8%,transparent)"
-                      : "rgba(255,255,255,.025)",
-                    color: "inherit",
-                    fontFamily: "inherit",
-                    opacity: busy && busy !== f.id ? 0.55 : 1,
-                  }}
-                >
-                  <FloorMark floor={f} />
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 14.5, fontWeight: 600 }}>
-                      {f.name}
-                    </span>
-                    <span
-                      style={{
-                        display: "block",
-                        fontSize: 12,
-                        fontWeight: 400,
-                        color: "rgba(163,180,202,.8)",
-                      }}
-                    >
-                      {tierLabel(f)}
-                      {f.demo ? " · demo suite" : ""}
-                      {f.here > 0 ? ` · ${f.here} here` : ""}
-                    </span>
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color: current ? "rgba(163,180,202,.8)" : GOLD_BRIGHT,
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {current ? "You're here" : busy === f.id ? "Going…" : "Go →"}
-                  </span>
-                </button>
-              );
-            })}
-            <a
-              href="/"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-                padding: "10px 12px",
-                borderRadius: 10,
-                border: "1px solid rgba(255,255,255,.08)",
-                background: "rgba(255,255,255,.025)",
-                color: "inherit",
-                textDecoration: "none",
-              }}
-            >
-              <span
-                aria-hidden
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 8,
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  border: "1px solid color-mix(in srgb,var(--o-c6a15b) 40%,transparent)",
-                  color: GOLD,
-                }}
-              >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="12" cy="5" r="2.4" />
-                  <line x1="12" y1="7.4" x2="12" y2="21" />
-                  <line x1="7.5" y1="10.5" x2="16.5" y2="10.5" />
-                  <path d="M5 16a7 5 0 0 0 14 0" />
-                </svg>
-              </span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: "block", fontSize: 14.5, fontWeight: 600 }}>
-                  James Stirling's office
-                </span>
-                <span
-                  style={{
-                    display: "block",
-                    fontSize: 12,
-                    fontWeight: 400,
-                    color: "rgba(163,180,202,.8)",
-                  }}
-                >
-                  The Review Room, at the front door
-                </span>
-              </span>
-              <span style={{ fontSize: 12, fontWeight: 600, color: GOLD_BRIGHT }}>Go →</span>
-            </a>
-          </div>
+          GROUPS.map((g) => {
+            const list = floors.filter(g.has);
+            if (!list.length) return null;
+            return (
+              <section key={g.key} className="ofc-dir-group">
+                <h3 className="ofc-dir-h">
+                  {g.title}
+                  <span>{list.length}</span>
+                </h3>
+                <div className="ofc-dir-grid">
+                  {list.map((f) => (
+                    <FloorCard
+                      key={f.id}
+                      floor={f}
+                      current={f.id === here}
+                      busy={busy}
+                      onGo={() => go(f)}
+                    />
+                  ))}
+                  {g.key === "firms" && (
+                    <a className="ofc-dir-card is-review" href="/">
+                      <span className="ofc-dir-art" aria-hidden>
+                        <svg
+                          width="64"
+                          height="64"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <circle cx="12" cy="5" r="2.4" />
+                          <line x1="12" y1="7.4" x2="12" y2="21" />
+                          <line x1="7.5" y1="10.5" x2="16.5" y2="10.5" />
+                          <path d="M5 16a7 5 0 0 0 14 0" />
+                        </svg>
+                      </span>
+                      <span className="ofc-dir-shade" />
+                      <span className="ofc-dir-body">
+                        <span className="ofc-dir-name">James Stirling&apos;s office</span>
+                        <span className="ofc-dir-desc">The Review Room, at the front door.</span>
+                        <span className="ofc-dir-foot">
+                          <span className="ofc-dir-chip">Review Room</span>
+                          <span className="ofc-dir-go">Go →</span>
+                        </span>
+                      </span>
+                    </a>
+                  )}
+                </div>
+              </section>
+            );
+          })
         )}
         {err && (
           <div style={{ marginTop: 10, fontSize: 12.5, color: "#E9A39E" }} role="alert">

@@ -184,6 +184,7 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
         name: true,
         description: true,
         logoUrl: true,
+        bannerUrl: true,
         accentColor: true,
         hostConfig: true,
         layout: true,
@@ -229,6 +230,8 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
             look: floorLook(r.layout),
             description: r.description || "",
             logoUrl: r.logoUrl || null,
+            // The floor's own banner: the directory's card (web OfficeDirectory).
+            bannerUrl: r.bannerUrl || null,
             accentColor: r.accentColor || null,
             rooms: r._count?.rooms ?? 0,
             here: lobbyOnlineCount(rooms, r.id),
