@@ -452,6 +452,7 @@ export default function UserHoverCard({
         }}
       >
         <div
+          className="uhc-tier"
           style={{
             position: "absolute",
             right: 10,

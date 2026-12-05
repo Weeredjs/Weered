@@ -28,7 +28,7 @@ type Case = {
   status?: string;
   clientDeck?: boolean;
 };
-type Me = { linked?: boolean; canHostClients?: boolean; deskUrl?: string };
+type Me = { linked?: boolean; canHostClients?: boolean; deskUrl?: string; origin?: string };
 type Pulse = {
   shown?: boolean;
   here?: { fathomUserId: string; name: string; where: string; section?: string | null }[];
@@ -298,7 +298,10 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
           </div>
           <iframe
             className="frl-frame"
-            src={me.deskUrl && me.deskUrl.startsWith(`${FATHOM}/`) ? me.deskUrl : `${FATHOM}/desk`}
+            src={(() => {
+              const o = me.origin || FATHOM;
+              return me.deskUrl && me.deskUrl.startsWith(`${o}/`) ? me.deskUrl : `${o}/desk`;
+            })()}
             title="Your Fathom desk"
             referrerPolicy="no-referrer"
             allow="clipboard-write"
@@ -392,7 +395,7 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
       )}
 
       {frame.open && small && (
-        <button className="frl-pill" onClick={() => setSmall(false)}>
+        <button className="frl-pill is-left" onClick={() => setSmall(false)}>
           <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} /> {frame.client} ·
           Show the case
         </button>
@@ -619,7 +622,9 @@ const CSS = `
 .frl-btn{padding:5px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;color:#F6C36A;background:transparent;border:1px solid rgba(239,159,39,.45);border-radius:8px}
 .frl-close{color:#14121F;background:#EF9F27;border-color:#EF9F27}
 .frl-frame{flex:1;width:100%;min-width:0;border:0;background:#fff}
-.frl-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:70;display:flex;gap:8px}
+.frl-bar{position:fixed;left:150px;bottom:18px;z-index:70;display:flex;gap:8px}
+.frl-pill.is-left{left:150px;transform:none}
+@media (max-width:700px){.frl-bar,.frl-pill.is-left{left:12px;bottom:70px}}
 .frl-bar .frl-pill{position:static;transform:none}
 .frl-body{flex:1;display:flex;min-height:0}
 .frl-pulse{width:250px;flex-shrink:0;overflow:auto;padding:12px;background:#0C2140;border-left:1px solid #1E3A5F;color:#EEF3F9}

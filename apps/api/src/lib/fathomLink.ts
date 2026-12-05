@@ -15,7 +15,13 @@ import crypto from "node:crypto";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import { log } from "./logger";
 
-export const FATHOM_ORIGIN = "https://fathom.scotiablue.com";
+// A local filming copy points at Fathom's own local copy (FATHOM_ORIGIN, an
+// http(s) origin); production never sets it.
+export const FATHOM_ORIGIN = /^https?:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(
+  String(process.env.FATHOM_ORIGIN || ""),
+)
+  ? String(process.env.FATHOM_ORIGIN)
+  : "https://fathom.scotiablue.com";
 export const FATHOM_RESOURCE = `${FATHOM_ORIGIN}/api/replyall`;
 const CLIENT_ID = () => String(process.env.FATHOM_CLIENT_ID || "").trim();
 const CLIENT_SECRET = () => String(process.env.FATHOM_CLIENT_SECRET || "").trim();

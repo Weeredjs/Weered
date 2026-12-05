@@ -43,8 +43,17 @@ type Opts = {
 };
 
 // Fathom's registered return addresses, exactly (Fathom Build 4d8a1e66).
-const ORIGINS = ["https://replyall.group", "https://office.eastcoastemployeebenefits.com"];
-const hostOf = (o: string) => new URL(o).host;
+// A local filming copy names its own (FATHOM_RETURN_ORIGINS, comma list).
+const ORIGINS = String(process.env.FATHOM_RETURN_ORIGINS || "")
+  .split(",")
+  .map((x) => x.trim())
+  .filter((x) => /^https?:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(x)).length
+  ? String(process.env.FATHOM_RETURN_ORIGINS)
+      .split(",")
+      .map((x) => x.trim())
+      .filter((x) => /^https?:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(x))
+  : ["https://replyall.group", "https://office.eastcoastemployeebenefits.com"];
+const hostOf = (o: string) => new URL(o).hostname;
 function originOf(req: any): string {
   const h = String(req.headers["x-forwarded-host"] || req.headers.host || "")
     .split(",")[0]
@@ -130,7 +139,12 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
   app.get("/fathom/me", async (req, reply) => {
     const u = member(req);
     if (!u) return reply.send({ ok: true, on: fathomLinkOn(), linked: false });
-    return reply.send({ ok: true, on: fathomLinkOn(), ...publicLink(await checkedLink(u.id)) });
+    return reply.send({
+      ok: true,
+      on: fathomLinkOn(),
+      origin: FATHOM_ORIGIN,
+      ...publicLink(await checkedLink(u.id)),
+    });
   });
 
   app.post("/fathom/unlink", async (req, reply) => {
@@ -281,6 +295,7 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
           act.status === 200 && Array.isArray(act.json?.items) ? act.json.items.slice(0, 12) : [],
         here:
           pres.status === 200 && Array.isArray(pres.json?.here) ? pres.json.here.slice(0, 20) : [],
+        people: people.slice(0, 30),
       });
     },
   );
@@ -301,13 +316,11 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
       if (!u || !c || !room) return reply.code(404).send({ ok: false, error: "closed" });
       const link = linkOf(u.id);
       if (!link || link.tenantId !== c.tenantId)
-        return reply
-          .code(403)
-          .send({
-            ok: false,
-            error: "workspace",
-            message: "Only the case's own team drafts its email.",
-          });
+        return reply.code(403).send({
+          ok: false,
+          error: "workspace",
+          message: "Only the case's own team drafts its email.",
+        });
       const EMAIL = /^[^\s@<>",;]{1,64}@[^\s@<>",;]{1,190}\.[A-Za-z]{2,24}$/;
       const pick = (v: unknown) => (Array.isArray(v) ? v.slice(0, 20) : []);
       // People in the room, by id: their addresses from their accounts.
@@ -338,13 +351,11 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
         }))
         .filter((x) => EMAIL.test(x.email));
       if (!to.length)
-        return reply
-          .code(400)
-          .send({
-            ok: false,
-            error: "to",
-            message: "Choose at least one person with an email address.",
-          });
+        return reply.code(400).send({
+          ok: false,
+          error: "to",
+          message: "Choose at least one person with an email address.",
+        });
       const r = await fathomCall(
         u.id,
         `/api/replyall/cases/${encodeURIComponent(c.caseId)}/email`,

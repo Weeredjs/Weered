@@ -6,7 +6,13 @@
 import { useEffect, useState } from "react";
 import { useWeered } from "../WeeredProvider";
 import { isProHost } from "@/lib/officeFloors";
-import { DOOR_LABEL, isMyOfficeRoom, useMyOffice, useOfficeStatus } from "@/lib/myOffice";
+import {
+  DOOR_LABEL,
+  isMyOfficeRoom,
+  refreshStatuses,
+  useMyOffice,
+  useOfficeStatus,
+} from "@/lib/myOffice";
 import StatusDot from "./StatusDot";
 import OfficeSettings from "./OfficeSettings";
 
@@ -22,8 +28,19 @@ export default function MyOfficeBar({ roomId }: { roomId: string }) {
   const [office] = useMyOffice(mine);
   const theirs = useOfficeStatus(ownerId, on && !mine);
   const [open, setOpen] = useState(false);
+  // Someone came in or left: the dot (Occupied, Available) catches up at once.
+  const people = Number(meta?.count ?? 0);
+  useEffect(() => {
+    if (!on) return;
+    const t = setTimeout(refreshStatuses, 700);
+    return () => clearTimeout(t);
+  }, [on, people]);
   if (!on || !meta) return null;
 
+  // Whoever is at the door, for the owner to let in right here.
+  const knocks: { userId: string; name: string }[] = mine
+    ? (w?.adminByRoom?.[roomId]?.knocks || []).slice(-3)
+    : [];
   const name = meta.name || "Office";
   const door = mine && office ? DOOR_LABEL[office.door] : meta.locked ? "Knock first" : "Open";
   return (
@@ -45,6 +62,27 @@ export default function MyOfficeBar({ roomId }: { roomId: string }) {
           </button>
         )}
       </div>
+      {knocks.length > 0 && (
+        <div className="ofc-office-knocks" role="status">
+          {knocks.map((k) => (
+            <div key={k.userId} className="ofc-office-knock">
+              <span>
+                <b>{k.name || "Someone"}</b> is knocking
+              </span>
+              <button
+                type="button"
+                className="ofc-btn is-main"
+                onClick={() => w?.admit?.(k.userId)}
+              >
+                Let in
+              </button>
+              <button type="button" className="ofc-btn" onClick={() => w?.deny?.(k.userId)}>
+                Not now
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
       {mine && office && open && (
         <div className="ofc-office-pop">
           <OfficeSettings office={office} here={office.lobbyId} compact />

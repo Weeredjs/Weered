@@ -108,10 +108,17 @@ const listeners = new Map<string, Set<() => void>>();
 let queue = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 
+/** Ask everyone's status again (someone came or went). */
+export function refreshStatuses() {
+  forget("");
+}
+
 function forget(_roomId: string) {
-  // The owner's own dot changes with their office: ask again next time.
-  known.clear();
-  for (const set of listeners.values()) for (const fn of set) fn();
+  // Stale, not gone: each dot keeps showing until its fresh answer lands.
+  for (const [id, k] of known) {
+    k.at = 0;
+    if (listeners.get(id)?.size) want(id);
+  }
 }
 
 function flush() {
