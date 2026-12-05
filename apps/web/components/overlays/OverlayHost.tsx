@@ -69,7 +69,7 @@ export default function OverlayHost() {
       />
 
       <div
-        className={`weered-sheet absolute right-0 top-0 h-full ${top.type === "settings" ? "w-[640px]" : "w-[420px]"} max-w-[92vw] border-l border-white/10 bg-[var(--weered-bg,#0f1117)] shadow-2xl`}
+        className={`weered-sheet weered-sheet-${top.type} absolute right-0 top-0 h-full ${top.type === "settings" ? "w-[640px]" : "w-[420px]"} max-w-[92vw] border-l border-white/10 bg-[var(--weered-bg,#0f1117)] shadow-2xl`}
       >
         <div className="weered-sheet-head flex items-center justify-between border-b border-white/10 px-4 py-3">
           <div className="flex items-center gap-2">

@@ -21,6 +21,7 @@ import LookStudio from "../LookStudio";
 import { YourColours } from "../YourColours";
 import { frameFx, nameFx } from "../../../lib/looks";
 import { usePersonCard, useProHost } from "../../office/useOffice";
+import ProProfile from "../../office/ProProfile";
 
 
 type Profile = {
@@ -604,6 +605,29 @@ export default function ProfileSheet({ userId }: { userId: string }) {
       <div style={{ opacity: 0.4, fontSize: 13, padding: "32px 0", textAlign: "center" }}>
         {error || "Profile not found."}
       </div>
+    </div>
+  );
+
+  // Reply All: the person's professional profile, in place of Weered's
+  // (components/office/ProProfile.tsx).
+  if (pro) return (
+    <div style={wrap}>
+      <ProProfile
+        userId={String(profile.id)}
+        isMe={isMe}
+        name={profile.name}
+        avatar={avatarUrl}
+        banner={(profile as any).bannerUrl}
+        onMessage={isBlocked ? undefined : openDM}
+        actions={!isMe ? (
+          <>
+            <FriendButton profile={profile} apiBase={apiBase} />
+            <button type="button" className="ofc-pp-btn" onClick={toggleBlock} disabled={blockBusy}>
+              {isBlocked ? "Unblock" : "Block"}
+            </button>
+          </>
+        ) : null}
+      />
     </div>
   );
 
