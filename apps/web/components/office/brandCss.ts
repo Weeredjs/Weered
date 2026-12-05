@@ -30,6 +30,10 @@ html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn{padding:
   opacity:1!important;cursor:pointer}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn.is-main{background:#EF9F27!important;color:#14121F!important;border:1px solid #EF9F27!important}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn.is-main:hover{background:#F6B04A!important}
+/* Join voice (James 2026-12-05: "blinding"): a pale floor accent with white words glared. A tint of the accent, its edge, light words. */
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-voice-join{background:color-mix(in srgb,var(--weered-room-accent,#EF9F27) 20%,rgba(8,18,34,.85))!important;
+  border:1px solid color-mix(in srgb,var(--weered-room-accent,#EF9F27) 55%,transparent)!important;color:#EEF3F9!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-voice-join:hover{background:color-mix(in srgb,var(--weered-room-accent,#EF9F27) 32%,rgba(8,18,34,.85))!important}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn:not(.is-main){background:transparent!important;color:rgba(236,242,250,.92)!important;
   border:1px solid var(--o-2c4e7c)!important}
 
