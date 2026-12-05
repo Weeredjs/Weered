@@ -385,7 +385,7 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
               : "Fathom couldn't write the email.";
       return reply
         .code(r.status === 400 ? 400 : r.status === 409 ? 409 : 502)
-        .send({ ok: false, error: "fathom", message });
+        .send({ ok: false, error: "fathom", message, status: r.status });
     },
   );
 

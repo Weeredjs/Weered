@@ -401,8 +401,15 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
         </button>
       )}
 
-      {frame.open && !small && (
-        <div className="frl-stage" role="region" aria-label="Fathom case">
+      {/* Minimized, the case stays loaded but hidden: a room view opens once,
+          so taking its frame away and back would show it closed. */}
+      {frame.open && (
+        <div
+          className="frl-stage"
+          role="region"
+          aria-label="Fathom case"
+          style={small ? { display: "none" } : undefined}
+        >
           <div className="frl-head">
             <img src="/brand/replyall/fathom.png" alt="" width={20} height={20} />
             <b>{frame.client}</b>
