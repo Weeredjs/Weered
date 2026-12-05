@@ -16,8 +16,8 @@ const TOOLS = [
   },
   {
     href: "/tools/appeal",
-    name: "Appeal letter",
-    what: "A declined disability, drug, health or dental claim: what the insurer said and why it's wrong, drafted into a firm, factual appeal letter to edit and send. Free for members.",
+    name: "Renewal appeal",
+    what: "The increases the carrier asked, its stated basis and your grounds, drafted into a letter to the underwriter that answers its numbers point by point. Free for members.",
   },
   {
     href: "/tools/paycheque",
@@ -37,8 +37,8 @@ export default function Tools() {
       <p className="net-kicker">Tools</p>
       <h1>Free tools for the trade.</h1>
       <p className="net-lead">
-        For brokers, advisors and plan administrators. Nothing you put in is kept. The appeal letter
-        needs a free sign-in; the others need none.
+        For brokers, advisors and plan administrators. Nothing you put in is kept. The renewal
+        appeal needs a free sign-in; the others need none.
       </p>
       <div className="net-grid">
         {TOOLS.map((t) => (

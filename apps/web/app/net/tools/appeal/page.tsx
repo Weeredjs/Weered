@@ -4,9 +4,9 @@ import NetShell from "../../NetShell";
 import AppealWriter from "./AppealWriter";
 
 export const metadata: Metadata = {
-  title: { absolute: "Appeal letter · Reply All" },
+  title: { absolute: "Renewal appeal · Reply All" },
   description:
-    "Draft an appeal of a declined disability, drug, health or dental claim to a Canadian group insurer. Free for members; nothing kept.",
+    "Draft a broker's appeal of a group benefits renewal to the carrier's underwriter: the increases, the carrier's basis, your grounds. Free for members; nothing kept.",
 };
 
 export default function Appeal() {
@@ -16,13 +16,12 @@ export default function Appeal() {
         <Link href="/tools" style={{ color: "inherit", textDecoration: "none" }}>
           Tools
         </Link>{" "}
-        · Appeal letter
+        · Renewal appeal
       </p>
-      <h1>An appeal letter, drafted.</h1>
+      <h1>Appeal the renewal.</h1>
       <p className="net-lead">
-        A declined disability, drug, health or dental claim: put in what the insurer said and why
-        it&apos;s wrong, and get a firm, factual letter that answers it point by point, ready to
-        edit and send.
+        Put in the increases the carrier asked, its stated basis and your grounds, and get a letter
+        to the underwriter that answers its numbers point by point, ready to edit and send.
       </p>
       <AppealWriter />
     </NetShell>

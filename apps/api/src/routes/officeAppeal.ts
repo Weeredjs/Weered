@@ -1,7 +1,7 @@
-// POST /office/tools/appeal: Reply All's appeal-letter tool (lib/appealLetter.ts).
+// POST /office/tools/appeal: Reply All's renewal appeal tool (lib/appealLetter.ts).
 // Signed-in members only (each letter is a paid model call), ten a day. The
-// form holds someone's health facts: it is never stored or logged, not even on
-// an error; only the fact that a letter was drafted reaches the log.
+// form holds a client's renewal figures: it is never stored or logged, not even
+// on an error; only the fact that a letter was drafted reaches the log.
 import type { FastifyInstance } from "fastify";
 import { getAI } from "../lib/ai";
 import { takeAiBudget } from "../lib/aiBudget";
@@ -21,7 +21,7 @@ export default async function officeAppealRoutes(app: FastifyInstance, opts: Opt
       if (!u || (u as any).guest || (u as any).isGuest)
         return reply
           .code(401)
-          .send({ ok: false, error: "sign_in", message: "Sign in to draft a letter." });
+          .send({ ok: false, error: "sign_in", message: "Sign in to draft a renewal appeal." });
       const read = readAppeal((req as any).body);
       if (!read.ok)
         return reply.code(400).send({ ok: false, error: "form", message: read.message });
@@ -33,13 +33,11 @@ export default async function officeAppealRoutes(app: FastifyInstance, opts: Opt
         });
       const ai = await getAI();
       if (!ai)
-        return reply
-          .code(503)
-          .send({
-            ok: false,
-            error: "off",
-            message: "Letters can't be drafted right now. Try again later.",
-          });
+        return reply.code(503).send({
+          ok: false,
+          error: "off",
+          message: "Letters can't be drafted right now. Try again later.",
+        });
       try {
         const r = await ai.messages.create(
           {
@@ -58,15 +56,16 @@ export default async function officeAppealRoutes(app: FastifyInstance, opts: Opt
           .trim();
         if (!letter || r?.stop_reason === "max_tokens") {
           log.warn("[appeal] no complete letter", { stop: r?.stop_reason });
-          return reply
-            .code(502)
-            .send({
-              ok: false,
-              error: "draft",
-              message: "The draft didn't come back whole. Try again.",
-            });
+          return reply.code(502).send({
+            ok: false,
+            error: "draft",
+            message: "The draft didn't come back whole. Try again.",
+          });
         }
-        log.info("[appeal] drafted", { kind: read.input.kind, out: r?.usage?.output_tokens });
+        log.info("[appeal] drafted", {
+          lines: read.input.lines.length,
+          out: r?.usage?.output_tokens,
+        });
         return reply.send({ ok: true, letter });
       } catch (e: any) {
         // The status only: the error could echo the request.

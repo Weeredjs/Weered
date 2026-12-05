@@ -1,49 +1,49 @@
 import { describe, expect, it } from "vitest";
 import { APPEAL_SYSTEM, appealUserMessage, readAppeal } from "../../src/lib/appealLetter";
 
-// Reply All's appeal-letter tool (2026-12-04).
+// Reply All's renewal appeal tool (2026-12-04: "It is just to appeal renewals").
 const FORM = {
-  kind: "ltd_termination",
-  writer: "advisor",
-  level: "final",
-  insurer: "Example Life",
-  decisionDate: "2026-11-02",
-  reasonGiven:
-    "You are able to perform the duties of any occupation for which you are reasonably suited.",
-  whyWrong:
-    "The functional abilities form from the family doctor says she can sit for 20 minutes at a time.",
-  enclosed: "Updated functional abilities form",
-  outcome: "Reinstate benefits from the date they stopped",
+  carrier: "Example Life",
+  effective: "2027-02-01",
+  lives: "38",
+  lines: [
+    { line: "Extended health", asked: "+24%", target: "+9%" },
+    { line: "Dental", asked: "+8%", target: "+4%" },
+    { line: "", asked: "+5%", target: "" },
+  ],
+  basis: "Trend 12%, TLR 82%, credibility 60%.",
+  grounds: ["large_claim", "trend", "large_claim", "not_a_ground"],
+  detail: "A $48,000 drug claim ended in August.",
+  outcome: "Health at +9%, dental at +4%",
+  tone: "collaborative",
 };
 
-describe("the appeal form", () => {
-  it("takes a complete form and clips what's too long", () => {
-    const r = readAppeal({ ...FORM, insurer: "x".repeat(500) });
+describe("the renewal appeal form", () => {
+  it("keeps real lines and known grounds, once each", () => {
+    const r = readAppeal(FORM);
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.input.insurer).toHaveLength(120);
+    if (!r.ok) return;
+    expect(r.input.lines).toHaveLength(2);
+    expect(r.input.grounds).toEqual(["large_claim", "trend"]);
   });
 
-  it("asks for the insurer's reason and why it's wrong", () => {
-    expect(readAppeal({ ...FORM, reasonGiven: "" })).toMatchObject({ ok: false });
-    expect(readAppeal({ ...FORM, whyWrong: "no" })).toMatchObject({ ok: false });
-    expect(readAppeal({ ...FORM, kind: "car_insurance" })).toMatchObject({
-      ok: false,
-      message: "Pick what the insurer decided.",
-    });
+  it("asks for a line and the grounds", () => {
+    expect(readAppeal({ ...FORM, lines: [] })).toMatchObject({ ok: false });
+    expect(readAppeal({ ...FORM, grounds: [], detail: "" })).toMatchObject({ ok: false });
+    expect(readAppeal({ ...FORM, tone: "angry" })).toMatchObject({ ok: false });
   });
 
-  it("hands the model the case as labelled facts", () => {
+  it("hands the model the renewal as labelled facts", () => {
     const r = readAppeal(FORM);
     if (!r.ok) throw new Error("form");
     const m = appealUserMessage(r.input);
-    expect(m).toContain("Appeal level: The insurer's final level of review");
-    expect(m).toContain("Who is writing: Their broker or advisor");
-    expect(m).toContain("any occupation for which you are reasonably suited");
+    expect(m).toContain("- Extended health: asked +24%; target +9%");
+    expect(m).toContain("Trend 12%, TLR 82%");
+    expect(m).toContain("- A large claim that has ended or won't recur");
   });
 
-  it("never lets the model make up facts or cite law", () => {
-    expect(APPEAL_SYSTEM).toContain("Never invent a diagnosis");
-    expect(APPEAL_SYSTEM).toContain("Never cite a statute");
-    expect(APPEAL_SYSTEM).toContain("OmbudService for Life and Health Insurance");
+  it("never lets the model invent figures or name a member", () => {
+    expect(APPEAL_SYSTEM).toContain("Never invent a number");
+    expect(APPEAL_SYSTEM).toContain("Never name or describe an individual member");
   });
 });
