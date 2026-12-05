@@ -1,0 +1,9 @@
+First Name,Last Name,Date of Birth,Sex,Coverage,Annual Salary,Occupation,Province,Hire Date
+Jane,Example,1985-04-17,F,Family,72000,Operations Manager,NS,2019-06-03
+John,Example,1992-11-02,M,Single,58000,Technician,NS,2022-01-10
+
+# HOW TO FILL THIS IN
+# Coverage: Single, Couple, Family, or Waived (waived members are excluded from the quote)
+# Annual Salary: the annual figure, numbers only - no $ or commas. Needed for Life, AD&D, LTD and STD.
+# Date of Birth: YYYY-MM-DD is safest. Excel dates work too.
+# Delete these two example rows and the # lines before uploading. Extra columns are fine - they are ignored.

@@ -10,6 +10,11 @@ export const metadata: Metadata = {
 // Reply All's free tools (2026-12-04). Only what's built is listed here.
 const TOOLS = [
   {
+    href: "/tools/quote",
+    name: "Census room",
+    what: "A new group's census ready to quote: Fathom's template or your own file, the group in figures (coverage, ages, salaries), what to fix, and the census back in Fathom's template.",
+  },
+  {
     href: "/tools/paycheque",
     name: "Paycheque calculator",
     what: "What a group plan does to one employee's pay: each line's premium, the province's tax on it, who pays what, the deduction each paycheque, and the taxable benefit.",
