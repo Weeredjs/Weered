@@ -6,7 +6,8 @@
 // One entry per trade: the press its wire reads (lib/officeWire.ts), which of a
 // general feed's stories count, the desk of links and the rooms a new floor
 // starts with. Group benefits is the original; its feeds stay in officeWire.
-// Every feed here was read on 2026-12-06 and answered with stories. Fathom is
+// Every feed here answered the droplet with recent stories on 2026-12-06 (some
+// publishers refuse it: Canadian Business, Storeys, CPA Canada). Fathom is
 // group benefits' only: a floor of any other trade has it off.
 
 export type WireFeed = {
@@ -58,7 +59,7 @@ export const INDUSTRIES: Industry[] = [
     label: "Accounting and tax",
     noun: "an accounting firm",
     trade:
-      /\b(?:tax(?:es|ation|payers?)?|CRA|GST|HST|PST|audit\w*|accounting|accountants?|CPAs?|bookkeep\w*|payroll|IFRS|ASPE|T4s?|RRSP|TFSA|FHSA|capital gains|deductions?|credits?|filing|year-end|budget|small business)\b/i,
+      /\b(?:tax(?:es|ation|payers?)?|CRA|GST|HST|PST|audit\w*|accounting|accountants?|CPAs?|bookkeep\w*|payroll|IFRS|ASPE|T4s?|RRSP|TFSA|FHSA|capital gains|deductions?|tax credits?|tax filing|year-end|budget|small business)\b/i,
     feeds: [
       {
         source: "Canada Revenue Agency",
@@ -76,10 +77,10 @@ export const INDUSTRIES: Industry[] = [
         trade: true,
       },
       {
-        source: "Canadian Business",
+        source: "The Globe and Mail",
         desk: "business",
-        url: "https://www.canadianbusiness.com/feed/",
-        hosts: ["canadianbusiness.com"],
+        url: "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/business/",
+        hosts: ["theglobeandmail.com"],
         deck: true,
         trade: true,
       },
@@ -172,13 +173,6 @@ export const INDUSTRIES: Industry[] = [
         deck: true,
       },
       {
-        source: "Canadian Real Estate Wealth",
-        desk: "market",
-        url: "https://www.canadianrealestatemagazine.ca/rss/",
-        hosts: ["canadianrealestatemagazine.ca"],
-        deck: true,
-      },
-      {
         source: "Better Dwelling",
         desk: "market",
         url: "https://betterdwelling.com/feed/",
@@ -201,14 +195,6 @@ export const INDUSTRIES: Industry[] = [
         deck: true,
         max: 5,
       },
-      {
-        source: "Storeys",
-        desk: "market",
-        url: "https://storeys.com/feed/",
-        hosts: ["storeys.com"],
-        deck: true,
-        max: 4,
-      },
     ],
     links: [
       ["CREA", "https://www.crea.ca/"],
@@ -230,11 +216,12 @@ export const INDUSTRIES: Industry[] = [
       /\b(?:business(?:es)?|economy|employers?|small business|tax(?:es)?|rates?|budget|trade|jobs?|hiring|tariffs?)\b/i,
     feeds: [
       {
-        source: "Canadian Business",
+        source: "The Globe and Mail",
         desk: "business",
-        url: "https://www.canadianbusiness.com/feed/",
-        hosts: ["canadianbusiness.com"],
+        url: "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/business/",
+        hosts: ["theglobeandmail.com"],
         deck: true,
+        max: 8,
       },
       {
         source: "Finance Canada",
