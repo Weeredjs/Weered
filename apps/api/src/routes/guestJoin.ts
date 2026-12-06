@@ -283,9 +283,46 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
     },
   );
 
-  /** In, as a guest of one floor, for 12 hours. */
-  async function enter(reply: any, lobbyId: string, rawName: unknown) {
+  /** The guest session this request already carries, if any: a guest link's
+   *  (one lobby) or a visitor in James's Review Room (the ECEB office). */
+  function currentGuest(req: any): { exp: number; lobby: string; office: boolean } | null {
+    const h = String(req.headers?.authorization || "");
+    const t = h.replace(/^Bearer\s+/i, "").trim();
+    if (!t) return null;
+    try {
+      const p: any = jwt.verify(t, JWT_SECRET);
+      if (!p?.guest || typeof p.exp !== "number") return null;
+      return {
+        exp: p.exp * 1000,
+        lobby: String(p.scope?.lobby || ""),
+        office: String(p.scope?.office || "").startsWith("mtg-eceb"),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /** In, as a guest of one floor. Reply All is accounts only (James 2026-12-05:
+   *  "guests/visitors without accounts can only join through a unique invite
+   *  link with an expiry. Everyone else has to sign in"): a name alone no longer
+   *  opens a floor. Someone already a guest may go on: James's Review Room
+   *  visitors when he takes everyone to a floor, and a guest link's guest to its
+   *  own floor or one on the directory. Never past the session they came with. */
+  async function enter(req: any, reply: any, lobbyId: string, rawName: unknown) {
+    const guest = currentGuest(req);
+    if (!guest)
+      return reply.code(403).send({
+        ok: false,
+        error: "account_required",
+        message: "Reply All is for members. Sign in, or make a free account, to come in.",
+      });
     const floor = officeFloors().find((f) => f.id === lobbyId);
+    if (floor && !guest.office && floor.id !== guest.lobby && floor.preview)
+      return reply.code(403).send({
+        ok: false,
+        error: "invite_only",
+        message: "That floor is by invitation. Ask its owner for a link.",
+      });
     const lobby = floor
       ? await prisma.lobby.findFirst({
           where: { id: floor.id, deletedAt: null },
@@ -303,7 +340,13 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
       });
     const named = await guestName(rawName);
     if ("error" in named) return reply.code(400).send(named.error);
-    const expMs = Date.now() + GUEST_HOURS_MAX * 3600_000;
+    const expMs = Math.min(Date.now() + GUEST_HOURS_MAX * 3600_000, guest.exp);
+    if (expMs - Date.now() < 60_000)
+      return reply.code(403).send({
+        ok: false,
+        error: "expired",
+        message: "Your guest pass has run out. Ask for a new link.",
+      });
     return reply.send(await mintLobbyGuest(reply, JWT_SECRET, lobby.id, named.name, expMs));
   }
 
@@ -311,7 +354,7 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
   app.post(
     "/office/commons",
     { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } },
-    async (req, reply) => enter(reply, commonsLobbyId(), ((req as any).body || {}).name),
+    async (req, reply) => enter(req, reply, commonsLobbyId(), ((req as any).body || {}).name),
   );
 
   //   POST /office/enter { lobby, name }: in, as a guest of any floor. Going
@@ -321,7 +364,7 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
     { config: { rateLimit: { max: 40, timeWindow: "1 hour" } } },
     async (req, reply) => {
       const body: any = (req as any).body || {};
-      return enter(reply, String(body.lobby || "").slice(0, 64), body.name);
+      return enter(req, reply, String(body.lobby || "").slice(0, 64), body.name);
     },
   );
 }

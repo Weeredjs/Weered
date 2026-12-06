@@ -19,7 +19,7 @@ import { BookFollowUp, BookingsDesk } from "./BookingPanel";
 import { Faces } from "./Faces";
 import { ScreenStage } from "./ScreenStage";
 import { FloorMark } from "@/components/office/OfficeDirectory";
-import { enterFloor, goToFloor, loadFloors, type OfficeFloor } from "@/lib/officeFloors";
+import { goToFloor, loadFloors, type OfficeFloor } from "@/lib/officeFloors";
 
 const YT_FRAMES = new Set([
   "youtube:state",
@@ -739,7 +739,6 @@ function ClientView({
   // /suite/<id>, puts its door first (?suite=, set by the middleware).
   const [floors, setFloors] = useState<OfficeFloor[]>([]);
   const [suiteId, setSuiteId] = useState("");
-  const [floorBusy, setFloorBusy] = useState("");
   // A member's way in (2026-11-30): sign in with the LinkedIn or Google
   // account they already have, where a visitor gives a name. Offered only
   // while its keys are set (api routes/officeAuth.ts, GET /office/signin).
@@ -773,16 +772,12 @@ function ClientView({
   useEffect(() => {
     if (suite) document.title = `${suite.name} · East Coast Employee Benefits`;
   }, [suite]);
-  const goFloor = async (f: OfficeFloor) => {
-    if (floorBusy || !name.trim()) return;
-    setFloorBusy(f.id);
-    setErr("");
-    const problem = await enterFloor(f.id, name);
-    if (!problem) return; // on the way up
-    setFloorBusy("");
-    setErr(problem);
-    setPhase("error");
-  };
+  // Reply All is accounts only (James 2026-12-05): a floor is reached signed
+  // in, or with a guest link from its owner, never with a name at this door.
+  // James's own room still takes a name (the knock), and his "Take everyone
+  // to…" still brings his visitors along (api routes/guestJoin.ts).
+  const signInTo = (f: OfficeFloor) =>
+    window.location.assign(`/login?next=${encodeURIComponent(`/lobby/${f.id}`)}`);
   // Not here for the suite: the office's own door, as anyone else gets it.
   const leaveSuiteDoor = () => {
     setSuiteId("");
@@ -1375,16 +1370,12 @@ function ClientView({
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
                 maxLength={40}
-                onKeyDown={(e) => e.key === "Enter" && (suite ? goFloor(suite) : join())}
+                onKeyDown={(e) => e.key === "Enter" && (suite ? signInTo(suite) : join())}
                 autoFocus
               />
               {suite ? (
-                <button
-                  style={{ ...S.btn, opacity: name.trim() && !floorBusy ? 1 : 0.55 }}
-                  onClick={() => goFloor(suite)}
-                  disabled={!name.trim() || !!floorBusy}
-                >
-                  {floorBusy === suite.id ? "Going up…" : "Go up to the suite"}
+                <button style={S.btn} onClick={() => signInTo(suite)}>
+                  Sign in to go up
                 </button>
               ) : (
                 <button
@@ -1398,23 +1389,16 @@ function ClientView({
               {/* Two doors (James 2026-11-29: the line under the knock went
                   unseen). The gold one is James's private room; this one is
                   the open lobby, as plain to see. */}
-              {commons && (
+              {commons && !memberName && (
                 <>
                   <div style={S.orRule}>
                     <span style={S.orLine} />
                     or
                     <span style={S.orLine} />
                   </div>
-                  <button
-                    style={{
-                      ...S.ghostBtn,
-                      opacity: !name.trim() || floorBusy ? 0.55 : 1,
-                    }}
-                    onClick={() => goFloor(commons)}
-                    disabled={!name.trim() || !!floorBusy}
-                  >
-                    {floorBusy === commons.id ? "Going in…" : `Drop into ${commons.name}`}
-                    <span style={S.ghostSub}>The open lobby: rooms, chat, whoever's around</span>
+                  <button style={S.ghostBtn} onClick={() => signInTo(commons)}>
+                    {`Sign in to ${commons.name}`}
+                    <span style={S.ghostSub}>Reply All: free, for people in the trade</span>
                   </button>
                 </>
               )}
@@ -1464,7 +1448,7 @@ function ClientView({
               )}
               {/* The rest of the building, quietly: a suite is mostly reached
                   by its own link, and this is a client's door too. */}
-              {!suite && suites.length > 0 && (
+              {!suite && memberName && suites.length > 0 && (
                 <p style={S.alsoLine}>
                   Also in the building:{" "}
                   {suites.map((f, i) => (
@@ -1472,10 +1456,9 @@ function ClientView({
                       {i > 0 && ", "}
                       <button
                         type="button"
-                        style={{ ...S.inlineLink, opacity: name.trim() ? 1 : 0.6 }}
-                        title={name.trim() ? `Go up to ${f.name}` : "Type your name first"}
-                        onClick={() => goFloor(f)}
-                        disabled={!name.trim() || !!floorBusy}
+                        style={S.inlineLink}
+                        title={`Go up to ${f.name}`}
+                        onClick={() => window.location.assign(`/lobby/${encodeURIComponent(f.id)}`)}
                       >
                         {f.name}
                       </button>

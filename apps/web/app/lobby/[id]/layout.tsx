@@ -62,7 +62,8 @@ export async function generateMetadata(props: {
       path: `/lobby/${encodeURIComponent(id)}`,
       image: `${NETWORK_ORIGIN}/og/lobby/${encodeURIComponent(id)}?brand=replyall`,
       imageAlt: `${name} on Reply All`,
-      indexable,
+      // Members only (James 2026-12-05): no floor is in a search engine.
+      indexable: false,
       floor: id,
     });
 
@@ -121,6 +122,9 @@ export default async function LobbyIdLayout(props: {
   const id = decodeURIComponent(params.id);
   const isPublicLaunch = true; // every lobby page is public read-only
   const name = await fetchLobbyName(id);
+  // A Reply All floor is members only and kept out of search (Daily Ops for
+  // James, 2026-12-05): no Weered trail in its page.
+  const net = await onNetwork();
   const breadcrumbLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
@@ -132,10 +136,12 @@ export default async function LobbyIdLayout(props: {
   };
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }}
-      />
+      {!net && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbLd) }}
+        />
+      )}
       <script
         dangerouslySetInnerHTML={{
           __html: `try{if(localStorage.getItem('weered_user'))document.documentElement.setAttribute('data-weered-authed','1');${

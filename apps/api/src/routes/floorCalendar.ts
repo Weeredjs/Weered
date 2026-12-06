@@ -49,6 +49,35 @@ const floorUrl = (id: string) => `${ORIGIN}/lobby/${encodeURIComponent(id)}`;
 const bookUrl = (id: string) => `${floorUrl(id)}/book`;
 const eventsUrl = (id: string) => `${floorUrl(id)}?view=events`;
 const calFrom = () => process.env.CALENDAR_MAIL_FROM || undefined;
+/** The way in for someone the mail is for: their own guest link when they have
+ *  one (Reply All is accounts only), else the floor (members sign in). */
+const comeIn = (id: string, pass?: string) =>
+  pass ? `${ORIGIN}/invite/${encodeURIComponent(pass)}` : floorUrl(id);
+
+/** A guest link to the floor for one booked person or one RSVP, good until an
+ *  hour after it ends. Made in the owner's name, as their own links are. */
+async function mintPass(f: { id: string; ownerId: string | null }, untilMs: number, note: string) {
+  if (!f.ownerId) return undefined;
+  try {
+    const inv = await prisma.invite.create({
+      data: {
+        type: "GUEST",
+        targetId: f.id,
+        createdBy: f.ownerId,
+        note: note.slice(0, 200),
+        maxUses: 10,
+        expiresAt: new Date(untilMs + 3600_000),
+      },
+      select: { token: true },
+    });
+    return inv.token;
+  } catch (e) {
+    swallow(e);
+    return undefined;
+  }
+}
+const dropPass = (token?: string) =>
+  token ? prisma.invite.deleteMany({ where: { token } }).catch(swallow) : Promise.resolve();
 /** Bookings a floor takes from the public in a day, at most. */
 const PUBLIC_PER_DAY = 25;
 /** Members one "Invite the floor" reaches, at most. */
@@ -157,8 +186,8 @@ const bookingEvent = (f: Floor, cal: FloorCal, b: FloorBooking, forHost: boolean
     summary: forHost ? `${b.name}, booked on ${f.name}` : `${cal.hostName}, ${f.name}`,
     description: forHost
       ? `${b.name} <${b.email}>${b.note ? `\n\n${b.note}` : ""}\n\nThe floor: ${floorUrl(f.id)}`
-      : `When it's time, come to ${f.name} on Reply All: ${floorUrl(f.id)}\n\nNeed a different time? Reply to the email.`,
-    location: floorUrl(f.id),
+      : `When it's time, come to ${f.name} on Reply All: ${comeIn(f.id, b.pass)}\n\nNeed a different time? Reply to the email.`,
+    location: forHost ? floorUrl(f.id) : comeIn(f.id, b.pass),
     uidDomain: UID_DOMAIN,
   });
 
@@ -178,12 +207,12 @@ async function mailBooked(f: Floor, cal: FloorCal, b: FloorBooking) {
         `Hi ${esc(first(b.name))},`,
         `You're booked with <b>${esc(cal.hostName)}</b> on <b>${esc(when)}</b>.`,
         `When it's time, come to the floor. No app to install.`,
-        button(floorUrl(f.id), `Go to ${f.name}`),
+        button(comeIn(f.id, b.pass), `Go to ${f.name}`),
         `The invite is attached for your calendar. We'll remind you before it starts.`,
       ],
       `Need a different time? Reply to this email. Can't make it? <a href="${esc(cancel)}" style="color:#5b6b80">Cancel the booking</a>.`,
     ),
-    text: `Hi ${first(b.name)},\n\nYou're booked with ${cal.hostName} on ${when}.\n\nWhen it's time, come to the floor: ${floorUrl(f.id)}\n\nThe invite is attached for your calendar. We'll remind you before it starts.\n\nNeed a different time? Reply to this email. Can't make it? Cancel here: ${cancel}`,
+    text: `Hi ${first(b.name)},\n\nYou're booked with ${cal.hostName} on ${when}.\n\nWhen it's time, come to the floor: ${comeIn(f.id, b.pass)}\n\nThe invite is attached for your calendar. We'll remind you before it starts.\n\nNeed a different time? Reply to this email. Can't make it? Cancel here: ${cancel}`,
     ics: icsCalendar([bookingEvent(f, cal, b, false)], f.name, "PUBLISH"),
   });
   if (host)
@@ -288,10 +317,10 @@ async function mailBookingReminder(
     subject,
     html: letter(
       f.name,
-      [`Hi ${esc(first(b.name))},`, line, button(floorUrl(f.id), `Go to ${f.name}`)],
+      [`Hi ${esc(first(b.name))},`, line, button(comeIn(f.id, b.pass), `Go to ${f.name}`)],
       `Can't make it? Reply to this email, or <a href="${esc(`${bookUrl(f.id)}?cancel=${b.key}`)}" style="color:#5b6b80">cancel the booking</a>.`,
     ),
-    text: `Hi ${first(b.name)},\n\n${line.replace(/<[^>]+>/g, "")}\n\nThe floor: ${floorUrl(f.id)}\n\nCan't make it? Reply to this email.`,
+    text: `Hi ${first(b.name)},\n\n${line.replace(/<[^>]+>/g, "")}\n\nThe floor: ${comeIn(f.id, b.pass)}\n\nCan't make it? Reply to this email.`,
   });
 }
 
@@ -341,11 +370,11 @@ async function mailRsvp(f: Floor, e: Ev, r: Rsvp, tz?: string) {
         `You're on the list for <b>${esc(e.title)}</b>, ${esc(when)}.`,
         ...(e.description ? [esc(e.description)] : []),
         `The invite is attached for your calendar. We'll remind you the day before and as it starts.`,
-        button(floorUrl(f.id), `Go to ${f.name}`),
+        button(comeIn(f.id, r.pass), `Go to ${f.name}`),
       ],
       `Can't make it? <a href="${esc(`${eventsUrl(f.id)}&unrsvp=${r.key}`)}" style="color:#5b6b80">Take me off the list</a>.`,
     ),
-    text: `Hi ${first(r.name)},\n\nYou're on the list for ${e.title}, ${when}.\n\nThe invite is attached for your calendar. We'll remind you the day before and as it starts.\n\nThe floor: ${floorUrl(f.id)}\n\nCan't make it? ${eventsUrl(f.id)}&unrsvp=${r.key}`,
+    text: `Hi ${first(r.name)},\n\nYou're on the list for ${e.title}, ${when}.\n\nThe invite is attached for your calendar. We'll remind you the day before and as it starts.\n\nThe floor: ${comeIn(f.id, r.pass)}\n\nCan't make it? ${eventsUrl(f.id)}&unrsvp=${r.key}`,
     ics: icsCalendar([eventIcs(e, f.name)], f.name, "PUBLISH"),
   });
 }
@@ -364,11 +393,11 @@ async function mailEventReminder(f: Floor, e: Ev, r: Rsvp, kind: "day" | "soon",
         soon
           ? `<b>${esc(e.title)}</b> starts at <b>${esc(at)}</b>. Come up to the floor.`
           : `A reminder: <b>${esc(e.title)}</b> is tomorrow at <b>${esc(at)}</b>.`,
-        button(floorUrl(f.id), `Go to ${f.name}`),
+        button(comeIn(f.id, r.pass), `Go to ${f.name}`),
       ],
       `Can't make it? <a href="${esc(`${eventsUrl(f.id)}&unrsvp=${r.key}`)}" style="color:#5b6b80">Take me off the list</a>.`,
     ),
-    text: `Hi ${first(r.name)},\n\n${e.title} ${soon ? "starts" : "is tomorrow"} at ${at}.\n\nThe floor: ${floorUrl(f.id)}`,
+    text: `Hi ${first(r.name)},\n\n${e.title} ${soon ? "starts" : "is tomorrow"} at ${at}.\n\nThe floor: ${comeIn(f.id, r.pass)}`,
   });
 }
 
@@ -447,6 +476,8 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
       zone: zoneName(cal.settings.tz),
       slots: cal.open || host ? openSlots(asStore(cal)) : [],
       host,
+      // The owner makes the floor's guest links (routes/invites.ts GUEST).
+      owner: !!f.ownerId && userOf(req)?.id === f.ownerId,
       ...(host ? hostView(f, cal) : {}),
     });
   });
@@ -484,6 +515,7 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
       cal.bookings = store.bookings;
       const b = r.booking as FloorBooking;
       b.key = newKey();
+      b.pass = await mintPass(f, Date.parse(b.end), `booking ${b.id}`);
       writeCal(c);
       void mailBooked(f, cal, b);
       return reply.send({ ok: true, booking: { start: b.start, end: b.end } });
@@ -510,6 +542,7 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
     if (!b) return reply.code(404).send({ ok: false, error: "not_found" });
     b.cancelledAt = new Date().toISOString();
     writeCal(c);
+    void dropPass(b.pass);
     if (Date.parse(b.start) > Date.now()) void mailCancelled(f, cal, b, "host");
     return reply.send({ ok: true });
   });
@@ -529,6 +562,7 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
           return reply.code(409).send({ ok: false, error: "past" });
         b.cancelledAt = new Date().toISOString();
         writeCal(c);
+        void dropPass(b.pass);
         const f = await floorOf(id);
         if (f) void mailCancelled(f, cal, b, "visitor");
         return reply.send({ ok: true, when: b.start });
@@ -630,6 +664,8 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
       const c = readCal();
       const r = addRsvp(c, e.id, who);
       if (!r.ok) return reply.code(400).send(r);
+      if (r.fresh && !r.rsvp.userId)
+        r.rsvp.pass = await mintPass(f, evEnd(e).getTime(), `rsvp ${e.id}`);
       writeCal(c);
       const cal = c.floors[f.id];
       if (r.fresh) void mailRsvp(f, e, r.rsvp, cal?.settings?.tz);
@@ -657,8 +693,9 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
       for (const [id, list] of Object.entries(c.rsvps)) {
         const i = list.findIndex((r) => r.key === key);
         if (i < 0) continue;
-        list.splice(i, 1);
+        const [gone] = list.splice(i, 1);
         writeCal(c);
+        void dropPass(gone?.pass);
         return reply.send({ ok: true, eventId: id });
       }
       return reply.send({ ok: true, already: true });

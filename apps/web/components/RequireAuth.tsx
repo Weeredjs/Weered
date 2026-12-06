@@ -3,6 +3,7 @@
 import React, { useLayoutEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { sessionEnding } from "../lib/staleSession";
+import { isProHost } from "../lib/officeFloors";
 
 const TOKEN_KEY = "weered_user";
 
@@ -12,7 +13,14 @@ const TOKEN_KEY = "weered_user";
 // requires a token. Sub-routes like /lobby/x/admin stay gated by not matching.
 // A Reply All floor's booking page too: its visitors book without an account.
 const PUBLIC_PATHS: RegExp[] = [/^\/lobby\/[^/]+\/?$/, /^\/lobby\/[^/]+\/book\/?$/];
-const isPublicPath = (p: string | null): boolean => !!p && PUBLIC_PATHS.some((re) => re.test(p));
+// Reply All is accounts only (James 2026-12-05: "guests/visitors without
+// accounts can only join through a unique invite link with an expiry. Everyone
+// else has to sign in"): on its hosts a floor is no storefront. Someone not
+// signed in, and not a guest from a link, gets the sign-in door, which brings
+// them back. A floor's booking page stays open: a client books without one.
+const PRO_PUBLIC: RegExp[] = [/^\/lobby\/[^/]+\/book\/?$/];
+const isPublicPath = (p: string | null): boolean =>
+  !!p && (isProHost() ? PRO_PUBLIC : PUBLIC_PATHS).some((re) => re.test(p));
 
 export default function RequireAuth({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -39,7 +47,7 @@ export default function RequireAuth({ children }: { children: React.ReactNode })
       const tok = localStorage.getItem(TOKEN_KEY) || "";
       if (!tok) {
         const next = pathname ? `?next=${encodeURIComponent(pathname)}` : "";
-        router.replace("/" + next);
+        router.replace((isProHost() ? "/login" : "/") + next);
         setOk(false);
         return;
       }

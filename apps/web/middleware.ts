@@ -42,6 +42,8 @@ const OFFICE_HOST = /^(office|meet)\.eastcoastemployeebenefits\.com$/i;
 const NETWORK_HOST = /^(www\.)?replyall\.group$/i;
 const NETWORK_FIRM = /^(?!www\.)([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)\.replyall\.group$/i;
 /** Reply All's own pages (app/net), served at these paths on the office's hosts. */
+/** A site's robots.txt or sitemap, which Reply All answers with its own. */
+const SEO_FILE = /^\/(robots\.txt|sitemap\.xml)$/;
 const NET_PAGE =
   /^\/(about|features|pricing|contact|terms|privacy|guidelines|firm|tools|tools\/(?:paycheque|hsa|quote|appeal))\/?$/;
 
@@ -60,6 +62,18 @@ export async function middleware(req: NextRequest) {
   // on its name and on the ECEB office's host, which is the same network: the
   // address stays /terms, the page is Reply All's. Elsewhere app/net is nobody's
   // address, so it goes to replyall.group.
+  // Reply All's robots.txt and sitemap (2026-12-05): its own public pages
+  // only; a firm's subdomain says keep out. Everyone else's are left alone.
+  const seoFile = req.nextUrl.pathname.match(SEO_FILE);
+  if (seoFile) {
+    const isFirm = NETWORK_FIRM.test(host) && !host.startsWith("www.");
+    if (!NETWORK_HOST.test(host) && !isFirm) return NextResponse.next();
+    const to = req.nextUrl.clone();
+    to.pathname = seoFile[1] === "robots.txt" ? "/replyall-robots" : "/replyall-sitemap";
+    to.search = isFirm ? "?firm=1" : "";
+    to.protocol = "http:";
+    return NextResponse.rewrite(to);
+  }
   const office = NETWORK_HOST.test(host) || OFFICE_HOST.test(host);
   const netPage = req.nextUrl.pathname.match(NET_PAGE);
   if (office && netPage && !host.startsWith("www.")) {
@@ -85,6 +99,14 @@ export async function middleware(req: NextRequest) {
         new URL(path + req.nextUrl.search, "https://replyall.group"),
         308,
       );
+    // The front page for anyone not signed in (app/net/home, 2026-12-05);
+    // a member goes straight to the Commons.
+    if (path === "/" && !req.cookies.get("weered_token")?.value) {
+      const to = req.nextUrl.clone();
+      to.pathname = "/net/home";
+      to.protocol = "http:";
+      return NextResponse.rewrite(to);
+    }
     if (path === "/" || path === "/home")
       return NextResponse.redirect(new URL("/lobby/commons", "https://replyall.group"), 307);
     return NextResponse.next();
@@ -185,4 +207,6 @@ function toWeered(req: NextRequest) {
 
 // Every page path (not assets, files, /api or /ws). Weered's own hosts return
 // at the first check, so this costs them one regex.
-export const config = { matcher: ["/((?!_next/|api/|ws|.*\\..*).*)"] };
+export const config = {
+  matcher: ["/((?!_next/|api/|ws|.*\\..*).*)", "/robots.txt", "/sitemap.xml"],
+};

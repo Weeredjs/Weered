@@ -17,6 +17,7 @@ import { FloorMark, OPEN_DIRECTORY } from "./OfficeDirectory";
 import { conciergeLine, floorKind, visitorName } from "@/lib/officeFloors";
 import { OFFICE_NEWS, ago } from "@/lib/officeNews";
 import { useFloors } from "./useOffice";
+import GuestPasses from "./GuestPasses";
 
 // The office host's fetch shim sends api.weered.ca to its own /api.
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -55,14 +56,17 @@ function useNotices(lobbyId: string): Notice[] {
 
 /** The floor's booking page, when it takes bookings or the viewer runs it
  *  (components/office/FloorBook.tsx, 2026-12-05). */
-function useCalendarDoor(lobbyId: string, on: boolean): { open: boolean; host: boolean } {
-  const [s, setS] = useState({ open: false, host: false });
+function useCalendarDoor(
+  lobbyId: string,
+  on: boolean,
+): { open: boolean; host: boolean; owner: boolean } {
+  const [s, setS] = useState({ open: false, host: false, owner: false });
   useEffect(() => {
     if (!on) return;
     let live = true;
     fetch(`${API}/floors/${encodeURIComponent(lobbyId)}/calendar`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j) => live && j?.ok && setS({ open: !!j.open, host: !!j.host }))
+      .then((j) => live && j?.ok && setS({ open: !!j.open, host: !!j.host, owner: !!j.owner }))
       .catch(() => {});
     return () => {
       live = false;
@@ -80,7 +84,8 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   const notices = useNotices(lobbyId);
   const [allNews, setAllNews] = useState(false);
   const firm = !!floor && floor.kind !== "commons" && floor.tier !== "space";
-  const cal = useCalendarDoor(lobbyId, firm);
+  const cal = useCalendarDoor(lobbyId, !!floor);
+  const [passes, setPasses] = useState(false);
 
   if (!floor) return null;
   const line = conciergeLine(floor, name);
@@ -177,6 +182,18 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
             >
               {cal.host ? "Your calendar" : "Book a time"}
             </Link>
+          )}
+          {cal.owner && (
+            <button type="button" className="office-frontdesk-btn" onClick={() => setPasses(true)}>
+              Guest passes
+            </button>
+          )}
+          {passes && (
+            <GuestPasses
+              lobbyId={lobbyId}
+              floorName={floor.name}
+              onClose={() => setPasses(false)}
+            />
           )}
           {floor.kind === "commons" && OFFICE_NEWS.length > 2 && (
             <button type="button" className="ofc-desk-more" onClick={() => setAllNews((v) => !v)}>

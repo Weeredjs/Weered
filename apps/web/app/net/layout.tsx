@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { safeJsonLd } from "@/lib/jsonLd";
 
 // Reply All's own pages (About, Pricing, Tools ...) are the network's, in a
 // shared link too: its name, icon and card, not the site-wide Weered ones each
@@ -30,6 +31,35 @@ export const metadata: Metadata = {
   alternates: { canonical: null },
 };
 
+// What Reply All is, for search engines and AI search (Daily Ops for James,
+// 2026-12-05): the company, its site, no prices.
+const ORG_LD = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  name: "Reply All",
+  url: "https://replyall.group",
+  logo: "https://replyall.group/brand/replyall/icon-512.png",
+  description:
+    "A live network for Canada's group benefits and insurance professionals: every firm gets its own office, and the Commons is the open floor.",
+  foundingLocation: "Halifax, Nova Scotia",
+  parentOrganization: { "@type": "Organization", name: "Scotia Blue Technologies" },
+};
+const SITE_LD = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "Reply All",
+  url: "https://replyall.group",
+};
+
 export default function NetLayout({ children }: { children: ReactNode }) {
-  return children;
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(ORG_LD) }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(SITE_LD) }}
+      />
+      {children}
+    </>
+  );
 }

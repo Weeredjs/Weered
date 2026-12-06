@@ -46,64 +46,9 @@ import KeyboardShortcuts from "./KeyboardShortcuts";
 import CookieConsent from "./CookieConsent";
 import BugReportButton from "./BugReportButton";
 import { OFFICE_SKIN_CSS } from "./officeSkinCss";
-import { safeJsonLd } from "@/lib/jsonLd";
 import { isOfficeRoomPath } from "@/lib/officeRooms";
 import { watchRest } from "@/lib/rest";
 import { applyLook, myLook } from "@/lib/officeLooks";
-
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  name: "Weered",
-  url: "https://weered.ca",
-  description:
-    "Real-time community platform with lobbies, rooms, presence, and gaming integrations.",
-  applicationCategory: "SocialNetworkingApplication",
-  operatingSystem: "Web",
-  offers: {
-    "@type": "AggregateOffer",
-    lowPrice: "0",
-    highPrice: "14",
-    priceCurrency: "USD",
-    offerCount: 3,
-  },
-  creator: {
-    "@type": "Organization",
-    name: "Weered",
-    url: "https://weered.ca",
-    logo: "https://weered.ca/brand/logo/weered-logo-512.png",
-  },
-};
-
-const orgJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  name: "Weered",
-  url: "https://weered.ca",
-  logo: "https://weered.ca/brand/logo/weered-logo-512.png",
-  description:
-    "Weered is a real-time community platform for gaming and beyond: lobbies, rooms, presence, and modules.",
-  foundingDate: "2024",
-  sameAs: ["https://twitter.com/weered", "https://www.reddit.com/r/weered"],
-  contactPoint: {
-    "@type": "ContactPoint",
-    contactType: "customer support",
-    email: "support@weered.ca",
-    url: "https://weered.ca/contact",
-  },
-};
-
-const websiteJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: "Weered",
-  url: "https://weered.ca",
-  potentialAction: {
-    "@type": "SearchAction",
-    target: "https://weered.ca/lobby?q={search_term_string}",
-    "query-input": "required name=search_term_string",
-  },
-};
 
 // The ECEB office room. Hitting the meeting host root (or /home) should drop the
 // operator straight into the room, not the Weered home page.
@@ -119,6 +64,26 @@ const OFFICE_LOGO_STYLE = (
 // The office skin stylesheet (the Fathom Review Room design tokens + de-purple
 // mechanics) lives in ./officeSkinCss and is injected as the LAST node in <body>
 // (see the effect below) so it wins the cascade over component <style> blocks.
+
+/** Reply All's own public pages: /net/... where rendered, their short address
+ *  on Reply All's hosts in the browser (web middleware NET_PAGE). */
+const NET_PATH =
+  /^\/(about|features|pricing|contact|terms|privacy|guidelines|firm|tools|tools\/(?:paycheque|hsa|quote|appeal))?\/?$/;
+function isNetPage(pathname: string | null): boolean {
+  if (!pathname) return false;
+  if (pathname.startsWith("/net/")) return true;
+  if (typeof document === "undefined") return false;
+  if (!document.documentElement.hasAttribute("data-pro-host")) return false;
+  if (
+    !/^(www\.)?replyall\.group$|^(office|meet)\.eastcoastemployeebenefits\.com$/i.test(
+      location.hostname,
+    )
+  )
+    return false;
+  // "/" is the landing page on replyall.group only (the office host's is the foyer).
+  if (pathname === "/" || pathname === "") return /replyall\.group$/i.test(location.hostname);
+  return NET_PATH.test(pathname);
+}
 
 export default function RootFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -222,6 +187,21 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
   );
   useEffect(() => (restful ? watchRest() : undefined), [restful]);
 
+  // Reply All's own public pages (app/net: the landing page, About, Pricing
+  // ...) wear none of Weered's frame, so a search engine reading them finds
+  // Reply All alone (Daily Ops for James, 2026-12-05). On the server the
+  // rewritten path is /net/...; in the browser it's the address (/about) on
+  // Reply All's host: both take this branch, so the page hydrates as drawn.
+  if (isNetPage(pathname)) {
+    return (
+      <>
+        <ChunkRecovery />
+        <WeatherWindow />
+        <OfficeBrand />
+        {children}
+      </>
+    );
+  }
   if (pathname === "/foyer" || (pathname && pathname.startsWith("/foyer/"))) {
     // White-label: no Weered providers, chrome, footer, JSON-LD, titlebar, or service worker.
     return (
@@ -256,15 +236,9 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
       <BlizzardGuard />
       <UpdateNotice />
       <ChunkRecovery />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(orgJsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd(websiteJsonLd) }}
-      />
+      {/* Weered's site-wide JSON-LD moved to its home page (components/seo/
+          WeeredJsonLd.tsx, 2026-12-05): from here it went out on every host,
+          and told search engines replyall.group was Weered. */}
       <OverlayProvider>
         <WeeredProvider>
           {/* A designed lobby's look across its whole space (after ThemeRestore). */}

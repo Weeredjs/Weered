@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import WeeredJsonLd from "@/components/seo/WeeredJsonLd";
 import LandingFilm from "../components/LandingFilm";
 import { sizedImage } from "../lib/sizedImage";
 import { isSitePath } from "../lib/shellLayout";
@@ -35,6 +36,7 @@ export default function Page() {
 
   return (
     <>
+      <WeeredJsonLd />
       <Suspense fallback={null}>
         <AuthRouter onUnauthed={(next) => setNextPath(next)} />
       </Suspense>

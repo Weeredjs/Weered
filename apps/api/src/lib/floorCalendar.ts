@@ -26,6 +26,9 @@ export type FloorBooking = Booking & {
   key?: string;
   reminded15At?: string;
   hostRemindedAt?: string;
+  /** Their own way in: a guest link to the floor good until it ends (Reply
+   *  All is accounts only; James 2026-12-05). */
+  pass?: string;
 };
 
 /** A floor's calendar: when it takes bookings, and who they reach. */
@@ -49,6 +52,8 @@ export type Rsvp = {
   at: string;
   reminded1dAt?: string;
   reminded15At?: string;
+  /** Someone without an account: their guest link, good until it ends. */
+  pass?: string;
 };
 
 export type CalFile = {

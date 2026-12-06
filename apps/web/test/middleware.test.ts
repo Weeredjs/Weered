@@ -126,10 +126,19 @@ describe("a request for a server action", () => {
   });
 
   it("opens Reply All on the Commons, and a firm's subdomain on its floor there", async () => {
-    expect(await visit("https://replyall.group/")).toMatchObject({
-      status: 307,
-      to: "https://replyall.group/lobby/commons",
-    });
+    // Someone not signed in gets the front page (app/net/home); a member the Commons.
+    expect((await visit("https://replyall.group/")).rewrite).toBe("http://replyall.group/net/home");
+    const { middleware } = await import("../middleware");
+    const member = await middleware(
+      new NextRequest("https://replyall.group/", {
+        headers: { host: "replyall.group", cookie: "weered_token=x" },
+      }),
+    );
+    expect(member.headers.get("location")).toBe("https://replyall.group/lobby/commons");
+    // A firm's booking page keeps its short address.
+    expect((await visit("https://shapebenefits.replyall.group/book")).to).toBe(
+      "https://replyall.group/lobby/shapebenefits/book",
+    );
     expect(await visit("https://www.replyall.group/lobby/ravelstone?x=1")).toMatchObject({
       status: 308,
       to: "https://replyall.group/lobby/ravelstone?x=1",
@@ -143,6 +152,19 @@ describe("a request for a server action", () => {
     expect((await visit("https://replyall.group/home")).to).toBe(
       "https://replyall.group/lobby/commons",
     );
+  });
+
+  it("answers Reply All's robots.txt and sitemap with its own, and leaves others' alone", async () => {
+    expect((await visit("https://replyall.group/robots.txt")).rewrite).toBe(
+      "http://replyall.group/replyall-robots",
+    );
+    expect((await visit("https://replyall.group/sitemap.xml")).rewrite).toBe(
+      "http://replyall.group/replyall-sitemap",
+    );
+    expect((await visit("https://ravelstone.replyall.group/robots.txt")).rewrite).toBe(
+      "http://ravelstone.replyall.group/replyall-robots?firm=1",
+    );
+    expect((await visit("https://weered.ca/robots.txt")).next).toBe(true);
   });
 
   it("serves Reply All's own pages on the office's hosts, and leaves Weered's alone", async () => {

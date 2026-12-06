@@ -70,6 +70,7 @@ export default function NetShell({
   children,
 }: {
   page:
+    | "home"
     | "features"
     | "pricing"
     | "about"
@@ -85,7 +86,7 @@ export default function NetShell({
     <div className="net-root">
       <style>{NET_CSS}</style>
       <header className="net-top">
-        <Link href="/lobby/commons" aria-label="Reply All: the Commons">
+        <Link href="/" aria-label="Reply All">
           <img src="/brand/replyall/lockup-dark.png" alt="Reply All" width={137} height={30} />
         </Link>
         <nav className="net-menu" aria-label="Reply All">
@@ -98,8 +99,9 @@ export default function NetShell({
               {m.label}
             </Link>
           ))}
-          <Link className="net-cta" href="/lobby/commons">
-            Walk in
+          {/* Accounts only (James 2026-12-05): in is through the sign-in door. */}
+          <Link className="net-cta" href="/login?next=%2Flobby%2Fcommons">
+            Sign in or join
           </Link>
         </nav>
       </header>
