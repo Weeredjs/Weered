@@ -79,6 +79,14 @@ export const HOST_LEVEL = 3;
 
 type Pending = { userId: string; verifier: string; origin: string; next: string; at: number };
 
+/** The room is this member's own (their office, or a room they made). */
+async function ownsRoom(userId: string, roomId: string): Promise<boolean> {
+  const r = await prisma.room
+    .findUnique({ where: { id: roomId }, select: { ownerId: true } })
+    .catch(() => null);
+  return !!r?.ownerId && r.ownerId === userId;
+}
+
 export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts) {
   const pending = new BoundedMap<string, Pending>(5000);
   const member = (req: any) => {
@@ -213,10 +221,14 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
         return reply
           .code(403)
           .send({ ok: false, error: "no_fathom", message: "Fathom isn't on this floor." });
-      if ((await lobbyLevelOf(u.id, room.lobbyId)) < HOST_LEVEL)
-        return reply
-          .code(403)
-          .send({ ok: false, error: "role", message: "Only the floor's admins open cases." });
+      // The floor's admins, and a room's own owner: your office is yours
+      // (James 2026-12-06: "It won't let me pull up a case in my own room").
+      if (!(await ownsRoom(u.id, roomId)) && (await lobbyLevelOf(u.id, room.lobbyId)) < HOST_LEVEL)
+        return reply.code(403).send({
+          ok: false,
+          error: "role",
+          message: "Only the room's owner and the floor's admins open cases.",
+        });
       // Fathom is the firm's to give, person by person (James 2026-12-05: "Only
       // approved users get access to the fathom subscription").
       const floorOwner = await prisma.lobby
@@ -275,7 +287,11 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
     const room = roomWith(roomId, u.id);
     const c = roomCase(roomId);
     if (!room || !c) return reply.send({ ok: true });
-    if (c.hostId !== u.id && (await lobbyLevelOf(u.id, room.lobbyId)) < HOST_LEVEL)
+    if (
+      c.hostId !== u.id &&
+      !(await ownsRoom(u.id, roomId)) &&
+      (await lobbyLevelOf(u.id, room.lobbyId)) < HOST_LEVEL
+    )
       return reply.code(403).send({ ok: false, error: "role" });
     setRoomCase(roomId, null);
     return reply.send({ ok: true });
