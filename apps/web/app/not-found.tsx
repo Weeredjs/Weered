@@ -188,7 +188,7 @@ export default function NotFound() {
           </div>
         </div>
         <div className="nf-card nf-weered">
-          <img src="/brand/logo/weered-logo-128.png" alt="Weered" className="nf-shield" />
+          <img src="/brand/logo/weered-logo-128.png" alt="" className="nf-shield" />
           <div className="nf-404">404</div>
           <div className="nf-title">Wrong turn, exile.</div>
           <p className="nf-sub">
