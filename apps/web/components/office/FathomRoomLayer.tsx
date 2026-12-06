@@ -250,9 +250,11 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
       setCases([]);
       setPickNote(
         j?.error === "not_linked"
-          ? "Link your Fathom desk first (the left menu)."
-          : "Your cases couldn't be loaded.",
+          ? "relink"
+          : "Your cases couldn't be loaded. Try again in a moment.",
       );
+      // Fathom refused the link (it has dropped it): the room's buttons follow.
+      if (j?.error === "not_linked") setMe((m) => ({ ...m, linked: false }));
     }
   };
   const openCase = async (c: Case) => {
@@ -424,7 +426,20 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
                 );
               })}
             </div>
-            {pickNote && <p className="frl-note frl-warn">{pickNote}</p>}
+            {pickNote === "relink" ? (
+              <p className="frl-note frl-warn">
+                Fathom didn&apos;t accept your link any more, so it&apos;s been undone.{" "}
+                <a
+                  href={`/api/fathom/link?next=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+                  style={{ color: "#F6C36A", fontWeight: 700 }}
+                >
+                  Link your Fathom desk again
+                </a>{" "}
+                and your cases come back.
+              </p>
+            ) : (
+              pickNote && <p className="frl-note frl-warn">{pickNote}</p>
+            )}
           </div>
         </div>
       )}

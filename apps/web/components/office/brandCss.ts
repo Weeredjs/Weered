@@ -148,7 +148,12 @@ html[data-pro-host] .ofc-nav-foot a{color:rgba(163,180,202,.72);text-decoration:
 html[data-pro-host] .ofc-nav-foot a:hover{color:var(--o-e6c98c)}
 
 /* Weered's own footer strip has no place on the network's hosts. */
-html[data-pro-host] .site-footer{display:none!important}
+/* Weered's footer never shows here; Reply All's own does (SiteFooter.tsx). */
+html[data-pro-host] .site-footer:not(.ra-footer){display:none!important}
+html[data-pro-host] .ra-footer{background:rgba(6,16,32,.96)!important;border-top-color:rgba(239,159,39,.12)!important}
+html[data-pro-host] .ra-footer .site-footer-left{color:rgba(214,226,240,.4)!important}
+html[data-pro-host] .ra-footer .site-footer-nav a{color:rgba(214,226,240,.55)!important}
+html[data-pro-host] .ra-footer .site-footer-nav a:hover{color:#F6C36A!important}
 
 /* The bar's way in for someone not signed in: the network's amber. */
 html[data-pro-host]:not(#o-a):not(#o-b) .office-ubar-signin{background:#EF9F27!important;color:#14121F!important;border-color:#EF9F27!important;text-decoration:none}
