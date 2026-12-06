@@ -187,6 +187,10 @@ describe("a request for a server action", () => {
     expect((await visit("https://replyall.group/terms")).rewrite).toBe(
       "http://replyall.group/net/terms",
     );
+    // The floor setup guide the welcome email links to, open to anyone.
+    expect((await visit("https://replyall.group/help/floor")).rewrite).toBe(
+      "http://replyall.group/net/help/floor",
+    );
     expect((await visit("https://office.eastcoastemployeebenefits.com/privacy")).rewrite).toBe(
       "http://office.eastcoastemployeebenefits.com/net/privacy",
     );

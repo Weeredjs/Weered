@@ -38,6 +38,9 @@ export type TenantFloor = {
 export type FoundingCode = {
   code: string;
   note?: string;
+  /** A test code (James's own walk-through): its floor gets the owners' mail
+   *  even while ONBOARDING_MAIL is off (lib/floorOnboarding.ts). */
+  test?: boolean;
   usedBy?: string;
   floor?: string;
   usedAt?: string;

@@ -13,6 +13,7 @@ const PAGES: Array<[string, string]> = [
   ["/tools/appeal", "0.6"],
   ["/firm", "0.6"],
   ["/pricing", "0.6"],
+  ["/help/floor", "0.5"],
   ["/contact", "0.5"],
   ["/guidelines", "0.3"],
   ["/terms", "0.3"],

@@ -14,16 +14,24 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { prisma } from "./prisma";
 import { sendMail } from "./email";
 import { swallow } from "./logger";
-import { activeTenantFloors } from "./officeTenants";
+import { activeTenantFloors, readTenants } from "./officeTenants";
 import { readCal } from "./floorCalendar";
 import { readAff } from "./floorAffiliation";
 
 const ORIGIN = "https://replyall.group";
 export const ONBOARDING_FILE = () =>
   process.env.FLOOR_ONBOARDING_FILE || "/opt/weered/floor-onboarding.json";
-const NOTICE_TO = () => process.env.FLOOR_NOTICE_TO || "james@eastcoastemployeebenefits.com";
-const REPLY_TO = () => process.env.FLOOR_REPLY_TO || "james@eastcoastemployeebenefits.com";
-const mailOn = () => process.env.ONBOARDING_MAIL === "on";
+// Scotia Blue's inbox (James 2026-12-06: "try and keep things isolated to SBT").
+const NOTICE_TO = () => process.env.FLOOR_NOTICE_TO || "james@scotiablue.com";
+const REPLY_TO = () => process.env.FLOOR_REPLY_TO || "james@scotiablue.com";
+/** Owners' mail: on for everyone once ONBOARDING_MAIL=on; before that, only for
+ *  a floor opened with a test code (James walks the path himself first). */
+export function mailOn(floorId: string): boolean {
+  if (process.env.ONBOARDING_MAIL === "on") return true;
+  const t = readTenants();
+  const code = t.floors.find((f) => f.id === floorId)?.code;
+  return !!code && !!t.codes.find((c) => c.code === code)?.test;
+}
 const fromAddress = () => process.env.CALENDAR_MAIL_FROM || undefined;
 
 type Mark = {
@@ -116,7 +124,7 @@ export async function floorOpened(f: { id: string; name: string; ownerId: string
     }).catch(swallow);
     mark.noticedAt = new Date().toISOString();
   }
-  if (mailOn() && owner?.email && !mark.welcomedAt) {
+  if (mailOn(f.id) && owner?.email && !mark.welcomedAt) {
     const first = (owner.name || "").trim().split(/\s+/)[0] || "there";
     await sendMail({
       to: owner.email,
@@ -153,6 +161,7 @@ function welcomeHtml(first: string, firm: string, link: string) {
 export async function weekOnePass(now = Date.now()) {
   const file = readFile();
   const stuck: string[] = [];
+  let nudged = 0;
   let changed = false;
   for (const t of activeTenantFloors()) {
     // Only floors opened through the self-serve path (floorOpened marks them):
@@ -171,7 +180,7 @@ export async function weekOnePass(now = Date.now()) {
     stuck.push(
       `${t.name}: ${left.length} left (${left.map((s) => s.label.toLowerCase()).join(", ")}) ${ORIGIN}/lobby/${t.id}`,
     );
-    if (mailOn() && !mark.nudgedAt) {
+    if (mailOn(t.id) && !mark.nudgedAt) {
       const owner = await prisma.user
         .findUnique({ where: { id: t.ownerId }, select: { name: true, email: true } })
         .catch(() => null);
@@ -192,6 +201,7 @@ export async function weekOnePass(now = Date.now()) {
           text,
         }).catch(swallow);
         mark.nudgedAt = new Date(now).toISOString();
+        nudged++;
       }
     }
   }
@@ -201,8 +211,8 @@ export async function weekOnePass(now = Date.now()) {
       subject: `Floors stuck in setup: ${stuck.length}`,
       fromName: "Reply All",
       fromAddress: fromAddress(),
-      html: `<p>A week in, these floors still have setup steps left:</p><ul>${stuck.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>${mailOn() ? "<p>Each owner was sent a nudge.</p>" : "<p>No nudge went to the owners (onboarding mail is off).</p>"}`,
-      text: `A week in, these floors still have setup steps left:\n\n${stuck.join("\n")}\n\n${mailOn() ? "Each owner was sent a nudge." : "No nudge went to the owners (onboarding mail is off)."}`,
+      html: `<p>A week in, these floors still have setup steps left:</p><ul>${stuck.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>${nudged === stuck.length ? "<p>Each owner was sent a nudge.</p>" : `<p>${nudged} of ${stuck.length} owners were sent a nudge (onboarding mail is off for the rest).</p>`}`,
+      text: `A week in, these floors still have setup steps left:\n\n${stuck.join("\n")}\n\n${nudged === stuck.length ? "Each owner was sent a nudge." : `${nudged} of ${stuck.length} owners were sent a nudge (onboarding mail is off for the rest).`}`,
     }).catch(swallow);
   if (changed) writeFile(file);
 }

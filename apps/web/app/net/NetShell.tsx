@@ -79,6 +79,7 @@ export default function NetShell({
     | "privacy"
     | "guidelines"
     | "firm"
+    | "help"
     | "tools";
   children: ReactNode;
 }) {

@@ -68,7 +68,7 @@ const OFFICE_LOGO_STYLE = (
 /** Reply All's own public pages: /net/... where rendered, their short address
  *  on Reply All's hosts in the browser (web middleware NET_PAGE). */
 const NET_PATH =
-  /^\/(about|features|pricing|contact|terms|privacy|guidelines|firm|tools|tools\/(?:paycheque|hsa|quote|appeal))?\/?$/;
+  /^\/(about|features|pricing|contact|terms|privacy|guidelines|firm|help\/floor|tools|tools\/(?:paycheque|hsa|quote|appeal))?\/?$/;
 function isNetPage(pathname: string | null): boolean {
   if (!pathname) return false;
   if (pathname.startsWith("/net/")) return true;
