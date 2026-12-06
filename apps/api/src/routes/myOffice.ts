@@ -20,8 +20,10 @@ import { listedFor } from "../lib/officeRoomAccess";
 import {
   DOORS,
   STATUS_MODES,
+  cleanLook,
   cleanStatusText,
   newOfficeRoomId,
+  ownerOfOffice,
   officeOfUser,
   saveOffice,
   saveSpots,
@@ -104,6 +106,7 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
         door: o.door,
         mode: o.mode,
         text: o.text,
+        look: o.look || null,
         status: shownStatus(o, isUserOnline(userId), whoIsIn(o.roomId, userId)),
       },
     };
@@ -178,6 +181,7 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
         next.mode = b.mode as StatusMode;
       }
       if (b.text !== undefined) next.text = cleanStatusText(b.text);
+      if (b.look !== undefined) next.look = cleanLook(b.look);
       if (b.pin !== undefined) {
         const pin = String(b.pin || "");
         if (!pin) next.pinned = false;
@@ -190,12 +194,35 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
             .send({ ok: false, error: "floor", message: "Pin it to a floor you belong to." });
       }
       saveOffice(u.id, next);
+      // The office's colour is the room's own accent, so it tints the room for
+      // everyone in it, live.
+      if (next.look && next.look.tint !== (cur.look?.tint || "")) {
+        const accentColor = next.look.tint || null;
+        await prisma.room
+          .update({ where: { id: next.roomId }, data: { accentColor } })
+          .catch(swallow);
+        const live: any = rooms.get(next.roomId);
+        if (live) live.accentColor = accentColor || undefined;
+      }
       if (next.door !== cur.door || next.lobbyId !== cur.lobbyId) await applyToRoom(next);
       else {
         const live: any = rooms.get(next.roomId);
         if (live) publishState(live);
       }
       return reply.send(await view(u.id, next));
+    },
+  );
+
+  // How an office is done up, for whoever walks in (OfficeDecor.tsx).
+  app.get(
+    "/office/look/:roomId",
+    { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const roomId = String((req.params as any)?.roomId || "");
+      const owner = ownerOfOffice(roomId);
+      const o = owner ? officeOfUser(owner) : null;
+      reply.header("Cache-Control", "no-store");
+      return reply.send({ ok: true, look: o?.look || null });
     },
   );
 

@@ -29,8 +29,68 @@ export type MyOffice = {
   mode: StatusMode;
   /** The owner's own words ("Back at 2"), shown beside the dot. */
   text: string;
+  /** How they've done the place up (OfficeDecor.tsx). */
+  look?: OfficeLook;
   at: number;
 };
+
+/** An office done up by its owner (James 2026-12-06: "because it is YOUR office
+ *  you can jazz it up a bit"; 11-30: decorating "like it is their god damn
+ *  cubicle full of beanie babies"). The wall is one of ours, never a link. */
+export type OfficeLook = {
+  wall: string;
+  tint: string;
+  fx: string;
+  amount: number;
+  shelf: string[];
+};
+export const WALLS = [
+  "none",
+  "navy",
+  "dusk",
+  "forest",
+  "sunrise",
+  "slate",
+  "plum",
+  "graph",
+  "linen",
+  "corkboard",
+];
+export const OFFICE_FX = [
+  "none",
+  "stars",
+  "snow",
+  "fireflies",
+  "embers",
+  "rain",
+  "petals",
+  "bubbles",
+  "symbol",
+];
+export const SHELF_MAX = 8;
+
+/** Emoji and the joiners, variation selectors and skin tones that build one. */
+const EMOJI_PART = /\p{Extended_Pictographic}|\p{Emoji_Modifier}|‍|️/gu;
+function isOneEmoji(x: string): boolean {
+  return /^\p{Extended_Pictographic}/u.test(x) && x.replace(EMOJI_PART, "") === "";
+}
+
+/** The look as sent, made safe: known walls and effects, a #rrggbb tint, an
+ *  amount in range, and at most eight short emoji for the shelf. */
+export function cleanLook(v: unknown): OfficeLook {
+  const b = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const wall = WALLS.includes(String(b.wall)) ? String(b.wall) : "none";
+  const tint = /^#[0-9a-f]{6}$/i.test(String(b.tint || "")) ? String(b.tint).toLowerCase() : "";
+  const fx = OFFICE_FX.includes(String(b.fx)) ? String(b.fx) : "none";
+  const n = Number(b.amount);
+  const amount = Number.isFinite(n) ? Math.min(1.4, Math.max(0.3, n)) : 0.9;
+  const shelf = (Array.isArray(b.shelf) ? b.shelf : [])
+    .map((x) => String(x || "").trim())
+    // A single emoji (with its joiners and modifiers): no words, no links.
+    .filter((x) => x.length <= 16 && isOneEmoji(x))
+    .slice(0, SHELF_MAX);
+  return { wall, tint, fx, amount, shelf };
+}
 
 type Store = { offices: Record<string, MyOffice> };
 

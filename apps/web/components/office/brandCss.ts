@@ -94,12 +94,13 @@ html[data-pro-host] .uhc-tier{display:none}
 .ofc-spots-row{display:flex;flex-wrap:wrap;gap:4px}
 .ofc-spot{padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600;text-decoration:none;color:#F6C36A;background:rgba(239,159,39,.1);border:1px solid rgba(239,159,39,.35)}
 .ofc-spot small{opacity:.7;font-weight:500}
-.ofc-office-bar{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;
+.ofc-office-bar{position:fixed;left:50%;top:46px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;
   padding:7px 8px 7px 14px;border-radius:999px;background:rgba(6,16,32,.88);border:1px solid rgba(255,255,255,.1);
   box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(10px);font-size:13px;color:#EEF3F9;max-width:calc(100vw - 24px)}
 .ofc-office-bar b{font-weight:700}
 .ofc-office-bar .ofc-office-door{font-size:12px;opacity:.75}
-.ofc-office-knocks{position:fixed;left:50%;top:108px;transform:translateX(-50%);z-index:62;display:flex;flex-direction:column;gap:6px}
+.ofc-office-shelf{display:inline-flex;gap:2px;font-size:16px;line-height:1;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.06)}
+.ofc-office-knocks{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:62;display:flex;flex-direction:column;gap:6px}
 .ofc-office-knock{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 16px;border-radius:999px;font-size:13.5px;color:#EEF3F9;
   background:rgba(10,29,53,.96);border:1px solid rgba(239,159,39,.6);box-shadow:0 10px 30px rgba(0,0,0,.45);animation:ofcKnock .35s ease-out}
 @keyframes ofcKnock{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
@@ -121,7 +122,7 @@ html[data-pro-host] a.ofc-desk-text:hover b{color:var(--o-e6c98c)}
 .ofc-desk-foot{display:flex;align-items:center;gap:14px}
 html[data-pro-host] .ofc-desk-more{margin-top:8px;padding:0;border:0;background:none;cursor:pointer;font-size:12px;font-weight:600;color:var(--o-d9b878)}
 html[data-pro-host] .ofc-desk-more:hover{text-decoration:underline}
-.ofc-office-pop{position:fixed;left:50%;top:108px;transform:translateX(-50%);z-index:61;width:min(380px,calc(100vw - 24px));
+.ofc-office-pop{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:61;width:min(380px,calc(100vw - 24px));
   box-shadow:0 18px 48px rgba(0,0,0,.45);border-radius:14px}
 
 /* The status under a member's name, in the card editor. */

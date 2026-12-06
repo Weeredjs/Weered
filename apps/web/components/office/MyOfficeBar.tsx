@@ -15,6 +15,7 @@ import {
 } from "@/lib/myOffice";
 import StatusDot from "./StatusDot";
 import OfficeSettings from "./OfficeSettings";
+import OfficeDecor, { OfficeShelf, OfficeWall, useOfficeLook } from "./OfficeDecor";
 
 export default function MyOfficeBar({ roomId }: { roomId: string }) {
   const [pro, setPro] = useState(false);
@@ -28,6 +29,8 @@ export default function MyOfficeBar({ roomId }: { roomId: string }) {
   const [office] = useMyOffice(mine);
   const theirs = useOfficeStatus(ownerId, on && !mine);
   const [open, setOpen] = useState(false);
+  const [decor, setDecor] = useState(false);
+  const look = useOfficeLook(roomId, on);
   // Someone came in or left: the dot (Occupied, Available) catches up at once.
   const people = Number(meta?.count ?? 0);
   useEffect(() => {
@@ -45,11 +48,12 @@ export default function MyOfficeBar({ roomId }: { roomId: string }) {
   const door = mine && office ? DOOR_LABEL[office.door] : meta.locked ? "Knock first" : "Open";
   return (
     <>
-      <div className="ofc-office-bar" role="region" aria-label="Office status">
-        <b>{name}</b>
+      {/* The room's own title already names it: the bar is its status, door and shelf. */}
+      <div className="ofc-office-bar" role="region" aria-label={`${name}: status`}>
         <StatusDot userId={ownerId} withLabel size={10} />
         {!mine && theirs?.state === "offline" && <span className="ofc-office-door">Out</span>}
         <span className="ofc-office-door">Door: {door}</span>
+        <OfficeShelf look={look} />
         {mine && office && (
           <button
             type="button"
@@ -59,6 +63,17 @@ export default function MyOfficeBar({ roomId }: { roomId: string }) {
             onClick={() => setOpen((v) => !v)}
           >
             {open ? "Done" : "Settings"}
+          </button>
+        )}
+        {mine && office && (
+          <button
+            type="button"
+            className="ofc-nav-edit"
+            style={{ borderRadius: 999 }}
+            aria-expanded={decor}
+            onClick={() => setDecor((v) => !v)}
+          >
+            Decorate
           </button>
         )}
       </div>
@@ -82,6 +97,11 @@ export default function MyOfficeBar({ roomId }: { roomId: string }) {
             </div>
           ))}
         </div>
+      )}
+      {/* The wall behind the whole page; the panel shows its own while choosing. */}
+      <OfficeWall look={decor ? null : look} />
+      {mine && office && decor && (
+        <OfficeDecor roomId={roomId} current={look} onClose={() => setDecor(false)} />
       )}
       {mine && office && open && (
         <div className="ofc-office-pop">
