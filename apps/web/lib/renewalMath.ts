@@ -61,6 +61,69 @@ export function renewalCheck(i: RenewalIn): RenewalOut | null {
   };
 }
 
+/** One experience-rated line (health, drugs, dental), worked the way carriers
+ *  rate it (Fathom Build's spec, 2026-12-06, F:/replyall-film/renewal-check-spec.md):
+ *  claims less pooled claims, plus the reserve (IBNR), times any plan-change
+ *  factor, trended from the experience period's midpoint to the new period's,
+ *  over the (adjusted) premium, against the target loss ratio, then blended
+ *  with the carrier's manual change by credibility. Percentages as typed (8 = 8%). */
+export type LineIn = {
+  premium: number;
+  claims: number;
+  pooled: number;
+  ibnr: number;
+  trend: number;
+  /** Months from the experience period's midpoint to the new rate period's. */
+  months: number;
+  target: number;
+  credibility: number;
+  manual: number;
+  /** Plan changes since the period (1 = none). */
+  amendment?: number;
+};
+export type LineOut = {
+  incurred: number;
+  trended: number;
+  lossRatio: number;
+  /** What the claims alone call for. */
+  experience: number;
+  /** Blended with the manual change by credibility: the line's change. */
+  change: number;
+};
+
+export function experienceLine(i: LineIn): LineOut | null {
+  const ok = (n: number) => Number.isFinite(n);
+  if (![i.premium, i.claims, i.target].every(ok) || i.premium <= 0 || i.target <= 0) return null;
+  const pooled = ok(i.pooled) ? Math.max(0, i.pooled) : 0;
+  const incurred = Math.max(0, i.claims - pooled) * (1 + (ok(i.ibnr) ? i.ibnr : 0) / 100);
+  const amended =
+    incurred * (ok(i.amendment ?? 1) && (i.amendment ?? 1) > 0 ? (i.amendment ?? 1) : 1);
+  const years = (ok(i.months) ? Math.max(0, i.months) : 12) / 12;
+  const trended = amended * Math.pow(1 + (ok(i.trend) ? i.trend : 0) / 100, years);
+  const lossRatio = trended / i.premium;
+  const experience = lossRatio / (i.target / 100) - 1;
+  const z = Math.min(1, Math.max(0, (ok(i.credibility) ? i.credibility : 0) / 100));
+  const change = z * experience + (1 - z) * ((ok(i.manual) ? i.manual : 0) / 100);
+  return { incurred, trended, lossRatio, experience, change };
+}
+
+/** The plan: each line's premium moved by its change, added up. The total
+ *  change is premium-weighted, never an average of the percentages. */
+export function planTotal(lines: { premium: number; change: number }[]): {
+  before: number;
+  after: number;
+  change: number;
+} {
+  let before = 0;
+  let after = 0;
+  for (const l of lines) {
+    if (!Number.isFinite(l.premium) || l.premium <= 0 || !Number.isFinite(l.change)) continue;
+    before += l.premium;
+    after += l.premium * (1 + l.change);
+  }
+  return { before, after, change: before > 0 ? after / before - 1 : 0 };
+}
+
 export type DollarsIn = {
   /** Monthly premium today, dollars. */
   monthly: number;

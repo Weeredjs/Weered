@@ -37,13 +37,11 @@ export default async function fathomAskRoutes(app: FastifyInstance, opts: Opts) 
         .trim()
         .slice(0, 2000);
       if (!firm || message.length < 5)
-        return reply
-          .code(400)
-          .send({
-            ok: false,
-            error: "fields",
-            message: "Your firm and a line about what you're after.",
-          });
+        return reply.code(400).send({
+          ok: false,
+          error: "fields",
+          message: "Your firm and a line about what you're after.",
+        });
       const acct = await prisma.user.findUnique({
         where: { id: u.id },
         select: { name: true, email: true, proTitle: true },
@@ -62,8 +60,8 @@ export default async function fathomAskRoutes(app: FastifyInstance, opts: Opts) 
           .map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`)
           .join(""),
       }).catch(() => null);
-      log.info("[fathom ask]", u.id, !!sent);
-      if (!sent)
+      log.info("[fathom ask]", u.id, !!sent?.ok);
+      if (!sent?.ok)
         return reply
           .code(502)
           .send({ ok: false, error: "send", message: "That didn't send. Try again in a minute." });
