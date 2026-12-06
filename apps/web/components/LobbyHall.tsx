@@ -10,6 +10,7 @@ import { pollLive } from "@/lib/floodMode";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import LobbyRoomDirectory, { type LobbyPresenceUser } from "./LobbyRoomDirectory";
 import LobbyChatPanel from "./LobbyChatPanel";
+import FloorForum from "./office/FloorForum";
 import FrontDesk from "./office/FrontDesk";
 import { Board, BoardDoors } from "./office/Atrium";
 import { useFloors } from "./office/useOffice";
@@ -369,6 +370,12 @@ function OfficeFloorHall({
         {commons && (
           <div className="ofc-col-board">
             <Board />
+          </div>
+        )}
+        {/* A firm's floor: its forum beside the rooms (James 2026-12-06). */}
+        {!commons && (
+          <div className="ofc-col-forum">
+            <FloorForum lobbyId={lobbyId} floorName={lobbyName || "this floor"} />
           </div>
         )}
         <div className="ofc-col-chat">

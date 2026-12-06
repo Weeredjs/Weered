@@ -14,6 +14,16 @@ import { LobbyRole } from "@prisma/client";
 import { applyAutoModSideEffects, fileAutoModReport } from "./forum-mod";
 import { listedBody } from "../lib/forumPreview";
 import { safeFileName } from "../lib/safeFileName";
+import { officeFloors } from "../lib/officeFloors";
+
+/** A firm's own floor on Reply All (not the Commons, not a shared space): its
+ *  forum is its members' (James 2026-12-06 put it on the floor and in its
+ *  rooms), so it's read signed in, and never in a list across lobbies. */
+const firmFloorIds = () =>
+  officeFloors()
+    .filter((f) => f.kind === "suite" && f.tier !== "space")
+    .map((f) => f.id);
+const signedMember = (u: any) => !!u && !u.guest && !u.isGuest;
 
 const FORUM_UPLOAD_DIR = join(process.cwd(), "uploads", "forum");
 if (!existsSync(FORUM_UPLOAD_DIR)) mkdirSync(FORUM_UPLOAD_DIR, { recursive: true });
@@ -103,7 +113,11 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     const lobbyId = String((req as any).query?.lobbyId || "").trim() || undefined;
 
     const where: any = {};
+    const firms = firmFloorIds();
+    if (lobbyId && firms.includes(lobbyId) && !signedMember(u))
+      return reply.code(401).send({ ok: false, error: "sign_in" });
     if (lobbyId) where.lobbyId = lobbyId;
+    else if (firms.length) where.AND = [{ OR: [{ lobbyId: null }, { lobbyId: { notIn: firms } }] }];
     if (sectionId) where.sectionId = sectionId;
     if (cat && ["BUG_REPORT", "FEATURE_REQUEST", "DISCUSSION", "ANNOUNCEMENT"].includes(cat)) {
       where.category = cat;
@@ -409,6 +423,8 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
 
     const post = await prisma.forumPost.findUnique({ where: { id: postId } });
     if (!post) return reply.code(404).send({ error: "Post not found" });
+    if (post.lobbyId && !signedMember(u) && firmFloorIds().includes(post.lobbyId))
+      return reply.code(404).send({ error: "Post not found" });
 
     const comments = await prisma.forumComment.findMany({
       where: { postId },

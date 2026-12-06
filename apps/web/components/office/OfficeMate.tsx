@@ -22,13 +22,11 @@ export default function OfficeMate({
   lobbyId,
   floorName,
   open,
-  onOpen,
   onClose,
 }: {
   lobbyId: string;
   floorName: string;
   open: boolean;
-  onOpen: () => void;
   onClose: () => void;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -75,13 +73,9 @@ export default function OfficeMate({
     ]);
   };
 
-  if (!open)
-    return (
-      <button type="button" className="ofc-mate-fab" onClick={onOpen} aria-label="Ask Mate">
-        <style>{CSS}</style>
-        <span aria-hidden>?</span> Ask Mate
-      </button>
-    );
+  // Closed, Mate waits as the front desk's "Ask Mate" button (FrontDesk.tsx):
+  // a floating one sat on the chat's message bar.
+  if (!open) return null;
 
   return (
     <section className="ofc-mate" aria-label="Mate, your setup helper">

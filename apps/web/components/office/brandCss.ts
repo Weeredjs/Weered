@@ -170,6 +170,18 @@ html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link{margin:0!impo
    top of the gap, left 22px between them. */
 html[data-pro-host]:not(#o-a):not(#o-b) :is(.ofc-nav, .ofc-nav-mine){gap:5px}
 html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav{padding:0!important;margin:0!important}
+/* Room under each section's band (James 2026-12-06: Home sat "snug against
+   the title bar"), and the band's words in its middle, never cut. */
+html[data-pro-host]:not(#o-a):not(#o-b) [data-rail="nav"] > .ofc-nav{margin-top:10px!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-presence-head{height:28px;box-sizing:border-box;padding-top:0!important;padding-bottom:0!important;line-height:1}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-presence-head > *{line-height:1.2!important;overflow:visible!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-presence-search{margin-top:10px!important}
+/* A firm's confirmation is a tick beside its name (James 2026-12-06: "just
+   have a verified check like on instagram"). */
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .ofc-nav-name{display:flex!important;align-items:center;gap:6px}
+.ofc-nav-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ofc-nav-check{flex:0 0 auto;width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+  background:#EF9F27;color:#14121F;font-size:10px;font-weight:900;line-height:1}
 /* One grid down the rail (James 2026-12-06: "a bunch of alignment problems").
    Every edge is the section's 12px; a row is 12px in, a 22px icon slot, 10px,
    then its label on one line (the rest in an ellipsis); Edit at the far right.
@@ -186,7 +198,7 @@ html[data-pro-host]:not(#o-a):not(#o-b) :is(.ofc-nav-mine, .ofc-fathom-row) > .o
 html[data-pro-host]:not(#o-a):not(#o-b) [data-rail="nav"] > .weered-left-title{padding-left:12px!important;padding-right:12px!important}
 html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav-head{margin-left:12px;margin-right:12px}
 html[data-pro-host]:not(#o-a):not(#o-b) [data-rail="presence"]{padding-left:12px!important;padding-right:12px!important}
-html[data-pro-host]:not(#o-a):not(#o-b) .weered-presence-head{display:flex!important;align-items:baseline!important;
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-presence-head{display:flex!important;align-items:center!important;
   justify-content:space-between;gap:8px;margin:0!important;padding-left:12px!important;padding-right:12px!important}
 html[data-pro-host]:not(#o-a):not(#o-b) :is(.weered-presence-search, .weered-presence-list){margin-left:0!important;
   margin-right:0!important;width:100%!important;box-sizing:border-box}

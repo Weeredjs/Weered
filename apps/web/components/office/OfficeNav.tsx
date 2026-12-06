@@ -47,6 +47,7 @@ function Row({
   label,
   active,
   onClick,
+  badge,
   children,
 }: {
   href: string;
@@ -54,6 +55,8 @@ function Row({
   label: string;
   active?: boolean;
   onClick?: (e: React.MouseEvent) => void;
+  /** Right after the name (the firm's confirmed tick). */
+  badge?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   return (
@@ -68,8 +71,9 @@ function Row({
       }
     >
       <span className="text-[15px] opacity-70">{icon}</span>
-      <span className="flex-1 font-semibold text-[13px]" title={label}>
-        {label}
+      <span className="flex-1 font-semibold text-[13px] ofc-nav-name" title={label}>
+        <span className="ofc-nav-text">{label}</span>
+        {badge}
       </span>
       {children}
     </Link>
@@ -253,6 +257,20 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
                 }
           }
           active={!!home && pathname === `/lobby/${home.floor}`}
+          badge={
+            home &&
+            firmFloor &&
+            aff?.floor === home.floor &&
+            aff.status === "approved" && (
+              <span
+                className="ofc-nav-check"
+                title={`Confirmed by ${firmFloor.name}`}
+                aria-label={`Confirmed by ${firmFloor.name}`}
+              >
+                ✓
+              </span>
+            )
+          }
         >
           {signedIn && (
             <button
@@ -288,15 +306,6 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
             <div className="ofc-nav-hint">
               Asked. Waiting for {firmFloor.name}&apos;s owner to confirm you.
             </div>
-          )}
-        {/* Confirmed: say so, so pressing Ask never seems to do nothing (James
-            2026-12-06, asking as his own floor's owner, is confirmed at once). */}
-        {home &&
-          firmFloor &&
-          !editing &&
-          aff?.floor === home.floor &&
-          aff.status === "approved" && (
-            <div className="ofc-nav-hint">✓ Confirmed by {firmFloor.name}</div>
           )}
         {home && firmFloor && !editing && aff !== undefined && aff?.floor !== home.floor && (
           <div className="ofc-nav-hint">

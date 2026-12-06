@@ -35,6 +35,8 @@ import {
 import { applyChrome, currentChrome, rememberSkin } from "../../lib/lobbyThemes";
 import { hydrateLobbyLang, clearLobbyLang } from "../../lib/lobbyLang";
 import { isOfficeRoomId } from "@/lib/officeRooms";
+import { isProHost } from "@/lib/officeFloors";
+import FloorForum from "../office/FloorForum";
 import { isHostOf } from "@/lib/hostOf";
 
 // A short "knock-knock" chime for office walk-ins — synthesized (no asset to
@@ -127,6 +129,8 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
   // Staff land on it by default when entering a meeting room.
   const isOfficeRoom = isOfficeRoomId(String(roomId || ""));
   const [officeStage, setOfficeStage] = useState(() => isOfficeRoomId(String(roomId || "")));
+  // The floor's forum beside the room, for this viewer only (James 2026-12-06).
+  const [roomForum, setRoomForum] = useState(false);
   const [soloViewing, setSoloViewing] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
     try { return localStorage.getItem(SOLO_KEY) === "1"; } catch { return false; }
@@ -217,6 +221,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
     if (isOfficeRoom && officeAccess) {
       base = [...base, { id: "office", icon: "◧", label: "Office", live: true }];
     }
+    if (isProHost() && currentLobbyId) base = [...base, { id: "forum", icon: "☷", label: "Forum", live: true }];
     // Advisory-office labels for meeting rooms only (display-only; ids unchanged).
     if (isOfficeRoom) {
       base = base.map((m) => {
@@ -549,6 +554,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
   const handleModuleClick = (id: NonNullable<StageMode>) => {
     // Office is a LOCAL-only surface: toggle it, close any synced module behind
     // it, and never broadcast it (guests must never receive an office module).
+    if (id === "forum") return setRoomForum((v) => !v);
     if (id === "office") {
       const open = !officeStage;
       setOfficeStage(open);
@@ -676,6 +682,9 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
       )}
 
       {joinStatus === "denied" && <RoomDenied roomIds={[activeRid, "room:" + activeRid, roomId]} />}
+      {roomForum && currentLobbyId && (
+        <FloorForum lobbyId={currentLobbyId} floorName={lobbyContext?.name || "this floor"} onClose={() => setRoomForum(false)} />
+      )}
 
 
       <RoomHeader
@@ -686,7 +695,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
         iconUrl={w?.meta?.iconUrl || null}
         bannerUrl={w?.meta?.bannerUrl || null}
         accentColor={w?.meta?.accentColor || null}
-        pills={MODULES.map(m => ({ ...m, active: m.id === "office" ? officeStage : stageMode === m.id }))}
+        pills={MODULES.map(m => ({ ...m, active: m.id === "office" ? officeStage : m.id === "forum" ? roomForum : stageMode === m.id }))}
         users={liveUsers}
         lobbyName={lobbyContext?.name || w?.meta?.lobbyName || null}
         lobbyLogo={lobbyContext?.logoUrl || w?.meta?.lobbyLogo || null}
@@ -1021,7 +1030,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
           <div style={{ display: "none" }}>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
               {MODULES.map((m) => {
-                const isActive = m.id === "office" ? officeStage : stageMode === m.id;
+                const isActive = m.id === "office" ? officeStage : m.id === "forum" ? roomForum : stageMode === m.id;
                 const isLive   = m.live;
                 const isTwitch = m.icon === "__twitch__";
                 const isYT     = m.icon === "__youtube__";
@@ -1304,7 +1313,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
       <div className="weered-room-tabbar" style={{ flexShrink: 0, borderTop: "1px solid rgba(255,255,255,0.07)", padding: "10px 16px 8px", background: "transparent", zIndex: 20 }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
           {MODULES.map((m) => {
-            const isActive = m.id === "office" ? officeStage : stageMode === m.id;
+            const isActive = m.id === "office" ? officeStage : m.id === "forum" ? roomForum : stageMode === m.id;
             const isLive = m.live;
             const isTwitch = m.icon === "__twitch__";
             const isYT = m.icon === "__youtube__";

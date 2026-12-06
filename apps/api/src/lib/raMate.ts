@@ -20,14 +20,15 @@ Your floor is live the moment you pay. It has its own address, carries your firm
 Stuck? James Stirling drops in on new floors to help. Or reply to your welcome email and we'll come to you.`;
 
 export const FLOOR_MAP = `Where things are on a firm's floor (Reply All):
-- The floor's Rooms tab has the front desk at the top: the "Set up your floor" checklist (owner only, until all five steps are done; "Take the tour" restarts the guided tour), then buttons: Building directory, Your calendar (or Book a time for visitors), Guest passes (owner), Invite your team (owner), Your people (owner).
+- The floor's Rooms tab has the front desk at the top: the "Set up your floor" checklist (owner only, until all five steps are done; "Take the tour" restarts the guided tour), then buttons: Building directory, Ask Mate, Your calendar (or Book a time for visitors), Guest passes (owner), Invite your team (owner), Your people (owner).
+- The forum: on a firm's floor it sits beside the rooms, with a switch between This floor (the firm's own forum, for signed-in members) and Commons (everyone's). "Write a post" opens a title and a body; a post opens in full when pressed. On a narrow screen the front desk's Forum button opens it. In a room, the Forum tab opens it beside the room, for you only.
 - Design: the button in the floor's header bar (owner and managers). It opens a panel with Logo (upload a square image), Colours, Motion (a quiet effect behind the floor), Name and line, Front desk (the greeting visitors see), and Rooms (rename, describe, add a room). Save keeps it. "Full builder" opens the home-page builder with blocks and tabs.
 - Your people (owner): the firm's email domains (webmail like Gmail can't be added), people asking to join (Confirm or Decline), the confirmed list, a Fathom switch per person (on floors with Fathom; each person still needs their own Fathom login), and Remove.
 - Invite your team (owner): a sign-up link that lands people on the floor, with a Copy button.
 - Guest passes (owner): For one person or For one meeting, an end time from two hours to thirty days, a link to copy, and Revoke. Guests never need an account.
 - The calendar (Your calendar, at /lobby/<floor>/book): the owner turns bookings on, sets hours, meeting length and time zone; visitors pick a time; invites and reminders go out by email. Cancelling a booking cancels the visitor's pass.
 - A room: press it to walk in; Join voice starts voice and video; screen sharing is in the room's controls.
-- The menu: My card (what you do, your firm, LinkedIn, credentials, a line about you, your status), your firm line ("Ask them to confirm you" until the firm's owner confirms you), and Customize to arrange your own sidebars and look.
+- The menu: your firm's row shows a tick once the firm has confirmed you; My card (what you do, your firm, LinkedIn, credentials, a line about you, your status), your firm line ("Ask them to confirm you" until the firm's owner confirms you), and Customize to arrange your own sidebars and look.
 - Hover anyone's name to see their card: title, their confirmed firm with a tick, credentials, a line of bio, status.
 - Accounts: everyone signs in; the only way in without an account is a guest pass. Reply All is free for people; a firm's floor is $100 a month or $1,000 a year.`;
 

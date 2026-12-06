@@ -15,12 +15,25 @@ export const OFFICE_FLOOR_CSS = `
 /* The wrapper takes the page's sizing; the floor fills it. */
 .ofc-floor-wrap{display:flex;min-width:0;min-height:0}
 .ofc-floor{flex:1 1 0%;display:flex;gap:14px;align-items:stretch;min-width:0;min-height:0}
-.ofc-col-left{flex:0 0 330px;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
+.ofc-col-left{flex:0 0 330px;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px;
+  overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:2px}
+/* The column scrolls as one (James 2026-12-06: with the setup checklist the
+   rooms were squeezed out of sight and nothing scrolled): nothing in it shrinks. */
+.ofc-col-left > *{flex-shrink:0!important}
+.ofc-col-left > :last-child{flex-basis:auto!important;min-height:auto!important}
 .ofc-col-board{flex:1 1 0;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;padding-right:2px;scrollbar-width:thin}
 .ofc-col-chat{flex:0 0 372px;min-width:0;min-height:0;display:flex;flex-direction:column}
 /* A suite has no board: its rooms beside its chat, as the floors first were. */
 .ofc-floor.is-suite .ofc-col-left{flex:0 1 420px}
-.ofc-floor.is-suite .ofc-col-chat{flex:1 1 0%}
+.ofc-floor.is-suite .ofc-col-chat{flex:0 1 400px}
+/* A firm's forum, between its rooms and its chat (FloorForum.tsx). */
+.ofc-col-forum{flex:1 1 0%;min-width:0;min-height:0;display:flex;flex-direction:column}
+.ofc-floor.is-suite[data-w="md"] .ofc-col-left{flex-basis:320px}
+.ofc-floor.is-suite[data-w="md"] .ofc-col-chat{flex-basis:340px}
+.ofc-floor:is([data-w="sm"],[data-w="xs"],[data-w="phone"]) .ofc-col-forum{display:none}
+.ofc-floor.is-suite:is([data-w="sm"],[data-w="xs"],[data-w="phone"]) .ofc-col-chat{flex:1 1 0%}
+/* Too narrow for the column: the front desk's Forum button opens it instead. */
+.ofc-floor:not(:is([data-w="sm"],[data-w="xs"],[data-w="phone"])) .ofc-forum-door{display:none!important}
 .ofc-board{display:grid;gap:12px;height:100%;min-height:652px;
   grid-template-columns:292px minmax(0,1fr) minmax(0,1fr);
   grid-template-rows:auto minmax(0,1fr);

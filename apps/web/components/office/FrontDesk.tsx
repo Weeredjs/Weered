@@ -22,6 +22,7 @@ import FirmPeople from "./FirmPeople";
 import FloorSetup, { InviteTeam, useSetup } from "./FloorSetup";
 import FloorTour, { OPEN_FLOOR_TOUR, tourSeen } from "./FloorTour";
 import OfficeMate from "./OfficeMate";
+import FloorForum from "./FloorForum";
 import { isGuestSession } from "@/lib/guestSession";
 
 // The office host's fetch shim sends api.weered.ca to its own /api.
@@ -107,6 +108,7 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   const left = setup.steps ? setup.steps.filter((x) => !x.done).length : 0;
   const [tour, setTour] = useState(false);
   const [mateOpen, setMateOpen] = useState(false);
+  const [forum, setForum] = useState(false);
   const [member, setMember] = useState(false);
   useEffect(() => setMember(!isGuestSession()), []);
   useEffect(() => {
@@ -229,7 +231,6 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
             lobbyId={lobbyId}
             floorName={floor.name}
             open={mateOpen}
-            onOpen={() => setMateOpen(true)}
             onClose={() => {
               setMateOpen(false);
               try {
@@ -246,6 +247,28 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
           >
             Building directory
           </button>
+          {firm && member && (
+            <button
+              type="button"
+              className="office-frontdesk-btn"
+              aria-pressed={mateOpen}
+              onClick={() => setMateOpen((v) => !v)}
+            >
+              Ask Mate
+            </button>
+          )}
+          {firm && (
+            <button
+              type="button"
+              className="office-frontdesk-btn ofc-forum-door"
+              onClick={() => setForum(true)}
+            >
+              Forum
+            </button>
+          )}
+          {forum && (
+            <FloorForum lobbyId={lobbyId} floorName={floor.name} onClose={() => setForum(false)} />
+          )}
           {firm && (cal.open || cal.host || cal.owner) && (
             <Link
               href={`/lobby/${encodeURIComponent(lobbyId)}/book`}
