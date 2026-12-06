@@ -1,4 +1,4 @@
-// A bought floor's first week (James 2026-12-05, via Daily Ops and to me: "Someone
+// A bought floor's first day (James 2026-12-05, via Daily Ops and to me: "Someone
 // buys a floor and they get a tutorial to set it up or a guide. They go from
 // there. I can drop in on new lobbies to assist as tech support"; his notice:
 // "Email to me").
@@ -8,7 +8,8 @@
 //   James's approval (Daily Ops drafts them).
 // - setupOf: the five steps, read from what the floor already holds, so the
 //   checklist ticks itself off.
-// - the day-7 pass: a floor a week old with steps left goes on James's list
+// - the first-day pass: a floor a day old with steps left goes on James's list
+//   (James 2026-12-06: "24 hours should be fine for this")
 //   (one email), and its owner gets a nudge while ONBOARDING_MAIL=on.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { prisma } from "./prisma";
@@ -157,8 +158,8 @@ function welcomeHtml(first: string, firm: string, link: string) {
     .join("");
 }
 
-/** Floors a week old with steps left: James's list, and the owners' nudges. */
-export async function weekOnePass(now = Date.now()) {
+/** Floors a day old with steps left: James's list, and the owners' one nudge. */
+export async function firstDayPass(now = Date.now()) {
   const file = readFile();
   const stuck: string[] = [];
   let nudged = 0;
@@ -169,7 +170,7 @@ export async function weekOnePass(now = Date.now()) {
     const mark = file.floors[t.id];
     if (t.preview || !mark?.openedAt) continue;
     const opened = Date.parse(mark.openedAt);
-    if (!opened || now - opened < 7 * 86400_000) continue;
+    if (!opened || now - opened < 86400_000) continue;
     if (mark.listedAt) continue;
     const steps = await setupOf(t.id).catch(() => null);
     if (!steps) continue;
@@ -211,8 +212,8 @@ export async function weekOnePass(now = Date.now()) {
       subject: `Floors stuck in setup: ${stuck.length}`,
       fromName: "Reply All",
       fromAddress: fromAddress(),
-      html: `<p>A week in, these floors still have setup steps left:</p><ul>${stuck.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>${nudged === stuck.length ? "<p>Each owner was sent a nudge.</p>" : `<p>${nudged} of ${stuck.length} owners were sent a nudge (onboarding mail is off for the rest).</p>`}`,
-      text: `A week in, these floors still have setup steps left:\n\n${stuck.join("\n")}\n\n${nudged === stuck.length ? "Each owner was sent a nudge." : `${nudged} of ${stuck.length} owners were sent a nudge (onboarding mail is off for the rest).`}`,
+      html: `<p>A day in, these floors still have setup steps left:</p><ul>${stuck.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>${nudged === stuck.length ? "<p>Each owner was sent a nudge.</p>" : `<p>${nudged} of ${stuck.length} owners were sent a nudge (onboarding mail is off for the rest).</p>`}`,
+      text: `A day in, these floors still have setup steps left:\n\n${stuck.join("\n")}\n\n${nudged === stuck.length ? "Each owner was sent a nudge." : `${nudged} of ${stuck.length} owners were sent a nudge (onboarding mail is off for the rest).`}`,
     }).catch(swallow);
   if (changed) writeFile(file);
 }

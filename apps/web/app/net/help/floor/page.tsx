@@ -4,7 +4,7 @@ import NetShell from "../../NetShell";
 // The floor setup guide (replyall.group/help/floor). The words are Daily Ops'
 // draft v2, approved by James on 2026-12-06 as a working draft ("It looks fine.
 // But until I actually go through it and see what is good and bad we don't
-// know"): kept verbatim. The welcome email and day-7 nudge link here
+// know"): kept verbatim. The welcome email and the first-day nudge link here
 // (api lib/floorOnboarding.ts); the checklist on a floor follows the same steps.
 
 export const metadata: Metadata = {

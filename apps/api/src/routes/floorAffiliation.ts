@@ -8,7 +8,7 @@
 // - DELETE /floors/:id/people/me           leave the firm
 // - GET    /office/affiliation/me          my firm, and whether it's confirmed
 import type { FastifyInstance } from "fastify";
-import { STEPS, setupOf, weekOnePass } from "../lib/floorOnboarding";
+import { STEPS, setupOf, firstDayPass } from "../lib/floorOnboarding";
 import { prisma } from "../lib/prisma";
 import { sendMail } from "../lib/email";
 import { swallow } from "../lib/logger";
@@ -218,10 +218,10 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
     return reply.send({ ok: true, steps: STEPS.map((s) => ({ ...s, done: done[s.key] })) });
   });
 
-  // The day-7 pass, hourly (each floor is listed once).
-  const week = setInterval(() => void weekOnePass().catch(swallow), 3600_000);
-  week.unref?.();
-  app.addHook("onClose", async () => clearInterval(week));
+  // The first-day pass, hourly (each floor is listed and nudged once).
+  const day = setInterval(() => void firstDayPass().catch(swallow), 3600_000);
+  day.unref?.();
+  app.addHook("onClose", async () => clearInterval(day));
 
   app.get("/office/affiliation/me", async (req, reply) => {
     reply.header("Cache-Control", "no-store");

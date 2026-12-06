@@ -3,8 +3,21 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-vi.mock("../../src/lib/prisma", () => ({ prisma: {} }));
-import { mailOn } from "../../src/lib/floorOnboarding";
+const sent: Array<{ to: string; subject: string }> = [];
+vi.mock("../../src/lib/email", () => ({
+  sendMail: async (m: { to: string; subject: string }) => void sent.push(m),
+}));
+vi.mock("../../src/lib/prisma", () => ({
+  prisma: {
+    lobby: { findUnique: async () => ({ logoUrl: null, ownerId: "u2" }) },
+    room: { count: async () => 2 },
+    lobbyMember: { count: async () => 1 },
+    invite: { count: async () => 0 },
+    event: { count: async () => 0 },
+    user: { findUnique: async () => ({ name: "James Stirling", email: "owner@example.com" }) },
+  },
+}));
+import { firstDayPass, mailOn } from "../../src/lib/floorOnboarding";
 
 // A new floor owner's mail (2026-12-06): off for real owners until James has
 // walked the path himself, on for the floor his test code opens.
@@ -13,6 +26,8 @@ describe("onboarding mail", () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "onboard-"));
     process.env.OFFICE_FLOORS_FILE = join(dir, "office-floors.json");
+    process.env.FLOOR_ONBOARDING_FILE = join(dir, "onboarding.json");
+    sent.length = 0;
     writeFileSync(
       process.env.OFFICE_FLOORS_FILE,
       JSON.stringify({
@@ -59,6 +74,7 @@ describe("onboarding mail", () => {
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
     delete process.env.OFFICE_FLOORS_FILE;
+    delete process.env.FLOOR_ONBOARDING_FILE;
     delete process.env.ONBOARDING_MAIL;
   });
 
@@ -73,5 +89,24 @@ describe("onboarding mail", () => {
     process.env.ONBOARDING_MAIL = "on";
     expect(mailOn("realfirm")).toBe(true);
     expect(mailOn("paid")).toBe(true);
+  });
+
+  // James 2026-12-06: "24 hours should be fine for this". One nudge, once.
+  it("nudges a floor a day old with steps left, once", async () => {
+    const opened = Date.parse("2026-12-06T00:00:00Z");
+    writeFileSync(
+      process.env.FLOOR_ONBOARDING_FILE!,
+      JSON.stringify({ floors: { jamestest: { openedAt: new Date(opened).toISOString() } } }),
+    );
+    await firstDayPass(opened + 23 * 3600_000);
+    expect(sent).toHaveLength(0);
+    await firstDayPass(opened + 25 * 3600_000);
+    expect(sent.map((m) => m.subject).sort()).toEqual([
+      "Floors stuck in setup: 1",
+      "Test's floor: 5 steps to go",
+    ]);
+    expect(sent.find((m) => m.subject.startsWith("Floors"))?.to).toBe("james@scotiablue.com");
+    await firstDayPass(opened + 48 * 3600_000);
+    expect(sent).toHaveLength(2);
   });
 });
