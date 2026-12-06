@@ -12,6 +12,7 @@
 // Every price is sent inside the checkout, so nothing is set up in Stripe's
 // dashboard; nothing is charged unless the firm completes the checkout.
 import type { FastifyInstance } from "fastify";
+import { floorOpened } from "../lib/floorOnboarding";
 import { prisma } from "../lib/prisma";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { log, swallow } from "../lib/logger";
@@ -117,6 +118,9 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
     const store = readTenants();
     store.floors.push({ ...f, status: "active", at: new Date().toISOString() });
     writeTenants(store);
+    // James hears of it now; the owner's welcome once its words are approved
+    // (lib/floorOnboarding.ts).
+    void floorOpened({ id: f.id, name: f.name, ownerId: f.ownerId, plan: f.plan }).catch(swallow);
   }
 
   app.get(

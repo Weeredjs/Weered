@@ -19,6 +19,7 @@ import { OFFICE_NEWS, ago } from "@/lib/officeNews";
 import { useFloors } from "./useOffice";
 import GuestPasses from "./GuestPasses";
 import FirmPeople from "./FirmPeople";
+import FloorSetup, { InviteTeam, useSetup } from "./FloorSetup";
 
 // The office host's fetch shim sends api.weered.ca to its own /api.
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -89,6 +90,9 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   const [passes, setPasses] = useState(false);
   // The owner's people (FirmPeople.tsx); the owner's email opens it (?people=1).
   const [people, setPeople] = useState(false);
+  const [team, setTeam] = useState(false);
+  // A firm floor's owner: the setup checklist (FloorSetup.tsx).
+  const setup = useSetup(lobbyId, cal.owner && firm);
   useEffect(() => {
     if (cal.owner && new URLSearchParams(window.location.search).get("people") === "1")
       setPeople(true);
@@ -174,6 +178,14 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
             ))}
           </ul>
         )}
+        {setup.steps && (
+          <FloorSetup
+            lobbyId={lobbyId}
+            steps={setup.steps}
+            onTeam={() => setTeam(true)}
+            onGuest={() => setPasses(true)}
+          />
+        )}
         <div className="ofc-desk-foot">
           <button
             type="button"
@@ -195,24 +207,43 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
               Guest passes
             </button>
           )}
+          {cal.owner && firm && (
+            <button type="button" className="office-frontdesk-btn" onClick={() => setTeam(true)}>
+              Invite your team
+            </button>
+          )}
           {cal.owner && (
             <button type="button" className="office-frontdesk-btn" onClick={() => setPeople(true)}>
               Your people
             </button>
+          )}
+          {team && (
+            <InviteTeam
+              lobbyId={lobbyId}
+              floorName={floor.name}
+              onPeople={() => setPeople(true)}
+              onClose={() => setTeam(false)}
+            />
           )}
           {people && (
             <FirmPeople
               lobbyId={lobbyId}
               floorName={floor.name}
               fathomOn={floor.fathom !== false}
-              onClose={() => setPeople(false)}
+              onClose={() => {
+                setPeople(false);
+                setup.reload();
+              }}
             />
           )}
           {passes && (
             <GuestPasses
               lobbyId={lobbyId}
               floorName={floor.name}
-              onClose={() => setPasses(false)}
+              onClose={() => {
+                setPasses(false);
+                setup.reload();
+              }}
             />
           )}
           {floor.kind === "commons" && OFFICE_NEWS.length > 2 && (

@@ -8,6 +8,7 @@
 // - DELETE /floors/:id/people/me           leave the firm
 // - GET    /office/affiliation/me          my firm, and whether it's confirmed
 import type { FastifyInstance } from "fastify";
+import { STEPS, setupOf, weekOnePass } from "../lib/floorOnboarding";
 import { prisma } from "../lib/prisma";
 import { sendMail } from "../lib/email";
 import { swallow } from "../lib/logger";
@@ -204,6 +205,23 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
     }
     return reply.send({ ok: true });
   });
+
+  // A floor's setup checklist, for its owner (lib/floorOnboarding.ts): it ticks
+  // itself off from what the floor already holds.
+  app.get("/floors/:id/setup", async (req, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const f = await floorOf(String((req.params as any).id || ""));
+    if (!f) return reply.code(404).send({ ok: false, error: "not_found" });
+    const u = member(req);
+    if (!u || u.id !== f.ownerId) return reply.code(403).send({ ok: false, error: "owner_only" });
+    const done = await setupOf(f.id);
+    return reply.send({ ok: true, steps: STEPS.map((s) => ({ ...s, done: done[s.key] })) });
+  });
+
+  // The day-7 pass, hourly (each floor is listed once).
+  const week = setInterval(() => void weekOnePass().catch(swallow), 3600_000);
+  week.unref?.();
+  app.addHook("onClose", async () => clearInterval(week));
 
   app.get("/office/affiliation/me", async (req, reply) => {
     reply.header("Cache-Control", "no-store");

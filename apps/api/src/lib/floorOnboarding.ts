@@ -1,0 +1,208 @@
+// A bought floor's first week (James 2026-12-05, via Daily Ops and to me: "Someone
+// buys a floor and they get a tutorial to set it up or a guide. They go from
+// there. I can drop in on new lobbies to assist as tech support"; his notice:
+// "Email to me").
+//
+// - floorOpened: James hears of every new floor at once, with its link. The
+//   owner's welcome goes out only while ONBOARDING_MAIL=on: its words wait for
+//   James's approval (Daily Ops drafts them).
+// - setupOf: the five steps, read from what the floor already holds, so the
+//   checklist ticks itself off.
+// - the day-7 pass: a floor a week old with steps left goes on James's list
+//   (one email), and its owner gets a nudge while ONBOARDING_MAIL=on.
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { prisma } from "./prisma";
+import { sendMail } from "./email";
+import { swallow } from "./logger";
+import { activeTenantFloors } from "./officeTenants";
+import { readCal } from "./floorCalendar";
+import { readAff } from "./floorAffiliation";
+
+const ORIGIN = "https://replyall.group";
+export const ONBOARDING_FILE = () =>
+  process.env.FLOOR_ONBOARDING_FILE || "/opt/weered/floor-onboarding.json";
+const NOTICE_TO = () => process.env.FLOOR_NOTICE_TO || "james@eastcoastemployeebenefits.com";
+const REPLY_TO = () => process.env.FLOOR_REPLY_TO || "james@eastcoastemployeebenefits.com";
+const mailOn = () => process.env.ONBOARDING_MAIL === "on";
+const fromAddress = () => process.env.CALENDAR_MAIL_FROM || undefined;
+
+type Mark = {
+  openedAt?: string;
+  noticedAt?: string;
+  welcomedAt?: string;
+  listedAt?: string;
+  nudgedAt?: string;
+};
+type File = { floors: Record<string, Mark> };
+
+function readFile(): File {
+  try {
+    const f = ONBOARDING_FILE();
+    if (existsSync(f)) {
+      const j = JSON.parse(readFileSync(f, "utf8"));
+      if (j?.floors && typeof j.floors === "object") return { floors: j.floors };
+    }
+  } catch {
+    /* empty */
+  }
+  return { floors: {} };
+}
+function writeFile(x: File) {
+  const f = ONBOARDING_FILE();
+  const tmp = `${f}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(x, null, 2));
+  renameSync(tmp, f);
+}
+
+export const STEPS = [
+  { key: "look", label: "Add your logo and colours" },
+  { key: "rooms", label: "Set up your rooms" },
+  { key: "team", label: "Invite your team" },
+  { key: "guest", label: "Make your first guest pass" },
+  { key: "meeting", label: "Book your first meeting" },
+] as const;
+export type StepKey = (typeof STEPS)[number]["key"];
+
+/** Which of the five steps a floor has done, from what it already holds. */
+export async function setupOf(floorId: string): Promise<Record<StepKey, boolean>> {
+  const [lobby, rooms, members, passes, events] = await Promise.all([
+    prisma.lobby.findUnique({
+      where: { id: floorId },
+      select: { logoUrl: true, ownerId: true },
+    }),
+    prisma.room.count({ where: { lobbyId: floorId } }),
+    prisma.lobbyMember.count({ where: { lobbyId: floorId } }),
+    prisma.invite.count({ where: { type: "GUEST", targetId: floorId } }),
+    prisma.event.count({ where: { lobbyId: floorId } }),
+  ]);
+  const people = Object.entries(readAff().floors[floorId]?.people || {}).filter(
+    ([uid, p]) => uid !== lobby?.ownerId && p.status === "approved",
+  ).length;
+  const bookings = (readCal().floors[floorId]?.bookings || []).length;
+  return {
+    look: !!lobby?.logoUrl,
+    rooms: rooms > 2,
+    team: people > 0 || members > 1,
+    guest: passes > 0,
+    meeting: bookings > 0 || events > 0,
+  };
+}
+
+const esc = (s: string) =>
+  String(s).replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!,
+  );
+
+/** A new floor: James hears now; the owner's welcome once its words are approved. */
+export async function floorOpened(f: { id: string; name: string; ownerId: string; plan: string }) {
+  const file = readFile();
+  const mark = (file.floors[f.id] ||= {});
+  mark.openedAt ||= new Date().toISOString();
+  const owner = await prisma.user
+    .findUnique({ where: { id: f.ownerId }, select: { name: true, email: true } })
+    .catch(() => null);
+  const link = `${ORIGIN}/lobby/${encodeURIComponent(f.id)}`;
+  if (!mark.noticedAt) {
+    const plan = f.plan === "founding" ? "founding code" : f.plan === "year" ? "yearly" : "monthly";
+    await sendMail({
+      to: NOTICE_TO(),
+      subject: `New floor: ${f.name}`,
+      fromName: "Reply All",
+      fromAddress: fromAddress(),
+      ...(owner?.email ? { replyTo: owner.email } : {}),
+      html: `<p><b>${esc(f.name)}</b> just opened a floor (${plan}).</p><p>Owner: ${esc(owner?.name || "unknown")}${owner?.email ? ` &lt;${esc(owner.email)}&gt;` : ""}</p><p><a href="${esc(link)}">${esc(link)}</a></p><p style="color:#5b6b80;font-size:12px">Reply to write to the owner.</p>`,
+      text: `${f.name} just opened a floor (${plan}).\n\nOwner: ${owner?.name || "unknown"}${owner?.email ? ` <${owner.email}>` : ""}\n\n${link}\n\nReply to write to the owner.`,
+    }).catch(swallow);
+    mark.noticedAt = new Date().toISOString();
+  }
+  if (mailOn() && owner?.email && !mark.welcomedAt) {
+    const first = (owner.name || "").trim().split(/\s+/)[0] || "there";
+    await sendMail({
+      to: owner.email,
+      subject: `Your floor is open: ${f.name}`,
+      fromName: "James Stirling · Reply All",
+      fromAddress: fromAddress(),
+      replyTo: REPLY_TO(),
+      html: welcomeHtml(first, f.name, link),
+      text: welcomeText(first, f.name, link),
+    }).catch(swallow);
+    mark.welcomedAt = new Date().toISOString();
+  }
+  writeFile(file);
+}
+
+// The words are Daily Ops' drafts of 2026-12-05; they go out only once James
+// approves them (ONBOARDING_MAIL=on).
+function welcomeText(first: string, firm: string, link: string) {
+  return `Hi ${first},\n\n${firm}'s floor on Reply All is live: ${link}\n\nIt's yours. Five quick steps make it look and work like your firm: your logo and colours, your rooms, your team, a guest pass for a client, and your first meeting. The checklist on your floor ticks them off as you go, and the guide walks through each one: ${ORIGIN}/help/floor\n\nI'll drop in over the next few days to say hello. If anything's in your way before then, reply to this email.\n\nJames Stirling\nReply All`;
+}
+function welcomeHtml(first: string, firm: string, link: string) {
+  return welcomeText(first, firm, link)
+    .split("\n\n")
+    .map(
+      (p) =>
+        `<p>${esc(p)
+          .replace(/\n/g, "<br>")
+          .replace(esc(link), `<a href="${esc(link)}">${esc(link)}</a>`)}</p>`,
+    )
+    .join("");
+}
+
+/** Floors a week old with steps left: James's list, and the owners' nudges. */
+export async function weekOnePass(now = Date.now()) {
+  const file = readFile();
+  const stuck: string[] = [];
+  let changed = false;
+  for (const t of activeTenantFloors()) {
+    // Only floors opened through the self-serve path (floorOpened marks them):
+    // never James's own previews, Scotia Blue's or the common spaces.
+    const mark = file.floors[t.id];
+    if (t.preview || !mark?.openedAt) continue;
+    const opened = Date.parse(mark.openedAt);
+    if (!opened || now - opened < 7 * 86400_000) continue;
+    if (mark.listedAt) continue;
+    const steps = await setupOf(t.id).catch(() => null);
+    if (!steps) continue;
+    const left = STEPS.filter((s) => !steps[s.key]);
+    mark.listedAt = new Date(now).toISOString();
+    changed = true;
+    if (!left.length) continue;
+    stuck.push(
+      `${t.name}: ${left.length} left (${left.map((s) => s.label.toLowerCase()).join(", ")}) ${ORIGIN}/lobby/${t.id}`,
+    );
+    if (mailOn() && !mark.nudgedAt) {
+      const owner = await prisma.user
+        .findUnique({ where: { id: t.ownerId }, select: { name: true, email: true } })
+        .catch(() => null);
+      if (owner?.email) {
+        const first = (owner.name || "").trim().split(/\s+/)[0] || "there";
+        const list = left.map((s) => s.label.toLowerCase()).join(", ");
+        const text = `Hi ${first},\n\nYour floor is open, but ${left.length} of the five setup steps are still waiting: ${list}. Each takes a few minutes, and the guide is here: ${ORIGIN}/help/floor\n\nWant a hand? Reply with a time and I'll meet you on your floor.\n\nJames`;
+        await sendMail({
+          to: owner.email,
+          subject: `${t.name}'s floor: ${left.length} steps to go`,
+          fromName: "James Stirling · Reply All",
+          fromAddress: fromAddress(),
+          replyTo: REPLY_TO(),
+          html: text
+            .split("\n\n")
+            .map((p) => `<p>${esc(p)}</p>`)
+            .join(""),
+          text,
+        }).catch(swallow);
+        mark.nudgedAt = new Date(now).toISOString();
+      }
+    }
+  }
+  if (stuck.length)
+    await sendMail({
+      to: NOTICE_TO(),
+      subject: `Floors stuck in setup: ${stuck.length}`,
+      fromName: "Reply All",
+      fromAddress: fromAddress(),
+      html: `<p>A week in, these floors still have setup steps left:</p><ul>${stuck.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>${mailOn() ? "<p>Each owner was sent a nudge.</p>" : "<p>No nudge went to the owners (onboarding mail is off).</p>"}`,
+      text: `A week in, these floors still have setup steps left:\n\n${stuck.join("\n")}\n\n${mailOn() ? "Each owner was sent a nudge." : "No nudge went to the owners (onboarding mail is off)."}`,
+    }).catch(swallow);
+  if (changed) writeFile(file);
+}
