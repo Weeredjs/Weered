@@ -34,10 +34,8 @@ import LobbySplash, {
 } from "../../../components/LobbySplash";
 import LobbyHall from "../../../components/LobbyHall";
 import FloorTicker from "../../../components/office/FloorTicker";
-import FloorDesign, {
-  OPEN_FLOOR_BUILDER,
-  OPEN_FLOOR_DESIGN,
-} from "../../../components/office/FloorDesign";
+import FloorDesign from "../../../components/office/FloorDesign";
+import { OPEN_FLOOR_BUILDER, OPEN_FLOOR_DESIGN } from "../../../components/office/FloorDesign";
 import { isProHost } from "../../../lib/officeFloors";
 import { isGuestSession } from "../../../lib/guestSession";
 import Downgrade, { DOWNGRADE_LOBBIES } from "../../../components/familiar/Downgrade";
@@ -814,8 +812,7 @@ export default function LobbyIdPage() {
 
   return (
     <>
-      {/* The Design button's panel, on every tab (James 2026-12-06: on a floor's
-          Home tab the button did nothing, as the panel lived only in Rooms). */}
+      {/* The Design panel, on every tab (on Home its button did nothing, 12-06). */}
       {canDesign && <FloorDesign lobbyId={lobbyId} />}
       {inviting && (
         <InviteModal
