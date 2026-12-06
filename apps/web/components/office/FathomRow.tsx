@@ -5,6 +5,7 @@
 // member not yet linked gets "Link your Fathom desk" (subscribers only: Fathom
 // says no to anyone else). Back from Fathom, the outcome shows here once.
 import { useEffect, useState } from "react";
+import FathomAsk from "./FathomAsk";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -25,6 +26,7 @@ const CLS =
 export default function FathomRow() {
   const [me, setMe] = useState<Me | null>(null);
   const [note, setNote] = useState("");
+  const [ask, setAsk] = useState(false);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -68,7 +70,14 @@ export default function FathomRow() {
           <span className="text-[11px] opacity-60">↗</span>
         </a>
       ) : (
-        <a className={CLS} href={`/api/fathom/link?next=${encodeURIComponent(here)}`}>
+        // No Fathom yet: the row stays, and opens a note to James or the link
+        // (FathomAsk.tsx; James 2026-12-06).
+        <button
+          type="button"
+          className={CLS}
+          onClick={() => setAsk(true)}
+          style={{ textAlign: "left" }}
+        >
           <img
             src="/brand/replyall/fathom.png"
             alt=""
@@ -76,12 +85,11 @@ export default function FathomRow() {
             height={16}
             style={{ borderRadius: 4, opacity: 0.8 }}
           />
-          <span className="flex-1 font-semibold text-[13px]">Link your Fathom desk</span>
-        </a>
+          <span className="flex-1 font-semibold text-[13px]">Your Fathom desk</span>
+        </button>
       )}
-      {(note || (!me.linked && !note)) && (
-        <div className="ofc-nav-hint">{note || "For Fathom subscribers."}</div>
-      )}
+      {note && <div className="ofc-nav-hint">{note}</div>}
+      {ask && <FathomAsk onClose={() => setAsk(false)} />}
     </div>
   );
 }

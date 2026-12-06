@@ -118,6 +118,7 @@ import floorCalendarRoutes from "./routes/floorCalendar";
 import floorAffiliationRoutes from "./routes/floorAffiliation";
 import officeMateRoutes from "./routes/officeMate";
 import floorClaimRoutes from "./routes/floorClaims";
+import fathomAskRoutes from "./routes/fathomAsk";
 import { checkFloorSubscriptions } from "./lib/officeFloorBilling";
 import officeAuthRoutes from "./routes/officeAuth";
 import { guestMayEnter, isLobbyGuest } from "./lib/guestScope";
@@ -1094,6 +1095,7 @@ async function main() {
   await app.register(floorAffiliationRoutes, { authFromHeader });
   await app.register(officeMateRoutes, { authFromHeader });
   await app.register(floorClaimRoutes, { authFromHeader });
+  await app.register(fathomAskRoutes, { authFromHeader });
   await app.register(officeAuthRoutes, { JWT_SECRET, getSiteConfig, authFromHeader });
   await app.register(lobbyDeleteRoutes, { authFromHeader, getGlobalRole });
   // A prebuilt lobby handed to its person by a one-time link (routes/handover.ts).

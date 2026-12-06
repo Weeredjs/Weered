@@ -7,6 +7,7 @@
 // the client too). Each viewer loads Fathom's own page, minted for them, once.
 // Nothing shows on Weered's own hosts.
 import { useCallback, useEffect, useRef, useState } from "react";
+import FathomAsk from "./FathomAsk";
 import { createPortal } from "react-dom";
 import { isProHost } from "@/lib/officeFloors";
 
@@ -74,6 +75,8 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
   const [q, setQ] = useState("");
   const [audience, setAudience] = useState<"team" | "client">("client");
   const [pickNote, setPickNote] = useState("");
+  // A member without Fathom: its buttons stay, and lead to FathomAsk (James 2026-12-06).
+  const [ask, setAsk] = useState(false);
   const minted = useRef("");
   // The host's own Fathom desk, tablet size, on their screen only (Fathom
   // frames it for Reply All's two hosts, in its own partitioned session).
@@ -291,6 +294,18 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
           </button>
         </div>
       )}
+
+      {!me.linked && !!me.origin && !frame.open && (
+        <div className="frl-bar">
+          <button className="frl-pill" onClick={() => setAsk(true)} title="Fathom, for your firm">
+            <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} /> My Fathom desk
+          </button>
+          <button className="frl-pill" onClick={() => setAsk(true)} title="Fathom, for your firm">
+            Bring a case to the room
+          </button>
+        </div>
+      )}
+      {ask && <FathomAsk onClose={() => setAsk(false)} />}
 
       {me.linked && desk !== "off" && (
         <div
