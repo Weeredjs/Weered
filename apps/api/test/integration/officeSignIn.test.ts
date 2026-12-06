@@ -273,6 +273,9 @@ describe("signing in at the office", () => {
         title: "Benefits consultant",
         firm: "Acme Benefits",
         link: "https://www.linkedin.com/in/card-holder",
+        // The hover card's credentials and line of bio (lib/proProfile.ts), empty here.
+        credentials: "",
+        bio: "",
       },
     ]);
     acting = { id: user.id, isGuest: true };
