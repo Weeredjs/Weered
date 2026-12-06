@@ -259,52 +259,52 @@ html[data-pro-host] [data-rr="hotspots"]{display:none!important}
 /* ---- a member's card, at the head of the left rail (components/office/MemberCard.tsx).
    The rail's own theme flattens whatever is put in it (no fill, no corners),
    so each of these says so firmly. ---- */
-html[data-pro-host] .weered-left .ofc-mcard{position:relative;margin:0 0 14px;border-radius:12px!important;overflow:hidden;
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard{position:relative;margin:0 0 14px;border-radius:12px!important;overflow:hidden;
   background:linear-gradient(180deg,var(--o-15315a),var(--o-0e2340))!important;border:1px solid var(--o-2c4e7c)!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 20px rgba(3,10,22,.3)!important}
-html[data-pro-host] .weered-left .ofc-mcard-banner{height:50px;background-size:cover!important;background-position:center!important;
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-banner{height:50px;background-size:cover!important;background-position:center!important;
   border-bottom:1px solid color-mix(in srgb,var(--o-c6a15b) 50%,transparent)!important}
-html[data-pro-host] .weered-left .ofc-mcard-banner:not([style]){background-image:radial-gradient(120% 150% at 88% 0%,color-mix(in srgb,var(--o-c6a15b) 38%,transparent),transparent 62%),
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-banner:not([style]){background-image:radial-gradient(120% 150% at 88% 0%,color-mix(in srgb,var(--o-c6a15b) 38%,transparent),transparent 62%),
     repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 2px,transparent 2px 9px),
     linear-gradient(160deg,var(--o-17365f),var(--o-0a1d35))!important}
-html[data-pro-host] .weered-left .ofc-mcard-row{display:flex;align-items:flex-end;gap:10px;padding:0 12px;margin-top:-22px}
-html[data-pro-host] .weered-left .ofc-mcard-face{width:54px;height:54px;flex-shrink:0;border-radius:50%!important;overflow:hidden;display:flex;align-items:center;justify-content:center;
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-row{display:flex;align-items:flex-end;gap:10px;padding:0 12px;margin-top:-22px}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-face{width:54px;height:54px;flex-shrink:0;border-radius:50%!important;overflow:hidden;display:flex;align-items:center;justify-content:center;
   background:var(--o-0e2340)!important;border:2px solid var(--o-c6a15b)!important;box-shadow:0 4px 12px rgba(0,0,0,.45)!important;
   font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:22px;color:var(--o-e6c98c)}
-html[data-pro-host] .weered-left .ofc-mcard-face img{width:100%;height:100%;object-fit:cover;border-radius:50%!important}
-html[data-pro-host] .weered-left .ofc-mcard-name{font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif!important;font-size:17px;font-weight:400;line-height:1.2;letter-spacing:0;text-transform:none;
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-face img{width:100%;height:100%;object-fit:cover;border-radius:50%!important}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-name{font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif!important;font-size:17px;font-weight:400;line-height:1.2;letter-spacing:0;text-transform:none;
   color:rgba(241,245,250,.97);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-bottom:2px}
-html[data-pro-host] .weered-left .ofc-mcard-line{font-size:11.5px;line-height:1.35;color:rgba(163,180,202,.92);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-html[data-pro-host] .weered-left .ofc-mcard-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px 11px}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-line{font-size:11.5px;line-height:1.35;color:rgba(163,180,202,.92);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px 11px}
 html[data-pro-host] .weered-left a.ofc-mcard-link{font-size:11.5px;color:var(--o-d9b878)!important;text-decoration:none;border-bottom:1px dotted color-mix(in srgb,var(--o-c6a15b) 60%,transparent)}
-html[data-pro-host] .weered-left .ofc-mcard-edit{padding:4px 11px!important;border-radius:999px!important;cursor:pointer;font-size:11px!important;font-weight:600!important;
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-edit{padding:4px 11px!important;border-radius:999px!important;cursor:pointer;font-size:11px!important;font-weight:600!important;
   letter-spacing:0!important;text-transform:none!important;border:1px solid var(--o-2c4e7c)!important;background:transparent!important;
   color:rgba(203,214,228,.92)!important}
-html[data-pro-host] .weered-left .ofc-mcard-edit:hover{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent)!important;color:var(--o-e6c98c)!important}
-html[data-pro-host] .weered-left .ofc-mcard-form{padding:2px 12px 12px;border-top:1px solid var(--o-1e3a5f)}
-html[data-pro-host] .weered-left .ofc-mcard-form .ofc-text{width:100%;padding:7px 10px!important;font-size:13px!important;border-radius:8px!important;
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-edit:hover{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent)!important;color:var(--o-e6c98c)!important}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-form{padding:2px 12px 12px;border-top:1px solid var(--o-1e3a5f)}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-form .ofc-text{width:100%;padding:7px 10px!important;font-size:13px!important;border-radius:8px!important;
   background:var(--o-0c2140)!important;border:1px solid var(--o-2c4e7c)!important;color:rgba(236,242,250,.95)!important;
   box-shadow:inset 0 1px 2px rgba(0,0,0,.35)!important;letter-spacing:0!important;text-transform:none!important}
-html[data-pro-host] .weered-left .ofc-mcard-form .ofc-text:focus{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent)!important}
-html[data-pro-host] .weered-left .ofc-mcard-form .ofc-btn{padding:6px 14px!important;border-radius:8px!important;font-size:12.5px!important;
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-form .ofc-text:focus{border-color:color-mix(in srgb,var(--o-c6a15b) 55%,transparent)!important}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-form .ofc-btn{padding:6px 14px!important;border-radius:8px!important;font-size:12.5px!important;
   font-weight:600!important;letter-spacing:0!important;text-transform:none!important}
-html[data-pro-host] .weered-left .ofc-mcard-form .ofc-btn.is-main{background:linear-gradient(180deg,var(--o-d9b878),var(--o-c6a15b))!important;
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-form .ofc-btn.is-main{background:linear-gradient(180deg,var(--o-d9b878),var(--o-c6a15b))!important;
   color:#1a1408!important;border:1px solid transparent!important}
 .ofc-cardform .ofc-field-label{margin-top:8px}
 /* The card dressed up (James 2026-11-30: "Bring the toys"): the frame round the
    picture and the colours of the name are Weered's own looks (styles
    56-looks.css), chosen in the profile that Decorate opens. A frame draws its
    rings outside the picture, so the plain gold ring steps aside for it. */
-html[data-pro-host] .weered-left .ofc-mcard{overflow:visible}
-html[data-pro-host] .weered-left .ofc-mcard-banner{border-radius:11px 11px 0 0!important}
-html[data-pro-host] .weered-left .ofc-mcard-face.has-frame{border-color:transparent!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
-html[data-pro-host] .weered-left .ofc-mcard-pic{width:100%;height:100%;border-radius:50%!important;overflow:hidden;display:flex;align-items:center;justify-content:center;
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard{overflow:visible}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-banner{border-radius:11px 11px 0 0!important}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-face.has-frame{border-color:transparent!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-pic{width:100%;height:100%;border-radius:50%!important;overflow:hidden;display:flex;align-items:center;justify-content:center;
   background:var(--o-0e2340)}
-html[data-pro-host] .weered-left .ofc-mcard-pic.weered-frame-custom{box-shadow:var(--ffx)!important}
-html[data-pro-host] .weered-left .ofc-mcard-name.weered-name-custom{background-image:var(--nfx,linear-gradient(90deg,#e5e7eb,#e5e7eb))!important;
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-pic.weered-frame-custom{box-shadow:var(--ffx)!important}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-name.weered-name-custom{background-image:var(--nfx,linear-gradient(90deg,#e5e7eb,#e5e7eb))!important;
   -webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important}
-html[data-pro-host] .weered-left .ofc-mcard-name.weered-name-custom.is-shimmer{background-size:200% 100%!important}
-html[data-pro-host] .weered-left .ofc-mcard-status{padding:6px 12px 0;font-size:11.5px;font-style:italic;line-height:1.35;color:rgba(203,214,228,.9);
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-name.weered-name-custom.is-shimmer{background-size:200% 100%!important}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-status{padding:6px 12px 0;font-size:11.5px;font-style:italic;line-height:1.35;color:rgba(203,214,228,.9);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---- a person's profile on the office's host: their card under their name ---- */

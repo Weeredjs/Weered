@@ -26,15 +26,15 @@ html[data-pro-host] .ofc-nav-edit:hover{background:color-mix(in srgb,var(--o-c6a
 .ofc-nav-form{display:flex;flex-direction:column;padding:10px;border:1px solid var(--o-1e3a5f);background:var(--o-0c2140)}
 /* Buttons in the left rail, readable: Weered's slim rail (80-chrome-min.css)
    wipes every background in it, a gold Save included. */
-html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn{padding:6px 14px!important;font-size:12.5px!important;font-weight:700!important;
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-btn{padding:6px 14px!important;font-size:12.5px!important;font-weight:700!important;
   opacity:1!important;cursor:pointer}
-html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn.is-main{background:#EF9F27!important;color:#14121F!important;border:1px solid #EF9F27!important}
-html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn.is-main:hover{background:#F6B04A!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-btn.is-main{background:#EF9F27!important;color:#14121F!important;border:1px solid #EF9F27!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-btn.is-main:hover{background:#F6B04A!important}
 /* Join voice (James 2026-12-05: "blinding"): a pale floor accent with white words glared. A tint of the accent, its edge, light words. */
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-voice-join{background:color-mix(in srgb,var(--weered-room-accent,#EF9F27) 20%,rgba(8,18,34,.85))!important;
   border:1px solid color-mix(in srgb,var(--weered-room-accent,#EF9F27) 55%,transparent)!important;color:#EEF3F9!important}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-voice-join:hover{background:color-mix(in srgb,var(--weered-room-accent,#EF9F27) 32%,rgba(8,18,34,.85))!important}
-html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .weered-left .ofc-btn:not(.is-main){background:transparent!important;color:rgba(236,242,250,.92)!important;
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-btn:not(.is-main){background:transparent!important;color:rgba(236,242,250,.92)!important;
   border:1px solid var(--o-2c4e7c)!important}
 
 /* My office's settings (components/office/OfficeSettings.tsx) and its bar in the room. */
@@ -169,7 +169,34 @@ html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link{margin:0!impo
 /* Closer together (James 2026-12-05): Weered's 8px above and below each, on
    top of the gap, left 22px between them. */
 html[data-pro-host]:not(#o-a):not(#o-b) :is(.ofc-nav, .ofc-nav-mine){gap:5px}
-html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav{padding:0!important;margin:0 25px 0 0!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav{padding:0!important;margin:0!important}
+/* One grid down the rail (James 2026-12-06: "a bunch of alignment problems").
+   Every edge is the section's 12px; a row is 12px in, a 22px icon slot, 10px,
+   then its label on one line (the rest in an ellipsis); Edit at the far right.
+   Headers, the search box and the people list keep the same edges. */
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link{display:flex!important;align-items:center;gap:10px!important;
+  min-height:40px;padding:8px 12px!important;box-sizing:border-box}
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link > :first-child{flex:0 0 22px;width:22px;height:22px;
+  display:inline-flex!important;align-items:center;justify-content:center;font-size:15px;line-height:1;opacity:.8}
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link > img:first-child{padding:3px;box-sizing:border-box;object-fit:contain}
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link > :nth-child(2){flex:1 1 auto;min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link > .ofc-nav-edit{flex:0 0 auto;margin-left:auto}
+html[data-pro-host]:not(#o-a):not(#o-b) :is(.ofc-nav-mine, .ofc-fathom-row) > .ofc-nav-hint{padding:0 12px 0 44px;margin-top:-2px}
+html[data-pro-host]:not(#o-a):not(#o-b) [data-rail="nav"] > .weered-left-title{padding-left:12px!important;padding-right:12px!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav-head{margin-left:12px;margin-right:12px}
+html[data-pro-host]:not(#o-a):not(#o-b) [data-rail="presence"]{padding-left:12px!important;padding-right:12px!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-presence-head{display:flex!important;align-items:baseline!important;
+  justify-content:space-between;gap:8px;margin:0!important;padding-left:12px!important;padding-right:12px!important}
+html[data-pro-host]:not(#o-a):not(#o-b) :is(.weered-presence-search, .weered-presence-list){margin-left:0!important;
+  margin-right:0!important;width:100%!important;box-sizing:border-box}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-presence-list{padding-left:0!important;padding-right:0!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-presence-row{margin-left:0!important;margin-right:0!important}
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-left-inner > [data-rail="card"]{margin-left:-2px!important;margin-right:0!important}
+/* Each section's band (::before) and body (::after) stopped 8px and 24px short
+   of the right, so nothing inside could line up with both: full width here. */
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-left-inner > :is(.weered-left-section, .weered-presence)::before,
+html[data-pro-host]:not(#o-a):not(#o-b) .weered-left-inner > :is(.weered-left-section, .weered-presence)::after{right:0!important}
 html[data-pro-host]:not(#o-a):not(#o-b) .weered-left-inner > :is([data-rail="nav"], .ofc-places){padding-left:12px!important;padding-right:12px!important}
 html[data-pro-host]:not(#o-a):not(#o-b) .ofc-places{padding-top:4px}
 

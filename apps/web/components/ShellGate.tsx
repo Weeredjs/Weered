@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useLayoutEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import SiteFooter from "./SiteFooter";
 import { LogoMenu } from "./LogoMenu";
@@ -18,9 +18,16 @@ import { useOfficeSkin } from "./useOfficeSkin";
 // avatar frame and colours (UserCorner), and it opens again where it was.
 function LeftRailScroll({ children, folded }: { children: React.ReactNode; folded: boolean }) {
   const [hovered, setHovered] = useState(false);
+  // The rail opens at its top, its card whole (James 2026-12-06: it opened
+  // scrolled, the name half cut off); late content never pulls it down.
+  const ref = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!folded && ref.current) ref.current.scrollTop = 0;
+  }, [folded]);
 
   return (
     <aside
+      ref={ref}
       className={`weered-left${folded ? " is-folded" : ""}`}
       aria-hidden={folded || undefined}
       data-rail-hover={hovered ? "1" : "0"}
@@ -34,6 +41,7 @@ function LeftRailScroll({ children, folded }: { children: React.ReactNode; folde
           scrollbar-gutter: stable !important;
           scrollbar-width: thin !important;
           scrollbar-color: transparent transparent !important;
+          overflow-anchor: none;
         }
         .weered-left::-webkit-scrollbar { width: 6px !important; }
         .weered-left::-webkit-scrollbar-track { background: transparent !important; }

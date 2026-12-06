@@ -68,7 +68,9 @@ function Row({
       }
     >
       <span className="text-[15px] opacity-70">{icon}</span>
-      <span className="flex-1 font-semibold text-[13px]">{label}</span>
+      <span className="flex-1 font-semibold text-[13px]" title={label}>
+        {label}
+      </span>
       {children}
     </Link>
   );
