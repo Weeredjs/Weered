@@ -7,6 +7,7 @@
 // anyone else waits here for the owner. Fathom is switched on person by person.
 // API: routes/floorAffiliation.ts.
 
+import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -106,133 +107,136 @@ export default function FirmPeople({
   const team = (people || []).filter((p) => p.status === "approved");
 
   return (
-    <div
-      className="ofc-gp-veil"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Your people"
-      onClick={onClose}
-    >
-      <style>{CSS}</style>
-      <div className="ofc-fp" onClick={(e) => e.stopPropagation()}>
-        <button className="ofc-fp-x" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-        <div className="ofc-fp-kicker">{floorName}</div>
-        <h2>Your people</h2>
-        <p className="ofc-fp-p">
-          Who shows {floorName} on their card. Only you can confirm someone. Being here never opens
-          Fathom: you switch that on for each person, and they still need their own Fathom login.
-        </p>
-        {err ? (
-          <p className="ofc-fp-err">{err}</p>
-        ) : (
-          <>
-            <div className="ofc-fp-h">Your firm&apos;s email domains</div>
-            <div className="ofc-fp-row">
-              <input
-                className="ofc-fp-in"
-                value={domains}
-                placeholder="yourfirm.ca, yourfirm.com"
-                onChange={(e) => setDomains(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && void saveDomains()}
-              />
-              <button
-                className="ofc-fp-main"
-                disabled={busy === "domains"}
-                onClick={() => void saveDomains()}
-              >
-                Save
-              </button>
-            </div>
-            <p className="ofc-fp-note">
-              {saved ||
-                "Someone signed in with a verified address on one of these joins straight away. Gmail and other personal addresses ask you first."}
-            </p>
+    <Portal>
+      <div
+        className="ofc-gp-veil"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Your people"
+        onClick={onClose}
+      >
+        <style>{CSS}</style>
+        <div className="ofc-fp" onClick={(e) => e.stopPropagation()}>
+          <button className="ofc-fp-x" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+          <div className="ofc-fp-kicker">{floorName}</div>
+          <h2>Your people</h2>
+          <p className="ofc-fp-p">
+            Who shows {floorName} on their card. Only you can confirm someone. Being here never
+            opens Fathom: you switch that on for each person, and they still need their own Fathom
+            login.
+          </p>
+          {err ? (
+            <p className="ofc-fp-err">{err}</p>
+          ) : (
+            <>
+              <div className="ofc-fp-h">Your firm&apos;s email domains</div>
+              <div className="ofc-fp-row">
+                <input
+                  className="ofc-fp-in"
+                  value={domains}
+                  placeholder="yourfirm.ca, yourfirm.com"
+                  onChange={(e) => setDomains(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && void saveDomains()}
+                />
+                <button
+                  className="ofc-fp-main"
+                  disabled={busy === "domains"}
+                  onClick={() => void saveDomains()}
+                >
+                  Save
+                </button>
+              </div>
+              <p className="ofc-fp-note">
+                {saved ||
+                  "Someone signed in with a verified address on one of these joins straight away. Gmail and other personal addresses ask you first."}
+              </p>
 
-            <div className="ofc-fp-h">
-              Asking to join <span>{waiting.length}</span>
-            </div>
-            {people === null ? (
-              <p className="ofc-fp-note">Reading…</p>
-            ) : waiting.length === 0 ? (
-              <p className="ofc-fp-note">Nobody waiting.</p>
-            ) : (
-              <ul className="ofc-fp-list">
-                {waiting.map((p) => (
-                  <li key={p.id}>
-                    <Face p={p} />
-                    <div className="ofc-fp-who">
-                      <b>{p.name}</b>
-                      <span>
-                        {[p.title, p.email || "no verified email"].filter(Boolean).join(" · ")}
-                      </span>
-                    </div>
-                    <button
-                      className="ofc-fp-main"
-                      disabled={busy === p.id}
-                      onClick={() => void act(p.id, "approve")}
-                    >
-                      Confirm
-                    </button>
-                    <button disabled={busy === p.id} onClick={() => void act(p.id, "remove")}>
-                      Decline
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            <div className="ofc-fp-h">
-              Your firm <span>{team.length}</span>
-            </div>
-            {people !== null && team.length === 0 ? (
-              <p className="ofc-fp-note">Nobody confirmed yet.</p>
-            ) : (
-              <ul className="ofc-fp-list">
-                {team.map((p) => (
-                  <li key={p.id}>
-                    <Face p={p} />
-                    <div className="ofc-fp-who">
-                      <b>{p.name}</b>
-                      <span>
-                        {[
-                          p.title,
-                          p.via === "domain"
-                            ? `joined by ${p.email.split("@")[1] || "domain"}`
-                            : "confirmed by you",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                    </div>
-                    {fathomOn && (
-                      <label
-                        className="ofc-fp-fathom"
-                        title="Lets them open Fathom cases in your rooms (with their own Fathom login)"
+              <div className="ofc-fp-h">
+                Asking to join <span>{waiting.length}</span>
+              </div>
+              {people === null ? (
+                <p className="ofc-fp-note">Reading…</p>
+              ) : waiting.length === 0 ? (
+                <p className="ofc-fp-note">Nobody waiting.</p>
+              ) : (
+                <ul className="ofc-fp-list">
+                  {waiting.map((p) => (
+                    <li key={p.id}>
+                      <Face p={p} />
+                      <div className="ofc-fp-who">
+                        <b>{p.name}</b>
+                        <span>
+                          {[p.title, p.email || "no verified email"].filter(Boolean).join(" · ")}
+                        </span>
+                      </div>
+                      <button
+                        className="ofc-fp-main"
+                        disabled={busy === p.id}
+                        onClick={() => void act(p.id, "approve")}
                       >
-                        <input
-                          type="checkbox"
-                          checked={p.fathom}
-                          disabled={busy === p.id}
-                          onChange={(e) =>
-                            void act(p.id, e.target.checked ? "fathom_on" : "fathom_off")
-                          }
-                        />
-                        Fathom
-                      </label>
-                    )}
-                    <button disabled={busy === p.id} onClick={() => void act(p.id, "remove")}>
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
+                        Confirm
+                      </button>
+                      <button disabled={busy === p.id} onClick={() => void act(p.id, "remove")}>
+                        Decline
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="ofc-fp-h">
+                Your firm <span>{team.length}</span>
+              </div>
+              {people !== null && team.length === 0 ? (
+                <p className="ofc-fp-note">Nobody confirmed yet.</p>
+              ) : (
+                <ul className="ofc-fp-list">
+                  {team.map((p) => (
+                    <li key={p.id}>
+                      <Face p={p} />
+                      <div className="ofc-fp-who">
+                        <b>{p.name}</b>
+                        <span>
+                          {[
+                            p.title,
+                            p.via === "domain"
+                              ? `joined by ${p.email.split("@")[1] || "domain"}`
+                              : "confirmed by you",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </div>
+                      {fathomOn && (
+                        <label
+                          className="ofc-fp-fathom"
+                          title="Lets them open Fathom cases in your rooms (with their own Fathom login)"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={p.fathom}
+                            disabled={busy === p.id}
+                            onChange={(e) =>
+                              void act(p.id, e.target.checked ? "fathom_on" : "fathom_off")
+                            }
+                          />
+                          Fathom
+                        </label>
+                      )}
+                      <button disabled={busy === p.id} onClick={() => void act(p.id, "remove")}>
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </Portal>
   );
 }
 

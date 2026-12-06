@@ -8,6 +8,7 @@
 // it. A booking or an RSVP from someone without an account makes its own pass
 // (routes/floorCalendar.ts); they're listed here too.
 
+import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -129,103 +130,109 @@ export default function GuestPasses({
   };
 
   return (
-    <div
-      className="ofc-gp-veil"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Guest passes"
-      onClick={onClose}
-    >
-      <style>{CSS}</style>
-      <div className="ofc-gp" onClick={(e) => e.stopPropagation()}>
-        <button className="ofc-gp-x" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-        <div className="ofc-gp-kicker">{floorName}</div>
-        <h2>Guest passes</h2>
-        <p className="ofc-gp-p">
-          Reply All is members only. Someone without an account comes in with a link from you: they
-          type their name and they&apos;re on this floor until the link ends. Members just sign in.
-        </p>
+    <Portal>
+      <div
+        className="ofc-gp-veil"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Guest passes"
+        onClick={onClose}
+      >
+        <style>{CSS}</style>
+        <div className="ofc-gp" onClick={(e) => e.stopPropagation()}>
+          <button className="ofc-gp-x" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+          <div className="ofc-gp-kicker">{floorName}</div>
+          <h2>Guest passes</h2>
+          <p className="ofc-gp-p">
+            Reply All is members only. Someone without an account comes in with a link from you:
+            they type their name and they&apos;re on this floor until the link ends. Members just
+            sign in.
+          </p>
 
-        <div className="ofc-gp-kinds">
-          <button className={kind === "person" ? "is-on" : ""} onClick={() => setKind("person")}>
-            For one person
-          </button>
-          <button className={kind === "meeting" ? "is-on" : ""} onClick={() => setKind("meeting")}>
-            For one meeting
-          </button>
-        </div>
-        <div className="ofc-gp-row">
-          <input
-            className="ofc-gp-in"
-            value={who}
-            maxLength={120}
-            placeholder={
-              kind === "person"
-                ? "Who it's for: Pat Lee, Acme Ltd"
-                : "The meeting: Q1 renewal review"
-            }
-            onChange={(e) => setWho(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && void make()}
-          />
-          <select
-            className="ofc-gp-in"
-            value={hours}
-            onChange={(e) => setHours(Number(e.target.value))}
-          >
-            {ENDS.map(([h, l]) => (
-              <option key={h} value={h}>
-                Ends in {l.toLowerCase()}
-              </option>
-            ))}
-          </select>
-          <button className="ofc-gp-main" disabled={busy} onClick={() => void make()}>
-            {busy ? "Making…" : "Make the link"}
-          </button>
-        </div>
-        {err && <div className="ofc-gp-err">{err}</div>}
-        {made && (
-          <div className="ofc-gp-made">
-            <input readOnly value={linkOf(made)} onFocus={(e) => e.target.select()} />
-            <button onClick={() => copy(made)}>{copied === made ? "Copied" : "Copy"}</button>
+          <div className="ofc-gp-kinds">
+            <button className={kind === "person" ? "is-on" : ""} onClick={() => setKind("person")}>
+              For one person
+            </button>
+            <button
+              className={kind === "meeting" ? "is-on" : ""}
+              onClick={() => setKind("meeting")}
+            >
+              For one meeting
+            </button>
           </div>
-        )}
+          <div className="ofc-gp-row">
+            <input
+              className="ofc-gp-in"
+              value={who}
+              maxLength={120}
+              placeholder={
+                kind === "person"
+                  ? "Who it's for: Pat Lee, Acme Ltd"
+                  : "The meeting: Q1 renewal review"
+              }
+              onChange={(e) => setWho(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && void make()}
+            />
+            <select
+              className="ofc-gp-in"
+              value={hours}
+              onChange={(e) => setHours(Number(e.target.value))}
+            >
+              {ENDS.map(([h, l]) => (
+                <option key={h} value={h}>
+                  Ends in {l.toLowerCase()}
+                </option>
+              ))}
+            </select>
+            <button className="ofc-gp-main" disabled={busy} onClick={() => void make()}>
+              {busy ? "Making…" : "Make the link"}
+            </button>
+          </div>
+          {err && <div className="ofc-gp-err">{err}</div>}
+          {made && (
+            <div className="ofc-gp-made">
+              <input readOnly value={linkOf(made)} onFocus={(e) => e.target.select()} />
+              <button onClick={() => copy(made)}>{copied === made ? "Copied" : "Copy"}</button>
+            </div>
+          )}
 
-        <div className="ofc-gp-h">Links that work now</div>
-        {list === null ? (
-          <p className="ofc-gp-p">Reading…</p>
-        ) : list.length === 0 ? (
-          <p className="ofc-gp-p">None. Make one above.</p>
-        ) : (
-          <ul className="ofc-gp-list">
-            {list.map((i) => (
-              <li key={i.token}>
-                <div>
-                  <b>
-                    {(i.note || "Guest link")
-                      .replace(/^booking .*/, "A booking")
-                      .replace(/^rsvp .*/, "An event RSVP")}
-                  </b>
-                  <span>
-                    {i.expiresAt ? `until ${until(i.expiresAt)}` : "no end"}
-                    {i.maxUses > 0
-                      ? ` · used ${i.uses} of ${i.maxUses}`
-                      : i.uses
-                        ? ` · used ${i.uses}`
-                        : ""}
-                  </span>
-                </div>
-                <button onClick={() => copy(i.token)}>
-                  {copied === i.token ? "Copied" : "Copy"}
-                </button>
-                <button onClick={() => void revoke(i.token)}>Revoke</button>
-              </li>
-            ))}
-          </ul>
-        )}
+          <div className="ofc-gp-h">Links that work now</div>
+          {list === null ? (
+            <p className="ofc-gp-p">Reading…</p>
+          ) : list.length === 0 ? (
+            <p className="ofc-gp-p">None. Make one above.</p>
+          ) : (
+            <ul className="ofc-gp-list">
+              {list.map((i) => (
+                <li key={i.token}>
+                  <div>
+                    <b>
+                      {(i.note || "Guest link")
+                        .replace(/^booking .*/, "A booking")
+                        .replace(/^rsvp .*/, "An event RSVP")}
+                    </b>
+                    <span>
+                      {i.expiresAt ? `until ${until(i.expiresAt)}` : "no end"}
+                      {i.maxUses > 0
+                        ? ` · used ${i.uses} of ${i.maxUses}`
+                        : i.uses
+                          ? ` · used ${i.uses}`
+                          : ""}
+                    </span>
+                  </div>
+                  <button onClick={() => copy(i.token)}>
+                    {copied === i.token ? "Copied" : "Copy"}
+                  </button>
+                  <button onClick={() => void revoke(i.token)}>Revoke</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
-    </div>
+    </Portal>
   );
 }
 

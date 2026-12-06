@@ -6,6 +6,7 @@
 // and a map of the floor (api routes/officeMate.ts, lib/raMate.ts); it sees no
 // room or message, and links only to our own pages.
 
+import Portal from "./Portal";
 import React, { useEffect, useRef, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -78,66 +79,71 @@ export default function OfficeMate({
   if (!open) return null;
 
   return (
-    <section className="ofc-mate" aria-label="Mate, your setup helper">
-      <style>{CSS}</style>
-      <header>
-        <div>
-          <b>Mate</b>
-          <span>Your setup helper</span>
-        </div>
-        <button type="button" aria-label="Close Mate" onClick={onClose}>
-          ×
-        </button>
-      </header>
-      <div className="ofc-mate-list" ref={list} aria-live="polite">
-        <div className="ofc-mate-msg is-mate">
-          Hi, I&apos;m Mate. Ask me anything about setting up {floorName}: where a button is, what a
-          step does, how guests get in.
-        </div>
-        {turns.length === 0 && (
-          <div className="ofc-mate-starters">
-            {STARTERS.map((s) => (
-              <button key={s} type="button" onClick={() => void ask(s)}>
-                {s}
-              </button>
-            ))}
+    <Portal>
+      <section className="ofc-mate" aria-label="Mate, your setup helper">
+        <style>{CSS}</style>
+        <header>
+          <div>
+            <b>Mate</b>
+            <span>Your setup helper</span>
           </div>
-        )}
-        {turns.map((t, n) => (
-          <div key={n} className={`ofc-mate-msg${t.role === "assistant" ? " is-mate" : " is-me"}`}>
-            {t.text}
-            {!!t.links?.length && (
-              <div className="ofc-mate-links">
-                {t.links.map((l) => (
-                  <a key={l.href} href={l.href}>
-                    {l.label} →
-                  </a>
-                ))}
-              </div>
-            )}
+          <button type="button" aria-label="Close Mate" onClick={onClose}>
+            ×
+          </button>
+        </header>
+        <div className="ofc-mate-list" ref={list} aria-live="polite">
+          <div className="ofc-mate-msg is-mate">
+            Hi, I&apos;m Mate. Ask me anything about setting up {floorName}: where a button is, what
+            a step does, how guests get in.
           </div>
-        ))}
-        {busy && <div className="ofc-mate-msg is-mate is-busy">Thinking…</div>}
-      </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void ask(q);
-        }}
-      >
-        <input
-          ref={input}
-          value={q}
-          maxLength={500}
-          placeholder="Ask about your floor"
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <button type="submit" disabled={busy || !q.trim()}>
-          Ask
-        </button>
-      </form>
-      <p className="ofc-mate-foot">Mate reads the setup guide, never your rooms or messages.</p>
-    </section>
+          {turns.length === 0 && (
+            <div className="ofc-mate-starters">
+              {STARTERS.map((s) => (
+                <button key={s} type="button" onClick={() => void ask(s)}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
+          {turns.map((t, n) => (
+            <div
+              key={n}
+              className={`ofc-mate-msg${t.role === "assistant" ? " is-mate" : " is-me"}`}
+            >
+              {t.text}
+              {!!t.links?.length && (
+                <div className="ofc-mate-links">
+                  {t.links.map((l) => (
+                    <a key={l.href} href={l.href}>
+                      {l.label} →
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+          {busy && <div className="ofc-mate-msg is-mate is-busy">Thinking…</div>}
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void ask(q);
+          }}
+        >
+          <input
+            ref={input}
+            value={q}
+            maxLength={500}
+            placeholder="Ask about your floor"
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <button type="submit" disabled={busy || !q.trim()}>
+            Ask
+          </button>
+        </form>
+        <p className="ofc-mate-foot">Mate reads the setup guide, never your rooms or messages.</p>
+      </section>
+    </Portal>
   );
 }
 

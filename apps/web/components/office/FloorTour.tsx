@@ -9,6 +9,7 @@
 // Targets: the floor's Design button (.weered-lobby-design, the lobby page's
 // header) and the front desk's buttons (data-tour="team" | "guest" | "meeting").
 
+import Portal from "./Portal";
 import React, { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
 export type TourStep = {
@@ -143,81 +144,90 @@ export default function FloorTour({
 
   const shade = "rgba(4,12,24,.72)";
   return (
-    <div className="ofc-tour" role="dialog" aria-modal="true" aria-label="Set up your floor: tour">
-      <style>{CSS}</style>
-      {hole ? (
-        <>
-          {/* Four panes around the lit control, so it can still be pressed. */}
-          <div
-            className="ofc-tour-pane"
-            style={{ left: 0, top: 0, right: 0, height: Math.max(0, hole.y), background: shade }}
-          />
-          <div
-            className="ofc-tour-pane"
-            style={{ left: 0, top: hole.y + hole.h, right: 0, bottom: 0, background: shade }}
-          />
-          <div
-            className="ofc-tour-pane"
-            style={{
-              left: 0,
-              top: hole.y,
-              width: Math.max(0, hole.x),
-              height: hole.h,
-              background: shade,
-            }}
-          />
-          <div
-            className="ofc-tour-pane"
-            style={{
-              left: hole.x + hole.w,
-              top: hole.y,
-              right: 0,
-              height: hole.h,
-              background: shade,
-            }}
-          />
-          <div
-            className="ofc-tour-ring"
-            style={{ left: hole.x, top: hole.y, width: hole.w, height: hole.h }}
-          />
-        </>
-      ) : (
-        <div className="ofc-tour-pane" style={{ inset: 0, background: shade }} />
-      )}
-      <div className="ofc-tour-card" style={{ ...card, width: W }}>
-        <div className="ofc-tour-kicker">
-          Step {i + 1} of {steps.length}
-          {step.done && <span className="ofc-tour-done">✓ done</span>}
-        </div>
-        <h3>{step.label}</h3>
-        <p>{SAY[step.key][0]}</p>
-        <p className="ofc-tour-where">{hole ? SAY[step.key][1] : "Find it on your front desk."}</p>
-        <div className="ofc-tour-dots" aria-hidden>
-          {steps.map((s, n) => (
-            <i key={s.key} className={n === i ? "is-on" : s.done ? "is-done" : ""} />
-          ))}
-        </div>
-        <div className="ofc-tour-row">
-          <button type="button" className="ofc-tour-skip" onClick={done}>
-            Skip tour
-          </button>
-          {onMate && (
-            <button type="button" className="ofc-tour-skip" onClick={onMate}>
-              Ask Mate
+    <Portal>
+      <div
+        className="ofc-tour"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Set up your floor: tour"
+      >
+        <style>{CSS}</style>
+        {hole ? (
+          <>
+            {/* Four panes around the lit control, so it can still be pressed. */}
+            <div
+              className="ofc-tour-pane"
+              style={{ left: 0, top: 0, right: 0, height: Math.max(0, hole.y), background: shade }}
+            />
+            <div
+              className="ofc-tour-pane"
+              style={{ left: 0, top: hole.y + hole.h, right: 0, bottom: 0, background: shade }}
+            />
+            <div
+              className="ofc-tour-pane"
+              style={{
+                left: 0,
+                top: hole.y,
+                width: Math.max(0, hole.x),
+                height: hole.h,
+                background: shade,
+              }}
+            />
+            <div
+              className="ofc-tour-pane"
+              style={{
+                left: hole.x + hole.w,
+                top: hole.y,
+                right: 0,
+                height: hole.h,
+                background: shade,
+              }}
+            />
+            <div
+              className="ofc-tour-ring"
+              style={{ left: hole.x, top: hole.y, width: hole.w, height: hole.h }}
+            />
+          </>
+        ) : (
+          <div className="ofc-tour-pane" style={{ inset: 0, background: shade }} />
+        )}
+        <div className="ofc-tour-card" style={{ ...card, width: W }}>
+          <div className="ofc-tour-kicker">
+            Step {i + 1} of {steps.length}
+            {step.done && <span className="ofc-tour-done">✓ done</span>}
+          </div>
+          <h3>{step.label}</h3>
+          <p>{SAY[step.key][0]}</p>
+          <p className="ofc-tour-where">
+            {hole ? SAY[step.key][1] : "Find it on your front desk."}
+          </p>
+          <div className="ofc-tour-dots" aria-hidden>
+            {steps.map((s, n) => (
+              <i key={s.key} className={n === i ? "is-on" : s.done ? "is-done" : ""} />
+            ))}
+          </div>
+          <div className="ofc-tour-row">
+            <button type="button" className="ofc-tour-skip" onClick={done}>
+              Skip tour
             </button>
-          )}
-          <span style={{ flex: 1 }} />
-          {i > 0 && (
-            <button type="button" onClick={() => setI(i - 1)}>
-              Back
+            {onMate && (
+              <button type="button" className="ofc-tour-skip" onClick={onMate}>
+                Ask Mate
+              </button>
+            )}
+            <span style={{ flex: 1 }} />
+            {i > 0 && (
+              <button type="button" onClick={() => setI(i - 1)}>
+                Back
+              </button>
+            )}
+            <button type="button" className="is-main" onClick={() => (last ? done() : setI(i + 1))}>
+              {last ? "Finish" : "Next"}
             </button>
-          )}
-          <button type="button" className="is-main" onClick={() => (last ? done() : setI(i + 1))}>
-            {last ? "Finish" : "Next"}
-          </button>
+          </div>
         </div>
       </div>
-    </div>
+    </Portal>
   );
 }
 

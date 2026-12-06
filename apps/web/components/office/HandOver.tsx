@@ -4,6 +4,7 @@
 // 2026-12-06: a claim link, "but have a switch as well"). Staff only: the
 // button shows when the API says the viewer may make links for this floor.
 
+import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -59,105 +60,107 @@ export default function HandOver({ lobbyId, floorName }: { lobbyId: string; floo
         Hand over
       </button>
       {open && (
-        <div
-          className="ofc-gp-veil"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Hand over"
-          onClick={() => setOpen(false)}
-        >
-          <style>{CSS}</style>
-          <div className="ofc-ho" onClick={(e) => e.stopPropagation()}>
-            <button className="ofc-ho-x" aria-label="Close" onClick={() => setOpen(false)}>
-              ×
-            </button>
-            <div className="ofc-ho-kicker">{floorName} · staff</div>
-            <h2>Hand over this floor</h2>
-            <p>
-              A claim link makes whoever opens it, signed in, the floor&apos;s owner. You stay on as
-              an admin. Each link works once and lasts 21 days. The floor is then free for its first
-              year.
-            </p>
-            <label className="ofc-ho-switch">
-              <input
-                type="checkbox"
-                checked={view.open}
-                disabled={busy}
-                onChange={async (e) => {
-                  setBusy(true);
-                  take(await call(`${base}/switch`, "POST", { on: e.target.checked }));
-                  setBusy(false);
-                }}
-              />
-              <span>
-                <b>{view.open ? "Claim links work" : "Claim links are off"}</b>
-                {view.open
-                  ? "Turn this off while you don't know who the floor's owner should be."
-                  : "No link to this floor works until you turn this back on."}
-              </span>
-            </label>
-            <div className="ofc-ho-row">
-              <input
-                value={note}
-                maxLength={80}
-                placeholder="Who it's for (Matt Aubrey)"
-                onChange={(e) => setNote(e.target.value)}
-              />
-              <button
-                type="button"
-                className="is-main"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  take(await call(base, "POST", { note }));
-                  setNote("");
-                  setBusy(false);
-                }}
-              >
-                Make a claim link
+        <Portal>
+          <div
+            className="ofc-gp-veil"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Hand over"
+            onClick={() => setOpen(false)}
+          >
+            <style>{CSS}</style>
+            <div className="ofc-ho" onClick={(e) => e.stopPropagation()}>
+              <button className="ofc-ho-x" aria-label="Close" onClick={() => setOpen(false)}>
+                ×
               </button>
+              <div className="ofc-ho-kicker">{floorName} · staff</div>
+              <h2>Hand over this floor</h2>
+              <p>
+                A claim link makes whoever opens it, signed in, the floor&apos;s owner. You stay on
+                as an admin. Each link works once and lasts 21 days. The floor is then free for its
+                first year.
+              </p>
+              <label className="ofc-ho-switch">
+                <input
+                  type="checkbox"
+                  checked={view.open}
+                  disabled={busy}
+                  onChange={async (e) => {
+                    setBusy(true);
+                    take(await call(`${base}/switch`, "POST", { on: e.target.checked }));
+                    setBusy(false);
+                  }}
+                />
+                <span>
+                  <b>{view.open ? "Claim links work" : "Claim links are off"}</b>
+                  {view.open
+                    ? "Turn this off while you don't know who the floor's owner should be."
+                    : "No link to this floor works until you turn this back on."}
+                </span>
+              </label>
+              <div className="ofc-ho-row">
+                <input
+                  value={note}
+                  maxLength={80}
+                  placeholder="Who it's for (Matt Aubrey)"
+                  onChange={(e) => setNote(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="is-main"
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    take(await call(base, "POST", { note }));
+                    setNote("");
+                    setBusy(false);
+                  }}
+                >
+                  Make a claim link
+                </button>
+              </div>
+              <ul className="ofc-ho-list">
+                {view.links.length === 0 && <li className="ofc-ho-none">No links yet.</li>}
+                {view.links.map((l) => (
+                  <li key={l.token} className={l.state === "ready" ? "" : "is-off"}>
+                    <div>
+                      <b>{l.note || "Claim link"}</b>
+                      <span>
+                        {STATE[l.state] || l.state} · made {new Date(l.at).toLocaleDateString()}
+                        {l.state === "ready"
+                          ? ` · until ${new Date(l.expiresAt).toLocaleDateString()}`
+                          : ""}
+                      </span>
+                    </div>
+                    {l.state === "ready" || l.state === "closed" ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void navigator.clipboard?.writeText(l.url).then(() => {
+                              setCopied(l.token);
+                              setTimeout(() => setCopied(""), 1500);
+                            })
+                          }
+                        >
+                          {copied === l.token ? "Copied" : "Copy link"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () =>
+                            take(await call(`${base}/${encodeURIComponent(l.token)}`, "DELETE"))
+                          }
+                        >
+                          Revoke
+                        </button>
+                      </>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <ul className="ofc-ho-list">
-              {view.links.length === 0 && <li className="ofc-ho-none">No links yet.</li>}
-              {view.links.map((l) => (
-                <li key={l.token} className={l.state === "ready" ? "" : "is-off"}>
-                  <div>
-                    <b>{l.note || "Claim link"}</b>
-                    <span>
-                      {STATE[l.state] || l.state} · made {new Date(l.at).toLocaleDateString()}
-                      {l.state === "ready"
-                        ? ` · until ${new Date(l.expiresAt).toLocaleDateString()}`
-                        : ""}
-                    </span>
-                  </div>
-                  {l.state === "ready" || l.state === "closed" ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void navigator.clipboard?.writeText(l.url).then(() => {
-                            setCopied(l.token);
-                            setTimeout(() => setCopied(""), 1500);
-                          })
-                        }
-                      >
-                        {copied === l.token ? "Copied" : "Copy link"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () =>
-                          take(await call(`${base}/${encodeURIComponent(l.token)}`, "DELETE"))
-                        }
-                      >
-                        Revoke
-                      </button>
-                    </>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
           </div>
-        </div>
+        </Portal>
       )}
     </>
   );

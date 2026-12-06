@@ -6,6 +6,7 @@
 // switchable, as a panel beside the rooms). A floor's posts carry its id
 // (api routes/forum.ts); a post opens in full at /forum/<id>.
 
+import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
@@ -92,7 +93,7 @@ export default function FloorForum({
     load();
   };
 
-  return (
+  const view = (
     <section className={`ofc-forum${onClose ? " is-panel" : ""}`} aria-label="Forum">
       <style>{CSS}</style>
       <header>
@@ -205,6 +206,8 @@ export default function FloorForum({
       </ul>
     </section>
   );
+  // In a room or on a narrow floor it's a panel: drawn on the page itself (Portal.tsx).
+  return onClose ? <Portal>{view}</Portal> : view;
 }
 
 const CSS = `

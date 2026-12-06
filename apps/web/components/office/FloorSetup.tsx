@@ -6,6 +6,7 @@
 // (api lib/floorOnboarding.ts); each opens the place where it's done. Gone once
 // all five are. The labels and hints are Daily Ops' drafts (v2, 2026-12-05).
 
+import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
 import { OPEN_FLOOR_DESIGN } from "./FloorDesign";
 
@@ -149,52 +150,54 @@ export function InviteTeam({
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
   return (
-    <div
-      className="ofc-gp-veil"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Invite your team"
-      onClick={onClose}
-    >
-      <style>{CSS}</style>
-      <div className="ofc-it" onClick={(e) => e.stopPropagation()}>
-        <button className="ofc-it-x" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-        <div className="ofc-it-kicker">{floorName}</div>
-        <h2>Invite your team</h2>
-        <p>
-          Send this link to the people you work with. Each makes a free Reply All account and lands
-          on your floor.
-        </p>
-        <div className="ofc-it-row">
-          <input readOnly value={link} onFocus={(e) => e.target.select()} />
+    <Portal>
+      <div
+        className="ofc-gp-veil"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Invite your team"
+        onClick={onClose}
+      >
+        <style>{CSS}</style>
+        <div className="ofc-it" onClick={(e) => e.stopPropagation()}>
+          <button className="ofc-it-x" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+          <div className="ofc-it-kicker">{floorName}</div>
+          <h2>Invite your team</h2>
+          <p>
+            Send this link to the people you work with. Each makes a free Reply All account and
+            lands on your floor.
+          </p>
+          <div className="ofc-it-row">
+            <input readOnly value={link} onFocus={(e) => e.target.select()} />
+            <button
+              className="is-main"
+              onClick={() =>
+                void navigator.clipboard?.writeText(link).then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1600);
+                })
+              }
+            >
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+          <p className="ofc-it-note">
+            Add your firm&apos;s email domain and anyone signing up with a work address on it joins
+            at once. Everyone else asks, and you confirm.
+          </p>
           <button
-            className="is-main"
-            onClick={() =>
-              void navigator.clipboard?.writeText(link).then(() => {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1600);
-              })
-            }
+            onClick={() => {
+              onClose();
+              onPeople();
+            }}
           >
-            {copied ? "Copied" : "Copy"}
+            Your people and email domains →
           </button>
         </div>
-        <p className="ofc-it-note">
-          Add your firm&apos;s email domain and anyone signing up with a work address on it joins at
-          once. Everyone else asks, and you confirm.
-        </p>
-        <button
-          onClick={() => {
-            onClose();
-            onPeople();
-          }}
-        >
-          Your people and email domains →
-        </button>
       </div>
-    </div>
+    </Portal>
   );
 }
 

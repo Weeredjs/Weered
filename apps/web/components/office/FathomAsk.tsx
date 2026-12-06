@@ -5,6 +5,7 @@
 // a contact form overlay"). Two ways on: link a Fathom login they already have,
 // or a note that goes to James (api routes/fathomAsk.ts).
 
+import Portal from "./Portal";
 import React, { useEffect, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -51,76 +52,78 @@ export default function FathomAsk({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div
-      className="ofc-gp-veil"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Fathom"
-      onClick={onClose}
-    >
-      <style>{CSS}</style>
-      <div className="ofc-fa" onClick={(e) => e.stopPropagation()}>
-        <button className="ofc-fa-x" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-        <div className="ofc-fa-head">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/replyall/fathom.png" alt="" width={28} height={28} />
-          <div>
-            <b>Fathom</b>
-            <span>Renewals in real time</span>
+    <Portal>
+      <div
+        className="ofc-gp-veil"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Fathom"
+        onClick={onClose}
+      >
+        <style>{CSS}</style>
+        <div className="ofc-fa" onClick={(e) => e.stopPropagation()}>
+          <button className="ofc-fa-x" aria-label="Close" onClick={onClose}>
+            ×
+          </button>
+          <div className="ofc-fa-head">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/replyall/fathom.png" alt="" width={28} height={28} />
+            <div>
+              <b>Fathom</b>
+              <span>Renewals in real time</span>
+            </div>
           </div>
+          {sent ? (
+            <>
+              <h2>Sent to James</h2>
+              <p>He&apos;ll write back to the email on your account, usually the same day.</p>
+              <button type="button" className="is-main" onClick={onClose}>
+                Done
+              </button>
+            </>
+          ) : (
+            <>
+              <p>
+                Fathom reads a group&apos;s renewal, checks the carrier&apos;s math, and builds the
+                client deck. In a Reply All room it brings a case to the table, for your team or
+                your client.
+              </p>
+              <a className="ofc-fa-link" href={`/api/fathom/link?next=${encodeURIComponent(here)}`}>
+                Already on Fathom? Link your desk →
+              </a>
+              <div className="ofc-fa-or">Not yet? Tell James about your firm</div>
+              <label htmlFor="fa-firm">Your firm</label>
+              <input
+                id="fa-firm"
+                value={firm}
+                maxLength={100}
+                onChange={(e) => setFirm(e.target.value)}
+              />
+              <label htmlFor="fa-ren">Renewals a year (roughly, if you like)</label>
+              <input
+                id="fa-ren"
+                value={renewals}
+                maxLength={40}
+                placeholder="40"
+                onChange={(e) => setRenewals(e.target.value)}
+              />
+              <label htmlFor="fa-msg">What you&apos;re after</label>
+              <textarea
+                id="fa-msg"
+                value={message}
+                maxLength={2000}
+                placeholder="A demo on one of our renewals, pricing, a call…"
+                onChange={(e) => setMessage(e.target.value)}
+              />
+              {err && <p className="ofc-fa-err">{err}</p>}
+              <button type="button" className="is-main" disabled={busy} onClick={() => void send()}>
+                {busy ? "Sending…" : "Send to James"}
+              </button>
+            </>
+          )}
         </div>
-        {sent ? (
-          <>
-            <h2>Sent to James</h2>
-            <p>He&apos;ll write back to the email on your account, usually the same day.</p>
-            <button type="button" className="is-main" onClick={onClose}>
-              Done
-            </button>
-          </>
-        ) : (
-          <>
-            <p>
-              Fathom reads a group&apos;s renewal, checks the carrier&apos;s math, and builds the
-              client deck. In a Reply All room it brings a case to the table, for your team or your
-              client.
-            </p>
-            <a className="ofc-fa-link" href={`/api/fathom/link?next=${encodeURIComponent(here)}`}>
-              Already on Fathom? Link your desk →
-            </a>
-            <div className="ofc-fa-or">Not yet? Tell James about your firm</div>
-            <label htmlFor="fa-firm">Your firm</label>
-            <input
-              id="fa-firm"
-              value={firm}
-              maxLength={100}
-              onChange={(e) => setFirm(e.target.value)}
-            />
-            <label htmlFor="fa-ren">Renewals a year (roughly, if you like)</label>
-            <input
-              id="fa-ren"
-              value={renewals}
-              maxLength={40}
-              placeholder="40"
-              onChange={(e) => setRenewals(e.target.value)}
-            />
-            <label htmlFor="fa-msg">What you&apos;re after</label>
-            <textarea
-              id="fa-msg"
-              value={message}
-              maxLength={2000}
-              placeholder="A demo on one of our renewals, pricing, a call…"
-              onChange={(e) => setMessage(e.target.value)}
-            />
-            {err && <p className="ofc-fa-err">{err}</p>}
-            <button type="button" className="is-main" disabled={busy} onClick={() => void send()}>
-              {busy ? "Sending…" : "Send to James"}
-            </button>
-          </>
-        )}
       </div>
-    </div>
+    </Portal>
   );
 }
 
