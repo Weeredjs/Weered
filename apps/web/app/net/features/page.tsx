@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import NetShell from "../NetShell";
+import Glyph, { type Icon } from "../Glyph";
 
 export const metadata: Metadata = {
   title: { absolute: "Features · Reply All" },
@@ -13,20 +14,6 @@ export const metadata: Metadata = {
 // on its filming copy: every firm and person in them is made up (Ravelstone
 // Benefits, Tom Haldane, the Commons' regulars). No real firm, carrier or
 // publisher's picture is in any of them.
-
-type Icon =
-  | "commons"
-  | "rooms"
-  | "floor"
-  | "office"
-  | "wire"
-  | "pass"
-  | "math"
-  | "forum"
-  | "card"
-  | "look"
-  | "weather"
-  | "people";
 
 const PARTS: { h: string; p: string; i: Icon }[] = [
   {
@@ -91,105 +78,9 @@ const PARTS: { h: string; p: string; i: Icon }[] = [
   },
 ];
 
-/** Line icons, drawn here (no icon set, no picture from anyone else). */
-function Glyph({ i }: { i: Icon }) {
-  const d: Record<Icon, React.ReactNode> = {
-    commons: <path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6" />,
-    rooms: (
-      <>
-        <rect x="3" y="6" width="13" height="12" rx="2" />
-        <path d="M16 10l5-3v10l-5-3" />
-      </>
-    ),
-    floor: (
-      <>
-        <rect x="4" y="3" width="16" height="18" rx="2" />
-        <path d="M8 7h3M13 7h3M8 11h3M13 11h3M10 21v-4h4v4" />
-      </>
-    ),
-    office: (
-      <>
-        <path d="M4 20V6a2 2 0 012-2h12a2 2 0 012 2v14" />
-        <path d="M3 20h18M14 12h.01" />
-      </>
-    ),
-    wire: <path d="M4 18c3-6 5-6 8 0s5 6 8 0M4 10c3-6 5-6 8 0s5 6 8 0" />,
-    pass: (
-      <>
-        <rect x="3" y="6" width="18" height="12" rx="2" />
-        <path d="M8 6v12M12 10h5M12 14h3" />
-      </>
-    ),
-    math: (
-      <>
-        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-      </>
-    ),
-    forum: <path d="M4 5h16v10H9l-5 4zM8 9h8M8 12h5" />,
-    card: (
-      <>
-        <rect x="3" y="5" width="18" height="14" rx="2" />
-        <circle cx="9" cy="11" r="2.5" />
-        <path d="M6 16c1-2 5-2 6 0M15 10h3M15 13h3" />
-      </>
-    ),
-    look: (
-      <>
-        <circle cx="12" cy="12" r="8" />
-        <path d="M12 4a8 8 0 000 16c1 0 1.5-1 1-2s0-2 1.5-2H17a3 3 0 003-3" />
-        <circle cx="8.5" cy="10" r="1" />
-        <circle cx="12" cy="7.5" r="1" />
-      </>
-    ),
-    weather: (
-      <path d="M7 17h10a4 4 0 00.5-8A6 6 0 006 10a3.5 3.5 0 001 7zM8 20l-1 2M12 20l-1 2M16 20l-1 2" />
-    ),
-    people: (
-      <>
-        <circle cx="9" cy="8" r="3" />
-        <path d="M3 20c1-4 11-4 12 0M16 5a3 3 0 010 6M18 15c2 1 3 3 3 5" />
-      </>
-    ),
-  };
-  return (
-    <svg
-      className="ft-ico"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      {d[i]}
-    </svg>
-  );
-}
-
-const CSS = `
-.ft-hero{margin:22px 0 8px;border-radius:14px;overflow:hidden;border:1px solid rgba(239,159,39,.35);box-shadow:0 24px 60px rgba(0,0,0,.45)}
-.ft-hero img{display:block;width:100%;height:auto}
-.ft-cap{margin:0 0 26px;font-size:13px;color:rgba(233,238,245,.6)}
-.ft-row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:center;margin:34px 0}
-.ft-row.is-flip{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
-.ft-row.is-flip .ft-shot{order:2}
-.ft-row.is-narrow{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)}
-.ft-shot{border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.1);box-shadow:0 18px 44px rgba(0,0,0,.4)}
-.ft-shot img{display:block;width:100%;height:auto}
-.ft-row h2{margin:0 0 8px}
-.ft-row p{margin:0 0 8px}
-.ft-kick{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#F6C36A;font-weight:700;margin-bottom:6px}
-@media (max-width:820px){.ft-row,.ft-row.is-flip,.ft-row.is-narrow{grid-template-columns:1fr}.ft-row.is-flip .ft-shot{order:0}}
-.ft-card{display:flex;flex-direction:column;gap:6px}
-.ft-card h3{display:flex;align-items:center;gap:10px;margin:0}
-.ft-ico{width:30px;height:30px;flex:0 0 30px;padding:5px;box-sizing:border-box;border-radius:9px;color:#F6C36A;background:rgba(239,159,39,.12);border:1px solid rgba(239,159,39,.3)}
-`;
-
 export default function Features() {
   return (
     <NetShell page="features">
-      <style>{CSS}</style>
       <p className="net-kicker">Features</p>
       <h1>A room, not a reply-all chain.</h1>
       <p className="net-lead">

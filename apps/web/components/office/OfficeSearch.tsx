@@ -225,7 +225,11 @@ function Lens() {
 }
 
 const CSS = `
-.ofc-search{position:relative;flex:0 1 380px;min-width:0}
+.ofc-search{position:relative;flex:0 1 320px;min-width:150px}
+/* The bar's other buttons keep their words on one line; the search gives way
+   first (James 2026-12-06: it squished his name onto two lines). */
+html[data-pro-host] .ofc-member, html[data-pro-host] .ofc-member .office-ubar-word{white-space:nowrap;flex-shrink:0}
+html[data-pro-host] .ofc-menu-box, html[data-pro-host] .office-ubar-directory{flex-shrink:0}
 .ofc-search-btn{display:none;appearance:none;cursor:pointer;width:36px;height:36px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(10,29,53,.75);color:#EEF3F9;align-items:center;justify-content:center}
 .ofc-search-field{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(10,29,53,.75);color:rgba(170,186,206,.9)}
 .ofc-search-field:focus-within{border-color:rgba(239,159,39,.6)}

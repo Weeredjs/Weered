@@ -63,6 +63,23 @@ html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .net-cta{background:#EF9F27!im
 .net-form button:disabled{opacity:.6;cursor:default}
 .net-note{font-size:14px;color:rgba(233,238,245,.7)}
 .net-err{font-size:14px;color:#FCA5A5}
+/* Pictures and icons on the network's own pages (James 2026-12-06: "dial it up"). */
+.ft-hero{margin:22px 0 8px;border-radius:14px;overflow:hidden;border:1px solid rgba(239,159,39,.35);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.ft-hero img{display:block;width:100%;height:auto}
+.ft-cap{margin:0 0 26px;font-size:13px;color:rgba(233,238,245,.6)}
+.ft-row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:center;margin:34px 0}
+.ft-row.is-flip{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.ft-row.is-flip .ft-shot{order:2}
+.ft-row.is-narrow{grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr)}
+.ft-shot{border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.1);box-shadow:0 18px 44px rgba(0,0,0,.4)}
+.ft-shot img{display:block;width:100%;height:auto}
+.ft-row h2{margin:0 0 8px}
+.ft-row p{margin:0 0 8px}
+.ft-kick{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#F6C36A;font-weight:700;margin-bottom:6px}
+@media (max-width:820px){.ft-row,.ft-row.is-flip,.ft-row.is-narrow{grid-template-columns:1fr}.ft-row.is-flip .ft-shot{order:0}}
+.ft-card{display:flex;flex-direction:column;gap:6px}
+.ft-card h3{display:flex;align-items:center;gap:10px;margin:0}
+.ft-ico{width:30px;height:30px;flex:0 0 30px;padding:5px;box-sizing:border-box;border-radius:9px;color:#F6C36A;background:rgba(239,159,39,.12);border:1px solid rgba(239,159,39,.3)}
 `;
 
 export default function NetShell({
