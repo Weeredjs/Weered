@@ -6,7 +6,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-export const NET_OPERATOR = "Scotia Blue Technologies";
+export const NET_OPERATOR = "Scotia Blue Technology";
 export const NET_PLACE = "Halifax, Nova Scotia";
 
 const MENU = [

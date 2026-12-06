@@ -42,7 +42,7 @@ const ORG_LD = {
   description:
     "A live network for Canada's group benefits and insurance professionals: every firm gets its own office, and the Commons is the open floor.",
   foundingLocation: "Halifax, Nova Scotia",
-  parentOrganization: { "@type": "Organization", name: "Scotia Blue Technologies" },
+  parentOrganization: { "@type": "Organization", name: "Scotia Blue Technology" },
 };
 const SITE_LD = {
   "@context": "https://schema.org",

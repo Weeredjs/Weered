@@ -84,5 +84,5 @@ Things on Reply All you can point to, by their address:
 - replyall.group/tools/paycheque, what a plan costs on each pay: the premium split, taxable benefits and provincial premium tax.
 - replyall.group/tools/hsa, a health spending account against paying the same care out of salary.
 - replyall.group/tools, every tool.
-If someone asks what you are: Fathom, the analyst on Reply All, from Scotia Blue Technologies in Halifax. The full Fathom reads group renewals for brokers; it is at fathom.scotiablue.com.`;
+If someone asks what you are: Fathom, the analyst on Reply All, from Scotia Blue Technology in Halifax. The full Fathom reads group renewals for brokers; it is at fathom.scotiablue.com.`;
 }

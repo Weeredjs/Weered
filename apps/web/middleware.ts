@@ -42,6 +42,10 @@ const OFFICE_HOST = /^(office|meet)\.eastcoastemployeebenefits\.com$/i;
 const NETWORK_HOST = /^(www\.)?replyall\.group$/i;
 const NETWORK_FIRM = /^(?!www\.)([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)\.replyall\.group$/i;
 /** Reply All's own pages (app/net), served at these paths on the office's hosts. */
+/** Members' pages on Reply All: a floor and everything under it, a room. */
+const MEMBERS_ONLY = /^\/(lobby|room)\/[^/]+/;
+/** A floor's booking page, open to anyone (components/office/FloorBook.tsx). */
+const BOOK_PAGE = /^\/lobby\/[^/]+\/book\/?$/;
 /** A site's robots.txt or sitemap, which Reply All answers with its own. */
 const SEO_FILE = /^\/(robots\.txt|sitemap\.xml)$/;
 const NET_PAGE =
@@ -109,6 +113,19 @@ export async function middleware(req: NextRequest) {
     }
     if (path === "/" || path === "/home")
       return NextResponse.redirect(new URL("/lobby/commons", "https://replyall.group"), 307);
+    // Accounts only (James 2026-12-05): a floor or a room, asked for without a
+    // session (a member's or a guest pass's), is the sign-in door from the
+    // server, so none of the floor is in the answer. A floor's booking page
+    // stays open to anyone.
+    if (
+      MEMBERS_ONLY.test(path) &&
+      !BOOK_PAGE.test(path) &&
+      !req.cookies.get("weered_token")?.value
+    ) {
+      const login = new URL("/login", "https://replyall.group");
+      login.searchParams.set("next", path + req.nextUrl.search);
+      return NextResponse.redirect(login, 307);
+    }
     return NextResponse.next();
   }
   const firm = host.match(NETWORK_FIRM);

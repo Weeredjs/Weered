@@ -147,7 +147,23 @@ describe("a request for a server action", () => {
       status: 307,
       to: "https://replyall.group/lobby/ravelstone",
     });
-    expect((await visit("https://replyall.group/lobby/commons")).next).toBe(true);
+    // Accounts only: no session, the sign-in door from the server; a floor's
+    // booking page stays open.
+    expect(await visit("https://replyall.group/lobby/commons")).toMatchObject({
+      status: 307,
+      to: "https://replyall.group/login?next=%2Flobby%2Fcommons",
+    });
+    expect((await visit("https://replyall.group/room/abc123")).to).toBe(
+      "https://replyall.group/login?next=%2Froom%2Fabc123",
+    );
+    expect((await visit("https://replyall.group/lobby/shapebenefits/book")).next).toBe(true);
+    const { middleware: mw } = await import("../middleware");
+    const signedIn = await mw(
+      new NextRequest("https://replyall.group/lobby/commons", {
+        headers: { host: "replyall.group", cookie: "weered_token=x" },
+      }),
+    );
+    expect(signedIn.headers.get("x-middleware-next")).toBe("1");
     // Never the ECEB Review Room's door, which stays on the ECEB host.
     expect((await visit("https://replyall.group/home")).to).toBe(
       "https://replyall.group/lobby/commons",
