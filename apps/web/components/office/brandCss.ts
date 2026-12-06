@@ -164,6 +164,9 @@ html[data-pro-host] .ofc-mcard-paper.is-ready{border-color:#EF9F27;box-shadow:0 
 /* My places and Recent are the office's own "recent" section (OfficeNav):
    Weered's own Recent list never shows here. */
 html[data-pro-host] .weered-left-inner > [data-rail="recent"]:not(.ofc-places){display:none!important}
+/* Weered's footer links on a phone's Menu (MobileLegalLinks) sat at its top on
+   Reply All, "explore" and all: Reply All's own are at the Menu's foot. */
+html[data-pro-host] .weered-mobile-legal{display:none!important}
 
 /* The menu's buttons fill the rail evenly: the same margin either side. */
 html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link{margin:0!important}

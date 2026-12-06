@@ -54,7 +54,9 @@ export const OFFICE_FLOOR_CSS = `
    becomes a row of doors, and each panel opens as a sheet. */
 .ofc-doors{display:none;gap:6px;flex-wrap:wrap}
 .ofc-floor:is([data-w="sm"],[data-w="xs"],[data-w="phone"]) .ofc-col-board{display:none}
-.ofc-floor:is([data-w="sm"],[data-w="xs"],[data-w="phone"]) .ofc-doors{display:flex}
+/* Two by two, all one width (James 2026-12-06: 3 + 1 "makes that section look cheap"). */
+.ofc-floor:is([data-w="sm"],[data-w="xs"],[data-w="phone"]) .ofc-doors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ofc-doors .ofc-door{justify-content:center;min-height:36px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ofc-floor:is([data-w="sm"],[data-w="xs"],[data-w="phone"]) .ofc-col-chat{flex:1 1 0%}
 .ofc-floor:is([data-w="sm"],[data-w="xs"],[data-w="phone"]) .ofc-col-left{flex:0 1 400px}
 /* xs and under: the rooms over the chat. */
