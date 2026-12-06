@@ -63,6 +63,7 @@ export async function generateMetadata(props: {
       image: `${NETWORK_ORIGIN}/og/lobby/${encodeURIComponent(id)}?brand=replyall`,
       imageAlt: `${name} on Reply All`,
       indexable,
+      floor: id,
     });
 
   const override = LOBBY_OG_OVERRIDES[id];

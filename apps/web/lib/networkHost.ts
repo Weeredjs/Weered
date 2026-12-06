@@ -38,6 +38,8 @@ export function networkMetadata(o: {
   image: string;
   imageAlt: string;
   indexable?: boolean;
+  /** The floor this page is on: installed from here, the app opens on it. */
+  floor?: string;
 }): Metadata {
   const url = `${NETWORK_ORIGIN}${o.path}`;
   const title = `${o.title} · ${NETWORK_NAME}`;
@@ -45,6 +47,10 @@ export function networkMetadata(o: {
     title: { absolute: title },
     description: o.description,
     applicationName: NETWORK_NAME,
+    // Reply All's own app manifest (app/replyall.webmanifest), not Weered's.
+    manifest: o.floor
+      ? `/replyall.webmanifest?floor=${encodeURIComponent(o.floor)}`
+      : "/replyall.webmanifest",
     icons: {
       icon: [
         { url: "/brand/replyall/icon.svg", type: "image/svg+xml" },
