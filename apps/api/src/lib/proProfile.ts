@@ -116,6 +116,20 @@ export function tags(v: unknown, n: number, each: number): string[] {
   return out;
 }
 
+/** Members whose credentials or line of bio carry these words (Reply All's
+ *  search, routes/officeSearch.ts). */
+export function proIdsMatching(q: string, max = 40): string[] {
+  const k = q.trim().toLowerCase();
+  if (k.length < 2) return [];
+  const out: string[] = [];
+  for (const [id, p] of Object.entries(readStore().people)) {
+    const hay = `${(p.designations || []).join(" ")} ${p.bio || ""}`.toLowerCase();
+    if (hay.includes(k)) out.push(id);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 export function proOf(userId: string): ProProfile {
   const p = readStore().people[userId];
   if (!p) return emptyPro();

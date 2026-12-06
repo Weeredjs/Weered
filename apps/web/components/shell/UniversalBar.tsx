@@ -23,6 +23,7 @@ import { joinSignupPath } from "../../lib/afterAuth";
 import { isProHost } from "../../lib/officeFloors";
 import OfficeDirectory, { OPEN_DIRECTORY } from "../office/OfficeDirectory";
 import { CustomizeMenu, MemberChip } from "../office/BarMenus";
+import OfficeSearch from "../office/OfficeSearch";
 import { isGuestSession } from "../../lib/guestSession";
 
 function greeting(): string {
@@ -175,6 +176,8 @@ export default function UniversalBar() {
         >
           Make an account
         </button>
+        {/* Reply All's own search: people, floors, rooms, posts (office/OfficeSearch.tsx). */}
+        {pro && member && <OfficeSearch />}
         {/* Colours, the floor's layout and a member's own sidebars, in one menu
             (components/office/BarMenus.tsx; the sidebars: OfficeDesigner.tsx). */}
         {pro && <CustomizeMenu member={!!member} onSidebars={() => startDesign("look")} />}
