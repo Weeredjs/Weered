@@ -116,7 +116,15 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
         })
         .catch(swallow);
     const store = readTenants();
-    store.floors.push({ ...f, status: "active", at: new Date().toISOString() });
+    // A founding code's floor is free for its first year (James 2026-12-06).
+    const freeUntil =
+      f.plan === "founding" ? new Date(Date.now() + 365 * 86400_000).toISOString() : undefined;
+    store.floors.push({
+      ...f,
+      status: "active",
+      at: new Date().toISOString(),
+      ...(freeUntil ? { freeUntil } : {}),
+    });
     writeTenants(store);
     // James hears of it now; the owner's welcome once its words are approved
     // (lib/floorOnboarding.ts).

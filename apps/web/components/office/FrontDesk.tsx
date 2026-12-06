@@ -23,6 +23,7 @@ import FloorSetup, { InviteTeam, useSetup } from "./FloorSetup";
 import FloorTour, { OPEN_FLOOR_TOUR, tourSeen } from "./FloorTour";
 import OfficeMate from "./OfficeMate";
 import FloorForum from "./FloorForum";
+import HandOver from "./HandOver";
 import { isGuestSession } from "@/lib/guestSession";
 
 // The office host's fetch shim sends api.weered.ca to its own /api.
@@ -269,6 +270,8 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
           {forum && (
             <FloorForum lobbyId={lobbyId} floorName={floor.name} onClose={() => setForum(false)} />
           )}
+          {/* Staff: hand a founding floor to its firm (HandOver.tsx). */}
+          {firm && member && <HandOver lobbyId={lobbyId} floorName={floor.name} />}
           {firm && (cal.open || cal.host || cal.owner) && (
             <Link
               href={`/lobby/${encodeURIComponent(lobbyId)}/book`}

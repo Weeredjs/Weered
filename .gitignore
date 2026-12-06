@@ -146,3 +146,5 @@ floor-affiliations.json.*.tmp
 floor-onboarding.json
 floor-onboarding.json.*.tmp
 ra-mate-log.jsonl
+floor-claims.json
+floor-claims.json.*.tmp

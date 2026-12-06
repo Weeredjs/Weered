@@ -19,7 +19,8 @@ export default function Firm() {
           A firm&apos;s floor is <strong>$100 a month</strong>, or <strong>$1,000 a year</strong>{" "}
           (two months free), in Canadian dollars. You pay at the end, through Stripe; to cancel,
           write to us and it&apos;s done. Joining Reply All yourself stays free. Founding firms:
-          enter your code at the end and your floor is free (normally $1,000 a year).
+          enter your code at the end and your floor is free for its first year (then $1,000 a year
+          if you keep it).
         </p>
       </div>
       <FirmBuilder />

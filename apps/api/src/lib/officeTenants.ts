@@ -33,6 +33,10 @@ export type TenantFloor = {
   /** false: no Fathom on this floor (no desk row, no case in its rooms), for
    *  a firm Fathom isn't for (James 2026-12-05, Eau Claire, Benefits Alliance). */
   fathom?: boolean;
+  /** A founding floor its firm claimed (lib/floorClaims.ts): when, and free
+   *  until a year on (James 2026-12-06: "Free for a year"). */
+  claimedAt?: string;
+  freeUntil?: string;
   at: string;
 };
 export type FoundingCode = {

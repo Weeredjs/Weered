@@ -34,8 +34,9 @@ export default function Pricing() {
         <div className="net-card">
           <h3>Founding firms</h3>
           <p>
-            <strong>Free, with a founding code</strong> (normally $1,000 a year). The firms building
-            Reply All with us get their floor free. In return, tell us what to build next.
+            <strong>Free for the first year, with a founding code</strong> (then $1,000 a year if
+            you keep it). The firms building Reply All with us get their first year free. In return,
+            tell us what to build next.
           </p>
         </div>
         <div className="net-card">
