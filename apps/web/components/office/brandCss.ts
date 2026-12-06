@@ -119,7 +119,10 @@ html[data-pro-host] .ofc-desk-text{flex:1 1 auto;min-width:0;color:inherit;text-
 html[data-pro-host] .ofc-desk-board:not(.is-open) .ofc-desk-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-pro-host] a.ofc-desk-text:hover b{color:var(--o-e6c98c)}
 .ofc-desk-when{flex-shrink:0;padding-top:1px;font-size:11px;color:rgba(163,180,202,.6)}
-.ofc-desk-foot{display:flex;align-items:center;gap:14px}
+.ofc-desk-foot{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap}
+/* Each button on one line; whole buttons wrap (2026-12-06: "Building
+   directory" broke across three lines in a narrow front desk). */
+html[data-pro-host] .ofc-desk-foot .office-frontdesk-btn{white-space:nowrap}
 html[data-pro-host] .ofc-desk-more{margin-top:8px;padding:0;border:0;background:none;cursor:pointer;font-size:12px;font-weight:600;color:var(--o-d9b878)}
 html[data-pro-host] .ofc-desk-more:hover{text-decoration:underline}
 .ofc-office-pop{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:61;width:min(380px,calc(100vw - 24px));
