@@ -7,10 +7,13 @@
 // draws nothing and asks for nothing.
 
 import React from "react";
+import { usePathname } from "next/navigation";
 import { useProHost } from "./useOffice";
 import WireTicker from "./WireTicker";
 
 export default function FloorTicker() {
   const pro = useProHost();
-  return pro ? <WireTicker /> : null;
+  // Each floor reads its own trade's wire (James 2026-12-06, "Get one").
+  const floor = (usePathname() || "").match(/^\/lobby\/([A-Za-z0-9_-]{1,64})/)?.[1] || "";
+  return pro ? <WireTicker floor={floor} /> : null;
 }

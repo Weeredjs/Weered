@@ -12,6 +12,8 @@ import { cleanHost } from "../lib/build/jobs/people";
 import { rooms } from "../lib/roomState";
 import { lobbyOnlineCount } from "../lib/lobbyCount";
 import { officeWire } from "../lib/officeWire";
+import { readTenants } from "../lib/officeTenants";
+import { industryOf } from "../lib/industries";
 import { officeWeather } from "../lib/officeWeather";
 import { floatingOfficeIds } from "../lib/myOffice";
 import { listedFor } from "../lib/officeRoomAccess";
@@ -261,10 +263,20 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
   app.get(
     "/office/wire",
     { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } },
-    async (_req, reply) => {
-      const w = await officeWire();
+    async (req, reply) => {
+      // A floor reads its own trade's wire (lib/industries.ts); the building's is benefits.
+      const floor = String(((req.query || {}) as any).floor || "");
+      const t = floor ? readTenants().floors.find((f) => f.id === floor) : undefined;
+      const ind = industryOf(t?.industry);
+      const w = await officeWire(ind.id);
       reply.header("Cache-Control", "public, max-age=120");
-      return reply.send({ ok: true, items: w.items, updatedAt: new Date(w.at).toISOString() });
+      return reply.send({
+        ok: true,
+        items: w.items,
+        updatedAt: new Date(w.at).toISOString(),
+        // Group benefits counts down to January 1 (plans renew then); other trades don't.
+        january: !!ind.january,
+      });
     },
   );
 

@@ -18,6 +18,7 @@ import { swallow } from "./logger";
 import { activeTenantFloors, readTenants } from "./officeTenants";
 import { readCal } from "./floorCalendar";
 import { readAff } from "./floorAffiliation";
+import { industryOf } from "./industries";
 
 const ORIGIN = "https://replyall.group";
 export const ONBOARDING_FILE = () =>
@@ -104,7 +105,15 @@ const esc = (s: string) =>
   );
 
 /** A new floor: James hears now; the owner's welcome once its words are approved. */
-export async function floorOpened(f: { id: string; name: string; ownerId: string; plan: string }) {
+export async function floorOpened(f: {
+  id: string;
+  name: string;
+  ownerId: string;
+  plan: string;
+  /** Its trade, and the floor whose "Get one" brought them. */
+  industry?: string;
+  referredBy?: string;
+}) {
   const file = readFile();
   const mark = (file.floors[f.id] ||= {});
   mark.openedAt ||= new Date().toISOString();
@@ -114,14 +123,19 @@ export async function floorOpened(f: { id: string; name: string; ownerId: string
   const link = `${ORIGIN}/lobby/${encodeURIComponent(f.id)}`;
   if (!mark.noticedAt) {
     const plan = f.plan === "founding" ? "founding code" : f.plan === "year" ? "yearly" : "monthly";
+    // Another trade, and a broker's referral, are worth knowing at a glance.
+    const extra = [
+      f.industry && f.industry !== "benefits" ? `Trade: ${industryOf(f.industry).label}.` : "",
+      f.referredBy ? `Came from ${f.referredBy}'s floor ("Get one"): a referral.` : "",
+    ].filter(Boolean);
     await sendMail({
       to: NOTICE_TO(),
       subject: `New floor: ${f.name}`,
       fromName: "Reply All",
       fromAddress: fromAddress(),
       ...(owner?.email ? { replyTo: owner.email } : {}),
-      html: `<p><b>${esc(f.name)}</b> just opened a floor (${plan}).</p><p>Owner: ${esc(owner?.name || "unknown")}${owner?.email ? ` &lt;${esc(owner.email)}&gt;` : ""}</p><p><a href="${esc(link)}">${esc(link)}</a></p><p style="color:#5b6b80;font-size:12px">Reply to write to the owner.</p>`,
-      text: `${f.name} just opened a floor (${plan}).\n\nOwner: ${owner?.name || "unknown"}${owner?.email ? ` <${owner.email}>` : ""}\n\n${link}\n\nReply to write to the owner.`,
+      html: `<p><b>${esc(f.name)}</b> just opened a floor (${plan}).</p>${extra.map((x) => `<p>${esc(x)}</p>`).join("")}<p>Owner: ${esc(owner?.name || "unknown")}${owner?.email ? ` &lt;${esc(owner.email)}&gt;` : ""}</p><p><a href="${esc(link)}">${esc(link)}</a></p><p style="color:#5b6b80;font-size:12px">Reply to write to the owner.</p>`,
+      text: `${f.name} just opened a floor (${plan}).${extra.map((x) => `\n${x}`).join("")}\n\nOwner: ${owner?.name || "unknown"}${owner?.email ? ` <${owner.email}>` : ""}\n\n${link}\n\nReply to write to the owner.`,
     }).catch(swallow);
     mark.noticedAt = new Date().toISOString();
   }

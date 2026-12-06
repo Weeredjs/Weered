@@ -3,6 +3,7 @@ import RoomCanvas from "../../../components/room/RoomCanvas";
 import FathomRoomLayer from "../../../components/office/FathomRoomLayer";
 import MyOfficeBar from "../../../components/office/MyOfficeBar";
 import ArsenalLayer from "../../../components/office/ArsenalLayer";
+import RoomGetOne from "../../../components/office/RoomGetOne";
 import { NETWORK_ORIGIN, networkMetadata, onNetwork } from "@/lib/networkHost";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -55,6 +56,8 @@ export default async function RoomPage(props: { params: Promise<{ roomId: string
       <MyOfficeBar roomId={params.roomId} />
       {/* A file from someone's Arsenal on the room's screen (Reply All only). */}
       <ArsenalLayer roomId={params.roomId} />
+      {/* A guest on a firm's floor: a floor of their own (Reply All only). */}
+      <RoomGetOne />
     </>
   );
 }

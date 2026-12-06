@@ -8,14 +8,32 @@
 
 import React from "react";
 import { useMinute, useWire } from "./useOffice";
-import { ago, daysToJanuary } from "@/lib/officeWire";
+import { ago, daysToJanuary, loadWire } from "@/lib/officeWire";
 
 /** Seconds a headline takes to cross: long enough to read, never a crawl. */
 const SECONDS_EACH = 9;
 const MAX = 14;
 
-export default function WireTicker() {
-  const wire = useWire();
+/** A floor's own wire (its trade's press), read every five minutes. */
+function useFloorWire(floor: string) {
+  const [wire, setWire] = React.useState<Awaited<ReturnType<typeof loadWire>>>(null);
+  React.useEffect(() => {
+    let off = false;
+    const read = () => void loadWire(floor).then((w) => !off && w && setWire(w));
+    read();
+    const t = setInterval(read, 5 * 60_000);
+    return () => {
+      off = true;
+      clearInterval(t);
+    };
+  }, [floor]);
+  return wire;
+}
+
+export default function WireTicker({ floor = "" }: { floor?: string }) {
+  const building = useWire();
+  const own = useFloorWire(floor);
+  const wire = floor ? own : building;
   const now = useMinute();
   const items = (wire?.items || []).slice(0, MAX);
   if (!items.length) return null;
@@ -57,9 +75,11 @@ export default function WireTicker() {
           {run(1)}
         </div>
       </div>
-      <span className="ofc-ticker-clock" title="Most group plans renew on January 1">
-        <b>{days}</b> {days === 1 ? "day" : "days"} to January 1
-      </span>
+      {(wire as any)?.january !== false && (
+        <span className="ofc-ticker-clock" title="Most group plans renew on January 1">
+          <b>{days}</b> {days === 1 ? "day" : "days"} to January 1
+        </span>
+      )}
     </div>
   );
 }

@@ -11,6 +11,7 @@
 //
 // Every price is sent inside the checkout, so nothing is set up in Stripe's
 // dashboard; nothing is charged unless the firm completes the checkout.
+import { INDUSTRIES, industryOf } from "../lib/industries";
 import type { FastifyInstance } from "fastify";
 import { floorOpened } from "../lib/floorOnboarding";
 import { prisma } from "../lib/prisma";
@@ -100,14 +101,21 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
         data: { lobbyId: f.id, userId: f.ownerId, name: ownerName, roleLevel: 5, role: "OWNER" },
       })
       .catch(swallow);
+    // A floor of another trade starts with its rooms and its desk of links
+    // (lib/industries.ts); group benefits' starts as it always has.
+    const ind = industryOf(f.industry);
+    const other = ind.id !== "benefits";
+    const roomIds: string[] = [];
     for (const [name, description] of [
       ["Front Room", "Open to visitors."],
       ["Boardroom", "Meetings and presentations."],
-    ])
-      await prisma.room
+      ...(other ? ind.rooms : []),
+    ]) {
+      const rid = opts.shortRoomId(6);
+      const made = await prisma.room
         .create({
           data: {
-            id: opts.shortRoomId(6),
+            id: rid,
             name,
             description,
             locked: false,
@@ -116,12 +124,45 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
           } as any,
         })
         .catch(swallow);
+      if (made) roomIds.push(rid);
+    }
+    if (other && ind.links.length) {
+      const tpl = await prisma.lobby
+        .findUnique({ where: { id: "corrievale" }, select: { layout: true } })
+        .catch(() => null);
+      if (tpl?.layout) {
+        const layout = JSON.parse(JSON.stringify(tpl.layout));
+        layout.roomOrder = roomIds;
+        layout.blocks = [
+          {
+            id: "bhome1",
+            size: "full",
+            type: "welcome",
+            props: {
+              title: f.name,
+              body: `${f.name}'s floor on Reply All.`,
+              cta: "Come in",
+              align: "left",
+              ctaTab: "rooms",
+            },
+          },
+          {
+            id: "bhome2",
+            size: "m",
+            type: "links",
+            props: { title: "Your desk", items: ind.links.map(([label, url]) => ({ url, label })) },
+          },
+        ];
+        await prisma.lobby.update({ where: { id: f.id }, data: { layout } }).catch(swallow);
+      }
+    }
     const store = readTenants();
     // A founding code's floor is free for its first year (James 2026-12-06).
     const freeUntil =
       f.plan === "founding" ? new Date(Date.now() + 365 * 86400_000).toISOString() : undefined;
     store.floors.push({
       ...f,
+      ...(other ? { fathom: false } : {}),
       status: "active",
       at: new Date().toISOString(),
       ...(freeUntil ? { freeUntil } : {}),
@@ -129,8 +170,24 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
     writeTenants(store);
     // James hears of it now; the owner's welcome once its words are approved
     // (lib/floorOnboarding.ts).
-    void floorOpened({ id: f.id, name: f.name, ownerId: f.ownerId, plan: f.plan }).catch(swallow);
+    void floorOpened({
+      id: f.id,
+      name: f.name,
+      ownerId: f.ownerId,
+      plan: f.plan,
+      industry: f.industry,
+      referredBy: f.referredBy,
+    }).catch(swallow);
   }
+
+  // The trades a floor can be (lib/industries.ts), for the sign-up page.
+  app.get("/office/industries", async (_req, reply) => {
+    reply.header("Cache-Control", "public, max-age=300");
+    return reply.send({
+      ok: true,
+      industries: INDUSTRIES.map((i) => ({ id: i.id, label: i.label, fathom: i.fathom })),
+    });
+  });
 
   app.get(
     "/office/floors/address",
@@ -160,7 +217,20 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, 60);
-      const tier = (TIERS.includes(b.tier as FloorTier) ? b.tier : "") as FloorTier;
+      // Its trade (lib/industries.ts): a floor of any trade but group benefits has no tier.
+      const industry = industryOf(b.industry).id;
+      const tier = (
+        industry === "benefits" && TIERS.includes(b.tier as FloorTier) ? b.tier : ""
+      ) as FloorTier;
+      // "Get one" pressed on another floor: that floor brought them (its owner's
+      // referral, James 2026-12-06).
+      const refId = String(b.ref || "").toLowerCase();
+      const referredBy =
+        refId &&
+        refId !== String(b.id || "").toLowerCase() &&
+        officeFloors().some((x) => x.id === refId)
+          ? refId
+          : undefined;
       const plan = b.plan === "year" ? "year" : "month";
       if (!name)
         return reply.code(400).send({ ok: false, error: "name", message: "Name your floor." });
@@ -184,7 +254,16 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
             message: "That code isn't one we have, or it's been used.",
           });
         await openFloor(
-          { id, name, tier, plan: "founding", ownerId: u.id, code: code.code },
+          {
+            id,
+            name,
+            tier,
+            plan: "founding",
+            ownerId: u.id,
+            code: code.code,
+            industry,
+            referredBy,
+          },
           ownerName,
         );
         const store = readTenants();
@@ -232,6 +311,8 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
         tier,
         plan,
         userId: u.id,
+        industry,
+        ...(referredBy ? { referredBy } : {}),
         at: new Date().toISOString(),
       });
       writeTenants(store);
@@ -271,6 +352,8 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
           customer: String(s.customer || ""),
           subscription: String(s.subscription || ""),
           code: `session:${sid}`,
+          industry: pending.industry,
+          referredBy: pending.referredBy,
         },
         owner?.name || "",
       );

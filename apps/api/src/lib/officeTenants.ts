@@ -37,6 +37,11 @@ export type TenantFloor = {
    *  until a year on (James 2026-12-06: "Free for a year"). */
   claimedAt?: string;
   freeUntil?: string;
+  /** Its trade (lib/industries.ts): the wire it reads. Group benefits unless set. */
+  industry?: string;
+  /** The floor whose visitor came to open it ("Get one" on that floor): the
+   *  broker who brought them (James 2026-12-06: give the broker a cut). */
+  referredBy?: string;
   at: string;
 };
 export type FoundingCode = {
@@ -56,6 +61,8 @@ export type PendingFloor = {
   tier: FloorTier;
   plan: "month" | "year";
   userId: string;
+  industry?: string;
+  referredBy?: string;
   at: string;
 };
 export type TenantStore = { floors: TenantFloor[]; codes: FoundingCode[]; pending: PendingFloor[] };

@@ -31,6 +31,11 @@ export default function FirmBuilder() {
   const [kind, setKind] = useState("brokerage");
   const [plan, setPlan] = useState<"month" | "year">("month");
   const [code, setCode] = useState("");
+  // Its trade (api lib/industries.ts), and the floor whose "Get one" brought
+  // them here (James 2026-12-06): kept through sign-in in this tab.
+  const [industry, setIndustry] = useState("benefits");
+  const [industries, setIndustries] = useState<{ id: string; label: string }[]>([]);
+  const [ref, setRef] = useState("");
   const [check, setCheck] = useState<{ free: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -43,6 +48,19 @@ export default function FirmBuilder() {
       setSignedIn(false);
     }
     const q = new URLSearchParams(window.location.search);
+    try {
+      const r = q.get("ref") || sessionStorage.getItem("ra-firm-ref") || "";
+      if (/^[a-z0-9-]{1,64}$/.test(r)) {
+        setRef(r);
+        sessionStorage.setItem("ra-firm-ref", r);
+      }
+      const i = q.get("industry");
+      if (i && /^[a-z]{2,20}$/.test(i)) setIndustry(i);
+    } catch {}
+    fetch(`${API}/office/industries`)
+      .then((r) => r.json())
+      .then((j) => Array.isArray(j?.industries) && setIndustries(j.industries))
+      .catch(() => {});
     if (q.get("cancelled")) setNote("Checkout cancelled. Nothing was charged.");
     if (q.get("error") === "payment")
       setNote(
@@ -84,7 +102,9 @@ export default function FirmBuilder() {
         body: JSON.stringify({
           name: name.trim(),
           id,
-          tier: kind,
+          tier: industry === "benefits" ? kind : "",
+          industry,
+          ref: ref || undefined,
           plan,
           code: code.trim() || undefined,
         }),
@@ -141,14 +161,35 @@ export default function FirmBuilder() {
         )}
       </p>
 
-      <label htmlFor="firm-kind">What kind of firm</label>
-      <select id="firm-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-        {KINDS.map((k) => (
-          <option key={k.id} value={k.id}>
-            {k.label}
+      <label htmlFor="firm-trade">What trade</label>
+      <select id="firm-trade" value={industry} onChange={(e) => setIndustry(e.target.value)}>
+        {(industries.length
+          ? industries
+          : [{ id: "benefits", label: "Group benefits and insurance" }]
+        ).map((i) => (
+          <option key={i.id} value={i.id}>
+            {i.label}
           </option>
         ))}
       </select>
+      <p className="net-note">
+        {industry === "benefits"
+          ? "Your floor reads the benefits and insurance press, and Fathom can come into its rooms."
+          : "Your floor reads your trade's own press, and starts with a desk of its usual links, which you can change."}
+      </p>
+
+      {industry === "benefits" && (
+        <>
+          <label htmlFor="firm-kind">What kind of firm</label>
+          <select id="firm-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+            {KINDS.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
 
       <label htmlFor="firm-plan">How you&apos;d like to pay</label>
       <select

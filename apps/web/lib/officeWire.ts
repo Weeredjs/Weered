@@ -2,7 +2,8 @@
 // floor (api lib/officeWire.ts). Headline, source, date, the feed's own deck
 // and picture; every link opens the publisher's own page.
 
-export type WireDesk = "benefits" | "insurance" | "employers" | "advisors" | "regulators";
+// Group benefits' desks (the Commons' board filters by them); another trade has its own.
+export type WireDesk = string;
 
 export type WireItem = {
   title: string;
@@ -31,9 +32,15 @@ const httpsOnly = (u: unknown): string => {
   return /^https:\/\/[^\s"'<>]+$/i.test(v) ? v : "";
 };
 
-export async function loadWire(): Promise<{ items: WireItem[]; updatedAt: string } | null> {
+/** The wire: the building's (group benefits), or a floor's own trade's when
+ *  a floor is named (api lib/industries.ts). january: count down to it. */
+export async function loadWire(
+  floor = "",
+): Promise<{ items: WireItem[]; updatedAt: string; january: boolean } | null> {
   try {
-    const r = await fetch(`${API}/office/wire`);
+    const r = await fetch(
+      `${API}/office/wire${floor ? `?floor=${encodeURIComponent(floor)}` : ""}`,
+    );
     const j = await r.json();
     if (!j?.ok || !Array.isArray(j.items)) return null;
     const items: WireItem[] = [];
@@ -51,7 +58,7 @@ export async function loadWire(): Promise<{ items: WireItem[]; updatedAt: string
         image: httpsOnly(i.image) || undefined,
       });
     }
-    return { items, updatedAt: String(j.updatedAt || "") };
+    return { items, updatedAt: String(j.updatedAt || ""), january: j.january !== false };
   } catch {
     return null;
   }

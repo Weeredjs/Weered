@@ -15,8 +15,10 @@ import { readCapped } from "./htmlScan";
 import { decodeEntities, stripTags } from "./htmlText";
 import { parsePress } from "./gameNews";
 import { swallow } from "./logger";
+import { industryOf, type WireFeed } from "./industries";
 
-export type WireDesk = "benefits" | "insurance" | "employers" | "advisors" | "regulators";
+// Group benefits' desks; another trade's are its own (lib/industries.ts).
+export type WireDesk = string;
 
 export type WireItem = {
   title: string;
@@ -31,19 +33,7 @@ export type WireItem = {
   image?: string;
 };
 
-type Feed = {
-  source: string;
-  desk: WireDesk;
-  url: string;
-  /** Hosts a story's link may be on (the publisher's own). */
-  hosts: string[];
-  /** The feed's description is a deck worth showing (OSFI's is page markup). */
-  deck: boolean;
-  /** A general feed: only its stories about this trade are taken. */
-  trade?: boolean;
-  /** The most stories to take from it (PER_SOURCE when unset). */
-  max?: number;
-};
+type Feed = WireFeed;
 
 // What makes a story from a general feed (wealth, HR, government) one for a
 // benefits office: the plans, the people who sell and run them, the insurers,
@@ -117,8 +107,7 @@ export const WIRE_FEEDS: Feed[] = [
 
 // It says who is reading and where from, as a feed reader should.
 const UA = {
-  "User-Agent":
-    "Mozilla/5.0 (compatible; ECEBOfficeWire/1.0; +https://office.eastcoastemployeebenefits.com)",
+  "User-Agent": "Mozilla/5.0 (compatible; ReplyAllWire/1.0; +https://replyall.group)",
   Accept: "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8",
 };
 const TTL = 15 * 60_000;
@@ -157,7 +146,7 @@ export function cleanDeck(raw: string): string {
 }
 
 /** One feed's stories for the wire: on the publisher's own host, newest first. */
-export function wireItems(xml: string, feed: Feed, now = Date.now()): WireItem[] {
+export function wireItems(xml: string, feed: Feed, now = Date.now(), trade = TRADE): WireItem[] {
   const out: WireItem[] = [];
   const seen = new Set<string>();
   for (const p of parsePress(xml, feed.source)) {
@@ -165,7 +154,7 @@ export function wireItems(xml: string, feed: Feed, now = Date.now()): WireItem[]
     const at = Date.parse(p.date);
     if (Number.isNaN(at) || at > now + 3600_000 || now - at > MAX_AGE) continue;
     const deck = cleanDeck(p.snippet);
-    if (feed.trade && !aboutTheTrade(p.title, deck)) continue;
+    if (feed.trade && !trade.test(`${p.title} ${deck}`)) continue;
     seen.add(p.url);
     out.push({
       title: p.title,
@@ -205,34 +194,43 @@ export function mixWire(lists: WireItem[][]): WireItem[] {
 }
 
 const kept = new Map<string, WireItem[]>();
-let wire: { at: number; items: WireItem[] } | null = null;
-let loading: Promise<{ at: number; items: WireItem[] }> | null = null;
+type Read = { at: number; items: WireItem[] };
+const wires = new Map<string, Read>();
+const loadings = new Map<string, Promise<Read>>();
 
-/** The wire, and when it was last read. */
-export async function officeWire(): Promise<{ at: number; items: WireItem[] }> {
+/** A trade's wire (group benefits unless named), and when it was last read. */
+export async function officeWire(industry = "benefits"): Promise<Read> {
+  const ind = industryOf(industry);
+  const wire = wires.get(ind.id);
   if (wire && Date.now() - wire.at < TTL) return wire;
-  if (!loading)
+  let loading = loadings.get(ind.id);
+  if (!loading) {
+    const feeds = ind.feeds || WIRE_FEEDS;
+    const trade = ind.trade || TRADE;
     loading = Promise.all(
-      WIRE_FEEDS.map(async (f) => {
+      feeds.map(async (f) => {
+        const key = `${ind.id}:${f.source}`;
         try {
           const r = await fetchWithTimeout(f.url, { headers: UA }, 10_000);
           if (r.ok) {
-            const items = wireItems(await readCapped(r, 2_000_000), f);
-            if (items.length) kept.set(f.source, items);
+            const items = wireItems(await readCapped(r, 2_000_000), f, Date.now(), trade);
+            if (items.length) kept.set(key, items);
           }
         } catch (e) {
           swallow(e);
         }
-        return kept.get(f.source) || [];
+        return kept.get(key) || [];
       }),
     )
       .then((lists) => {
-        wire = { at: Date.now(), items: mixWire(lists) };
-        return wire;
+        const read = { at: Date.now(), items: mixWire(lists) };
+        wires.set(ind.id, read);
+        return read;
       })
       .finally(() => {
-        loading = null;
+        loadings.delete(ind.id);
       });
-  // Someone waiting on a slow publisher gets the last wire, not a spinner.
+    loadings.set(ind.id, loading);
+  }
   return wire || loading;
 }

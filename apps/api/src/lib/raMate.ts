@@ -30,6 +30,7 @@ export const FLOOR_MAP = `Where things are on a firm's floor (Reply All):
 - A room: press it to walk in; Join voice starts voice and video; screen sharing is in the room's controls.
 - The menu: your firm's row shows a tick once the firm has confirmed you; My card (what you do, your firm, LinkedIn, credentials, a line about you, your status), your firm line ("Ask them to confirm you" until the firm's owner confirms you), and Customize to arrange your own sidebars and look.
 - Hover anyone's name to see their card: title, their confirmed firm with a tick, credentials, a line of bio, status.
+- Anyone who isn't a floor's owner sees "Get a floor like this" on its front desk (a guest sees it in a room): it opens replyall.group/firm to open their own firm's floor, of any trade (group benefits, accounting, law, real estate or another), each with its own press on the wire and a desk of usual links.
 - Accounts: everyone signs in; the only way in without an account is a guest pass. Reply All is free for people; a firm's floor is $100 a month or $1,000 a year.`;
 
 /** The only pages Mate may link to. Keys are what the model writes. */
