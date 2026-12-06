@@ -9,6 +9,7 @@
 // find are listed: a floor reached by its own link (a preview) or a lobby
 // elsewhere on Weered never shows up on someone's card here.
 import type { FastifyInstance } from "fastify";
+import { affiliationOf, readAff } from "../lib/floorAffiliation";
 import { prisma } from "../lib/prisma";
 import { log } from "../lib/logger";
 import { listedFloors } from "../lib/officeFloors";
@@ -21,6 +22,16 @@ type Opts = {
 };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** The floor someone's firm confirmed them on: its id, name and logo. */
+async function confirmedFirm(userId: string) {
+  const hit = affiliationOf(readAff(), userId);
+  if (!hit || hit.who.status !== "approved") return null;
+  const l = await prisma.lobby
+    .findUnique({ where: { id: hit.floor }, select: { id: true, name: true, logoUrl: true } })
+    .catch(() => null);
+  return l ? { floor: l.id, name: l.name, logoUrl: l.logoUrl || null } : null;
+}
 
 export default async function proProfileRoutes(app: FastifyInstance, opts: Opts) {
   const { authFromHeader } = opts;
@@ -109,6 +120,9 @@ export default async function proProfileRoutes(app: FastifyInstance, opts: Opts)
           link: u.proLink || "",
         },
         pro: proOf(id),
+        // Their firm, only once its floor's owner (or its domain) has confirmed
+        // it (lib/floorAffiliation.ts, James 2026-12-05).
+        affiliation: await confirmedFirm(id),
         posts,
         counts: { posts: postCount, replies: replyCount },
       });

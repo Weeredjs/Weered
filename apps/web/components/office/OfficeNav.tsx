@@ -93,6 +93,29 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
     return () => window.removeEventListener(PREFS_EVENT, read);
   }, [signedIn]);
 
+  // Whether their firm has confirmed them (api routes/floorAffiliation.ts,
+  // James 2026-12-05: only the floor's owner, or its domain, confirms).
+  const [aff, setAff] = useState<{ floor: string; status: string } | null | undefined>(undefined);
+  const [affTick, setAffTick] = useState(0);
+  useEffect(() => {
+    if (!signedIn) return setAff(null);
+    let off = false;
+    fetch(`${API}/office/affiliation/me`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => !off && setAff(j?.affiliation || null))
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [signedIn, affTick]);
+  const askFirm = async (floor: string) => {
+    await fetch(`${API}/floors/${encodeURIComponent(floor)}/people/ask`, {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => null);
+    setAffTick((t) => t + 1);
+  };
+
   // The floors they belong to.
   useEffect(() => {
     if (!signedIn) return setMine([]);
@@ -251,8 +274,26 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
             onDone={(next) => {
               setEditing(false);
               if (next !== undefined) setHome(next);
+              if (next?.floor) void askFirm(next.floor);
             }}
           />
+        )}
+        {home &&
+          firmFloor &&
+          !editing &&
+          aff?.floor === home.floor &&
+          aff.status === "requested" && (
+            <div className="ofc-nav-hint">
+              Waiting for {firmFloor.name}&apos;s owner to confirm you.
+            </div>
+          )}
+        {home && firmFloor && !editing && aff !== undefined && aff?.floor !== home.floor && (
+          <div className="ofc-nav-hint">
+            Not confirmed by {firmFloor.name} yet.{" "}
+            <button type="button" className="ofc-nav-edit" onClick={() => void askFirm(home.floor)}>
+              Ask
+            </button>
+          </div>
         )}
         {!home && !editing && (
           <div className="ofc-nav-hint">

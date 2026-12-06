@@ -141,3 +141,5 @@ apps/web/public/maps/*
 !apps/web/public/maps/.gitkeep
 floor-calendars.json
 floor-calendars.json.*.tmp
+floor-affiliations.json
+floor-affiliations.json.*.tmp

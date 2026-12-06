@@ -1,0 +1,232 @@
+// A firm's people on Reply All (lib/floorAffiliation.ts; James 2026-12-05).
+//
+// - GET    /floors/:id/people              the owner: domains and everyone;
+//                                          anyone else: their own standing
+// - POST   /floors/:id/people/domains      the owner: the firm's email domains
+// - POST   /floors/:id/people/ask          a member asks (or joins, by domain)
+// - POST   /floors/:id/people/:uid         the owner: approve, remove, Fathom on/off
+// - DELETE /floors/:id/people/me           leave the firm
+// - GET    /office/affiliation/me          my firm, and whether it's confirmed
+import type { FastifyInstance } from "fastify";
+import { prisma } from "../lib/prisma";
+import { sendMail } from "../lib/email";
+import { swallow } from "../lib/logger";
+import { isOfficeFloor } from "../lib/officeFloors";
+import {
+  affiliationOf,
+  askFloor,
+  cleanDomains,
+  floorPeople,
+  onDomain,
+  readAff,
+  writeAff,
+} from "../lib/floorAffiliation";
+
+const ORIGIN = "https://replyall.group";
+type Opts = { authFromHeader: (h?: string) => any };
+
+/** The address a person's sign-in has proven: a confirmed password account's,
+ *  or the one LinkedIn or Google vouched for (lib/googleLink.ts keeps User.email
+ *  only when the provider said it was verified). */
+export async function verifiedEmailOf(userId: string): Promise<string | null> {
+  const u = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      email: true,
+      googleId: true,
+      linkedinId: true,
+      LocalAuth: { select: { email: true, emailVerified: true } },
+    },
+  });
+  if (!u) return null;
+  if (u.LocalAuth?.email) return u.LocalAuth.emailVerified ? u.LocalAuth.email.toLowerCase() : null;
+  return (u.googleId || u.linkedinId) && u.email ? u.email.toLowerCase() : null;
+}
+
+const esc = (s: string) =>
+  String(s).replace(
+    /[&<>"]/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!,
+  );
+
+export default async function floorAffiliationRoutes(app: FastifyInstance, opts: Opts) {
+  const member = (req: any) => {
+    const u = opts.authFromHeader((req.headers as any)?.authorization);
+    return u && !u.guest && !u.isGuest ? u : null;
+  };
+  const floorOf = async (id: string) => {
+    if (!isOfficeFloor(id)) return null;
+    const l = await prisma.lobby.findUnique({
+      where: { id },
+      select: { id: true, name: true, ownerId: true, logoUrl: true, deletedAt: true },
+    });
+    return l && !l.deletedAt ? l : null;
+  };
+
+  const ownerView = async (id: string) => {
+    const a = readAff();
+    const f = floorPeople(a, id);
+    const ids = Object.keys(f.people);
+    const users = ids.length
+      ? await prisma.user.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, name: true, avatar: true, proTitle: true },
+        })
+      : [];
+    const byId = new Map(users.map((u) => [u.id, u]));
+    return {
+      domains: f.domains,
+      people: ids
+        .map((uid) => {
+          const p = f.people[uid];
+          const u = byId.get(uid);
+          return {
+            id: uid,
+            name: u?.name || p.name,
+            avatar: u?.avatar || null,
+            title: u?.proTitle || "",
+            email: p.email || "",
+            status: p.status,
+            via: p.via,
+            at: p.at,
+            fathom: !!p.fathom,
+          };
+        })
+        .sort((x, y) =>
+          x.status === y.status ? y.at.localeCompare(x.at) : x.status === "requested" ? -1 : 1,
+        ),
+    };
+  };
+
+  app.get("/floors/:id/people", async (req, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const f = await floorOf(String((req.params as any).id || ""));
+    if (!f) return reply.code(404).send({ ok: false, error: "not_found" });
+    const u = member(req);
+    const owner = !!u && u.id === f.ownerId;
+    const mine = u ? readAff().floors[f.id]?.people?.[u.id] : undefined;
+    return reply.send({
+      ok: true,
+      owner,
+      mine: mine ? { status: mine.status, via: mine.via, fathom: !!mine.fathom } : null,
+      ...(owner ? await ownerView(f.id) : {}),
+    });
+  });
+
+  app.post("/floors/:id/people/domains", async (req, reply) => {
+    const f = await floorOf(String((req.params as any).id || ""));
+    if (!f) return reply.code(404).send({ ok: false, error: "not_found" });
+    const u = member(req);
+    if (!u || u.id !== f.ownerId) return reply.code(403).send({ ok: false, error: "owner_only" });
+    const { domains, refused } = cleanDomains((req.body as any)?.domains);
+    const a = readAff();
+    const fp = floorPeople(a, f.id);
+    fp.domains = domains;
+    // Those already waiting whose proven address is now on the list are in.
+    for (const p of Object.values(fp.people))
+      if (p.status === "requested" && onDomain(p.email, domains)) {
+        p.status = "approved";
+        p.via = "domain";
+      }
+    writeAff(a);
+    return reply.send({ ok: true, refused, ...(await ownerView(f.id)) });
+  });
+
+  app.post(
+    "/floors/:id/people/ask",
+    { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } },
+    async (req, reply) => {
+      const f = await floorOf(String((req.params as any).id || ""));
+      if (!f) return reply.code(404).send({ ok: false, error: "not_found" });
+      const u = member(req);
+      if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
+      const a = readAff();
+      const before = a.floors[f.id]?.people?.[u.id]?.status;
+      const acct = await prisma.user.findUnique({ where: { id: u.id }, select: { name: true } });
+      const who = askFloor(a, f.id, {
+        id: u.id,
+        name: acct?.name || u.name || "Member",
+        verifiedEmail: await verifiedEmailOf(u.id),
+      });
+      // The owner is their own firm's.
+      if (u.id === f.ownerId) {
+        who.status = "approved";
+        who.via = "owner";
+      }
+      writeAff(a);
+      if (who.status === "requested" && before !== "requested" && f.ownerId)
+        void tellOwner(f, who.name).catch(swallow);
+      return reply.send({ ok: true, status: who.status, via: who.via });
+    },
+  );
+
+  app.post("/floors/:id/people/:uid", async (req, reply) => {
+    const f = await floorOf(String((req.params as any).id || ""));
+    if (!f) return reply.code(404).send({ ok: false, error: "not_found" });
+    const u = member(req);
+    if (!u || u.id !== f.ownerId) return reply.code(403).send({ ok: false, error: "owner_only" });
+    const uid = String((req.params as any).uid || "");
+    const action = String((req.body as any)?.action || "");
+    const a = readAff();
+    const fp = floorPeople(a, f.id);
+    const p = fp.people[uid];
+    if (!p) return reply.code(404).send({ ok: false, error: "not_found" });
+    if (action === "approve") {
+      // One firm per person: approving here takes them off any other floor.
+      for (const [id, other] of Object.entries(a.floors))
+        if (id !== f.id) delete other.people?.[uid];
+      p.status = "approved";
+      p.via = "owner";
+    } else if (action === "remove") delete fp.people[uid];
+    else if (action === "fathom_on" || action === "fathom_off") {
+      if (p.status !== "approved")
+        return reply.code(409).send({ ok: false, error: "not_approved" });
+      p.fathom = action === "fathom_on";
+    } else return reply.code(400).send({ ok: false, error: "bad_action" });
+    writeAff(a);
+    return reply.send({ ok: true, ...(await ownerView(f.id)) });
+  });
+
+  app.delete("/floors/:id/people/me", async (req, reply) => {
+    const u = member(req);
+    if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
+    const id = String((req.params as any).id || "");
+    const a = readAff();
+    if (a.floors[id]?.people?.[u.id]) {
+      delete a.floors[id].people[u.id];
+      writeAff(a);
+    }
+    return reply.send({ ok: true });
+  });
+
+  app.get("/office/affiliation/me", async (req, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const u = member(req);
+    if (!u) return reply.send({ ok: true, affiliation: null });
+    const hit = affiliationOf(readAff(), u.id);
+    return reply.send({
+      ok: true,
+      affiliation: hit
+        ? { floor: hit.floor, status: hit.who.status, fathom: !!hit.who.fathom }
+        : null,
+    });
+  });
+
+  /** The owner hears that someone asked, with the way to answer. */
+  async function tellOwner(f: { id: string; name: string; ownerId: string | null }, name: string) {
+    const owner = await prisma.user.findUnique({
+      where: { id: f.ownerId! },
+      select: { email: true, name: true },
+    });
+    if (!owner?.email) return;
+    const link = `${ORIGIN}/lobby/${encodeURIComponent(f.id)}?people=1`;
+    await sendMail({
+      to: owner.email,
+      subject: `${name} asked to join ${f.name}`,
+      fromName: "Reply All",
+      fromAddress: process.env.CALENDAR_MAIL_FROM || undefined,
+      html: `<p>${esc(name)} says they work at <b>${esc(f.name)}</b> and asked to show it on their Reply All card.</p><p><a href="${esc(link)}">Approve or decline on your floor</a> (front desk → Your people).</p><p style="color:#5b6b80;font-size:12px">Only you, the floor's owner, can approve. Approving never opens Fathom; you switch that on person by person.</p>`,
+      text: `${name} says they work at ${f.name} and asked to show it on their Reply All card.\n\nApprove or decline on your floor (front desk, Your people): ${link}\n\nOnly you, the floor's owner, can approve. Approving never opens Fathom; you switch that on person by person.`,
+    });
+  }
+}

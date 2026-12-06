@@ -85,4 +85,11 @@ html[data-pro-host] .ofc-pp-edit .ofc-text{width:100%;padding:7px 9px;font-size:
   background:var(--o-0c2140,#0c2140);border:1px solid var(--o-2c4e7c,#2c4e7c);resize:vertical}
 .ofc-pp-edit-foot{display:flex;justify-content:flex-end;margin-top:12px}
 .ofc-pp-err{margin-top:10px;font-size:12.5px;color:#ff9b8f}
+
+/* A firm's confirmation (lib floorAffiliation, 2026-12-05). */
+.ofc-pp-aff{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px 10px;border-radius:10px;text-decoration:none;color:inherit;
+  background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.35)}
+.ofc-pp-aff img,.ofc-pp-aff span{width:30px;height:30px;border-radius:7px;object-fit:contain;background:rgba(255,255,255,.05);display:inline-flex;align-items:center;justify-content:center;font-weight:800}
+.ofc-pp-aff b{font-size:14.5px}
+.ofc-pp-aff em{margin-left:auto;font-style:normal;font-size:11.5px;font-weight:700;color:#8fe0a0}
 `;

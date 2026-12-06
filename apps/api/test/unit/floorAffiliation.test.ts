@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import {
+  affiliationOf,
+  askFloor,
+  cleanDomains,
+  fathomAllowed,
+  floorPeople,
+  onDomain,
+  type AffFile,
+} from "../../src/lib/floorAffiliation";
+
+const empty = (): AffFile => ({ floors: {} });
+
+describe("a firm's domains", () => {
+  it("cleans what the owner types and refuses webmail", () => {
+    const r = cleanDomains(
+      "@AtlasYork.com, www.atlasyork.ca https://pc.atlasyork.com/x gmail.com nope",
+    );
+    expect(r.domains).toEqual(["atlasyork.com", "atlasyork.ca", "pc.atlasyork.com"]);
+    expect(r.refused).toEqual(["gmail.com", "nope"]);
+  });
+  it("matches a verified address on the domain or a subdomain, never a lookalike", () => {
+    expect(onDomain("lyn@atlasyork.com", ["atlasyork.com"])).toBe(true);
+    expect(onDomain("pat@pc.atlasyork.com", ["atlasyork.com"])).toBe(true);
+    expect(onDomain("x@notatlasyork.com", ["atlasyork.com"])).toBe(false);
+    expect(onDomain(null, ["atlasyork.com"])).toBe(false);
+  });
+});
+
+describe("asking a floor", () => {
+  it("joins at once on the firm's domain, else waits for the owner", () => {
+    const a = empty();
+    floorPeople(a, "atlasyork").domains = ["atlasyork.com"];
+    expect(
+      askFloor(a, "atlasyork", { id: "u1", name: "Lyn", verifiedEmail: "lyn@atlasyork.com" }),
+    ).toMatchObject({ status: "approved", via: "domain" });
+    expect(
+      askFloor(a, "atlasyork", { id: "u2", name: "Sam", verifiedEmail: "sam@gmail.com" }),
+    ).toMatchObject({ status: "requested", via: "owner" });
+    // An unverified address proves nothing.
+    expect(askFloor(a, "atlasyork", { id: "u3", name: "Eve", verifiedEmail: null }).status).toBe(
+      "requested",
+    );
+  });
+  it("keeps one firm per person: asking another withdraws the last", () => {
+    const a = empty();
+    askFloor(a, "one", { id: "u", name: "P", verifiedEmail: null });
+    askFloor(a, "two", { id: "u", name: "P", verifiedEmail: null });
+    expect(a.floors.one.people.u).toBeUndefined();
+    expect(affiliationOf(a, "u")).toMatchObject({ floor: "two" });
+  });
+});
+
+describe("Fathom on a floor", () => {
+  it("is the owner's, then only whom the owner switches on", () => {
+    const a = empty();
+    expect(fathomAllowed(a, "f", "admin", false)).toBe(true); // nobody listed yet: old rule
+    floorPeople(a, "f").domains = ["firm.ca"];
+    askFloor(a, "f", { id: "admin", name: "A", verifiedEmail: "a@firm.ca" });
+    expect(fathomAllowed(a, "f", "admin", false)).toBe(false);
+    a.floors.f.people.admin.fathom = true;
+    expect(fathomAllowed(a, "f", "admin", false)).toBe(true);
+    expect(fathomAllowed(a, "f", "stranger", false)).toBe(false);
+    expect(fathomAllowed(a, "f", "owner", true)).toBe(true);
+  });
+});

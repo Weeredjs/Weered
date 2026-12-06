@@ -17,6 +17,7 @@
 // The two room reads are on the guest allowlist: the client in the room is a
 // guest. Everything else is for signed-in members.
 import type { FastifyInstance } from "fastify";
+import { fathomAllowed, readAff } from "../lib/floorAffiliation";
 import crypto from "node:crypto";
 import { BoundedMap } from "../lib/boundedMap";
 import { prisma } from "../lib/prisma";
@@ -216,6 +217,18 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
         return reply
           .code(403)
           .send({ ok: false, error: "role", message: "Only the floor's admins open cases." });
+      // Fathom is the firm's to give, person by person (James 2026-12-05: "Only
+      // approved users get access to the fathom subscription").
+      const floorOwner = await prisma.lobby
+        .findUnique({ where: { id: room.lobbyId }, select: { ownerId: true } })
+        .then((l) => l?.ownerId === u.id)
+        .catch(() => false);
+      if (!fathomAllowed(readAff(), room.lobbyId, u.id, floorOwner))
+        return reply.code(403).send({
+          ok: false,
+          error: "no_fathom_seat",
+          message: "The floor's owner hasn't turned Fathom on for you yet.",
+        });
       const link = await checkedLink(u.id);
       if (!link)
         return reply

@@ -48,6 +48,8 @@ type CardData = {
   pro: Pro;
   posts: Post[];
   counts: { posts: number; replies: number };
+  /** Their firm's floor, once its owner (or its domain) confirmed them. */
+  affiliation?: { floor: string; name: string; logoUrl: string | null } | null;
 };
 
 const safePicture = (v: unknown): string =>
@@ -135,6 +137,7 @@ export default function ProProfile({
     );
 
   const { card, pro, posts, counts } = data;
+  const aff = data.affiliation || null;
   const headline = [card.title, card.firm].filter(Boolean).join(" · ");
   const web = safeWeb(pro.website);
   const firmWeb = safeWeb(pro.company.website);
@@ -142,7 +145,7 @@ export default function ProProfile({
   const since = card.since
     ? new Date(card.since).toLocaleDateString("en-CA", { year: "numeric", month: "short" })
     : "";
-  const hasFirm = !!(card.firm || pro.company.about || firmWeb || pro.company.lines.length);
+  const hasFirm = !!(aff || card.firm || pro.company.about || firmWeb || pro.company.lines.length);
 
   return (
     <div className="ofc-pp">
@@ -249,6 +252,19 @@ export default function ProProfile({
           {(hasFirm || isMe) && (
             <section className="ofc-pp-sec ofc-pp-firm">
               <h3>The firm</h3>
+              {aff && (
+                <a className="ofc-pp-aff" href={`/lobby/${encodeURIComponent(aff.floor)}`}>
+                  {safePicture(aff.logoUrl) ? (
+                    <img src={safePicture(aff.logoUrl)} alt="" />
+                  ) : (
+                    <span>{aff.name.charAt(0).toUpperCase()}</span>
+                  )}
+                  <b>{aff.name}</b>
+                  <em title="Confirmed by the firm's floor on Reply All">
+                    ✓ Confirmed by the firm
+                  </em>
+                </a>
+              )}
               {card.firm && (
                 <div className="ofc-pp-firm-head">
                   {safePicture(firmLogo) ? (

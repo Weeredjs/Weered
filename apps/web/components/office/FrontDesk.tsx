@@ -18,6 +18,7 @@ import { conciergeLine, floorKind, visitorName } from "@/lib/officeFloors";
 import { OFFICE_NEWS, ago } from "@/lib/officeNews";
 import { useFloors } from "./useOffice";
 import GuestPasses from "./GuestPasses";
+import FirmPeople from "./FirmPeople";
 
 // The office host's fetch shim sends api.weered.ca to its own /api.
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -86,6 +87,12 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   const firm = !!floor && floor.kind !== "commons" && floor.tier !== "space";
   const cal = useCalendarDoor(lobbyId, !!floor);
   const [passes, setPasses] = useState(false);
+  // The owner's people (FirmPeople.tsx); the owner's email opens it (?people=1).
+  const [people, setPeople] = useState(false);
+  useEffect(() => {
+    if (cal.owner && new URLSearchParams(window.location.search).get("people") === "1")
+      setPeople(true);
+  }, [cal.owner]);
 
   if (!floor) return null;
   const line = conciergeLine(floor, name);
@@ -187,6 +194,19 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
             <button type="button" className="office-frontdesk-btn" onClick={() => setPasses(true)}>
               Guest passes
             </button>
+          )}
+          {cal.owner && (
+            <button type="button" className="office-frontdesk-btn" onClick={() => setPeople(true)}>
+              Your people
+            </button>
+          )}
+          {people && (
+            <FirmPeople
+              lobbyId={lobbyId}
+              floorName={floor.name}
+              fathomOn={floor.fathom !== false}
+              onClose={() => setPeople(false)}
+            />
           )}
           {passes && (
             <GuestPasses
