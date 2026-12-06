@@ -116,6 +116,7 @@ import arsenalRoutes from "./routes/arsenal";
 import proProfileRoutes from "./routes/proProfile";
 import floorCalendarRoutes from "./routes/floorCalendar";
 import floorAffiliationRoutes from "./routes/floorAffiliation";
+import officeMateRoutes from "./routes/officeMate";
 import { checkFloorSubscriptions } from "./lib/officeFloorBilling";
 import officeAuthRoutes from "./routes/officeAuth";
 import { guestMayEnter, isLobbyGuest } from "./lib/guestScope";
@@ -1090,6 +1091,7 @@ async function main() {
   await app.register(proProfileRoutes, { authFromHeader });
   await app.register(floorCalendarRoutes, { authFromHeader });
   await app.register(floorAffiliationRoutes, { authFromHeader });
+  await app.register(officeMateRoutes, { authFromHeader });
   await app.register(officeAuthRoutes, { JWT_SECRET, getSiteConfig, authFromHeader });
   await app.register(lobbyDeleteRoutes, { authFromHeader, getGlobalRole });
   // A prebuilt lobby handed to its person by a one-time link (routes/handover.ts).

@@ -20,6 +20,9 @@ import { useFloors } from "./useOffice";
 import GuestPasses from "./GuestPasses";
 import FirmPeople from "./FirmPeople";
 import FloorSetup, { InviteTeam, useSetup } from "./FloorSetup";
+import FloorTour, { OPEN_FLOOR_TOUR, tourSeen } from "./FloorTour";
+import OfficeMate from "./OfficeMate";
+import { isGuestSession } from "@/lib/guestSession";
 
 // The office host's fetch shim sends api.weered.ca to its own /api.
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -97,6 +100,31 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
     if (cal.owner && new URLSearchParams(window.location.search).get("people") === "1")
       setPeople(true);
   }, [cal.owner]);
+  // The tour and Mate (James 2026-12-06): the tour starts by itself the first
+  // time an owner sees a floor with setup left; Mate stays open beside the
+  // checklist until setup is done (unless closed in this tab), then waits as
+  // a button for anyone signed in.
+  const left = setup.steps ? setup.steps.filter((x) => !x.done).length : 0;
+  const [tour, setTour] = useState(false);
+  const [mateOpen, setMateOpen] = useState(false);
+  const [member, setMember] = useState(false);
+  useEffect(() => setMember(!isGuestSession()), []);
+  useEffect(() => {
+    if (!setup.steps || !left) return;
+    if (!tourSeen(lobbyId)) setTour(true);
+    let closed = false;
+    try {
+      closed = sessionStorage.getItem(`ra-mate-closed:${lobbyId}`) === "1";
+    } catch {}
+    if (!closed) setMateOpen(true);
+    // Once per floor load: steps ticking off shouldn't reopen what was closed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!setup.steps, lobbyId]);
+  useEffect(() => {
+    const go = () => setTour(true);
+    window.addEventListener(OPEN_FLOOR_TOUR, go);
+    return () => window.removeEventListener(OPEN_FLOOR_TOUR, go);
+  }, []);
 
   if (!floor) return null;
   const line = conciergeLine(floor, name);
@@ -184,6 +212,30 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
             steps={setup.steps}
             onTeam={() => setTeam(true)}
             onGuest={() => setPasses(true)}
+            onTour={() => setTour(true)}
+            onMate={() => setMateOpen(true)}
+          />
+        )}
+        {tour && setup.steps && (
+          <FloorTour
+            lobbyId={lobbyId}
+            steps={setup.steps}
+            onClose={() => setTour(false)}
+            onMate={() => setMateOpen(true)}
+          />
+        )}
+        {firm && member && (
+          <OfficeMate
+            lobbyId={lobbyId}
+            floorName={floor.name}
+            open={mateOpen}
+            onOpen={() => setMateOpen(true)}
+            onClose={() => {
+              setMateOpen(false);
+              try {
+                sessionStorage.setItem(`ra-mate-closed:${lobbyId}`, "1");
+              } catch {}
+            }}
           />
         )}
         <div className="ofc-desk-foot">
@@ -194,21 +246,32 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
           >
             Building directory
           </button>
-          {firm && (cal.open || cal.host) && (
+          {firm && (cal.open || cal.host || cal.owner) && (
             <Link
               href={`/lobby/${encodeURIComponent(lobbyId)}/book`}
               className="office-frontdesk-btn"
+              data-tour="meeting"
             >
               {cal.host ? "Your calendar" : "Book a time"}
             </Link>
           )}
           {cal.owner && (
-            <button type="button" className="office-frontdesk-btn" onClick={() => setPasses(true)}>
+            <button
+              type="button"
+              className="office-frontdesk-btn"
+              data-tour="guest"
+              onClick={() => setPasses(true)}
+            >
               Guest passes
             </button>
           )}
           {cal.owner && firm && (
-            <button type="button" className="office-frontdesk-btn" onClick={() => setTeam(true)}>
+            <button
+              type="button"
+              className="office-frontdesk-btn"
+              data-tour="team"
+              onClick={() => setTeam(true)}
+            >
               Invite your team
             </button>
           )}

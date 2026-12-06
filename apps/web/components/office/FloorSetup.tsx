@@ -53,11 +53,17 @@ export default function FloorSetup({
   steps,
   onTeam,
   onGuest,
+  onTour,
+  onMate,
 }: {
   lobbyId: string;
   steps: Step[];
   onTeam: () => void;
   onGuest: () => void;
+  /** Start the guided tour again (FloorTour.tsx). */
+  onTour?: () => void;
+  /** Open Mate (OfficeMate.tsx). */
+  onMate?: () => void;
 }) {
   const left = steps.filter((s) => !s.done).length;
   const [open, setOpen] = useState(true);
@@ -85,6 +91,20 @@ export default function FloorSetup({
       <div className="ofc-setup-bar">
         <i style={{ width: `${((5 - left) / 5) * 100}%` }} />
       </div>
+      {open && (onTour || onMate) && (
+        <div className="ofc-setup-help">
+          {onTour && (
+            <button type="button" onClick={onTour}>
+              Take the tour
+            </button>
+          )}
+          {onMate && (
+            <button type="button" onClick={onMate}>
+              Ask Mate
+            </button>
+          )}
+        </div>
+      )}
       {open && (
         <ol className="ofc-setup-list">
           {steps.map((s) => (
@@ -185,6 +205,8 @@ const CSS = `
 .ofc-setup-head span{font-size:12px;color:rgba(214,226,240,.8)}
 .ofc-setup-bar{height:4px;margin:8px 0 4px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
 .ofc-setup-bar i{display:block;height:100%;background:#EF9F27;border-radius:999px;transition:width .4s ease}
+.ofc-setup-help{display:flex;gap:12px;margin:2px 0 4px}
+.ofc-setup-help button{appearance:none;cursor:pointer;background:none;border:none;padding:0;color:#F6C36A;font:inherit;font-size:12px;font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .ofc-setup-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
 .ofc-setup-list li{display:flex;align-items:center;gap:9px;font-size:13px}
 .ofc-setup-list li > div{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}

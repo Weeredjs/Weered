@@ -1,0 +1,121 @@
+// Mate on Reply All (James 2026-12-06: "we should have Mate available in the
+// onboarding. Quite prominent to assist"; his go to me the same day).
+//
+// Mate answers how-to questions about a firm's floor from two things only: the
+// setup guide (replyall.group/help/floor, Daily Ops' v2 words as James approved
+// them) and a hand-kept map of the floor's controls below. It never sees a
+// room, a chat or a message. Every link it gives is one of LINKS: the model
+// names a key, the server turns it into a real page, and anything else is
+// dropped (test/unit/raMate.test.ts pins both).
+//
+// Keep FLOOR_MAP true to the screens: when a control moves, move it here.
+
+export const GUIDE = `Your floor in five steps
+Your floor is live the moment you pay. It has its own address, carries your firm's name, and belongs to you. These five steps make it yours, and most people finish in fifteen minutes. The checklist on your floor ticks each one off as you go.
+1. Logo and colours. Open the Logo and colours step on your checklist. Upload your logo and banner (a square PNG or SVG works best for the logo) and pick your colours. Everyone who walks onto your floor sees your brand, not ours.
+2. Rooms. Your floor starts with a Front Room and a Boardroom. Add the rooms your work needs, such as a renewal room, a training room or a client room. Give each one a name and a line on what it's for. You can rename, reorder or close rooms any time.
+3. Invite your team. From the front desk, choose Invite your team and send the link. Each person makes a free Reply All account and lands on your floor. Add your firm's email domain under Your people, and anyone signing up with a work address on it joins at once. Everyone else asks, and you confirm. Teammates can host rooms and meet clients there.
+4. Your first guest pass. Some people shouldn't need an account: a client coming to one meeting, a plan sponsor, an employee group. Open the front desk, press Guest passes, and choose For one person or For one meeting. Set when it ends, anywhere from two hours to thirty days, then copy the link and send it. A guest's visit never runs past the end of their pass, and you can revoke a pass at any time.
+5. Book your first meeting. Open your floor's calendar and book a meeting in one of your rooms. People with an account get an invite. People without one get an email carrying their own pass, which lasts until an hour after the meeting ends. Cancelling the meeting cancels the pass.
+Stuck? James Stirling drops in on new floors to help. Or reply to your welcome email and we'll come to you.`;
+
+export const FLOOR_MAP = `Where things are on a firm's floor (Reply All):
+- The floor's Rooms tab has the front desk at the top: the "Set up your floor" checklist (owner only, until all five steps are done; "Take the tour" restarts the guided tour), then buttons: Building directory, Your calendar (or Book a time for visitors), Guest passes (owner), Invite your team (owner), Your people (owner).
+- Design: the button in the floor's header bar (owner and managers). It opens a panel with Logo (upload a square image), Colours, Motion (a quiet effect behind the floor), Name and line, Front desk (the greeting visitors see), and Rooms (rename, describe, add a room). Save keeps it. "Full builder" opens the home-page builder with blocks and tabs.
+- Your people (owner): the firm's email domains (webmail like Gmail can't be added), people asking to join (Confirm or Decline), the confirmed list, a Fathom switch per person (on floors with Fathom; each person still needs their own Fathom login), and Remove.
+- Invite your team (owner): a sign-up link that lands people on the floor, with a Copy button.
+- Guest passes (owner): For one person or For one meeting, an end time from two hours to thirty days, a link to copy, and Revoke. Guests never need an account.
+- The calendar (Your calendar, at /lobby/<floor>/book): the owner turns bookings on, sets hours, meeting length and time zone; visitors pick a time; invites and reminders go out by email. Cancelling a booking cancels the visitor's pass.
+- A room: press it to walk in; Join voice starts voice and video; screen sharing is in the room's controls.
+- The menu: My card (what you do, your firm, LinkedIn, credentials, a line about you, your status), your firm line ("Ask them to confirm you" until the firm's owner confirms you), and Customize to arrange your own sidebars and look.
+- Hover anyone's name to see their card: title, their confirmed firm with a tick, credentials, a line of bio, status.
+- Accounts: everyone signs in; the only way in without an account is a guest pass. Reply All is free for people; a firm's floor is $100 a month or $1,000 a year.`;
+
+/** The only pages Mate may link to. Keys are what the model writes. */
+export const LINKS: Record<string, { label: string; href: (floor: string) => string }> = {
+  guide: { label: "Setup guide", href: () => "https://replyall.group/help/floor" },
+  "guide-look": {
+    label: "Guide: logo and colours",
+    href: () => "https://replyall.group/help/floor#look",
+  },
+  "guide-rooms": { label: "Guide: rooms", href: () => "https://replyall.group/help/floor#rooms" },
+  "guide-team": { label: "Guide: your team", href: () => "https://replyall.group/help/floor#team" },
+  "guide-guest": {
+    label: "Guide: guest passes",
+    href: () => "https://replyall.group/help/floor#guest",
+  },
+  "guide-meeting": {
+    label: "Guide: meetings",
+    href: () => "https://replyall.group/help/floor#meeting",
+  },
+  calendar: {
+    label: "Your calendar",
+    href: (f) => `https://replyall.group/lobby/${encodeURIComponent(f)}/book`,
+  },
+  people: {
+    label: "Your people",
+    href: (f) => `https://replyall.group/lobby/${encodeURIComponent(f)}?people=1`,
+  },
+  floor: {
+    label: "Your floor",
+    href: (f) => `https://replyall.group/lobby/${encodeURIComponent(f)}`,
+  },
+  pricing: { label: "Pricing", href: () => "https://replyall.group/pricing" },
+  contact: { label: "Contact us", href: () => "https://replyall.group/contact" },
+  guidelines: { label: "Community guidelines", href: () => "https://replyall.group/guidelines" },
+};
+
+export function mateSystem(ctx: { floorName: string; owner: boolean; left: string[] }): string {
+  return [
+    "You are Mate, the setup helper on Reply All, a professional network where each insurance or benefits firm has its own floor.",
+    `The person asking is on the floor "${ctx.floorName}"${ctx.owner ? ", which they own" : ""}.`,
+    ctx.owner && ctx.left.length
+      ? `Setup steps they have not done yet: ${ctx.left.join(", ")}.`
+      : ctx.owner
+        ? "They have done all five setup steps."
+        : "",
+    "Answer only from the GUIDE and the FLOOR MAP below. If the answer isn't there, say you don't know and suggest the contact page. Never guess at a control, a price or a feature.",
+    "You can't see any room, chat, message or person's details, and you can't change anything: tell them where to click.",
+    "Write two to four short sentences in plain Canadian English. Name buttons exactly as the map does. No lists, no headings, no emoji, no markdown.",
+    `To give a link, end with one line "LINKS: key, key" using only these keys: ${Object.keys(LINKS).join(", ")}. At most two. Never write a web address yourself.`,
+    "",
+    "GUIDE:",
+    GUIDE,
+    "",
+    "FLOOR MAP:",
+    FLOOR_MAP,
+  ]
+    .filter((l) => l !== "")
+    .join("\n");
+}
+
+/** The model's reply made safe: its words, no addresses of its own, and only
+ *  the links it named that are ours. */
+export function mateReply(
+  raw: string,
+  floor: string,
+): { answer: string; links: { label: string; href: string }[] } {
+  let text = String(raw || "").trim();
+  const keys: string[] = [];
+  const m = text.match(/\n?\s*LINKS:\s*([^\n]*)\s*$/i);
+  if (m) {
+    for (const k of m[1].split(/[,\s]+/)) if (k) keys.push(k.trim().toLowerCase());
+    text = text.slice(0, m.index).trim();
+  }
+  // Anything that looks like an address is removed: links come only from LINKS.
+  text = text
+    .replace(/\bhttps?:\/\/\S+/gi, "")
+    .replace(/\b(?:www\.)?[a-z0-9-]+\.(?:com|ca|group|net|org|io)(?:\/\S*)?/gi, (s) =>
+      /^replyall\.group$/i.test(s) ? s : "",
+    )
+    .replace(/[ \t]{2,}/g, " ")
+    .trim()
+    .slice(0, 900);
+  const links: { label: string; href: string }[] = [];
+  for (const k of keys) {
+    const l = LINKS[k];
+    if (l && !links.some((x) => x.label === l.label) && links.length < 2)
+      links.push({ label: l.label, href: l.href(floor) });
+  }
+  return { answer: text, links };
+}
