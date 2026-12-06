@@ -181,8 +181,10 @@ html[data-pro-host]:not(#o-a):not(#o-b) .weered-presence-search{margin-top:10px!
    have a verified check like on instagram"). */
 html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .ofc-nav-name{display:flex!important;align-items:center;gap:6px}
 .ofc-nav-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ofc-nav-check{flex:0 0 auto;width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
-  background:#EF9F27;color:#14121F;font-size:10px;font-weight:900;line-height:1}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .ofc-nav .ofc-nav-check{flex:0 0 auto!important;width:16px!important;height:16px!important;
+  border-radius:50%!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  background:#EF9F27!important;color:#14121F!important;font-size:10px!important;font-weight:900!important;line-height:1!important;
+  opacity:1!important;letter-spacing:0!important;text-transform:none!important;padding:0!important;border:0!important;box-shadow:0 0 8px rgba(239,159,39,.45)}
 /* One grid down the rail (James 2026-12-06: "a bunch of alignment problems").
    Every edge is the section's 12px; a row is 12px in, a 22px icon slot, 10px,
    then its label on one line (the rest in an ellipsis); Edit at the far right.
