@@ -51,7 +51,8 @@ export function floorOrigin(host: unknown): string {
 export async function floorAddressProblem(id: string): Promise<string | null> {
   const bad = lobbyAddressProblem(id, false);
   // Weered's own words for its lobbies; here the network's name is Reply All.
-  if (bad) return (bad.message || "That address can't be used.").replace(/Weered/g, "Reply All");
+  if (bad)
+    return (bad.message || "That address can't be used.").replace(/\bWeered\b/g, "Reply All");
   if (id.startsWith("u-")) return "Addresses starting with u- are for members' places.";
   if (officeFloors().some((f) => f.id === id)) return "That floor is already in the building.";
   if (heldByCheckout(id)) return "Someone is opening a floor at that address right now.";

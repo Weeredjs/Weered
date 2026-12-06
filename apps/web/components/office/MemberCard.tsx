@@ -97,7 +97,7 @@ function useMyDress(id: string): Dress | null {
           });
         })
         .catch(() => {});
-    read();
+    void read();
     const events = ["weered:profile:updated", "weered:avatarColor", "weered:profileColors"];
     for (const e of events) window.addEventListener(e, read);
     return () => {

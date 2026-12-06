@@ -194,7 +194,7 @@ function flushCards() {
  *  their card: the line under a name in a list of who is on a floor. Asked
  *  once per person per page; someone with no card has no line. */
 export function usePeopleCards(ids: string[]): Record<string, string> {
-  const key = [...new Set(ids.filter(Boolean))].sort().join(",");
+  const key = [...new Set(ids.filter(Boolean))].sort((a, b) => a.localeCompare(b)).join(",");
   const [, bump] = useState(0);
   useEffect(() => {
     const f = () => bump((n) => n + 1);

@@ -847,7 +847,7 @@ function RoomModulesEditor({
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   // Follow the room's own list when it arrives, or someone else changes it.
-  const key = (initial.disabledModules || []).slice().sort().join(",");
+  const key = (initial.disabledModules || []).slice().sort((x, y) => x.localeCompare(y)).join(",");
   useEffect(() => {
     setDisabled(new Set(initial.disabledModules || []));
     // eslint-disable-next-line react-hooks/exhaustive-deps

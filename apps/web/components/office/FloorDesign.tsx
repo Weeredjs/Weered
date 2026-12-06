@@ -55,7 +55,7 @@ const AMOUNT: { v: number; name: string }[] = [
 /** The saved amount, as the nearest of the three. */
 const nearest = (n: unknown) =>
   typeof n === "number"
-    ? AMOUNT.reduce((a, b) => (Math.abs(b.v - n) < Math.abs(a.v - n) ? b : a)).v
+    ? AMOUNT.reduce((a, b) => (Math.abs(b.v - n) < Math.abs(a.v - n) ? b : a), AMOUNT[0]).v
     : 0.9;
 
 type Room = { id: string; name: string; description: string };
@@ -114,7 +114,7 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
     setLoading(true);
     setErr("");
     setNote("");
-    (async () => {
+    void (async () => {
       const [l, h] = await Promise.all([
         call(`/lobbies/${encodeURIComponent(lobbyId)}`),
         call(`/lobbies/${encodeURIComponent(lobbyId)}/admin/host`),

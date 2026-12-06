@@ -180,18 +180,6 @@ export function DomainModal({
   }, [domain.host, txtRec, base]);
 
   useEffect(() => {
-    // Re-derive the DNS record for an existing domain.
-    if (domain.host && !dnsRec) {
-      const labels = domain.host.split(".");
-      setDnsRec(
-        labels.length === 2
-          ? { type: "A", name: "@", value: "142.93.148.29" }
-          : { type: "CNAME", name: labels[0], value: "weered.ca" },
-      );
-    }
-  }, [domain.host, dnsRec]);
-
-  useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

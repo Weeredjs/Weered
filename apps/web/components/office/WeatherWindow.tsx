@@ -357,7 +357,7 @@ export default function WeatherWindow() {
       // Drops on the glass, now and then one running down it.
       if (beads.length) {
         if (Math.random() < dt * 1.6) {
-          const b = beads[(Math.random() * beads.length) | 0];
+          const b = beads[Math.trunc(Math.random() * beads.length)];
           if (b.r > 2.4 && !b.v) b.v = 40 + Math.random() * 120;
         }
         for (const b of beads) {

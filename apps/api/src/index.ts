@@ -46,7 +46,7 @@ process.on("uncaughtException", (err: any) => {
   log.error("[uncaughtException]", err);
   try {
     Sentry.captureException(err);
-    Sentry.close(2000).finally(() => process.exit(1));
+    void Sentry.close(2000).finally(() => process.exit(1));
   } catch {
     process.exit(1);
   }

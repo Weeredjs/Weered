@@ -61,14 +61,14 @@ export default function RoomSetup({
   const [note, setNote] = useState("");
 
   useEffect(() => {
-    json("/friends").then(({ j }) =>
+    void json("/friends").then(({ j }) =>
       setContacts(
         (Array.isArray(j?.friends) ? j.friends : [])
           .filter((f: any) => f?.id && f?.name)
           .map((f: any) => ({ id: String(f.id), name: String(f.name), avatar: f.avatar || null })),
       ),
     );
-    json("/groups").then(({ j }) =>
+    void json("/groups").then(({ j }) =>
       setGroups(
         (Array.isArray(j?.threads) ? j.threads : []).map((t: any) => ({
           id: String(t.id),

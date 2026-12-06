@@ -137,7 +137,7 @@ export default function OfficeDirectory() {
     const show = () => {
       setOpen(true);
       setErr("");
-      loadFloors().then(setFloors);
+      void loadFloors().then(setFloors);
     };
     window.addEventListener(OPEN_DIRECTORY, show);
     return () => window.removeEventListener(OPEN_DIRECTORY, show);

@@ -749,7 +749,7 @@ function ClientView({
   useEffect(() => {
     const q = new URLSearchParams(location.search);
     setSuiteId(q.get("suite") || "");
-    loadFloors().then(setFloors);
+    void loadFloors().then(setFloors);
     fetch(`${API}/office/signin`)
       .then((r) => r.json())
       .then((j) => j?.ok && setWays({ linkedin: !!j.linkedin, google: !!j.google }))
