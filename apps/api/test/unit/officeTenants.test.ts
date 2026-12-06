@@ -72,7 +72,9 @@ describe("a firm's own floor", () => {
     );
     expect(floorOrigin("evil.example")).toBe("https://replyall.group");
     expect(floorOrigin("ravelstone.replyall.group")).toBe("https://replyall.group");
-  });
+    // The route's first import pulls in the onboarding and calendar modules:
+    // slow under a full parallel run, never wrong.
+  }, 30_000);
 
   it("keeps a floor while Stripe still holds the subscription, and lets it go when it ends", async () => {
     const { subscriptionHolds } = await import("../../src/lib/officeFloorBilling");
