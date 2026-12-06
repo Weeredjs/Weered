@@ -53,6 +53,24 @@ function useNotices(lobbyId: string): Notice[] {
   return list;
 }
 
+/** The floor's booking page, when it takes bookings or the viewer runs it
+ *  (components/office/FloorBook.tsx, 2026-12-05). */
+function useCalendarDoor(lobbyId: string, on: boolean): { open: boolean; host: boolean } {
+  const [s, setS] = useState({ open: false, host: false });
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    fetch(`${API}/floors/${encodeURIComponent(lobbyId)}/calendar`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => live && j?.ok && setS({ open: !!j.open, host: !!j.host }))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [lobbyId, on]);
+  return s;
+}
+
 export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   const floors = useFloors();
   const floor = floors?.find((f) => f.id === lobbyId) || null;
@@ -61,6 +79,8 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
 
   const notices = useNotices(lobbyId);
   const [allNews, setAllNews] = useState(false);
+  const firm = !!floor && floor.kind !== "commons" && floor.tier !== "space";
+  const cal = useCalendarDoor(lobbyId, firm);
 
   if (!floor) return null;
   const line = conciergeLine(floor, name);
@@ -150,6 +170,14 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
           >
             Building directory
           </button>
+          {firm && (cal.open || cal.host) && (
+            <Link
+              href={`/lobby/${encodeURIComponent(lobbyId)}/book`}
+              className="office-frontdesk-btn"
+            >
+              {cal.host ? "Your calendar" : "Book a time"}
+            </Link>
+          )}
           {floor.kind === "commons" && OFFICE_NEWS.length > 2 && (
             <button type="button" className="ofc-desk-more" onClick={() => setAllNews((v) => !v)}>
               {allNews ? "Fewer updates" : `All ${OFFICE_NEWS.length} updates in full`}

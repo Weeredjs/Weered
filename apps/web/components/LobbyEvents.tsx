@@ -5,6 +5,8 @@ import EmptyState from "./EmptyState";
 import LoadingState from "./LoadingState";
 import EventDescribe from "./build/EventDescribe";
 import { eventsSince } from "../lib/eventsSince";
+import { isProHost } from "../lib/officeFloors";
+import EventRsvp, { useRsvps } from "./office/EventRsvp";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -58,6 +60,9 @@ export default function LobbyEvents({
   const [fDesc, setFDesc] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  // Reply All: I'm going, the invite and reminders, add to calendar (2026-12-05).
+  const pro = typeof window !== "undefined" && isProHost();
+  const rsvps = useRsvps(pro ? lobbyId : "");
 
   const load = useCallback(async () => {
     const j = await apiFetch(
@@ -333,6 +338,15 @@ export default function LobbyEvents({
                 <div style={{ fontSize: 12, opacity: 0.6, marginTop: 4, lineHeight: 1.4 }}>
                   {ev.description}
                 </div>
+              )}
+              {pro && (
+                <EventRsvp
+                  eventId={ev.id}
+                  lobbyId={lobbyId}
+                  canInvite={canPost}
+                  state={rsvps}
+                  accent={color}
+                />
               )}
               {ev.endsAt && (
                 <div style={{ fontSize: 10, opacity: 0.4, marginTop: 4 }}>

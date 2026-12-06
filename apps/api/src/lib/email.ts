@@ -49,11 +49,17 @@ export async function sendMail(opts: {
   /** The sender's shown name; the address stays the verified one (the office
    *  mails as East Coast Employee Benefits, 2026-11-16). */
   fromName?: string;
+  /** A verified address of our own to send from in place of MAIL_FROM
+   *  (Reply All's calendar: calendar@replyall.group, 2026-12-05). */
+  fromAddress?: string;
   /** Files with the mail: the office's calendar invites (text/calendar). */
   attachments?: Array<{ filename: string; content: string; contentType: string }>;
 }): Promise<SendMailResult> {
   const baseFrom =
-    process.env.MAIL_FROM || process.env.SMTP_FROM || "Weered <onboarding@resend.dev>";
+    opts.fromAddress ||
+    process.env.MAIL_FROM ||
+    process.env.SMTP_FROM ||
+    "Weered <onboarding@resend.dev>";
   const from = opts.fromName ? withName(baseFrom, opts.fromName) : baseFrom;
 
   const resend = getResend();

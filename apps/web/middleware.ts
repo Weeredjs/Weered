@@ -90,11 +90,17 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
   const firm = host.match(NETWORK_FIRM);
-  if (firm)
+  if (firm) {
+    // Its booking page keeps its name: shapebenefits.replyall.group/book.
+    const book = /^\/book\/?$/.test(req.nextUrl.pathname) ? "/book" : "";
     return NextResponse.redirect(
-      new URL(`/lobby/${encodeURIComponent(firm[1])}`, "https://replyall.group"),
+      new URL(
+        `/lobby/${encodeURIComponent(firm[1])}${book}${book ? req.nextUrl.search : ""}`,
+        "https://replyall.group",
+      ),
       307,
     );
+  }
   // The office's address is the one link a client gets (James 2026-11-11), so
   // its root is the Review Room's door, or the office itself for someone
   // signed in there, before any page draws. It showed Weered's front page: the

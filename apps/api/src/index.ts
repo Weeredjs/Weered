@@ -114,6 +114,7 @@ import myOfficeRoutes from "./routes/myOffice";
 import officeRoomRoutes from "./routes/officeRooms";
 import arsenalRoutes from "./routes/arsenal";
 import proProfileRoutes from "./routes/proProfile";
+import floorCalendarRoutes from "./routes/floorCalendar";
 import { checkFloorSubscriptions } from "./lib/officeFloorBilling";
 import officeAuthRoutes from "./routes/officeAuth";
 import { guestMayEnter, isLobbyGuest } from "./lib/guestScope";
@@ -1086,6 +1087,7 @@ async function main() {
   await app.register(arsenalRoutes, { authFromHeader });
   // Reply All: a member's professional profile and their latest posts.
   await app.register(proProfileRoutes, { authFromHeader });
+  await app.register(floorCalendarRoutes, { authFromHeader });
   await app.register(officeAuthRoutes, { JWT_SECRET, getSiteConfig, authFromHeader });
   await app.register(lobbyDeleteRoutes, { authFromHeader, getGlobalRole });
   // A prebuilt lobby handed to its person by a one-time link (routes/handover.ts).

@@ -28,6 +28,20 @@ export type Settings = {
   blocks: Array<{ id: string; start: string; end: string; note?: string }>;
   /** The secret in the calendar feed's address. */
   feedKey: string;
+  /** The zone the hours are in (a Reply All floor's own; the office is Halifax). */
+  tz?: string;
+};
+
+/** Canada's zones, by the name people use (a floor's calendar, 2026-12-05). */
+export const ZONES: Record<string, string> = {
+  "America/St_Johns": "Newfoundland",
+  "America/Halifax": "Atlantic",
+  "America/Toronto": "Eastern",
+  "America/Winnipeg": "Central",
+  "America/Regina": "Saskatchewan",
+  "America/Edmonton": "Mountain",
+  "America/Vancouver": "Pacific",
+  "America/Whitehorse": "Yukon",
 };
 
 export type Booking = {
@@ -135,6 +149,7 @@ export function cleanSettings(raw: any, base: Settings): Settings {
     horizonDays: num(r.horizonDays, 1, 90, base.horizonDays),
     blocks,
     feedKey: base.feedKey,
+    ...(ZONES[r.tz] ? { tz: r.tz as string } : base.tz ? { tz: base.tz } : {}),
   };
 }
 
@@ -200,13 +215,18 @@ export function openSlots(store: Store, now = Date.now()): string[] {
     .concat(s.blocks.map((b) => [Date.parse(b.start), Date.parse(b.end)] as const));
   const earliest = now + s.leadHours * 3600_000;
   const out: string[] = [];
-  const today = localDay(now).date;
+  const tz = s.tz || TZ;
+  const today = localDay(now, tz).date;
   for (let i = 0; i <= s.horizonDays; i++) {
     const date = addDays(today, i);
-    const weekday = localDay(localToUtc(date, "12:00")).weekday;
+    const weekday = localDay(localToUtc(date, "12:00", tz), tz).weekday;
     for (const [from, to] of s.hours[String(weekday)] || []) {
-      const end = localToUtc(date, to);
-      for (let t = localToUtc(date, from); t + s.slotMin * 60000 <= end; t += s.slotMin * 60000) {
+      const end = localToUtc(date, to, tz);
+      for (
+        let t = localToUtc(date, from, tz);
+        t + s.slotMin * 60000 <= end;
+        t += s.slotMin * 60000
+      ) {
         const t1 = t + s.slotMin * 60000;
         if (t < earliest) continue;
         if (taken.some(([a, b]) => overlaps(t, t1, a, b))) continue;
@@ -301,11 +321,13 @@ export function icsEvent(
     organizer?: Party;
     attendee?: Party;
     sequence?: number;
+    /** Whose calendar the UID belongs to (a Reply All floor: replyall.group). */
+    uidDomain?: string;
   },
 ): string[] {
   return [
     "BEGIN:VEVENT",
-    `UID:${b.id}@office.eastcoastemployeebenefits.com`,
+    `UID:${b.id}@${opts.uidDomain || "office.eastcoastemployeebenefits.com"}`,
     `DTSTAMP:${icsTime(opts.stamp || b.createdAt)}`,
     ...(opts.sequence ? [`SEQUENCE:${opts.sequence}`] : []),
     ...(opts.organizer

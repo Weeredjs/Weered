@@ -10,7 +10,8 @@ const TOKEN_KEY = "weered_user";
 // (the storefront). PAID / approval / password lobbies self-gate their body via
 // LobbyJoinGate (keyed on joinMode, independent of auth), and every action still
 // requires a token. Sub-routes like /lobby/x/admin stay gated by not matching.
-const PUBLIC_PATHS: RegExp[] = [/^\/lobby\/[^/]+\/?$/];
+// A Reply All floor's booking page too: its visitors book without an account.
+const PUBLIC_PATHS: RegExp[] = [/^\/lobby\/[^/]+\/?$/, /^\/lobby\/[^/]+\/book\/?$/];
 const isPublicPath = (p: string | null): boolean => !!p && PUBLIC_PATHS.some((re) => re.test(p));
 
 export default function RequireAuth({ children }: { children: React.ReactNode }) {

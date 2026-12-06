@@ -139,3 +139,5 @@ services/livekit/*.bak*
 # Member map uploads (written by the API at run time; never commit them)
 apps/web/public/maps/*
 !apps/web/public/maps/.gitkeep
+floor-calendars.json
+floor-calendars.json.*.tmp
