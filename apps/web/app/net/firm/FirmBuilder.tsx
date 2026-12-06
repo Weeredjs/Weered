@@ -156,8 +156,8 @@ export default function FirmBuilder() {
         value={plan}
         onChange={(e) => setPlan(e.target.value === "year" ? "year" : "month")}
       >
-        <option value="month">Monthly</option>
-        <option value="year">Yearly (two months free)</option>
+        <option value="month">$100 a month</option>
+        <option value="year">$1,000 a year (two months free)</option>
       </select>
 
       <label htmlFor="firm-code">Founding firm code (if you have one)</label>
