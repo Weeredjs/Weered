@@ -448,7 +448,9 @@ export function paintUiPrefs(p: UiPrefs) {
   else d.removeAttribute("data-weered-sky-motion");
   if (p.frames === false) d.setAttribute("data-weered-frames", "off");
   else d.removeAttribute("data-weered-frames");
-  if (isDensity(p.density)) d.setAttribute("data-weered-density", p.density);
+  // Reply All's size comes from its own look (lib/officeLook.ts paintOfficeLook).
+  if (isDensity(p.density) && !d.hasAttribute("data-pro-host"))
+    d.setAttribute("data-weered-density", p.density);
 }
 
 /** Paint the prefs onto <html> and remember the look where the boot script
