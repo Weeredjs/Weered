@@ -27,8 +27,8 @@ export default function Pricing() {
         <div className="net-card">
           <h3>A firm&apos;s floor</h3>
           <p>
-            <strong>$100 a month, or $1,000 a year.</strong> Your firm&apos;s own floor at its own
-            address, your branding, your rooms, your people. <Link href="/firm">Open yours</Link>.
+            <strong>Talk to us.</strong> Your firm&apos;s own floor at its own address, your
+            branding, your rooms, your people. <Link href="/contact">Ask about yours</Link>.
           </p>
         </div>
         <div className="net-card">
@@ -47,12 +47,11 @@ export default function Pricing() {
       </div>
       <h2>How paying works</h2>
       <p>
-        You pay through Stripe at the end of opening your floor, in Canadian dollars. To cancel,
-        write to us and it&apos;s done. Founding firms keep the deal they joined on.
+        A firm pays in Canadian dollars, through Stripe. To cancel, write to us and it&apos;s done.
+        Founding firms keep the deal they joined on.
       </p>
       <p>
-        <Link href="/firm">Open your firm&apos;s floor</Link> or{" "}
-        <Link href="/contact">ask us about a founding code</Link>.
+        <Link href="/contact">Ask us about a floor, or a founding code</Link>.
       </p>
     </NetShell>
   );

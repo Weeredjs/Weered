@@ -19,7 +19,6 @@ export function GET(req: Request) {
         "Allow: /terms",
         "Allow: /privacy",
         "Allow: /guidelines",
-        "Allow: /firm",
         "Allow: /brand/",
         "Allow: /og/",
         "Disallow: /",

@@ -11,7 +11,6 @@ const PAGES: Array<[string, string]> = [
   ["/tools/hsa", "0.6"],
   ["/tools/quote", "0.6"],
   ["/tools/appeal", "0.6"],
-  ["/firm", "0.6"],
   ["/pricing", "0.6"],
   ["/contact", "0.5"],
   ["/guidelines", "0.3"],
