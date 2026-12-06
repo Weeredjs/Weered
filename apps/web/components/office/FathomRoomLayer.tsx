@@ -77,6 +77,8 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
   const [pickNote, setPickNote] = useState("");
   // A member without Fathom: its buttons stay, and lead to FathomAsk (James 2026-12-06).
   const [ask, setAsk] = useState(false);
+  // Fathom's workflow requests, in the same window (Fathom d30f5aa5; James: "desk now, Reply All next").
+  const [flows, setFlows] = useState(false);
   const minted = useRef("");
   // The host's own Fathom desk, tablet size, on their screen only (Fathom
   // frames it for Reply All's two hosts, in its own partitioned session).
@@ -325,6 +327,14 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
             </button>
             <button
               className="frl-btn"
+              aria-pressed={flows}
+              title="Ask Fathom to build a workflow: where it starts, where it ends"
+              onClick={() => setFlows((v) => !v)}
+            >
+              {flows ? "Back to the desk" : "Workflows"}
+            </button>
+            <button
+              className="frl-btn"
               onClick={() => setDesk(desk === "small" ? "open" : "small")}
             >
               {desk === "small" ? "Show" : "Minimize"}
@@ -334,9 +344,11 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
             </button>
           </div>
           <iframe
+            key={flows ? "flows" : "desk"}
             className="frl-frame"
             src={(() => {
               const o = me.origin || FATHOM;
+              if (flows) return `${o}/desk/workflows`;
               return me.deskUrl && me.deskUrl.startsWith(`${o}/`) ? me.deskUrl : `${o}/desk`;
             })()}
             title="Your Fathom desk"
