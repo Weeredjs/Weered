@@ -41,6 +41,18 @@ describe("a professional profile", () => {
     expect(proOf("u1").company.size).toBe("");
   });
 
+  // The hover card's line of bio (2026-12-06): one line, 140 at most.
+  it("keeps a short bio on one line", () => {
+    savePro("u3", { bio: "Benefits <b>pro</b>\nin Halifax " + "x".repeat(200) });
+    const b = proOf("u3").bio;
+    expect(b.length).toBeLessThanOrEqual(140);
+    expect(b).not.toMatch(/[<>\n]/);
+    expect(savePro("u3", { designations: "CEBS, CHS, cebs" }).designations).toEqual([
+      "CEBS",
+      "CHS",
+    ]);
+  });
+
   it("takes web addresses as https, and refuses what isn't one", () => {
     expect(webAddress("example.ca")).toBe("https://example.ca/");
     expect(webAddress("http://firm.com/about")).toBe("https://firm.com/about");

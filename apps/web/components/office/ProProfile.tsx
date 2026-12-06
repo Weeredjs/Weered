@@ -27,6 +27,7 @@ const SIZES = ["", "1", "2-10", "11-50", "51-200", "201-1000", "1000+"];
 
 type Pro = {
   about: string;
+  bio?: string;
   location: string;
   website: string;
   specialties: string[];
@@ -238,6 +239,11 @@ export default function ProProfile({
         <div className="ofc-pp-main">
           <section className="ofc-pp-sec">
             <h3>About</h3>
+            {pro.bio && (
+              <p className="ofc-pp-text" style={{ fontWeight: 600 }}>
+                {pro.bio}
+              </p>
+            )}
             {pro.about ? (
               <p className="ofc-pp-text">{pro.about}</p>
             ) : (

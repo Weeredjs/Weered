@@ -582,6 +582,25 @@ export default function UserHoverCard({
                 {proCard.confirmed ? (
                   <>
                     {proCard.title ? `${proCard.title} · ` : ""}
+                    {/* The firm's square mark, small: the tick is the bragging right. */}
+                    {proCard.mark && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={proCard.mark}
+                        alt=""
+                        width={20}
+                        height={20}
+                        style={{
+                          width: 20,
+                          height: 20,
+                          objectFit: "contain",
+                          borderRadius: 4,
+                          verticalAlign: "middle",
+                          marginRight: 4,
+                          marginTop: -2,
+                        }}
+                      />
+                    )}
                     <b style={{ fontWeight: 700 }}>{proCard.firm}</b>
                     <span
                       title="Confirmed by the firm"
@@ -594,6 +613,37 @@ export default function UserHoverCard({
                 ) : (
                   proCard.line
                 )}
+              </div>
+            )}
+            {/* Credentials and a line of bio: here and on the profile, never
+                beside a name (James 2026-12-06). */}
+            {proCard.credentials && (
+              <div
+                style={{
+                  fontSize: 10.5,
+                  marginTop: 3,
+                  fontWeight: 700,
+                  letterSpacing: ".04em",
+                  color: "rgba(246,195,106,.9)",
+                }}
+              >
+                {proCard.credentials}
+              </div>
+            )}
+            {proCard.bio && (
+              <div
+                style={{
+                  fontSize: 11,
+                  lineHeight: 1.4,
+                  marginTop: 3,
+                  color: "rgba(214,226,240,.78)",
+                  display: "-webkit-box",
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: "vertical",
+                  overflow: "hidden",
+                }}
+              >
+                {proCard.bio}
               </div>
             )}
             <div style={{ fontSize: 9, opacity: 0.35, marginTop: 1 }}>

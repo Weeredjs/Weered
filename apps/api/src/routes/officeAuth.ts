@@ -11,6 +11,7 @@ import { accountForIdentity, type ProviderField } from "../lib/googleLink";
 import { cleanDisplayName } from "../lib/displayName";
 import { commonsLobbyId } from "../lib/officeFloors";
 import { affiliationOf, readAff } from "../lib/floorAffiliation";
+import { proOf } from "../lib/proProfile";
 import { OFFICE_SOURCE, cardLine, linkedinPage, officeHandle, safeNext } from "../lib/officeMember";
 
 // Signing in at the office (James 2026-11-30: "We will also need LinkIn Sign
@@ -364,20 +365,30 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
       const floors = hits.size
         ? await prisma.lobby.findMany({
             where: { id: { in: [...new Set(hits.values())] }, deletedAt: null },
-            select: { id: true, name: true },
+            select: { id: true, name: true, logoUrl: true },
           })
         : [];
       const floorName = new Map(floors.map((l) => [l.id, l.name]));
+      const floorMark = new Map(floors.map((l) => [l.id, l.logoUrl || ""]));
       return reply.send({
         ok: true,
         people: rows
           .map((r: any) => {
-            const c = card(r);
+            // Credentials and a line of bio, for the hover card only (James
+            // 2026-12-06: never "credential acronyms on their names").
+            const pro = proOf(r.id);
+            const c = {
+              ...card(r),
+              credentials: pro.designations.join(", "),
+              bio: pro.bio,
+            };
             const fl = hits.get(r.id);
             const name = fl ? floorName.get(fl) : undefined;
-            return name ? { ...c, firm: name, confirmed: true, floor: fl } : c;
+            return name
+              ? { ...c, firm: name, confirmed: true, floor: fl, mark: floorMark.get(fl!) || "" }
+              : c;
           })
-          .filter((p) => p.title || p.firm || p.link),
+          .filter((p) => p.title || p.firm || p.link || p.credentials || p.bio),
       });
     },
   );

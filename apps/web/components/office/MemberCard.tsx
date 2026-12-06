@@ -132,6 +132,25 @@ export function CardForm({ onDone }: { onDone?: () => void }) {
       })
       .catch(() => {});
   }, [meId]);
+  // Credentials and a line of bio for the hover card (the pro profile, api
+  // lib/proProfile.ts: designations and bio).
+  const [creds, setCreds] = useState("");
+  const [bio, setBio] = useState("");
+  const [proWas, setProWas] = useState("");
+  useEffect(() => {
+    if (!meId) return;
+    fetch(`${API}/office/card/${encodeURIComponent(meId)}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((j) => {
+        const p = j?.profile || j?.pro || {};
+        const c = Array.isArray(p.designations) ? p.designations.join(", ") : "";
+        const b = String(p.bio || "");
+        setCreds(c);
+        setBio(b);
+        setProWas(`${c}|${b}`);
+      })
+      .catch(() => {});
+  }, [meId]);
   const [title, setTitle] = useState("");
   const [firm, setFirm] = useState("");
   const [link, setLink] = useState("");
@@ -162,6 +181,18 @@ export function CardForm({ onDone }: { onDone?: () => void }) {
         setStatusWas(`${statusEmoji.trim()}|${statusText.trim()}`);
         window.dispatchEvent(new CustomEvent("weered:profile:updated"));
       } else problem = "Your status didn't save. Try again.";
+    }
+    if (!problem && `${creds.trim()}|${bio.trim()}` !== proWas) {
+      const r = await fetch(`${API}/office/card`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ designations: creds, bio: bio.trim() }),
+      })
+        .then((x) => x.json())
+        .catch(() => null);
+      if (r?.ok) setProWas(`${creds.trim()}|${bio.trim()}`);
+      else problem = r?.message || "Your credentials and bio didn't save. Try again.";
     }
     setBusy(false);
     setNote(problem || "Saved.");
@@ -207,6 +238,28 @@ export function CardForm({ onDone }: { onDone?: () => void }) {
         maxLength={200}
         placeholder="linkedin.com/in/your-name"
         onChange={(e) => setLink(e.target.value)}
+      />
+      <label className="ofc-field-label" htmlFor="ofc-card-creds" style={{ marginTop: 8 }}>
+        Credentials (on your hover card, never beside your name)
+      </label>
+      <input
+        id="ofc-card-creds"
+        className="ofc-text"
+        value={creds}
+        maxLength={120}
+        placeholder="CEBS, CHS"
+        onChange={(e) => setCreds(e.target.value)}
+      />
+      <label className="ofc-field-label" htmlFor="ofc-card-bio" style={{ marginTop: 8 }}>
+        A line about you
+      </label>
+      <input
+        id="ofc-card-bio"
+        className="ofc-text"
+        value={bio}
+        maxLength={140}
+        placeholder="Twenty years in group benefits for Atlantic employers."
+        onChange={(e) => setBio(e.target.value)}
       />
       <label className="ofc-field-label" htmlFor="ofc-card-status" style={{ marginTop: 8 }}>
         Your status

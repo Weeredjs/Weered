@@ -143,7 +143,15 @@ export function useProHost(): boolean {
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const cardLines = new Map<string, string>();
 const cardLinks = new Map<string, string>();
-const cardFirms = new Map<string, { firm: string; confirmed: boolean; title: string }>();
+type CardFirm = {
+  firm: string;
+  confirmed: boolean;
+  title: string;
+  mark: string;
+  credentials: string;
+  bio: string;
+};
+const cardFirms = new Map<string, CardFirm>();
 const asked = new Set<string>();
 const queued = new Set<string>();
 const cardListeners = new Set<() => void>();
@@ -169,6 +177,9 @@ function flushCards() {
             firm: String(p.firm || ""),
             confirmed: p.confirmed === true,
             title: String(p.title || ""),
+            mark: typeof p.mark === "string" && /^(https:\/\/|\/(?!\/))/.test(p.mark) ? p.mark : "",
+            credentials: String(p.credentials || ""),
+            bio: String(p.bio || ""),
           });
           if (typeof p.link === "string" && /^https:\/\/www\.linkedin\.com\/in\//.test(p.link))
             cardLinks.set(id, p.link);
@@ -212,13 +223,7 @@ export function usePeopleCards(ids: string[]): Record<string, string> {
 /** One person's card: the line under their name, their LinkedIn page, and the
  *  firm on it, confirmed when the firm's own floor confirmed them (James
  *  2026-12-06: "it should be your firm"). */
-export function usePersonCard(id: string): {
-  line: string;
-  link: string;
-  title: string;
-  firm: string;
-  confirmed: boolean;
-} {
+export function usePersonCard(id: string): CardFirm & { line: string; link: string } {
   const lines = usePeopleCards(id ? [id] : []);
   const f = cardFirms.get(id);
   return {
@@ -227,6 +232,9 @@ export function usePersonCard(id: string): {
     title: f?.title || "",
     firm: f?.firm || "",
     confirmed: !!f?.confirmed,
+    mark: f?.mark || "",
+    credentials: f?.credentials || "",
+    bio: f?.bio || "",
   };
 }
 

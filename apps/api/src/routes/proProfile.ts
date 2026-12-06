@@ -2,7 +2,7 @@
 //
 //   GET   /office/card/:id   their card: title, firm, LinkedIn, the profile, and
 //                            their latest posts on the building's open floors
-//   PATCH /office/card       { about?, location?, website?, specialties?,
+//   PATCH /office/card       { about?, bio?, location?, website?, specialties?,
 //                              designations?, languages?, company? }  mine
 //
 // The read is public, like a business card. Only posts on floors anyone can

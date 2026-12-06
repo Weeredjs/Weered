@@ -13,6 +13,9 @@ export const COMPANY_SIZES = ["1", "2-10", "11-50", "51-200", "201-1000", "1000+
 
 export type ProProfile = {
   about: string;
+  /** One line for the hover card (James 2026-12-06: "in the hover card with
+   *  some bio info"), never beside the name. */
+  bio: string;
   location: string;
   website: string;
   specialties: string[];
@@ -52,6 +55,7 @@ function writeStore(s: Store) {
 export function emptyPro(): ProProfile {
   return {
     about: "",
+    bio: "",
     location: "",
     website: "",
     specialties: [],
@@ -126,6 +130,7 @@ export function savePro(userId: string, body: any): ProProfile {
   const cur = proOf(userId);
   const next: ProProfile = { ...cur, company: { ...cur.company } };
   if ("about" in body) next.about = plain(body.about, 1500, true);
+  if ("bio" in body) next.bio = plain(body.bio, 140);
   if ("location" in body) next.location = plain(body.location, 60);
   if ("website" in body) {
     const w = webAddress(body.website);
