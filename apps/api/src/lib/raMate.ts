@@ -26,7 +26,7 @@ export const FLOOR_MAP = `Where things are on a firm's floor (Reply All):
 - Your people (owner): the firm's email domains (webmail like Gmail can't be added), people asking to join (Confirm or Decline), the confirmed list, a Fathom switch per person (on floors with Fathom; each person still needs their own Fathom login), and Remove.
 - Invite your team (owner): a sign-up link that lands people on the floor, with a Copy button.
 - Guest passes (owner): For one person or For one meeting, an end time from two hours to thirty days, a link to copy, and Revoke. Guests never need an account.
-- The calendar (Your calendar, at /lobby/<floor>/book): the owner turns bookings on, sets hours, meeting length and time zone; visitors pick a time; invites and reminders go out by email. Cancelling a booking cancels the visitor's pass.
+- The calendar (Your calendar, at /lobby/<floor>/book): the owner turns bookings on, sets hours, meeting length and time zone; visitors pick a time; invites and reminders go out by email. Cancelling a booking cancels the visitor's pass. The calendar also opens in a big window from the menu's My office row ("Calendar") and from the Calendar tab in your office.
 - A room: press it to walk in; Join voice starts voice and video; screen sharing is in the room's controls.
 - The menu: your firm's row shows a tick once the firm has confirmed you; My card (what you do, your firm, LinkedIn, credentials, a line about you, your status), your firm line ("Ask them to confirm you" until the firm's owner confirms you), and Customize to arrange your own sidebars and look.
 - Hover anyone's name to see their card: title, their confirmed firm with a tick, credentials, a line of bio, status.

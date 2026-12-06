@@ -37,6 +37,8 @@ import { hydrateLobbyLang, clearLobbyLang } from "../../lib/lobbyLang";
 import { isOfficeRoomId } from "@/lib/officeRooms";
 import { isProHost } from "@/lib/officeFloors";
 import FloorForum from "../office/FloorForum";
+import { openCalendar } from "../office/CalendarOverlay";
+import { isMyOfficeRoom } from "@/lib/myOffice";
 import { isHostOf } from "@/lib/hostOf";
 
 // A short "knock-knock" chime for office walk-ins — synthesized (no asset to
@@ -222,6 +224,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
       base = [...base, { id: "office", icon: "◧", label: "Office", live: true }];
     }
     if (isProHost() && currentLobbyId) base = [...base, { id: "forum", icon: "☷", label: "Forum", live: true }];
+    if (isProHost() && isMyOfficeRoom(String(roomId || ""))) base = [...base, { id: "calendar", icon: "▦", label: "Calendar", live: true }];
     // Advisory-office labels for meeting rooms only (display-only; ids unchanged).
     if (isOfficeRoom) {
       base = base.map((m) => {
@@ -555,6 +558,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
     // Office is a LOCAL-only surface: toggle it, close any synced module behind
     // it, and never broadcast it (guests must never receive an office module).
     if (id === "forum") return setRoomForum((v) => !v);
+    if (id === "calendar") return openCalendar();
     if (id === "office") {
       const open = !officeStage;
       setOfficeStage(open);

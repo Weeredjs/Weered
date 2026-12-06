@@ -3,6 +3,7 @@
 // "My office" in the office menu (James 2026-12-05): the member's own room, the
 // briefcase. The first press opens it; after that the row goes there, and
 // Edit opens its settings (status, door, where it sits).
+import { openCalendar } from "./CalendarOverlay";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -58,6 +59,19 @@ export default function MyOfficeRow({ pathname }: { pathname: string }) {
         <span className="text-[15px] opacity-70">▣</span>
         <span className="flex-1 font-semibold text-[13px]">{busy ? "Opening…" : "My office"}</span>
         <StatusDot userId={me} />
+        {/* Your calendar, big (CalendarOverlay.tsx; James 2026-12-06). */}
+        <button
+          type="button"
+          className="ofc-nav-edit"
+          title="Your calendar"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openCalendar();
+          }}
+        >
+          Calendar
+        </button>
         {office && (
           <button
             type="button"
