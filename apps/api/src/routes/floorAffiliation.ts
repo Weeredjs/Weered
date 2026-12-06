@@ -154,8 +154,14 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
         who.via = "owner";
       }
       writeAff(a);
-      if (who.status === "requested" && before !== "requested" && f.ownerId)
-        void tellOwner(f, who.name).catch(swallow);
+      if (f.ownerId && u.id !== f.ownerId) {
+        // Asked: the owner decides. Joined by the firm's domain: the owner is
+        // told (James 2026-12-05: "The owner should just be notified").
+        if (who.status === "requested" && before !== "requested")
+          void tellOwner(f, who.name, "asked").catch(swallow);
+        else if (who.status === "approved" && who.via === "domain" && before !== "approved")
+          void tellOwner(f, who.name, "joined", who.email).catch(swallow);
+      }
       return reply.send({ ok: true, status: who.status, via: who.via });
     },
   );
@@ -213,13 +219,30 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
   });
 
   /** The owner hears that someone asked, with the way to answer. */
-  async function tellOwner(f: { id: string; name: string; ownerId: string | null }, name: string) {
+  async function tellOwner(
+    f: { id: string; name: string; ownerId: string | null },
+    name: string,
+    what: "asked" | "joined",
+    email?: string,
+  ) {
     const owner = await prisma.user.findUnique({
       where: { id: f.ownerId! },
       select: { email: true, name: true },
     });
     if (!owner?.email) return;
     const link = `${ORIGIN}/lobby/${encodeURIComponent(f.id)}?people=1`;
+    if (what === "joined") {
+      const domain = String(email || "").split("@")[1] || "your firm's domain";
+      await sendMail({
+        to: owner.email,
+        subject: `${name} joined ${f.name}`,
+        fromName: "Reply All",
+        fromAddress: process.env.CALENDAR_MAIL_FROM || undefined,
+        html: `<p>${esc(name)} signed in with a verified <b>${esc(domain)}</b> address, so their Reply All card now shows <b>${esc(f.name)}</b>.</p><p>Not one of yours? <a href="${esc(link)}">Remove them on your floor</a> (front desk → Your people).</p><p style="color:#5b6b80;font-size:12px">Joining never opens Fathom; you switch that on person by person.</p>`,
+        text: `${name} signed in with a verified ${domain} address, so their Reply All card now shows ${f.name}.\n\nNot one of yours? Remove them on your floor (front desk, Your people): ${link}\n\nJoining never opens Fathom; you switch that on person by person.`,
+      });
+      return;
+    }
     await sendMail({
       to: owner.email,
       subject: `${name} asked to join ${f.name}`,
