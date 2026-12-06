@@ -284,14 +284,23 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
           aff?.floor === home.floor &&
           aff.status === "requested" && (
             <div className="ofc-nav-hint">
-              Waiting for {firmFloor.name}&apos;s owner to confirm you.
+              Asked. Waiting for {firmFloor.name}&apos;s owner to confirm you.
             </div>
+          )}
+        {/* Confirmed: say so, so pressing Ask never seems to do nothing (James
+            2026-12-06, asking as his own floor's owner, is confirmed at once). */}
+        {home &&
+          firmFloor &&
+          !editing &&
+          aff?.floor === home.floor &&
+          aff.status === "approved" && (
+            <div className="ofc-nav-hint">✓ Confirmed by {firmFloor.name}</div>
           )}
         {home && firmFloor && !editing && aff !== undefined && aff?.floor !== home.floor && (
           <div className="ofc-nav-hint">
             Not confirmed by {firmFloor.name} yet.{" "}
             <button type="button" className="ofc-nav-edit" onClick={() => void askFirm(home.floor)}>
-              Ask
+              Ask them to confirm you
             </button>
           </div>
         )}

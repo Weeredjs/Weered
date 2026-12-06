@@ -13,10 +13,8 @@ import LobbyChatPanel from "./LobbyChatPanel";
 import FrontDesk from "./office/FrontDesk";
 import { Board, BoardDoors } from "./office/Atrium";
 import { useFloors } from "./office/useOffice";
-import FloorDesign from "./office/FloorDesign";
 import { applyLayout, floorBand, myLayout } from "@/lib/officeLayout";
 import { isProHost } from "@/lib/officeFloors";
-import { isGuestSession } from "@/lib/guestSession";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -54,12 +52,8 @@ export default function LobbyHall({
   // On the office's own host a floor has a front desk over its rooms
   // (components/office/FrontDesk.tsx); everywhere else the hall is as it was.
   const [pro, setPro] = useState(false);
-  // Someone signed in (the host) has no building bar over the page, so the
-  // directory the front desk opens is mounted here for them.
-  const [member, setMember] = useState(false);
   useEffect(() => {
     setPro(isProHost());
-    setMember(!isGuestSession());
   }, []);
 
   const loadPresence = useCallback(() => {
@@ -110,7 +104,6 @@ export default function LobbyHall({
         cardSize={cardSize}
         presence={presence}
         hereCount={hereCount}
-        member={member}
         style={style}
       />
     );
@@ -300,7 +293,6 @@ function OfficeFloorHall({
   cardSize,
   presence,
   hereCount,
-  member,
   style,
 }: {
   lobbyId: string;
@@ -312,7 +304,6 @@ function OfficeFloorHall({
   cardSize?: "s" | "m" | "l";
   presence: LobbyPresenceUser[];
   hereCount: number;
-  member: boolean;
   style?: React.CSSProperties;
 }) {
   const floors = useFloors();
@@ -390,9 +381,7 @@ function OfficeFloorHall({
             office
           />
         </div>
-        {/* Someone signed in: the bar over the page has the directory; the floor's
-          owner makes it theirs from its Design button. */}
-        {member && <FloorDesign lobbyId={lobbyId} />}
+        {/* The floor's Design panel is mounted by the lobby page, on every tab. */}
       </div>
     </div>
   );
