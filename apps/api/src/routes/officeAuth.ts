@@ -10,6 +10,7 @@ import { readCookie, setAuthCookie } from "../lib/authCookie";
 import { accountForIdentity, type ProviderField } from "../lib/googleLink";
 import { cleanDisplayName } from "../lib/displayName";
 import { commonsLobbyId } from "../lib/officeFloors";
+import { affiliationOf, readAff } from "../lib/floorAffiliation";
 import { OFFICE_SOURCE, cardLine, linkedinPage, officeHandle, safeNext } from "../lib/officeMember";
 
 // Signing in at the office (James 2026-11-30: "We will also need LinkIn Sign
@@ -351,9 +352,32 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
         where: { id: { in: ids }, isGuest: false, banned: false },
         select: CARD as any,
       });
+      // A firm that confirmed them (lib/floorAffiliation.ts) stands in for the
+      // firm they typed (James 2026-12-06: "it should be your firm"): its floor's
+      // name, marked confirmed. Anyone else keeps their own words, unconfirmed.
+      const aff = readAff();
+      const hits = new Map<string, string>();
+      for (const r of rows as any[]) {
+        const h = affiliationOf(aff, r.id);
+        if (h && h.who.status === "approved") hits.set(r.id, h.floor);
+      }
+      const floors = hits.size
+        ? await prisma.lobby.findMany({
+            where: { id: { in: [...new Set(hits.values())] }, deletedAt: null },
+            select: { id: true, name: true },
+          })
+        : [];
+      const floorName = new Map(floors.map((l) => [l.id, l.name]));
       return reply.send({
         ok: true,
-        people: rows.map(card).filter((p) => p.title || p.firm || p.link),
+        people: rows
+          .map((r: any) => {
+            const c = card(r);
+            const fl = hits.get(r.id);
+            const name = fl ? floorName.get(fl) : undefined;
+            return name ? { ...c, firm: name, confirmed: true, floor: fl } : c;
+          })
+          .filter((p) => p.title || p.firm || p.link),
       });
     },
   );

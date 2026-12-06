@@ -143,7 +143,41 @@ export function useProHost(): boolean {
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const cardLines = new Map<string, string>();
 const cardLinks = new Map<string, string>();
+const cardFirms = new Map<string, { firm: string; confirmed: boolean; title: string }>();
 const asked = new Set<string>();
+const queued = new Set<string>();
+const cardListeners = new Set<() => void>();
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+// Everyone asked for in the same moment goes in one request: a chat full of
+// names asks once, not once per name (the API allows 60 a minute).
+function flushCards() {
+  flushTimer = null;
+  const want = [...queued];
+  queued.clear();
+  for (let i = 0; i < want.length; i += 60) {
+    fetch(`${API}/office/people?ids=${encodeURIComponent(want.slice(i, i + 60).join(","))}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (!j?.ok || !Array.isArray(j.people)) return;
+        for (const p of j.people) {
+          if (!p?.id) continue;
+          const id = String(p.id);
+          const line = [p.title, p.firm].filter(Boolean).join(" · ");
+          if (line) cardLines.set(id, line);
+          cardFirms.set(id, {
+            firm: String(p.firm || ""),
+            confirmed: p.confirmed === true,
+            title: String(p.title || ""),
+          });
+          if (typeof p.link === "string" && /^https:\/\/www\.linkedin\.com\/in\//.test(p.link))
+            cardLinks.set(id, p.link);
+        }
+        for (const f of cardListeners) f();
+      })
+      .catch(() => {});
+  }
+}
 
 /** What each of these people does and where ("Advisor · Acme Benefits"), from
  *  their card: the line under a name in a list of who is on a floor. Asked
@@ -152,26 +186,20 @@ export function usePeopleCards(ids: string[]): Record<string, string> {
   const key = [...new Set(ids.filter(Boolean))].sort().join(",");
   const [, bump] = useState(0);
   useEffect(() => {
+    const f = () => bump((n) => n + 1);
+    cardListeners.add(f);
+    return () => {
+      cardListeners.delete(f);
+    };
+  }, []);
+  useEffect(() => {
     const want = key.split(",").filter((id) => id && !asked.has(id));
     if (!want.length) return;
-    for (const id of want) asked.add(id);
-    fetch(`${API}/office/people?ids=${encodeURIComponent(want.slice(0, 60).join(","))}`)
-      .then((r) => r.json())
-      .then((j) => {
-        if (!j?.ok || !Array.isArray(j.people)) return;
-        for (const p of j.people) {
-          const line = [p.title, p.firm].filter(Boolean).join(" · ");
-          if (p?.id && line) cardLines.set(String(p.id), line);
-          if (
-            p?.id &&
-            typeof p.link === "string" &&
-            /^https:\/\/www\.linkedin\.com\/in\//.test(p.link)
-          )
-            cardLinks.set(String(p.id), p.link);
-        }
-        bump((n) => n + 1);
-      })
-      .catch(() => {});
+    for (const id of want) {
+      asked.add(id);
+      queued.add(id);
+    }
+    if (!flushTimer) flushTimer = setTimeout(flushCards, 40);
   }, [key]);
   const out: Record<string, string> = {};
   for (const id of key.split(",")) {
@@ -181,10 +209,25 @@ export function usePeopleCards(ids: string[]): Record<string, string> {
   return out;
 }
 
-/** One person's card: the line under their name and their LinkedIn page. */
-export function usePersonCard(id: string): { line: string; link: string } {
+/** One person's card: the line under their name, their LinkedIn page, and the
+ *  firm on it, confirmed when the firm's own floor confirmed them (James
+ *  2026-12-06: "it should be your firm"). */
+export function usePersonCard(id: string): {
+  line: string;
+  link: string;
+  title: string;
+  firm: string;
+  confirmed: boolean;
+} {
   const lines = usePeopleCards(id ? [id] : []);
-  return { line: lines[id] || "", link: cardLinks.get(id) || "" };
+  const f = cardFirms.get(id);
+  return {
+    line: lines[id] || "",
+    link: cardLinks.get(id) || "",
+    title: f?.title || "",
+    firm: f?.firm || "",
+    confirmed: !!f?.confirmed,
+  };
 }
 
 /** A clock that ticks once a minute, for "3 min ago" and the time of day. */

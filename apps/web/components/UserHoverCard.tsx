@@ -544,7 +544,29 @@ export default function UserHoverCard({
                 </span>
               )}
             </div>
-            {/* Reply All: what they do and where (their card, api routes/officeAuth.ts). */}
+            {/* Their status, under the Available row (James 2026-12-06): the
+                one place others see it while they're in. */}
+            {((profile as any)?.statusText || (profile as any)?.statusEmoji) && (
+              <div
+                style={{
+                  fontSize: 11.5,
+                  lineHeight: 1.3,
+                  marginTop: 3,
+                  fontStyle: "italic",
+                  color: "rgba(243,244,246,.85)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {[(profile as any).statusEmoji, (profile as any).statusText]
+                  .filter(Boolean)
+                  .join(" ")}
+              </div>
+            )}
+            {/* Reply All: what they do and where (their card, api routes/officeAuth.ts).
+                The firm is the one whose floor confirmed them, ticked; otherwise
+                what they typed (James 2026-12-06: "it should be your firm"). */}
             {proCard.line && (
               <div
                 style={{
@@ -557,7 +579,21 @@ export default function UserHoverCard({
                   whiteSpace: "nowrap",
                 }}
               >
-                {proCard.line}
+                {proCard.confirmed ? (
+                  <>
+                    {proCard.title ? `${proCard.title} · ` : ""}
+                    <b style={{ fontWeight: 700 }}>{proCard.firm}</b>
+                    <span
+                      title="Confirmed by the firm"
+                      aria-label="Confirmed by the firm"
+                      style={{ color: "#F6C36A", marginLeft: 4, fontWeight: 800 }}
+                    >
+                      ✓
+                    </span>
+                  </>
+                ) : (
+                  proCard.line
+                )}
               </div>
             )}
             <div style={{ fontSize: 9, opacity: 0.35, marginTop: 1 }}>
@@ -628,7 +664,9 @@ export default function UserHoverCard({
           </div>
         )}
 
+        {/* On Reply All a team isn't the firm: it lives on the full profile. */}
         {profile?.primaryCrew &&
+          !onPro &&
           (() => {
             const pc = profile.primaryCrew;
             const accent =
