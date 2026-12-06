@@ -60,7 +60,15 @@ function LoginForm() {
   // place): the page wears that lobby's name, logo and colour. It stays on
   // weered.ca, so a lobby's own domain never hosts a password box that whoever
   // runs the name could swap out (James 2026-11-01: "a branded login page").
-  const brandId = (sp?.get("lobby") || "").trim().slice(0, 64);
+  // On Reply All, a sign-in on the way to a firm's floor (its invite, a claim)
+  // wears that floor (James 2026-12-06: the founding invites); the Commons and
+  // anything else wear Reply All.
+  const nextFloor = pro
+    ? (sp?.get("next") || "").match(/^\/lobby\/([a-z0-9-]{1,64})/i)?.[1] || ""
+    : "";
+  const brandId = (sp?.get("lobby") || (nextFloor && nextFloor !== "commons" ? nextFloor : ""))
+    .trim()
+    .slice(0, 64);
   const [brand, setBrand] = useState<Brand | null>(null);
   useEffect(() => {
     if (!brandId) return;
@@ -362,14 +370,17 @@ function LoginForm() {
   return (
     <div
       className="wa"
-      data-brand={brand ? "1" : undefined}
+      // Reply All wears its amber where the page uses Weered's violet.
+      data-brand={brand || pro ? "1" : undefined}
       style={
         brand
           ? ({
               "--wa-accent": brand.accent,
               "--wa-on-accent": onAccent(brand.accent),
             } as React.CSSProperties)
-          : undefined
+          : pro
+            ? ({ "--wa-accent": "#EF9F27", "--wa-on-accent": "#14121F" } as React.CSSProperties)
+            : undefined
       }
     >
       <div className="wa-aura" aria-hidden />
@@ -398,6 +409,46 @@ function LoginForm() {
             <div className="wa-fine">
               {pro ? "On Reply All. Free to join." : "On Weered. Free to join."}
             </div>
+          </section>
+        ) : pro ? (
+          // Reply All's own sign-in: never Weered's pitch on its name (James
+          // 2026-12-06: "Correct domain, just in the wrong dimension").
+          <section className="wa-pitch" aria-label="Reply All">
+            <a href="/" className="wa-brand">
+              {/* eslint-disable-next-line @next/next/no-img-element -- the brand mark */}
+              <img
+                src="/brand/replyall/lockup-dark.png"
+                alt="Reply All"
+                style={{ width: "auto", height: 30 }}
+              />
+            </a>
+            <h1 className="wa-headline">
+              The live network for Canada&apos;s group benefits and insurance professionals.
+            </h1>
+            <ul className="wa-points">
+              <li>
+                <span aria-hidden>▤</span>
+                <span>
+                  <b>Every firm gets its own floor,</b> with its name, its look and rooms for the
+                  work that happens live.
+                </span>
+              </li>
+              <li>
+                <span aria-hidden>⌂</span>
+                <span>
+                  <b>The Commons is the open floor:</b> the day&apos;s news, the renewal math, and
+                  whoever&apos;s around.
+                </span>
+              </li>
+              <li>
+                <span aria-hidden>◉</span>
+                <span>
+                  <b>Rooms that are live</b> the moment you walk in: voice, video and screen
+                  sharing.
+                </span>
+              </li>
+            </ul>
+            <div className="wa-fine">Free to join. Everyone who uses it has an account.</div>
           </section>
         ) : (
           <section className="wa-pitch" aria-label="What Weered is">
@@ -451,6 +502,15 @@ function LoginForm() {
               )}
               {brand.name}
             </span>
+          ) : pro ? (
+            <a href="/" className="wa-brand wa-brand-small">
+              {/* eslint-disable-next-line @next/next/no-img-element -- the brand mark */}
+              <img
+                src="/brand/replyall/lockup-dark.png"
+                alt="Reply All"
+                style={{ width: "auto", height: 22 }}
+              />
+            </a>
           ) : (
             <a href="/" className="wa-brand wa-brand-small">
               {/* eslint-disable-next-line @next/next/no-img-element -- the brand mark */}

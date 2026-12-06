@@ -1286,10 +1286,10 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  function logout() {
-    fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
+  async function logout() {
+    await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
     try { localStorage.removeItem("weered_token"); localStorage.removeItem("weered_user"); localStorage.removeItem("weered:role"); document.documentElement.removeAttribute("data-weered-authed"); } catch {}
-    try { router.replace("/"); } catch {}
+    try { window.location.assign("/"); return; } catch { router.replace("/"); } // a fresh page: the cookie is gone first
     setToken(""); setMe(null);
     setUsersByRoom({}); setMsgsByRoom({});
     setMetaByRoom({}); setAdminByRoom({});

@@ -11,6 +11,7 @@ import { useWeered } from "./WeeredProvider";
 import { sizedImage } from "../lib/sizedImage";
 import RoomSetup from "./office/RoomSetup";
 import { isProHost } from "@/lib/officeFloors";
+import { isMyOfficeRoom, useOfficeStatus } from "@/lib/myOffice";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -1286,21 +1287,7 @@ export default function LobbyRoomDirectory({
                         </span>
                       </div>
                     ) : room.locked ? (
-                      <div
-                        style={{
-                          fontSize: 10,
-                          fontWeight: 700,
-                          padding: "4px 10px",
-                          borderRadius: 99,
-                          background: "rgba(239,68,68,.06)",
-                          border: "1px solid rgba(239,68,68,.15)",
-                          color: "rgba(252,165,165,.6)",
-                          flexShrink: 0,
-                          letterSpacing: "0.02em",
-                        }}
-                      >
-                        🔒 Locked
-                      </div>
+                      <LockBadge roomId={String(room.id)} ownerId={room.ownerId} />
                     ) : null}
                     {slim && joinChip}
                   </div>
@@ -1449,5 +1436,36 @@ export default function LobbyRoomDirectory({
         }
       `}</style>
     </div>
+  );
+}
+
+/** A locked room's mark: a lock, or a no-entry sign when it's someone's office
+ *  with its door set to Do not disturb. An icon, its words on hover (James
+ *  2026-12-06: the "Locked" pill crowded the card). */
+function LockBadge({ roomId, ownerId }: { roomId: string; ownerId?: string }) {
+  const office = isMyOfficeRoom(roomId);
+  const status = useOfficeStatus(office ? ownerId : null, office);
+  const dnd = office && status?.label === "Do not disturb";
+  const say = dnd ? "Do not disturb" : "Locked: knock to come in";
+  return (
+    <span
+      title={say}
+      aria-label={say}
+      role="img"
+      style={{
+        flexShrink: 0,
+        width: 26,
+        height: 26,
+        borderRadius: 99,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: 12,
+        background: dnd ? "rgba(239,68,68,.14)" : "rgba(239,68,68,.06)",
+        border: `1px solid ${dnd ? "rgba(239,68,68,.45)" : "rgba(239,68,68,.18)"}`,
+      }}
+    >
+      {dnd ? "⛔" : "🔒"}
+    </span>
   );
 }

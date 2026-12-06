@@ -167,6 +167,11 @@ html[data-pro-host] .weered-left-inner > [data-rail="recent"]:not(.ofc-places){d
 /* Weered's footer links on a phone's Menu (MobileLegalLinks) sat at its top on
    Reply All, "explore" and all: Reply All's own are at the Menu's foot. */
 html[data-pro-host] .weered-mobile-legal{display:none!important}
+/* Every dropdown on Reply All opens dark, its choices readable (James
+   2026-12-06: "Which floor" listed pale names on white). */
+html[data-pro-host] select{color-scheme:dark}
+html[data-pro-host] select option{background:#0C2140!important;color:#EEF3F9!important}
+html[data-pro-host] select option:checked{background:#1E4A7A!important;color:#fff!important}
 
 /* The menu's buttons fill the rail evenly: the same margin either side. */
 html[data-pro-host]:not(#o-a):not(#o-b) .ofc-nav .weered-left-link{margin:0!important}
