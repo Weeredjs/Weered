@@ -187,6 +187,11 @@ describe("a request for a server action", () => {
     expect((await visit("https://replyall.group/terms")).rewrite).toBe(
       "http://replyall.group/net/terms",
     );
+    // ECEB's door never shows on Reply All's name.
+    expect(await visit("https://replyall.group/foyer")).toMatchObject({
+      status: 307,
+      to: "https://replyall.group/",
+    });
     // The floor setup guide the welcome email links to, open to anyone.
     expect((await visit("https://replyall.group/help/floor")).rewrite).toBe(
       "http://replyall.group/net/help/floor",

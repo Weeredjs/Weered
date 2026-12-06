@@ -102,6 +102,10 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
   const redirectedRef = useRef(false);
   useEffect(() => {
     if (!proHost || redirectedRef.current) return;
+    // Reply All's own name has no Review Room door: its server already sends
+    // "/" to the front page (strangers) or the Commons (James 2026-12-06: his
+    // phone, with no saved session, bounced to the ECEB door).
+    if (/(^|\.)replyall\.group$/i.test(window.location.hostname)) return;
     if (pathname === "/" || pathname === "/home") {
       redirectedRef.current = true;
       let authed = false;

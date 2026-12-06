@@ -32,6 +32,16 @@ export type OfficeFloor = {
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
 /** The page is on the office's own host (set before paint by app/layout.tsx). */
+/** On Reply All's own name (replyall.group or a firm's subdomain), not the
+ *  ECEB office's host: there's no Review Room door here (app/foyer is ECEB's). */
+export function onReplyAll(): boolean {
+  try {
+    return /(^|\.)replyall\.group$/i.test(location.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function isProHost(): boolean {
   try {
     return document.documentElement.hasAttribute("data-pro-host");
@@ -114,7 +124,10 @@ export async function goToFloor(id: string, room = "", fallbackName = ""): Promi
   }
   const name = String(user?.name || fallbackName || "").trim();
   if (!name) {
-    window.location.assign("/foyer");
+    // Reply All has no visitors' door: everyone signs in (James 2026-12-05).
+    window.location.assign(
+      onReplyAll() ? `/login?next=${encodeURIComponent(floorPath(id, room))}` : "/foyer",
+    );
     return "";
   }
   return enterFloor(id, name, room);

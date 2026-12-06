@@ -1,4 +1,5 @@
 "use client";
+import { onReplyAll } from "@/lib/officeFloors";
 
 // The building bar's own buttons (James 2026-11-30: "Add back customize layout
 // (drip) just buttons"; 12-05: one button, not three): Customize and, for
@@ -292,7 +293,8 @@ export function MemberChip({ name, avatar }: { name: string; avatar?: string | n
       localStorage.removeItem("weered_user");
       localStorage.removeItem("weered:role");
     } catch {}
-    window.location.assign("/foyer");
+    // Reply All's own front page; the ECEB office's door on its host.
+    window.location.assign(onReplyAll() ? "/" : "/foyer");
   };
   return (
     <div className="ofc-menu-box" ref={box}>

@@ -113,6 +113,10 @@ export async function middleware(req: NextRequest) {
     }
     if (path === "/" || path === "/home")
       return NextResponse.redirect(new URL("/lobby/commons", "https://replyall.group"), 307);
+    // The Review Room's door is ECEB's, never Reply All's (James 2026-12-06: his
+    // phone landed on it at replyall.group/foyer).
+    if (path === "/foyer" || path.startsWith("/foyer/"))
+      return NextResponse.redirect(new URL("/", "https://replyall.group"), 307);
     // Accounts only (James 2026-12-05): a floor or a room, asked for without a
     // session (a member's or a guest pass's), is the sign-in door from the
     // server, so none of the floor is in the answer. A floor's booking page
