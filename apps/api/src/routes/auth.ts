@@ -362,8 +362,9 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       // (red team 2026-11-01, finding 23). A browser already signed in to this
       // account stays signed in; anyone else signs in the usual way.
       const me = authFromHeader((req.headers as any).authorization);
-      if (me?.id !== user.id) return reply.send({ ok: true, signedIn: false, floor });
-      return reply.send({ ok: true, signedIn: true, user, floor });
+      const landing = floor ? { floor } : {};
+      if (me?.id !== user.id) return reply.send({ ok: true, signedIn: false, ...landing });
+      return reply.send({ ok: true, signedIn: true, user, ...landing });
     },
   );
 
