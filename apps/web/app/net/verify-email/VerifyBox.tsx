@@ -10,6 +10,8 @@ export default function VerifyBox() {
   const [state, setState] = useState<"busy" | "done" | "bad">("busy");
   const [signedIn, setSignedIn] = useState(false);
   const [why, setWhy] = useState("");
+  // The firm's floor a confirmed work address just joined (api auth.ts).
+  const [floor, setFloor] = useState("");
 
   useEffect(() => {
     const token = sp?.get("token") || "";
@@ -36,6 +38,7 @@ export default function VerifyBox() {
           return;
         }
         setSignedIn(!!j.signedIn);
+        if (typeof j.floor === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(j.floor)) setFloor(j.floor);
         setState("done");
       })
       .catch(() => {
@@ -51,20 +54,21 @@ export default function VerifyBox() {
         <h1>Confirming your email…</h1>
       </>
     );
-  if (state === "done")
+  if (state === "done") {
+    const to = floor ? `/lobby/${floor}` : "/lobby/commons";
     return (
       <>
         <p className="net-kicker">Your account</p>
         <h1>Your email is confirmed.</h1>
-        <p className="net-lead">Thanks. You&apos;re all set.</p>
-        <a
-          className="net-cta"
-          href={signedIn ? "/lobby/commons" : "/login?next=%2Flobby%2Fcommons"}
-        >
-          {signedIn ? "Go in" : "Sign in"}
+        <p className="net-lead">
+          {floor ? "Thanks. You're on your firm's floor." : "Thanks. You're all set."}
+        </p>
+        <a className="net-cta" href={signedIn ? to : `/login?next=${encodeURIComponent(to)}`}>
+          {signedIn ? (floor ? "Go to your floor" : "Go in") : "Sign in"}
         </a>
       </>
     );
+  }
   return (
     <>
       <p className="net-kicker">Your account</p>

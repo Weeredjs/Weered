@@ -302,8 +302,10 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       });
       const user = await prisma.user.findUnique({ where: { id: la.userId } });
       if (!user) return reply.code(500).send({ error: "Account record missing" });
-      // A confirmed work address on a firm's domain joins that firm's floor.
-      void joinByDomain(user.id).catch(swallow);
+      // A confirmed work address on a firm's domain joins that firm's floor,
+      // and the page sends them there (Atlas York, 2026-12-07: the button went
+      // to the Commons).
+      const floor = await joinByDomain(user.id).catch(() => null);
       if (user.banned)
         return reply
           .code(403)
@@ -314,8 +316,8 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       // (red team 2026-11-01, finding 23). A browser already signed in to this
       // account stays signed in; anyone else signs in the usual way.
       const me = authFromHeader((req.headers as any).authorization);
-      if (me?.id !== user.id) return reply.send({ ok: true, signedIn: false });
-      return reply.send({ ok: true, signedIn: true, user });
+      if (me?.id !== user.id) return reply.send({ ok: true, signedIn: false, floor });
+      return reply.send({ ok: true, signedIn: true, user, floor });
     },
   );
 
