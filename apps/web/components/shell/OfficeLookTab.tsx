@@ -171,8 +171,7 @@ export default function OfficeLookTab({ accent, look }: { accent: string; look: 
       </div>
       <DeviceSwitches accent={accent} />
       <div style={{ fontSize: 11, opacity: 0.5, marginTop: 12, lineHeight: 1.45 }}>
-        Your look here is your own and comes with you on any device. It never changes how Weered
-        looks to you.
+        Your look here is your own and comes with you on any device. Nobody else sees it.
       </div>
     </div>
   );

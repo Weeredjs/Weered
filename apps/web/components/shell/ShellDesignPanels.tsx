@@ -529,7 +529,7 @@ export const SIZES: { id: Density; name: string; blurb: string }[] = [
     name: "Roomy",
     blurb: "Everything larger. For a TV or a big screen across the room.",
   },
-  { id: "comfortable", name: "Standard", blurb: "Weered at its usual size." },
+  { id: "comfortable", name: "Standard", blurb: "The usual size." },
   { id: "compact", name: "Compact", blurb: "A size smaller: more rows and more chat on screen." },
   {
     id: "dense",
@@ -728,7 +728,7 @@ export function LookTab({ accent, look }: { accent: string; look: ShellLook }) {
                 boxShadow:
                   look.palette === "custom" ? `0 0 0 3px ${alpha(custom.a, 0.35)}` : "none",
               }}
-              title="Pick any colour; Weered builds the rest around it"
+              title="Pick any colour; the rest is built around it"
             >
               <span style={{ display: "flex", gap: 3, marginBottom: 6 }}>
                 {[custom.a, custom.hi, custom.b].map((x, i) => (
