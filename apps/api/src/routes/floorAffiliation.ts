@@ -13,6 +13,7 @@ import { prisma } from "../lib/prisma";
 import { sendMail } from "../lib/email";
 import { swallow } from "../lib/logger";
 import { isOfficeFloor } from "../lib/officeFloors";
+import { applyRoster } from "../lib/floorRoster";
 import {
   affiliationOf,
   askFloor,
@@ -92,6 +93,9 @@ async function tellOwner(
 export async function joinByDomain(userId: string): Promise<string | null> {
   const email = await verifiedEmailOf(userId);
   if (!email) return null;
+  // On a founding floor's roster: set up in full (lib/floorRoster.ts).
+  const rostered = await applyRoster(userId, email).catch(() => null);
+  if (rostered) return rostered;
   const a = readAff();
   for (const f of Object.values(a.floors))
     if (f.people?.[userId]?.status === "approved") return null;

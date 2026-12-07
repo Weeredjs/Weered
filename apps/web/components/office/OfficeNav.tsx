@@ -172,6 +172,29 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
     } else setRecent(list);
   }, [pathname, names]);
 
+  // A new member's Recent starts with somewhere to go (James 2026-12-06: "Have
+  // the common spaces like poker, cowork, etc in their recents. Just up and
+  // running out of the gate"): their firm's floor, the Commons, then the
+  // shared spaces. Once per browser; what they open themselves comes first.
+  useEffect(() => {
+    if (!signedIn || !names.size || aff === undefined) return;
+    try {
+      if (localStorage.getItem(`${RECENT_KEY}:seeded`)) return;
+      const cur = readRecent();
+      const want = [
+        aff?.status === "approved" ? `/lobby/${aff.floor}` : "",
+        `/lobby/${COMMONS}`,
+        "/lobby/cowork",
+        "/lobby/poker",
+        "/lobby/study-hall",
+      ].filter((h) => h && names.get(h) && !cur.some((p) => p.href === h));
+      const next = [...cur, ...want.map((href) => ({ href, label: names.get(href)! }))].slice(0, 8);
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      localStorage.setItem(`${RECENT_KEY}:seeded`, "1");
+      setRecent(next);
+    } catch {}
+  }, [signedIn, names, aff]);
+
   const suites = (floors || []).filter((f) => f.kind !== "commons");
   const firmFloor = home ? (floors || []).find((f) => f.id === home.floor) : undefined;
   const places = (floors || []).filter(
