@@ -157,7 +157,7 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
     return m;
   }, [floors]);
   const mark = (f: OfficeFloor | undefined, fallback: string) =>
-    f ? <FloorMark floor={f} size={20} /> : fallback;
+    f ? <FloorMark floor={f} size={24} /> : fallback;
   useEffect(() => {
     setView(new URLSearchParams(window.location.search).get("view") || "");
     const at = (pathname.match(/^\/(?:lobby|room)\/[A-Za-z0-9_-]{1,64}$/) || [])[0];
