@@ -91,13 +91,13 @@ export default function CalendarOverlay() {
         className="ofc-cal-veil"
         role="dialog"
         aria-modal="true"
-        aria-label="Your calendar"
+        aria-label="Your calendar and booking page"
         onClick={() => setOpen(false)}
       >
         <style>{CSS}</style>
         <div className="ofc-cal" onClick={(e) => e.stopPropagation()}>
           <header>
-            <b>Your calendar</b>
+            <b>Your calendar and booking page</b>
             {mine && mine.length > 1 && (
               <div className="ofc-cal-floors" role="tablist" aria-label="Which floor">
                 {mine.map((m) => (

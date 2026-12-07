@@ -12,6 +12,7 @@ import { useWeered } from "./WeeredProvider";
 import { isGuestSession } from "../lib/guestSession";
 import LeftRailStack from "./shell/LeftRailStack";
 import UniversalBar from "./shell/UniversalBar";
+import CalendarOverlay from "./office/CalendarOverlay";
 import { useOfficeSkin } from "./useOfficeSkin";
 
 // Folded, the sidebar stays mounted and only hides: its card sets the page's
@@ -606,6 +607,9 @@ export default function ShellGate({
         {/* The same bar over every page (James 2026-11-06), the page under it. */}
         <main className="weered-center">
           {(!office || proFloor) && <UniversalBar />}
+          {/* In a room the bar isn't there, and its calendar went with it (James
+              2026-12-06: the room's Calendar tab did nothing). */}
+          {office && !proFloor && proHost && <CalendarOverlay />}
           <div ref={bodyRef} className="weered-center-body">
             {children}
           </div>

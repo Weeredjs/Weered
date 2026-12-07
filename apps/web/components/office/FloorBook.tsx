@@ -428,13 +428,18 @@ function HostPanel({
     });
   };
   const share = `https://replyall.group/lobby/${lobbyId}/book`;
+  // The short form a person can read out or type (middleware sends it on).
+  const shortLink = `${lobbyId}.replyall.group/book`;
   const zoneLabel = ZONES.find(([z]) => z === tz)?.[1] || "Atlantic";
   const upcoming = cal.bookings || [];
 
+  // What this is and how to hand it out, first (James 2026-12-06: "I don't know
+  // what this is? My office hours? How do I send the link to prospects and
+  // clients? How do they access it").
   return (
     <section className="fb-card is-host">
       <div className="fb-hosthead">
-        <h2 className="fb-h2">Your floor&apos;s calendar</h2>
+        <h2 className="fb-h2">Your booking page</h2>
         <label className="fb-switch">
           <input
             type="checkbox"
@@ -449,12 +454,39 @@ function HostPanel({
         </label>
       </div>
       <p className="fb-note">
-        Only you and your floor&apos;s admins see this. Visitors book from{" "}
-        <a href={share}>{share.replace("https://", "")}</a>
-        <button className="fb-mini" onClick={() => copy("share", share)}>
-          {copied === "share" ? "Copied" : "Copy"}
+        Send this link to clients and prospects. They pick a time inside your hours below, with no
+        account, and you both get a calendar invite. They&apos;re reminded the day before and 15
+        minutes ahead.
+      </p>
+      <div className="fb-share">
+        <a className="fb-share-link" href={share} target="_blank" rel="noopener noreferrer">
+          {shortLink}
+        </a>
+        <button className="fb-share-btn" onClick={() => copy("share", `https://${shortLink}`)}>
+          {copied === "share" ? "Copied" : "Copy link"}
         </button>
-        . Each booking emails them an invite and reminds them the day before and 15 minutes ahead.
+        <a className="fb-share-btn" href={share} target="_blank" rel="noopener noreferrer">
+          See what they see ↗
+        </a>
+      </div>
+      {!open && (
+        <div className="fb-off">
+          <span>Bookings are off, so the link shows &ldquo;not taking bookings&rdquo;.</span>
+          <button
+            className="fb-share-btn is-on"
+            disabled={busy}
+            onClick={() => {
+              setOpen(true);
+              void save({ open: true });
+            }}
+          >
+            Turn bookings on
+          </button>
+        </div>
+      )}
+      <p className="fb-note fb-sub">
+        Only you and your floor&apos;s admins see this panel. Set the hours people can book, how
+        long a meeting is, and whose name they see.
       </p>
 
       {edit ? (
@@ -700,6 +732,12 @@ const CSS = `
 .fb-hosthead .fb-h2{margin:0}
 .fb-p{margin:0;font-size:14.5px;line-height:1.55;color:rgba(226,234,244,.92)}
 .fb-note{margin:0;font-size:12.5px;line-height:1.5;color:rgba(170,186,206,.9)}
+.fb-share{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0 6px;padding:10px 12px;border-radius:10px;background:rgba(239,159,39,.08);border:1px solid rgba(239,159,39,.35)}
+.fb-share-link{flex:1 1 220px;min-width:0;font-size:16px;font-weight:700;color:#F6C36A;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-share-btn{appearance:none;cursor:pointer;display:inline-flex;align-items:center;padding:7px 12px;border-radius:8px;border:1px solid rgba(239,159,39,.5);background:transparent;color:#F6C36A;font:inherit;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
+.fb-share-btn.is-on{background:#EF9F27;color:#14121F;border-color:#EF9F27}
+.fb-off{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;padding:8px 12px;border-radius:10px;background:rgba(252,165,165,.08);border:1px solid rgba(252,165,165,.3);font-size:13px;color:#FCD5D5}
+.fb-sub{margin-top:8px}
 .fb-note a{color:var(--fb-a)}
 .fb-dim{color:rgba(170,186,206,.8);font-size:12.5px}
 .fb-label{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(170,186,206,.9)}

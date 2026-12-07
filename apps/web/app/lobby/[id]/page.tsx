@@ -725,7 +725,7 @@ export default function LobbyIdPage() {
 
   // Which tabs this lobby can show at all, and in what order.
   const tabAvailable: Record<TabId, boolean> = {
-    home: true,
+    home: !officeMember, // Reply All floors open on their rooms (James 2026-12-06: Home "needs more or gone")
     rooms: true,
     modules: hasModules,
     feed: true,

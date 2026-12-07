@@ -28,7 +28,7 @@ export default function VerifyBox() {
         const j = await r.json().catch(() => ({}) as any);
         if (!r.ok) {
           setWhy(
-            /expired/i.test(String(j?.error))
+            String(j?.error) === "Token expired"
               ? "This link has expired."
               : "This link has already been used or isn't valid.",
           );
