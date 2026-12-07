@@ -8,7 +8,7 @@
 // - DELETE /floors/:id/people/me           leave the firm
 // - GET    /office/affiliation/me          my firm, and whether it's confirmed
 import type { FastifyInstance } from "fastify";
-import { STEPS, setupOf, preparedOf, firstDayPass } from "../lib/floorOnboarding";
+import { STEPS, setupOf, preparedOf, firstDayPass, stopSetupMail } from "../lib/floorOnboarding";
 import { prisma } from "../lib/prisma";
 import { sendMail } from "../lib/email";
 import { swallow } from "../lib/logger";
@@ -286,6 +286,23 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
       steps: STEPS.map((s) => ({ ...s, done: done[s.key], prepared: !!prep[s.key] })),
     });
   });
+
+  // One click in a setup email stops the rest (CASL; James 2026-12-06).
+  app.get(
+    "/office/setup-mail/stop",
+    { config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } },
+    async (req, reply) => {
+      const q = (req.query || {}) as Record<string, string>;
+      const ok = stopSetupMail(String(q.u || "").slice(0, 64), String(q.t || "").slice(0, 64));
+      const say = ok
+        ? "Done. You won't get any more Reply All setup emails. Mail you need, like meeting invites, still comes."
+        : "That link didn't work. Reply to any of our emails and a person will stop them for you.";
+      reply.header("Cache-Control", "no-store").type("text/html; charset=utf-8");
+      return reply.send(
+        `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reply All</title></head><body style="margin:0;background:#081a30;color:#E9EEF5;font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px"><div style="max-width:460px;background:#0e2340;border:1px solid rgba(239,159,39,.35);border-radius:14px;padding:28px"><div style="font-size:22px;font-weight:800">reply<span style="color:#EF9F27">all</span></div><p style="font-size:16px;line-height:1.55">${esc(say)}</p><p><a href="https://replyall.group" style="color:#F6C36A">replyall.group</a></p></div></body></html>`,
+      );
+    },
+  );
 
   // The first-day pass, hourly (each floor is listed and nudged once).
   const day = setInterval(() => void firstDayPass().catch(swallow), 3600_000);

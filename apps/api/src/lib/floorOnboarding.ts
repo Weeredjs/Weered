@@ -12,6 +12,7 @@
 //   (James 2026-12-06: "24 hours should be fine for this")
 //   (one email), and its owner gets a nudge while ONBOARDING_MAIL=on.
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "./prisma";
 import { sendMail } from "./email";
 import { swallow } from "./logger";
@@ -43,14 +44,61 @@ type Mark = {
   listedAt?: string;
   nudgedAt?: string;
 };
-type File = { floors: Record<string, Mark> };
+type File = {
+  floors: Record<string, Mark>;
+  /** Owners who stopped the setup mail (one click in any of it), and when. */
+  stopped?: Record<string, string>;
+};
+
+// CASL (James 2026-12-06, the privacy and terms answers): the setup mail says
+// who it's from with a postal address, and one click stops the rest.
+const POSTAL = () => process.env.SBT_MAILING_ADDRESS || "40 Loon Terrace, Bedford, Nova Scotia";
+const stopSecret = () => process.env.JWT_SECRET || "dev-only";
+/** The proof in a stop link that it was made for this person. */
+export function stopToken(userId: string): string {
+  return createHmac("sha256", stopSecret())
+    .update(`setup-stop:${userId}`)
+    .digest("base64url")
+    .slice(0, 24);
+}
+export function stopLink(userId: string): string {
+  return `${ORIGIN}/api/office/setup-mail/stop?u=${encodeURIComponent(userId)}&t=${stopToken(userId)}`;
+}
+/** Stop this person's setup mail; true if the link was theirs. */
+export function stopSetupMail(userId: string, token: string): boolean {
+  const a = Buffer.from(String(token || ""));
+  const b = Buffer.from(stopToken(userId));
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
+  const file = readFile();
+  (file.stopped ||= {})[userId] ||= new Date().toISOString();
+  writeFile(file);
+  return true;
+}
+const NL = String.fromCharCode(10);
+function footer(userId: string): { text: string; html: string } {
+  const link = stopLink(userId);
+  return {
+    text: [
+      "",
+      "",
+      "--",
+      `Reply All, from Scotia Blue Technology, ${POSTAL()}.`,
+      `You're getting this because you opened a floor on Reply All. To stop these setup emails: ${link}`,
+    ].join(NL),
+    html: `<p style="margin-top:24px;padding-top:12px;border-top:1px solid #ddd;color:#5b6b80;font-size:12px">Reply All, from Scotia Blue Technology, ${esc(POSTAL())}.<br>You're getting this because you opened a floor on Reply All. <a href="${esc(link)}">Stop these setup emails</a>.</p>`,
+  };
+}
 
 function readFile(): File {
   try {
     const f = ONBOARDING_FILE();
     if (existsSync(f)) {
       const j = JSON.parse(readFileSync(f, "utf8"));
-      if (j?.floors && typeof j.floors === "object") return { floors: j.floors };
+      if (j?.floors && typeof j.floors === "object")
+        return {
+          floors: j.floors,
+          stopped: j.stopped && typeof j.stopped === "object" ? j.stopped : {},
+        };
     }
   } catch {
     /* empty */
@@ -169,7 +217,8 @@ export async function floorOpened(f: {
     }).catch(swallow);
     mark.noticedAt = new Date().toISOString();
   }
-  if (mailOn(f.id) && owner?.email && !mark.welcomedAt) {
+  if (mailOn(f.id) && owner?.email && !mark.welcomedAt && !file.stopped?.[f.ownerId]) {
+    const foot = footer(f.ownerId);
     const first = (owner.name || "").trim().split(/\s+/)[0] || "there";
     await sendMail({
       to: owner.email,
@@ -177,8 +226,8 @@ export async function floorOpened(f: {
       fromName: "James Stirling · Reply All",
       fromAddress: fromAddress(),
       replyTo: REPLY_TO(),
-      html: welcomeHtml(first, f.name, link),
-      text: welcomeText(first, f.name, link),
+      html: welcomeHtml(first, f.name, link) + foot.html,
+      text: welcomeText(first, f.name, link) + foot.text,
     }).catch(swallow);
     mark.welcomedAt = new Date().toISOString();
   }
@@ -225,7 +274,8 @@ export async function firstDayPass(now = Date.now()) {
     stuck.push(
       `${t.name}: ${left.length} left (${left.map((s) => s.label.toLowerCase()).join(", ")}) ${ORIGIN}/lobby/${t.id}`,
     );
-    if (mailOn(t.id) && !mark.nudgedAt) {
+    if (mailOn(t.id) && !mark.nudgedAt && !file.stopped?.[t.ownerId]) {
+      const foot = footer(t.ownerId);
       const owner = await prisma.user
         .findUnique({ where: { id: t.ownerId }, select: { name: true, email: true } })
         .catch(() => null);
@@ -239,11 +289,12 @@ export async function firstDayPass(now = Date.now()) {
           fromName: "James Stirling · Reply All",
           fromAddress: fromAddress(),
           replyTo: REPLY_TO(),
-          html: text
-            .split("\n\n")
-            .map((p) => `<p>${esc(p)}</p>`)
-            .join(""),
-          text,
+          html:
+            text
+              .split("\n\n")
+              .map((p) => `<p>${esc(p)}</p>`)
+              .join("") + foot.html,
+          text: text + foot.text,
         }).catch(swallow);
         mark.nudgedAt = new Date(now).toISOString();
         nudged++;

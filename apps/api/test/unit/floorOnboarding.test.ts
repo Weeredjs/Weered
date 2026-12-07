@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const sent: Array<{ to: string; subject: string }> = [];
+const sent: Array<{ to: string; subject: string; text?: string }> = [];
 vi.mock("../../src/lib/email", () => ({
   sendMail: async (m: { to: string; subject: string }) => void sent.push(m),
 }));
@@ -17,7 +17,7 @@ vi.mock("../../src/lib/prisma", () => ({
     user: { findUnique: async () => ({ name: "James Stirling", email: "owner@example.com" }) },
   },
 }));
-import { firstDayPass, mailOn } from "../../src/lib/floorOnboarding";
+import { firstDayPass, mailOn, stopSetupMail, stopToken } from "../../src/lib/floorOnboarding";
 
 // A new floor owner's mail (2026-12-06): off for real owners until James has
 // walked the path himself, on for the floor his test code opens.
@@ -108,5 +108,34 @@ describe("onboarding mail", () => {
     expect(sent.find((m) => m.subject.startsWith("Floors"))?.to).toBe("james@scotiablue.com");
     await firstDayPass(opened + 48 * 3600_000);
     expect(sent).toHaveLength(2);
+  });
+
+  // CASL (James 2026-12-06): who it's from, a postal address, one-click stop.
+  it("carries the address and a stop link, and a stop is kept", async () => {
+    const opened = Date.parse("2026-12-06T00:00:00Z");
+    writeFileSync(
+      process.env.FLOOR_ONBOARDING_FILE!,
+      JSON.stringify({ floors: { jamestest: { openedAt: new Date(opened).toISOString() } } }),
+    );
+    await firstDayPass(opened + 25 * 3600_000);
+    const nudge = sent.find((m) => m.subject.includes("steps to go"));
+    expect(nudge?.text).toMatch(/Scotia Blue Technology, 40 Loon Terrace, Bedford/);
+    expect(nudge?.text).toMatch(/setup-mail\/stop\?u=u2&t=/);
+  });
+
+  it("stops only with the link made for that person", async () => {
+    expect(stopSetupMail("u2", "not-the-token-at-all-xxxx")).toBe(false);
+    expect(stopSetupMail("u2", stopToken("u1"))).toBe(false);
+    expect(stopSetupMail("u2", stopToken("u2"))).toBe(true);
+    const opened = Date.parse("2026-12-06T00:00:00Z");
+    writeFileSync(
+      process.env.FLOOR_ONBOARDING_FILE!,
+      JSON.stringify({
+        floors: { jamestest: { openedAt: new Date(opened).toISOString() } },
+        stopped: { u2: "x" },
+      }),
+    );
+    await firstDayPass(opened + 25 * 3600_000);
+    expect(sent.map((m) => m.subject)).toEqual(["Floors stuck in setup: 1"]);
   });
 });
