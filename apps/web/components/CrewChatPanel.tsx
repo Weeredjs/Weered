@@ -162,6 +162,16 @@ export default function CrewChatPanel({ crewId, crewName, myId, myName, noun = "
       if (!msg?.id) return;
       setMessages((prev) => {
         if (prev.some((m) => m.id === msg.id)) return prev;
+        // My own message comes back from the server: it takes the place of the
+        // copy drawn when I pressed send (James 2026-12-07: "it posts twice").
+        const mine = prev.findIndex(
+          (m) => m.id.startsWith("opt_") && m.userId === msg.userId && m.body === msg.body,
+        );
+        if (mine !== -1) {
+          const next = prev.slice();
+          next[mine] = msg;
+          return next;
+        }
         return [...prev, msg];
       });
       scrollToBottom();

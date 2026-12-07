@@ -225,7 +225,7 @@ function Lens() {
 }
 
 const CSS = `
-.ofc-search{position:relative;flex:0 1 320px;min-width:150px}
+div.ofc-search{position:relative;flex:0 1 320px;min-width:150px}
 /* The bar's other buttons keep their words on one line; the search gives way
    first (James 2026-12-06: it squished his name onto two lines). */
 html[data-pro-host] .ofc-member, html[data-pro-host] .ofc-member .office-ubar-word{white-space:nowrap;flex-shrink:0}
@@ -233,7 +233,7 @@ html[data-pro-host] .ofc-menu-box, html[data-pro-host] .office-ubar-directory{fl
 .ofc-search-btn{display:none;appearance:none;cursor:pointer;width:36px;height:36px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(10,29,53,.75);color:#EEF3F9;align-items:center;justify-content:center}
 .ofc-search-field{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(10,29,53,.75);color:rgba(170,186,206,.9)}
 .ofc-search-field:focus-within{border-color:rgba(239,159,39,.6)}
-.ofc-search .ofc-search-field input{flex:1;min-width:0;height:auto!important;appearance:none;border:none!important;background:transparent!important;box-shadow:none!important;padding:0!important;margin:0!important;border-radius:0!important;color:#EEF3F9;font:inherit;font-size:13.5px;outline:none}
+div.ofc-search .ofc-search-field input{flex:1;min-width:0;height:auto!important;appearance:none;border:none!important;background:transparent!important;box-shadow:none!important;padding:0!important;margin:0!important;border-radius:0!important;color:#EEF3F9;font:inherit;font-size:13.5px;outline:none}
 .ofc-search-pop{position:absolute;top:calc(100% + 6px);left:0;right:0;min-width:320px;z-index:9200;max-height:min(70vh,520px);overflow:auto;padding:6px;border-radius:12px;background:linear-gradient(180deg,#132c4d,#0e2340);border:1px solid rgba(239,159,39,.35);box-shadow:0 20px 50px rgba(0,0,0,.55)}
 .ofc-search-h{padding:8px 8px 4px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:rgba(170,186,206,.85);font-weight:700}
 .ofc-search-row{appearance:none;cursor:pointer;width:100%;display:flex;align-items:center;gap:10px;padding:7px 8px;border:none;border-radius:8px;background:none;color:#EEF3F9;font:inherit;text-align:left}
@@ -247,10 +247,10 @@ html[data-pro-host] .ofc-menu-box, html[data-pro-host] .office-ubar-directory{fl
 .ofc-search-tick{color:#EF9F27;font-weight:900}
 .ofc-search-none{padding:12px 10px;font-size:13px;color:rgba(170,186,206,.9)}
 @media (max-width:820px){
-  .ofc-search{flex:0 0 auto}
+  div.ofc-search{flex:0 0 auto}
   .ofc-search-btn{display:inline-flex}
   .ofc-search-field{display:none}
-  .ofc-search.is-wide{position:fixed;top:10px;left:10px;right:10px;z-index:9300}
+  div.ofc-search.is-wide{position:fixed;top:10px;left:10px;right:10px;z-index:9300}
   .ofc-search.is-wide .ofc-search-btn{display:none}
   .ofc-search.is-wide .ofc-search-field{display:flex;height:44px;background:#0e2340}
   .ofc-search-pop{min-width:0}
