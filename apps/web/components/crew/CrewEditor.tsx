@@ -141,7 +141,7 @@ export default function CrewEditor({
       } else
         setMsg(
           j?.error === "leader_only"
-            ? "Only the crew's leader can change this."
+            ? `Only the ${noun}'s leader can change this.`
             : j?.message || "Didn't save. Try again.",
         );
     } catch {
@@ -191,8 +191,12 @@ export default function CrewEditor({
         kind="crew"
         accent={look.accentColor}
         className="db-in-tab"
-        label="Describe your crew"
-        placeholder="Biker patch look, tag [HELL], we ride at night"
+        label={`Describe your ${noun}`}
+        placeholder={
+          noun === "team"
+            ? "Navy and gold, tag [SBT], a Halifax benefits firm"
+            : "Biker patch look, tag [HELL], we ride at night"
+        }
         onBuild={async (prompt) => {
           const j = await describeJob<Look>("crew", prompt, { extra: { crewId: crew.id } });
           const before = look;
@@ -207,7 +211,7 @@ export default function CrewEditor({
 
       <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "4px 0 6px" }}>
         <CrewBadge crew={{ ...look, tag: look.tag || "TAG" }} size={20} />
-        <span style={{ fontSize: 15, fontWeight: 800 }}>{look.name || "Your crew"}</span>
+        <span style={{ fontSize: 15, fontWeight: 800 }}>{look.name || `Your ${noun}`}</span>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,2fr) minmax(0,1fr)", gap: 10 }}>
@@ -303,7 +307,7 @@ export default function CrewEditor({
           </label>
         ))}
       </div>
-      <span style={label}>About the crew</span>
+      <span style={label}>About the {noun}</span>
       <textarea
         style={{ ...field, resize: "vertical" }}
         rows={3}
@@ -317,7 +321,7 @@ export default function CrewEditor({
           checked={look.recruiting}
           onChange={(e) => set({ recruiting: e.target.checked })}
         />
-        Recruiting
+        {noun === "team" ? "Hiring" : "Recruiting"}
       </label>
       {look.recruiting && (
         <>

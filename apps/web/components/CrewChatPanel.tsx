@@ -48,6 +48,8 @@ interface Props {
   crewName: string;
   myId: string;
   myName: string;
+  /** "team" on the network's hosts (CrewTab). */
+  noun?: string;
 }
 
 function timeStr(iso: string): string {
@@ -84,7 +86,7 @@ function isSameDay(a: string, b: string): boolean {
   );
 }
 
-export default function CrewChatPanel({ crewId, crewName, myId, myName }: Props) {
+export default function CrewChatPanel({ crewId, crewName, myId, myName, noun = "crew" }: Props) {
   const [messages, setMessages] = useState<CrewMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [input, setInput] = useState("");
@@ -298,7 +300,7 @@ export default function CrewChatPanel({ crewId, crewName, myId, myName }: Props)
             textTransform: "uppercase",
           }}
         >
-          Crew Chat
+          {noun === "team" ? "Team chat" : "Crew Chat"}
         </span>
       </div>
 
@@ -329,7 +331,10 @@ export default function CrewChatPanel({ crewId, crewName, myId, myName }: Props)
         )}
 
         {!loading && messages.length === 0 && (
-          <EmptyState title="Crew's quiet." hint="Say something — they're probably listening." />
+          <EmptyState
+            title={noun === "team" ? "Team's quiet." : "Crew's quiet."}
+            hint="Say something — they're probably listening."
+          />
         )}
 
         {!loading &&
@@ -391,7 +396,7 @@ export default function CrewChatPanel({ crewId, crewName, myId, myName }: Props)
                   const handleDel = async () => {
                     const ok = await weeredConfirm({
                       title: "Delete this message?",
-                      body: "Wiped for the whole crew.",
+                      body: `Wiped for the whole ${noun}.`,
                       confirmLabel: "Delete",
                       destructive: true,
                     });
@@ -921,7 +926,7 @@ export default function CrewChatPanel({ crewId, crewName, myId, myName }: Props)
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Message crew..."
+          placeholder={`Message ${noun}...`}
           style={{
             flex: 1,
             padding: "10px 14px",

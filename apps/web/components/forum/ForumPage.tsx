@@ -1,5 +1,6 @@
 "use client";
 
+import { isProHost } from "../../lib/officeFloors";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useWeered } from "../WeeredProvider";
@@ -998,9 +999,11 @@ export default function ForumPage({
                         )}
                       </div>
                       <span style={{ fontWeight: 600 }}>{post.authorName}</span>
-                      <span style={{ color: tierColor, fontWeight: 700, fontSize: 8 }}>
-                        {post.author?.tier}
-                      </span>
+                      {!isProHost() && (
+                        <span style={{ color: tierColor, fontWeight: 700, fontSize: 8 }}>
+                          {post.author?.tier}
+                        </span>
+                      )}
                       <span>&middot;</span>
                       <span>{timeAgo(post.createdAt)}</span>
                       <span>&middot;</span>

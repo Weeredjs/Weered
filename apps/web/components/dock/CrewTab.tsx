@@ -834,6 +834,7 @@ export function CrewTab({
                       crewName={crew.name}
                       myId={myId}
                       myName={myName}
+                      noun={team ? "team" : "crew"}
                     />
                   </div>
 

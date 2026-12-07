@@ -5,6 +5,7 @@
 import React from "react";
 import { TIER_COLORS } from "./ForumHelpers";
 import { avatarBg } from "../../lib/avatarColor";
+import { isProHost } from "../../lib/officeFloors";
 
 export type Author = {
   name: string;
@@ -69,7 +70,10 @@ export default function AuthorBadge({
         )}
       </div>
       <span style={{ fontWeight: 700, fontSize: 12 }}>{name}</span>
-      <span style={{ fontSize: 9, fontWeight: 700, color: tierColor }}>{author?.tier}</span>
+      {/* Weered's rank, never on Reply All (James 2026-12-07). */}
+      {!isProHost() && (
+        <span style={{ fontSize: 9, fontWeight: 700, color: tierColor }}>{author?.tier}</span>
+      )}
     </div>
   );
 }
