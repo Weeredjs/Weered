@@ -1,5 +1,9 @@
 import React from "react";
 import type { ChatMsg, RoomUser } from "./WeeredProvider";
+import { installRaDemo, withDemoRooms } from "../lib/raDemo";
+
+// James's filming demo (lib/raDemo.ts): only in his browser, after ?demo=on.
+if (typeof window !== "undefined") installRaDemo();
 
 // ── Hot-path store (presence / chat / typing) ────────────────────────────────
 // These maps change on every message, keystroke and presence tick. They live
@@ -18,8 +22,10 @@ export const hotStore = {
   subs: new Set<() => void>(),
   set<K extends keyof HotMaps>(key: K, updater: React.SetStateAction<HotMaps[K]>) {
     const prev = hotStore.state[key];
-    const next =
+    let next =
       typeof updater === "function" ? (updater as (p: HotMaps[K]) => HotMaps[K])(prev) : updater;
+    // James's filming demo draws its made-up people into rooms (lib/raDemo.ts).
+    if (key === "usersByRoom") next = withDemoRooms(next as any) as HotMaps[K];
     if (next === prev) return;
     hotStore.state = { ...hotStore.state, [key]: next };
     hotStore.subs.forEach((fn) => {
