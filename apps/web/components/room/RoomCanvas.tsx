@@ -20,11 +20,13 @@ import { dialedInHere, setDialedIn } from "../../lib/chatDialIn";
 import { useOverlay } from "../overlays/OverlayProvider";
 import { useVoice } from "../VoiceContext";
 import ArticleReader from "./ArticleReader";
+import BrowserFrame from "./BrowserFrame";
+import { toBrowserUrl } from "@/lib/browserUrl";
 import OfficeRail from "./OfficeRail";
 import MeetingFaceStrip from "./MeetingFaceStrip";
 import { weeredToast } from "../../lib/toast";
 import { onActivate } from "@/lib/a11y";
-import { safeImgSrc, safeUrl } from "@/lib/safeUrl";
+import { safeUrl } from "@/lib/safeUrl";
 import {
   isThemeableLobby,
   useKeepDefaultTheme,
@@ -302,7 +304,6 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
   const [articleUrl, setArticleUrl]     = useState<string>("");
   const [browserUrl, setBrowserUrl]     = useState<string>("");
   const [browserInput, setBrowserInput] = useState<string>("");
-  const [iframeBlocked, setIframeBlocked] = useState(false);
 
   const [twitchChannel, setTwitchChannel] = useState<string>("");
   const [twitchInput, setTwitchInput]     = useState<string>("");
@@ -383,7 +384,6 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
     if (mode === "browser" && serverModule.url) {
       setBrowserUrl(serverModule.url);
       setBrowserInput(serverModule.url);
-      setIframeBlocked(false);
     }
     if (mode === "chess" && serverModule.source) {
       setChessSource(serverModule.source);
@@ -417,7 +417,6 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
       if (mode === "browser" && mod.url) {
         setBrowserUrl(mod.url);
         setBrowserInput(mod.url);
-        setIframeBlocked(false);
       }
       if (mode === "chess" && mod.source) {
         setChessSource(mod.source);
@@ -830,9 +829,9 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
                 onChange={e => setBrowserInput(e.target.value)}
                 onKeyDown={e => {
                   if (e.key === "Enter") {
-                    let u = browserInput.trim();
-                    if (!u.startsWith("http")) u = "https://" + u;
-                    setBrowserUrl(safeUrl(u)); setBrowserInput(u); setIframeBlocked(false);
+                    const u = toBrowserUrl(browserInput);
+                    if (!u) return;
+                    setBrowserUrl(safeUrl(u)); setBrowserInput(u);
                     selfSetRef.current = true;
                     w?.setModuleState?.("browser", { url: u });
                   }
@@ -843,21 +842,6 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
               <button onClick={() => { setStageMode(null); selfSetRef.current = true; w?.setModuleState?.(null); }} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&times;</button>
             </div>
             {(() => {
-              const BLOCKED = ["espn.com","nfl.com","nba.com","twitter.com","x.com","facebook.com","instagram.com","tiktok.com","reddit.com","linkedin.com","nytimes.com","wsj.com","bloomberg.com"];
-              const isBlocked = iframeBlocked || BLOCKED.some(d => browserUrl.includes(d));
-              if (isBlocked) return (
-                <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, background: "rgba(0,0,0,0.3)", padding: 32 }}>
-                  <div style={{ fontSize: 40 }}>🚫</div>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: "rgba(226,232,240,0.7)" }}>This site blocks embedding</div>
-                  <div style={{ fontSize: 12, color: "rgba(148,163,184,0.5)", textAlign: "center", maxWidth: 320 }}>{browserUrl}</div>
-                  <button onClick={() => window.open(safeUrl(browserUrl), "_blank")} style={{ marginTop: 8, padding: "10px 24px", borderRadius: 8, background: "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 30%, transparent)", border: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 50%, transparent)", color: "color-mix(in srgb, var(--weered-room-accent-2, #a78bfa) 90%, transparent)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-                    Open in new tab
-                  </button>
-                  <div style={{ fontSize: 11, color: "rgba(100,116,139,0.4)", marginTop: 4 }}>
-                    The discussion room is still active -- others can join and chat about this article
-                  </div>
-                </div>
-              );
               const embedUrl = toEmbedUrl(browserUrl);
               if (embedUrl === "__youtube_blocked__") return (
                 <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, background: "rgba(0,0,0,0.3)", padding: 32 }}>
@@ -869,16 +853,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
                   </button>
                 </div>
               );
-              return (
-                <iframe
-                  key={embedUrl}
-                  src={safeImgSrc(embedUrl) || "about:blank"}
-                  style={{ flex: 1, border: "none", display: "block", width: "100%", background: "#fff" }}
-                  sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"
-                  title="Browser"
-                  onError={() => setIframeBlocked(true)}
-                />
-              );
+              return <BrowserFrame url={browserUrl} embedUrl={embedUrl} />;
             })()}
           </div>
         )}

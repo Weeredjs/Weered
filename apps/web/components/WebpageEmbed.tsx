@@ -11,7 +11,7 @@ import React, { useEffect, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
-type Check =
+export type Check =
   | { ok: false; error?: string }
   | {
       ok: true;
@@ -27,7 +27,7 @@ type Check =
 
 // One request per link per page view, however many blocks show it.
 const asked = new Map<string, Promise<Check>>();
-function check(url: string): Promise<Check> {
+export function check(url: string): Promise<Check> {
   let p = asked.get(url);
   if (!p) {
     p = fetch(`${API}/embed/check?url=${encodeURIComponent(url)}`)

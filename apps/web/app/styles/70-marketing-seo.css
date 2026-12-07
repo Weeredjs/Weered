@@ -2,7 +2,11 @@
 /* Server-rendered fallback content visible to crawlers and unauthenticated
    landings. Hidden before paint for authenticated users via theme-boot. */
 html[data-weered-authed] .seo-slab,
-html[data-weered-public-lobby] .seo-slab {
+html[data-weered-public-lobby] .seo-slab,
+/* Reply All's hosts (data-pro-host, set before paint in app/layout.tsx): the
+   summary is Weered's ("Weered lobby", weered.ca links) and sat above a
+   floor's booking form for signed-out clients (James 2026-12-07). */
+html[data-pro-host] .seo-slab {
   display: none !important;
 }
 .seo-slab {
