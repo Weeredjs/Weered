@@ -25,7 +25,9 @@ export const FATHOM_USER = {
 export const FATHOM_PRESENCE = {
   id: "operator",
   name: "Fathom",
-  usernameKey: "operator",
+  // What the mention picker puts in the message: "@fathom", the name it
+  // answers to (James 2026-12-07: picking Fathom wrote "@operator").
+  usernameKey: "fathom",
   role: "SYSTEM",
   globalRole: "USER",
   ...FATHOM_FACE,

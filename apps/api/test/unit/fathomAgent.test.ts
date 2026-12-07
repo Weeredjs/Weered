@@ -32,6 +32,8 @@ describe("Fathom on a floor's chat", () => {
   it("stands in the Operator's place, so head counts leave it out", () => {
     expect(FATHOM_PRESENCE.id).toBe("operator");
     expect(FATHOM_PRESENCE.name).toBe("Fathom");
+    // Picked from the mention list, it writes the name it answers to.
+    expect(FATHOM_PRESENCE.usernameKey).toBe("fathom");
   });
 
   it("names the floor and keeps its rules", () => {
