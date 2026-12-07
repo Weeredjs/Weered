@@ -73,29 +73,59 @@ export const STEPS = [
 ] as const;
 export type StepKey = (typeof STEPS)[number]["key"];
 
-/** Which of the five steps a floor has done, from what it already holds. */
+/** When a founding floor was handed over (api routes/floorClaims.ts), if it was. */
+export function claimedAtOf(floorId: string): number | null {
+  const t = readTenants().floors.find((f) => f.id === floorId);
+  const at = t?.claimedAt ? Date.parse(t.claimedAt) : NaN;
+  return Number.isFinite(at) ? at : null;
+}
+
+/** Which of the five steps a floor has done, from what it already holds. On a
+ *  floor someone claimed, only what happened after the claim counts for the
+ *  people steps: what we did to build it isn't theirs (Daily Ops for James
+ *  12-06: a claimer saw "Invite your team" ticked because James stays on as an
+ *  admin). The logo and rooms we built stay done, and say so (preparedOf). */
 export async function setupOf(floorId: string): Promise<Record<StepKey, boolean>> {
-  const [lobby, rooms, members, passes, events] = await Promise.all([
+  const since = claimedAtOf(floorId);
+  const after = since ? { createdAt: { gte: new Date(since) } } : {};
+  const [lobby, rooms, memberRows, passes, events] = await Promise.all([
     prisma.lobby.findUnique({
       where: { id: floorId },
       select: { logoUrl: true, ownerId: true },
     }),
     prisma.room.count({ where: { lobbyId: floorId } }),
-    prisma.lobbyMember.count({ where: { lobbyId: floorId } }),
-    prisma.invite.count({ where: { type: "GUEST", targetId: floorId } }),
-    prisma.event.count({ where: { lobbyId: floorId } }),
+    prisma.lobbyMember
+      .findMany({
+        where: { lobbyId: floorId, ...(since ? { createdAt: { gte: new Date(since) } } : {}) },
+        select: { userId: true },
+      })
+      .catch(() => [] as { userId: string }[]),
+    prisma.invite.count({ where: { type: "GUEST", targetId: floorId, ...after } }),
+    prisma.event.count({ where: { lobbyId: floorId, ...after } }),
   ]);
+  const ok = (iso: string | undefined) => !since || (!!iso && Date.parse(iso) >= since);
   const people = Object.entries(readAff().floors[floorId]?.people || {}).filter(
-    ([uid, p]) => uid !== lobby?.ownerId && p.status === "approved",
+    ([uid, p]) => uid !== lobby?.ownerId && p.status === "approved" && ok(p.at),
   ).length;
-  const bookings = (readCal().floors[floorId]?.bookings || []).length;
+  const members = memberRows.filter((m) => m.userId !== lobby?.ownerId).length;
+  const bookings = (readCal().floors[floorId]?.bookings || []).filter((b) =>
+    ok(b.createdAt),
+  ).length;
   return {
     look: !!lobby?.logoUrl,
     rooms: rooms > 2,
-    team: people > 0 || members > 1,
+    team: people > 0 || members > 0,
     guest: passes > 0,
     meeting: bookings > 0 || events > 0,
   };
+}
+
+/** The steps we did for a founding floor before it was claimed: its look and
+ *  its rooms. The checklist says so instead of striking them out. */
+export async function preparedOf(floorId: string): Promise<Partial<Record<StepKey, boolean>>> {
+  if (!claimedAtOf(floorId)) return {};
+  const d = await setupOf(floorId);
+  return { look: d.look, rooms: d.rooms };
 }
 
 const esc = (s: string) =>

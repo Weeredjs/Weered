@@ -41,6 +41,19 @@ export default async function floorClaimRoutes(app: FastifyInstance, opts: Opts)
     const u = member(req);
     return u && (await isStaffUser(u.id)) ? u : null;
   };
+  /** Someone who already runs the floor (its admins) or Reply All's staff: a
+   *  hand-over link is for the person it names, never spent by them (James
+   *  12-06 opened Canadian Shield's while changing its logo). */
+  const runsIt = async (userId: string, floorId: string) => {
+    if (await isStaffUser(userId)) return true;
+    const m = await prisma.lobbyMember
+      .findUnique({
+        where: { lobbyId_userId: { lobbyId: floorId, userId } },
+        select: { roleLevel: true },
+      })
+      .catch(() => null);
+    return (m?.roleLevel ?? 0) >= 4;
+  };
   const floorOf = async (id: string) => {
     if (!isOfficeFloor(id)) return null;
     const l = await prisma.lobby.findUnique({
@@ -126,6 +139,7 @@ export default async function floorClaimRoutes(app: FastifyInstance, opts: Opts)
         ok: true,
         state: stateOf(c, l),
         mine: !!u && f.ownerId === u.id,
+        staffSide: !!u && f.ownerId !== u.id && (await runsIt(u.id, f.id)),
         floor: { id: f.id, name: f.name, logoUrl: f.logoUrl || null },
         freeDays: FREE_DAYS,
       });
@@ -147,6 +161,7 @@ export default async function floorClaimRoutes(app: FastifyInstance, opts: Opts)
       if (!f) return reply.code(404).send({ ok: false, error: "not_found" });
       const was = f.ownerId;
       if (was === u.id) return reply.code(409).send({ ok: false, error: "already_yours" });
+      if (await runsIt(u.id, f.id)) return reply.code(409).send({ ok: false, error: "staff_side" });
       const acct = await prisma.user.findUnique({ where: { id: u.id }, select: { name: true } });
       const name = acct?.name || u.name || "Member";
 

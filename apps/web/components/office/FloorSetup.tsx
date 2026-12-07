@@ -12,7 +12,13 @@ import { OPEN_FLOOR_DESIGN } from "./FloorDesign";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
-type Step = { key: "look" | "rooms" | "team" | "guest" | "meeting"; label: string; done: boolean };
+type Step = {
+  key: "look" | "rooms" | "team" | "guest" | "meeting";
+  label: string;
+  done: boolean;
+  /** Done by us before they claimed the floor (api preparedOf). */
+  prepared?: boolean;
+};
 
 const HINTS: Record<Step["key"], string> = {
   look: "Upload your logo and pick your colours. Your floor wears your brand.",
@@ -106,15 +112,26 @@ export default function FloorSetup({
           )}
         </div>
       )}
+      {open && steps.some((s) => s.prepared) && (
+        // A founding floor: we built its look and rooms before they claimed it
+        // (Daily Ops for James 12-06: not two struck-out items they never did).
+        <p className="ofc-setup-prepared">
+          We set up your logo, colours and rooms. Change anything with Design.
+        </p>
+      )}
       {open && (
         <ol className="ofc-setup-list">
           {steps.map((s) => (
-            <li key={s.key} className={s.done ? "is-done" : ""}>
+            <li
+              key={s.key}
+              className={s.prepared ? "is-done is-prepared" : s.done ? "is-done" : ""}
+            >
               <span className="ofc-setup-tick" aria-hidden>
                 {s.done ? "✓" : ""}
               </span>
               <div>
                 <b>{s.label}</b>
+                {s.prepared && <span>Done for you</span>}
                 {!s.done && <span>{HINTS[s.key]}</span>}
               </div>
               {!s.done && (
@@ -215,6 +232,8 @@ const CSS = `
 .ofc-setup-list li > div{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .ofc-setup-list li > div span{font-size:11.5px;color:rgba(190,204,222,.85)}
 .ofc-setup-list li.is-done b{opacity:.6;text-decoration:line-through}
+.ofc-setup-list li.is-prepared b{opacity:.85;text-decoration:none}
+.ofc-setup-prepared{margin:6px 0 2px;font-size:12px;line-height:1.45;color:#F6C36A}
 .ofc-setup-tick{width:18px;height:18px;flex-shrink:0;border-radius:50%;border:1.5px solid rgba(239,159,39,.6);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#14121F}
 .ofc-setup-list li.is-done .ofc-setup-tick{background:#EF9F27;border-color:#EF9F27}
 .ofc-setup-list button{appearance:none;cursor:pointer;border:1px solid rgba(239,159,39,.55);background:rgba(239,159,39,.14);color:#F6C36A;border-radius:7px;padding:3px 10px;font:inherit;font-size:12px;font-weight:700}

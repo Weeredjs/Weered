@@ -83,6 +83,15 @@ function useCalendarDoor(
   return s;
 }
 
+/** Mate closed by hand on this floor, in this tab. */
+function mateClosed(lobbyId: string): boolean {
+  try {
+    return sessionStorage.getItem(`ra-mate-closed:${lobbyId}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   const floors = useFloors();
   const floor = floors?.find((f) => f.id === lobbyId) || null;
@@ -115,12 +124,10 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   useEffect(() => setMember(!isGuestSession()), []);
   useEffect(() => {
     if (!setup.steps || !left) return;
-    if (!tourSeen(lobbyId)) setTour(true);
-    let closed = false;
-    try {
-      closed = sessionStorage.getItem(`ra-mate-closed:${lobbyId}`) === "1";
-    } catch {}
-    if (!closed) setMateOpen(true);
+    // The tour first, Mate when it's done (the walk 12-06: both, and the
+    // cookie notice, opened on top of each other on a new owner's first look).
+    if (!tourSeen(lobbyId)) return setTour(true);
+    if (!mateClosed(lobbyId)) setMateOpen(true);
     // Once per floor load: steps ticking off shouldn't reopen what was closed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!setup.steps, lobbyId]);
@@ -224,7 +231,10 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
           <FloorTour
             lobbyId={lobbyId}
             steps={setup.steps}
-            onClose={() => setTour(false)}
+            onClose={() => {
+              setTour(false);
+              if (left && !mateClosed(lobbyId)) setMateOpen(true);
+            }}
             onMate={() => setMateOpen(true)}
           />
         )}

@@ -282,7 +282,10 @@ html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-ban
 html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-banner:not([style]){background-image:radial-gradient(120% 150% at 88% 0%,color-mix(in srgb,var(--o-c6a15b) 38%,transparent),transparent 62%),
     repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 2px,transparent 2px 9px),
     linear-gradient(160deg,var(--o-17365f),var(--o-0a1d35))!important}
-html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-row{display:flex;align-items:flex-end;gap:10px;padding:0 12px;margin-top:-22px}
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-row{display:flex;align-items:flex-start;gap:10px;padding:0 12px;margin-top:-22px}
+/* The name starts just under the banner, however many lines sit under it (James
+   12-06: with no headline the banner's edge ran through a new member's name). */
+html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-row>div{padding-top:27px}
 html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-face{width:54px;height:54px;flex-shrink:0;border-radius:50%!important;overflow:hidden;display:flex;align-items:center;justify-content:center;
   background:var(--o-0e2340)!important;border:2px solid var(--o-c6a15b)!important;box-shadow:0 4px 12px rgba(0,0,0,.45)!important;
   font-family:Georgia,'Iowan Old Style',Cambria,'Times New Roman',serif;font-size:22px;color:var(--o-e6c98c)}

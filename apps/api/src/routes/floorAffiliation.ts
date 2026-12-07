@@ -8,7 +8,7 @@
 // - DELETE /floors/:id/people/me           leave the firm
 // - GET    /office/affiliation/me          my firm, and whether it's confirmed
 import type { FastifyInstance } from "fastify";
-import { STEPS, setupOf, firstDayPass } from "../lib/floorOnboarding";
+import { STEPS, setupOf, preparedOf, firstDayPass } from "../lib/floorOnboarding";
 import { prisma } from "../lib/prisma";
 import { sendMail } from "../lib/email";
 import { swallow } from "../lib/logger";
@@ -49,6 +49,68 @@ const esc = (s: string) =>
     /[&<>"]/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!,
   );
+
+/** The owner hears that someone asked, with the way to answer. */
+async function tellOwner(
+  f: { id: string; name: string; ownerId: string | null },
+  name: string,
+  what: "asked" | "joined",
+  email?: string,
+) {
+  const owner = await prisma.user.findUnique({
+    where: { id: f.ownerId! },
+    select: { email: true, name: true },
+  });
+  if (!owner?.email) return;
+  const link = `${ORIGIN}/lobby/${encodeURIComponent(f.id)}?people=1`;
+  if (what === "joined") {
+    const domain = String(email || "").split("@")[1] || "your firm's domain";
+    await sendMail({
+      to: owner.email,
+      subject: `${name} joined ${f.name}`,
+      fromName: "Reply All",
+      fromAddress: process.env.CALENDAR_MAIL_FROM || undefined,
+      html: `<p>${esc(name)} signed in with a verified <b>${esc(domain)}</b> address, so their Reply All card now shows <b>${esc(f.name)}</b>.</p><p>Not one of yours? <a href="${esc(link)}">Remove them on your floor</a> (front desk → Your people).</p><p style="color:#5b6b80;font-size:12px">Joining never opens Fathom; you switch that on person by person.</p>`,
+      text: `${name} signed in with a verified ${domain} address, so their Reply All card now shows ${f.name}.\n\nNot one of yours? Remove them on your floor (front desk, Your people): ${link}\n\nJoining never opens Fathom; you switch that on person by person.`,
+    });
+    return;
+  }
+  await sendMail({
+    to: owner.email,
+    subject: `${name} asked to join ${f.name}`,
+    fromName: "Reply All",
+    fromAddress: process.env.CALENDAR_MAIL_FROM || undefined,
+    html: `<p>${esc(name)} says they work at <b>${esc(f.name)}</b> and asked to show it on their Reply All card.</p><p><a href="${esc(link)}">Approve or decline on your floor</a> (front desk → Your people).</p><p style="color:#5b6b80;font-size:12px">Only you, the floor's owner, can approve. Approving never opens Fathom; you switch that on person by person.</p>`,
+    text: `${name} says they work at ${f.name} and asked to show it on their Reply All card.\n\nApprove or decline on your floor (front desk, Your people): ${link}\n\nOnly you, the floor's owner, can approve. Approving never opens Fathom; you switch that on person by person.`,
+  });
+}
+
+/** Join the floor whose domain a person's proven address is on, if they're on
+ *  no firm yet, and tell its owner (the walk 12-06: "joins at once" needed them
+ *  to pick their firm in the menu, after confirming). Run when an address is
+ *  confirmed, after a Google or LinkedIn sign-in, and on the menu's check. */
+export async function joinByDomain(userId: string): Promise<string | null> {
+  const email = await verifiedEmailOf(userId);
+  if (!email) return null;
+  const a = readAff();
+  for (const f of Object.values(a.floors))
+    if (f.people?.[userId]?.status === "approved") return null;
+  const hit = Object.entries(a.floors).find(
+    ([id, f]) => isOfficeFloor(id) && onDomain(email, f.domains),
+  );
+  if (!hit) return null;
+  const l = await prisma.lobby.findUnique({
+    where: { id: hit[0] },
+    select: { id: true, name: true, ownerId: true, deletedAt: true },
+  });
+  if (!l || l.deletedAt) return null;
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+  const who = askFloor(a, l.id, { id: userId, name: u?.name || "Member", verifiedEmail: email });
+  writeAff(a);
+  if (who.status === "approved" && l.ownerId && l.ownerId !== userId)
+    void tellOwner(l, who.name, "joined", who.email).catch(swallow);
+  return who.status === "approved" ? l.id : null;
+}
 
 export default async function floorAffiliationRoutes(app: FastifyInstance, opts: Opts) {
   const member = (req: any) => {
@@ -214,8 +276,11 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
     if (!f) return reply.code(404).send({ ok: false, error: "not_found" });
     const u = member(req);
     if (!u || u.id !== f.ownerId) return reply.code(403).send({ ok: false, error: "owner_only" });
-    const done = await setupOf(f.id);
-    return reply.send({ ok: true, steps: STEPS.map((s) => ({ ...s, done: done[s.key] })) });
+    const [done, prep] = await Promise.all([setupOf(f.id), preparedOf(f.id)]);
+    return reply.send({
+      ok: true,
+      steps: STEPS.map((s) => ({ ...s, done: done[s.key], prepared: !!prep[s.key] })),
+    });
   });
 
   // The first-day pass, hourly (each floor is listed and nudged once).
@@ -227,7 +292,8 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
     reply.header("Cache-Control", "no-store");
     const u = member(req);
     if (!u) return reply.send({ ok: true, affiliation: null });
-    const hit = affiliationOf(readAff(), u.id);
+    let hit = affiliationOf(readAff(), u.id);
+    if (!hit && (await joinByDomain(u.id).catch(() => null))) hit = affiliationOf(readAff(), u.id);
     return reply.send({
       ok: true,
       affiliation: hit
@@ -235,39 +301,4 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
         : null,
     });
   });
-
-  /** The owner hears that someone asked, with the way to answer. */
-  async function tellOwner(
-    f: { id: string; name: string; ownerId: string | null },
-    name: string,
-    what: "asked" | "joined",
-    email?: string,
-  ) {
-    const owner = await prisma.user.findUnique({
-      where: { id: f.ownerId! },
-      select: { email: true, name: true },
-    });
-    if (!owner?.email) return;
-    const link = `${ORIGIN}/lobby/${encodeURIComponent(f.id)}?people=1`;
-    if (what === "joined") {
-      const domain = String(email || "").split("@")[1] || "your firm's domain";
-      await sendMail({
-        to: owner.email,
-        subject: `${name} joined ${f.name}`,
-        fromName: "Reply All",
-        fromAddress: process.env.CALENDAR_MAIL_FROM || undefined,
-        html: `<p>${esc(name)} signed in with a verified <b>${esc(domain)}</b> address, so their Reply All card now shows <b>${esc(f.name)}</b>.</p><p>Not one of yours? <a href="${esc(link)}">Remove them on your floor</a> (front desk → Your people).</p><p style="color:#5b6b80;font-size:12px">Joining never opens Fathom; you switch that on person by person.</p>`,
-        text: `${name} signed in with a verified ${domain} address, so their Reply All card now shows ${f.name}.\n\nNot one of yours? Remove them on your floor (front desk, Your people): ${link}\n\nJoining never opens Fathom; you switch that on person by person.`,
-      });
-      return;
-    }
-    await sendMail({
-      to: owner.email,
-      subject: `${name} asked to join ${f.name}`,
-      fromName: "Reply All",
-      fromAddress: process.env.CALENDAR_MAIL_FROM || undefined,
-      html: `<p>${esc(name)} says they work at <b>${esc(f.name)}</b> and asked to show it on their Reply All card.</p><p><a href="${esc(link)}">Approve or decline on your floor</a> (front desk → Your people).</p><p style="color:#5b6b80;font-size:12px">Only you, the floor's owner, can approve. Approving never opens Fathom; you switch that on person by person.</p>`,
-      text: `${name} says they work at ${f.name} and asked to show it on their Reply All card.\n\nApprove or decline on your floor (front desk, Your people): ${link}\n\nOnly you, the floor's owner, can approve. Approving never opens Fathom; you switch that on person by person.`,
-    });
-  }
 }

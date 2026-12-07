@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { joinByDomain } from "./floorAffiliation";
 import jwt from "jsonwebtoken";
 import { randomBytes } from "crypto";
 import { OAuth2Client } from "google-auth-library";
@@ -188,6 +189,8 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
     if (user.banned) return fail(reply, "account_suspended", origin);
     // The provider's picture is copied in and screened (lib/adoptPicture.ts).
     adoptAvatarSoon(user.id).catch(swallow);
+    // A provider-vouched work address on a firm's domain joins its floor.
+    void joinByDomain(user.id).catch(swallow);
     const token = jwt.sign({ sub: user.id, name: user.name }, JWT_SECRET, { expiresIn: "7d" });
     setAuthCookie(reply, token);
     // The session is the cookie; the page only needs who signed in and where to.

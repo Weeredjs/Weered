@@ -344,7 +344,7 @@ export default function SettingsSheet({ initialTab }: { initialTab?: string } = 
                 </Row>
                 <JoinPolicyRow />
                 <JoinPolicyRow field="invitePolicy" label="Who can invite you" hint="Controls who can send you room invites from their friends list." />
-                <Row label="Cookies & storage" hint="Revisit what Weered stores on your device.">
+                <Row label="Cookies & storage" hint="Revisit what this site stores on your device.">
                   <button type="button" onClick={() => openConsentBanner()} style={{ ...btnStyle, padding: "6px 12px", fontSize: 11 }}>
                     Manage
                   </button>
@@ -370,7 +370,7 @@ export default function SettingsSheet({ initialTab }: { initialTab?: string } = 
               <Row label="Notification sound" hint="Play a sound on new pings.">
                 <Toggle checked={s.notifySound} onChange={(v) => patch({ notifySound: v })} />
               </Row>
-              <Row label="Desktop notifications" hint="Show OS notifications when Weered isn't focused. Requires browser permission.">
+              <Row label="Desktop notifications" hint="Show OS notifications when this tab isn't in front. Requires browser permission.">
                 <DesktopNotifyToggle enabled={s.notifyDesktop} onChange={(v) => patch({ notifyDesktop: v })} />
               </Row>
             </Section>
@@ -468,8 +468,8 @@ function AppearancePointers() {
     <Section title="Appearance">
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: 12, marginTop: 4 }}>
         {door({
-          title: "How Weered looks to you",
-          blurb: "Your whole Weered: move any section, pick a colourway or two colours of your own, and dress it.",
+          title: "How it looks to you",
+          blurb: "Move any section, pick a colourway or two colours of your own, and dress it.",
           has: ["Theme", "Colourway", "Two colours", "Section bars", "Type", "Effects", "Corners", "Size", "Animations"],
           img: "/brand/settings/drip-preview.webp",
           label: "Change your drip",

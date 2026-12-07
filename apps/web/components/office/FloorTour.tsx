@@ -16,6 +16,7 @@ export type TourStep = {
   key: "look" | "rooms" | "team" | "guest" | "meeting";
   label: string;
   done: boolean;
+  prepared?: boolean;
 };
 
 /** Ask the floor's checklist to start the tour (FrontDesk listens). */
@@ -63,7 +64,7 @@ export function tourSeen(lobbyId: string): boolean {
 
 export default function FloorTour({
   lobbyId,
-  steps,
+  steps: all,
   onClose,
   onMate,
 }: {
@@ -73,10 +74,16 @@ export default function FloorTour({
   /** Open Mate beside the tour. */
   onMate?: () => void;
 }) {
-  const first = Math.max(
-    0,
-    steps.findIndex((s) => !s.done),
-  );
+  // A founding floor someone claimed: one stop for what we built ("change it
+  // anytime"), then their own steps (Daily Ops for James 12-06).
+  const claimed = all.some((s) => s.prepared);
+  const steps = claimed ? all.filter((s) => s.key !== "rooms") : all;
+  const first = claimed
+    ? 0
+    : Math.max(
+        0,
+        steps.findIndex((s) => !s.done),
+      );
   const [i, setI] = useState(first);
   const [hole, setHole] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const step = steps[i];
@@ -194,10 +201,14 @@ export default function FloorTour({
         <div className="ofc-tour-card" style={{ ...card, width: W }}>
           <div className="ofc-tour-kicker">
             Step {i + 1} of {steps.length}
-            {step.done && <span className="ofc-tour-done">✓ done</span>}
+            {step.done && !step.prepared && <span className="ofc-tour-done">✓ done</span>}
           </div>
-          <h3>{step.label}</h3>
-          <p>{SAY[step.key][0]}</p>
+          <h3>{step.prepared ? "Your floor, ready" : step.label}</h3>
+          <p>
+            {step.prepared
+              ? "We set up your logo, colours and rooms. Change any of it with Design, anytime."
+              : SAY[step.key][0]}
+          </p>
           <p className="ofc-tour-where">
             {hole ? SAY[step.key][1] : "Find it on your front desk."}
           </p>

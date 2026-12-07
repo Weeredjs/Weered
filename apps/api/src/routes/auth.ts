@@ -27,6 +27,7 @@ function authedSend(req: any, reply: any, token: string, extra: Record<string, a
 }
 import { sendMail, buildVerifyEmail, buildResetEmail, raMailOpts } from "../lib/email";
 import { isOfficeRequest, OFFICE_SOURCE } from "../lib/officeMember";
+import { joinByDomain } from "./floorAffiliation";
 
 // Auth routes (extracted from index.ts): local register/login/logout, email
 // verification + password reset, Google OAuth, dev-login, username-check,
@@ -301,6 +302,8 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       });
       const user = await prisma.user.findUnique({ where: { id: la.userId } });
       if (!user) return reply.code(500).send({ error: "Account record missing" });
+      // A confirmed work address on a firm's domain joins that firm's floor.
+      void joinByDomain(user.id).catch(swallow);
       if (user.banned)
         return reply
           .code(403)

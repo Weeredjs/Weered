@@ -10,6 +10,7 @@ const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 type Info = {
   state: string;
   mine: boolean;
+  staffSide?: boolean;
   floor: { id: string; name: string; logoUrl: string | null };
 };
 
@@ -73,7 +74,18 @@ export default function ClaimPage() {
             )}
             <div className="ofc-claim-kicker">A founding floor on Reply All</div>
             <h1>{info.floor.name}</h1>
-            {info.mine ? (
+            {info.staffSide ? (
+              <>
+                <p>
+                  You already help run this floor, so this link isn&apos;t for you: it&apos;s for
+                  the person it was made for. Send it to them, or open the floor to keep working on
+                  it.
+                </p>
+                <a className="ofc-claim-go" href={`/lobby/${encodeURIComponent(info.floor.id)}`}>
+                  Open the floor
+                </a>
+              </>
+            ) : info.mine ? (
               <>
                 <p>This floor is already yours.</p>
                 <a className="ofc-claim-go" href={`/lobby/${encodeURIComponent(info.floor.id)}`}>

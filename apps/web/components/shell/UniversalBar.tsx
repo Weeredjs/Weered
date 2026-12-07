@@ -85,9 +85,16 @@ export default function UniversalBar() {
           <div className="weered-ubar-hello">{hello}</div>
         )}
         <div className="weered-ubar-hey">
-          {pro ? "Welcome, " : "Hey, "}
-          <span data-boot-text>{name}</span>
-          <span data-boot-alt="name" />
+          {pro && name === "there" ? (
+            // A visitor with no name yet (the walk 12-06 read "Welcome, there").
+            "Welcome to Reply All"
+          ) : (
+            <>
+              {pro ? "Welcome, " : "Hey, "}
+              <span data-boot-text>{name}</span>
+              <span data-boot-alt="name" />
+            </>
+          )}
         </div>
       </div>
 

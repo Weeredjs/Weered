@@ -520,7 +520,7 @@ export default function InvitePage() {
                 textDecoration: "underline",
               }}
             >
-              Have a Weered account? Sign in
+              Have an account? Sign in
             </button>
           </>
         ) : (
@@ -543,7 +543,7 @@ export default function InvitePage() {
                 : invite.type === "GUEST"
                   ? "You're signed in, so you go in as yourself."
                   : brand
-                    ? "With a free Weered account. You land right in."
+                    ? "With a free account. You land right in."
                     : "You'll need to be logged in to accept."}
             </div>
           </>
