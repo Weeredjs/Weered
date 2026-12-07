@@ -4,6 +4,7 @@
 // 2026-12-06: a claim link, "but have a switch as well"). Staff only: the
 // button shows when the API says the viewer may make links for this floor.
 
+import { DeskItem } from "./DeskMenu";
 import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
 
@@ -39,7 +40,16 @@ async function call(path: string, method = "GET", body?: unknown) {
   return r?.ok ? ((await r.json().catch(() => null)) as (View & { ok: boolean }) | null) : null;
 }
 
-export default function HandOver({ lobbyId, floorName }: { lobbyId: string; floorName: string }) {
+export default function HandOver({
+  lobbyId,
+  floorName,
+  item = false,
+}: {
+  lobbyId: string;
+  floorName: string;
+  /** A tile in the front desk's menu (DeskMenu.tsx). */
+  item?: boolean;
+}) {
   const base = `/floors/${encodeURIComponent(lobbyId)}/claims`;
   const [view, setView] = useState<View | null>(null);
   const [open, setOpen] = useState(false);
@@ -56,9 +66,18 @@ export default function HandOver({ lobbyId, floorName }: { lobbyId: string; floo
     j?.ok && setView({ open: j.open, links: j.links });
   return (
     <>
-      <button type="button" className="office-frontdesk-btn" onClick={() => setOpen(true)}>
-        Hand over
-      </button>
+      {item ? (
+        <DeskItem
+          icon="key"
+          label="Hand over"
+          hint="Claim links for the firm"
+          onClick={() => setOpen(true)}
+        />
+      ) : (
+        <button type="button" className="office-frontdesk-btn" onClick={() => setOpen(true)}>
+          Hand over
+        </button>
+      )}
       {open && (
         <Portal>
           <div

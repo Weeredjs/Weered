@@ -6,15 +6,29 @@
 // floor it was pressed on goes along, so the broker who brought them is known.
 
 import React from "react";
+import { DeskItem } from "./DeskMenu";
 
 export default function GetOne({
   lobbyId,
   floating = false,
+  item = false,
 }: {
   lobbyId: string;
   floating?: boolean;
+  /** A tile in the front desk's menu (DeskMenu.tsx). */
+  item?: boolean;
 }) {
   const href = `/firm?ref=${encodeURIComponent(lobbyId)}`;
+  if (item)
+    return (
+      <DeskItem
+        icon="floor"
+        label="Get a floor like this"
+        hint="Your firm's own, in five minutes"
+        href={href}
+        external
+      />
+    );
   if (!floating)
     return (
       <a

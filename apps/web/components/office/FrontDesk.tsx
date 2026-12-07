@@ -11,6 +11,7 @@
 // moderators post), the rooms with people in them now, and on the open floor
 // what's new in the building (lib/officeNews.ts).
 
+import { DeskGroup, DeskItem, DESK_MENU_CSS } from "./DeskMenu";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { FloorMark, OPEN_DIRECTORY } from "./OfficeDirectory";
@@ -251,73 +252,78 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
             }}
           />
         )}
-        <div className="ofc-desk-foot">
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new CustomEvent(OPEN_DIRECTORY))}
-            className="office-frontdesk-btn"
-          >
-            Building directory
-          </button>
-          {firm && member && (
-            <button
-              type="button"
-              className="office-frontdesk-btn"
-              aria-pressed={mateOpen}
-              onClick={() => setMateOpen((v) => !v)}
-            >
-              Ask Mate
-            </button>
-          )}
-          {firm && (
-            <button
-              type="button"
-              className="office-frontdesk-btn ofc-forum-door"
-              onClick={() => setForum(true)}
-            >
-              Forum
-            </button>
-          )}
+        <div className="ofc-desk-foot ofc-dm">
+          <style>{DESK_MENU_CSS}</style>
+          {/* The owner's tools first, then what's around the building. */}
+          <DeskGroup title="Your floor">
+            {firm && (cal.open || cal.host || cal.owner) && (
+              <DeskItem
+                icon="calendar"
+                label={cal.host ? "Your calendar" : "Book a time"}
+                hint={cal.host ? "Bookings and your booking link" : "Pick a time to meet"}
+                href={`/lobby/${encodeURIComponent(lobbyId)}/book`}
+                data-tour="meeting"
+              />
+            )}
+            {cal.owner && (
+              <DeskItem
+                icon="pass"
+                label="Guest passes"
+                hint="Bring a client in, no account"
+                onClick={() => setPasses(true)}
+                data-tour="guest"
+              />
+            )}
+            {cal.owner && firm && (
+              <DeskItem
+                icon="invite"
+                label="Invite your team"
+                hint="A link, or your email domain"
+                onClick={() => setTeam(true)}
+                data-tour="team"
+              />
+            )}
+            {cal.owner && (
+              <DeskItem
+                icon="people"
+                label="Your people"
+                hint="Who's on the floor, and their access"
+                onClick={() => setPeople(true)}
+              />
+            )}
+          </DeskGroup>
+          <DeskGroup title="Around the building">
+            <DeskItem
+              icon="building"
+              label="Building directory"
+              hint="Every floor and who's in"
+              onClick={() => window.dispatchEvent(new CustomEvent(OPEN_DIRECTORY))}
+            />
+            {firm && member && (
+              <DeskItem
+                icon="mate"
+                label="Ask Mate"
+                hint="Your setup helper"
+                aria-pressed={mateOpen}
+                onClick={() => setMateOpen((v) => !v)}
+              />
+            )}
+            {firm && (
+              <DeskItem
+                icon="forum"
+                label="Forum"
+                hint="This floor's posts"
+                className="ofc-forum-door"
+                onClick={() => setForum(true)}
+              />
+            )}
+            {/* Anyone but its owner: a floor like this of their own (GetOne.tsx). */}
+            {firm && !cal.owner && <GetOne lobbyId={lobbyId} item />}
+            {/* Staff: hand a founding floor to its firm (HandOver.tsx). */}
+            {firm && member && <HandOver lobbyId={lobbyId} floorName={floor.name} item />}
+          </DeskGroup>
           {forum && (
             <FloorForum lobbyId={lobbyId} floorName={floor.name} onClose={() => setForum(false)} />
-          )}
-          {/* Anyone but its owner: a floor like this of their own (GetOne.tsx). */}
-          {firm && !cal.owner && <GetOne lobbyId={lobbyId} />}
-          {/* Staff: hand a founding floor to its firm (HandOver.tsx). */}
-          {firm && member && <HandOver lobbyId={lobbyId} floorName={floor.name} />}
-          {firm && (cal.open || cal.host || cal.owner) && (
-            <Link
-              href={`/lobby/${encodeURIComponent(lobbyId)}/book`}
-              className="office-frontdesk-btn"
-              data-tour="meeting"
-            >
-              {cal.host ? "Your calendar" : "Book a time"}
-            </Link>
-          )}
-          {cal.owner && (
-            <button
-              type="button"
-              className="office-frontdesk-btn"
-              data-tour="guest"
-              onClick={() => setPasses(true)}
-            >
-              Guest passes
-            </button>
-          )}
-          {cal.owner && firm && (
-            <button
-              type="button"
-              className="office-frontdesk-btn"
-              data-tour="team"
-              onClick={() => setTeam(true)}
-            >
-              Invite your team
-            </button>
-          )}
-          {cal.owner && (
-            <button type="button" className="office-frontdesk-btn" onClick={() => setPeople(true)}>
-              Your people
-            </button>
           )}
           {team && (
             <InviteTeam
