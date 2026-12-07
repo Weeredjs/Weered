@@ -62,7 +62,11 @@ export function officeHandle(name: string, tail: string): string {
  *  host, to a floor or a room of it. Anything else is the fallback. */
 export function safeNext(raw: unknown, fallback: string): string {
   const v = String(raw || "");
-  return /^\/(lobby|room)\/[A-Za-z0-9_-]{1,64}$/.test(v) ? v : fallback;
+  // A floor, a room, or a floor's hand-over link (back to the claim after a
+  // first sign-in with Google or LinkedIn).
+  return /^\/(lobby|room)\/[A-Za-z0-9_-]{1,64}$|^\/claim\/[A-Za-z0-9_-]{20,40}$/.test(v)
+    ? v
+    : fallback;
 }
 
 /** One line of a member's card: plain text, one line, a sensible length. */

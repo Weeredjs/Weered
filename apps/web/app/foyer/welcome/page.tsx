@@ -8,7 +8,7 @@
 
 import React, { useEffect, useState } from "react";
 
-const FLOOR = /^\/(lobby|room)\/[A-Za-z0-9_-]{1,64}$/;
+const FLOOR = /^\/(lobby|room)\/[A-Za-z0-9_-]{1,64}$|^\/claim\/[A-Za-z0-9_-]{20,40}$/;
 
 export default function OfficeWelcome() {
   const [name, setName] = useState("");

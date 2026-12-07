@@ -192,6 +192,10 @@ describe("a request for a server action", () => {
       status: 307,
       to: "https://replyall.group/",
     });
+    // ...but Google and LinkedIn sign-in land on /foyer/welcome, which hands the
+    // session to the page (12-06: it was sent to "/" and they came back signed out).
+    const w = await visit("https://replyall.group/foyer/welcome?user=%7B%7D&to=%2Flobby%2Fcommons");
+    expect(w.status).not.toBe(307);
     // The floor setup guide the welcome email links to, open to anyone.
     expect((await visit("https://replyall.group/help/floor")).rewrite).toBe(
       "http://replyall.group/net/help/floor",
