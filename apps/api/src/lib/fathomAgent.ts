@@ -49,9 +49,11 @@ export function trimToSentence(text: string, cut: boolean): string {
 /** A floor's chat line that asks Fathom something, and the question in it. */
 export function fathomQuestion(body: string): string | null {
   const b = String(body || "");
-  if (!/@fathom\b/i.test(b) && !/^\/ask\s/i.test(b)) return null;
+  // "@operator" too: the mention list wrote that for Fathom until 2026-12-07,
+  // and on Reply All's floors (the only place this runs) Fathom is who's there.
+  if (!/@(fathom|operator)\b/i.test(b) && !/^\/ask\s/i.test(b)) return null;
   return b
-    .replaceAll(/@fathom\b/gi, "")
+    .replaceAll(/@(fathom|operator)\b/gi, "")
     .replace(/^\/ask\s*/i, "")
     .trim();
 }

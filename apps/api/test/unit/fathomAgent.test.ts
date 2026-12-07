@@ -18,7 +18,9 @@ describe("Fathom on a floor's chat", () => {
     expect(fathomQuestion("/ask what is IBNR")).toBe("what is IBNR");
     expect(fathomQuestion("I use fathom at work")).toBeNull();
     expect(fathomQuestion("@fathomless depths")).toBeNull();
-    expect(fathomQuestion("@operator hi")).toBeNull();
+    // What the mention list wrote for Fathom until 2026-12-07 (James: "no response").
+    expect(fathomQuestion("@operator hi")).toBe("hi");
+    expect(fathomQuestion("@operators unite")).toBeNull();
   });
 
   it("ends an answer cut off at the limit on its last full sentence", () => {
