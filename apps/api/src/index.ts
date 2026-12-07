@@ -121,6 +121,7 @@ import floorClaimRoutes from "./routes/floorClaims";
 import fathomAskRoutes from "./routes/fathomAsk";
 import officeSearchRoutes from "./routes/officeSearch";
 import { checkFloorSubscriptions } from "./lib/officeFloorBilling";
+import { runRetention } from "./lib/retention";
 import officeAuthRoutes from "./routes/officeAuth";
 import { guestMayEnter, isLobbyGuest } from "./lib/guestScope";
 import chessRoutes from "./routes/chess";
@@ -1354,6 +1355,10 @@ async function main() {
   // (lib/officeFloorBilling.ts): first a minute after start, then every 6 hours.
   setTimeout(() => void checkFloorSubscriptions().catch(swallow), 60_000);
   setInterval(() => void checkFloorSubscriptions().catch(swallow), 6 * 60 * 60_000);
+  // How long Reply All keeps things (lib/retention.ts): ten minutes after
+  // start, then daily. Counts only until RETENTION_LIVE=on; every run is recorded.
+  setTimeout(() => void runRetention().catch(swallow), 10 * 60_000);
+  setInterval(() => void runRetention().catch(swallow), 24 * 60 * 60_000);
 
   await app.register(forumRoutes, {
     authFromHeader,

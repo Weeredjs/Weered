@@ -852,7 +852,7 @@ export function CrewTab({
                           fontWeight: 600,
                         }}
                       >
-                        Disband Crew
+                        {team ? "Disband team" : "Disband Crew"}
                       </button>
                     ) : (
                       <button
@@ -868,7 +868,7 @@ export function CrewTab({
                           fontWeight: 600,
                         }}
                       >
-                        Leave Crew
+                        {team ? "Leave team" : "Leave Crew"}
                       </button>
                     )}
                   </div>

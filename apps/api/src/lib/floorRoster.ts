@@ -91,8 +91,13 @@ export async function applyRoster(
     select: { id: true, name: true, usernameKey: true, proTitle: true, proFirm: true },
   });
   if (!user) return null;
-  // Mark it first: a second sign-in racing this one does nothing.
+  // Mark it first: a second sign-in racing this one does nothing. The entry
+  // notes it's been used (lib/retention.ts lets it go then).
   r.applied[userId] = `${floorId} ${new Date().toISOString()}`;
+  const entry = r.floors[floorId].people.find(
+    (p) => String(p.email).trim().toLowerCase() === String(person.email).trim().toLowerCase(),
+  ) as (RosterPerson & { joinedAt?: string }) | undefined;
+  if (entry) entry.joinedAt = new Date().toISOString();
   writeRosters(r);
 
   try {

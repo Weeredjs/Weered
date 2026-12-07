@@ -150,3 +150,5 @@ floor-claims.json
 floor-claims.json.*.tmp
 floor-rosters.json
 floor-rosters.json.tmp
+retention-runs.jsonl
+ra-mate-log.jsonl.tmp
