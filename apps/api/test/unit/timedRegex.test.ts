@@ -110,7 +110,8 @@ describe("a pattern from stored data never runs bare", () => {
     expect(unknown, "builds a pattern at run time: use testWithin, or escape and list it").toEqual(
       [],
     );
-  });
+    // It reads every source file: past the 5 s default under a loaded machine.
+  }, 30_000);
 
   it("the forum's auto-moderation and the chess filter run theirs through testWithin", () => {
     const forum = readFileSync(join(SRC, "routes", "forum-mod.ts"), "utf8");
