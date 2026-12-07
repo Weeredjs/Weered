@@ -11,7 +11,7 @@ vi.mock("../../src/lib/prisma", () => ({
   prisma: {
     lobby: { findUnique: async () => ({ logoUrl: null, ownerId: "u2" }) },
     room: { count: async () => 2 },
-    lobbyMember: { count: async () => 1 },
+    lobbyMember: { count: async () => 1, findMany: async () => [] },
     invite: { count: async () => 0 },
     event: { count: async () => 0 },
     user: { findUnique: async () => ({ name: "James Stirling", email: "owner@example.com" }) },
