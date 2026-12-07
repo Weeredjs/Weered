@@ -61,6 +61,10 @@ export async function sendMail(opts: {
     process.env.SMTP_FROM ||
     "Weered <onboarding@resend.dev>";
   const from = opts.fromName ? withName(baseFrom, opts.fromName) : baseFrom;
+  // Replies to Reply All's mail go to a person (James 2026-12-06: "Point them
+  // at james@scotiablue.com"); replyall.group takes no mail of its own.
+  if (!opts.replyTo && /@replyall\.group>?\s*$/i.test(from))
+    opts = { ...opts, replyTo: raReplyTo() };
 
   const resend = getResend();
   if (resend) {
@@ -166,10 +170,59 @@ function shellHtml(opts: {
   </body></html>`;
 }
 
-export function buildVerifyEmail(opts: { username: string; token: string }): {
+// ── Reply All's own account mail (James 2026-12-06: a broker who joins at
+// replyall.group never sees "Weered") ─────────────────────────────────────
+export type MailBrand = "weered" | "replyall";
+const RA_ORIGIN = "https://replyall.group";
+export const raReplyTo = () => process.env.RA_REPLY_TO || "james@scotiablue.com";
+/** Sender, name and reply-to for Reply All's account mail. */
+export function raMailOpts(): { fromName: string; fromAddress?: string; replyTo: string } {
+  return {
+    fromName: "Reply All",
+    fromAddress: process.env.CALENDAR_MAIL_FROM || undefined,
+    replyTo: raReplyTo(),
+  };
+}
+
+function raShellHtml(opts: {
+  heading: string;
+  body: string;
+  ctaLabel: string;
+  ctaUrl: string;
+}): string {
+  return `<!DOCTYPE html><html><body style="margin:0;background:#081a30;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#E9EEF5;padding:40px 20px">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px;margin:0 auto;background:#0e2340;border:1px solid rgba(239,159,39,.35);border-radius:14px;padding:32px 28px">
+      <tr><td>
+        <div style="font-size:24px;font-weight:800;letter-spacing:-.5px;color:#fff">reply<span style="color:#EF9F27">all</span></div>
+        <div style="height:3px;width:56px;background:#EF9F27;border-radius:2px;margin:14px 0 26px"></div>
+        <h1 style="margin:0 0 14px;font-size:21px;font-weight:700;color:#fff">${opts.heading}</h1>
+        <div style="font-size:15px;line-height:1.6;color:#D6E2F0">${opts.body}</div>
+        <a href="${opts.ctaUrl}" style="display:inline-block;margin-top:24px;padding:12px 26px;background:#EF9F27;color:#14121F;text-decoration:none;border-radius:9px;font-weight:700;font-size:15px">${opts.ctaLabel}</a>
+        <p style="margin:12px 0 0;font-size:12px;color:#93A6BE">If the button doesn't work, copy this link:<br/><span style="color:#F6C36A;word-break:break-all">${opts.ctaUrl}</span></p>
+        <div style="margin-top:34px;padding-top:18px;border-top:1px solid rgba(255,255,255,.1);font-size:12px;color:#93A6BE">
+          Reply All · replyall.group · Scotia Blue Technology, Halifax, Nova Scotia<br/>You're getting this because of something done with your account. Questions? Just reply.
+        </div>
+      </td></tr>
+    </table>
+  </body></html>`;
+}
+
+export function buildVerifyEmail(opts: { username: string; token: string; brand?: MailBrand }): {
   subject: string;
   html: string;
 } {
+  if (opts.brand === "replyall") {
+    const url = `${RA_ORIGIN}/verify-email?token=${encodeURIComponent(opts.token)}`;
+    return {
+      subject: "Confirm your email for Reply All",
+      html: raShellHtml({
+        heading: "Confirm your email.",
+        body: `Welcome to Reply All. Confirm this is your address and you're set: it's how your firm confirms you, and where meeting invites and notices come.<br/><br/>If you didn't sign up for Reply All, ignore this email. Nothing happens unless you confirm.<br/><br/>This link works for 24 hours.`,
+        ctaLabel: "Confirm my email",
+        ctaUrl: url,
+      }),
+    };
+  }
   const url = `${APP_URL}/verify-email?token=${encodeURIComponent(opts.token)}`;
   return {
     subject: "Verify your Weered email",
@@ -182,10 +235,22 @@ export function buildVerifyEmail(opts: { username: string; token: string }): {
   };
 }
 
-export function buildResetEmail(opts: { username: string; token: string }): {
+export function buildResetEmail(opts: { username: string; token: string; brand?: MailBrand }): {
   subject: string;
   html: string;
 } {
+  if (opts.brand === "replyall") {
+    const url = `${RA_ORIGIN}/reset-password?token=${encodeURIComponent(opts.token)}`;
+    return {
+      subject: "Reset your Reply All password",
+      html: raShellHtml({
+        heading: "Choose a new password.",
+        body: `Someone, hopefully you, asked to reset the password on your Reply All account. Press the button to choose a new one.<br/><br/>If it wasn't you, ignore this email and your password stays as it is. This link works for 1 hour.`,
+        ctaLabel: "Choose a new password",
+        ctaUrl: url,
+      }),
+    };
+  }
   const url = `${APP_URL}/reset-password?token=${encodeURIComponent(opts.token)}`;
   return {
     subject: "Reset your Weered password",

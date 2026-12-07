@@ -12,7 +12,7 @@
 
 export const GUIDE = `Your floor in five steps
 Your floor is live the moment you pay. It has its own address, carries your firm's name, and belongs to you. These five steps make it yours, and most people finish in fifteen minutes. The checklist on your floor ticks each one off as you go.
-1. Logo and colours. Open the Logo and colours step on your checklist. Upload your logo and banner (a square PNG or SVG works best for the logo) and pick your colours. Everyone who walks onto your floor sees your brand, not ours.
+1. Logo and colours. Open the Logo and colours step on your checklist. Upload your logo (a square PNG or SVG works best) and pick your colours. Everyone who walks onto your floor sees your brand, not ours.
 2. Rooms. Your floor starts with a Front Room and a Boardroom. Add the rooms your work needs, such as a renewal room, a training room or a client room. Give each one a name and a line on what it's for. You can rename, reorder or close rooms any time.
 3. Invite your team. From the front desk, choose Invite your team and send the link. Each person makes a free Reply All account and lands on your floor. Add your firm's email domain under Your people, and anyone signing up with a work address on it joins at once. Everyone else asks, and you confirm. Teammates can host rooms and meet clients there.
 4. Your first guest pass. Some people shouldn't need an account: a client coming to one meeting, a plan sponsor, an employee group. Open the front desk, press Guest passes, and choose For one person or For one meeting. Set when it ends, anywhere from two hours to thirty days, then copy the link and send it. A guest's visit never runs past the end of their pass, and you can revoke a pass at any time.

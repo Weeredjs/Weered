@@ -16,6 +16,26 @@ export function isOfficeHost(host: string | null | undefined): boolean {
   return OFFICE_HOST.test(String(host || ""));
 }
 
+/** A firm's floor under Reply All (atlasyork.replyall.group). */
+const NETWORK_FIRM = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?\.replyall\.group$/i;
+
+/** Whether a browser request came from the office or Reply All (its Origin,
+ *  else its Referer): its account mail is Reply All's, never Weered's (James
+ *  2026-12-06: a broker never sees "Weered"). */
+export function isOfficeRequest(req: { headers: Record<string, unknown> }): boolean {
+  for (const k of ["origin", "referer"]) {
+    const v = String(req.headers[k] || "");
+    if (!v) continue;
+    try {
+      const h = new URL(v).hostname.toLowerCase();
+      return isOfficeHost(h) || NETWORK_FIRM.test(h);
+    } catch {
+      /* not a URL: try the next */
+    }
+  }
+  return false;
+}
+
 /** How an account made at the office is marked. */
 export const OFFICE_SOURCE = "office";
 

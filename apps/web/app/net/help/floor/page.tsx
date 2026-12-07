@@ -27,9 +27,9 @@ export default function FloorGuide() {
 
       <h2 id="look">1. Logo and colours</h2>
       <p>
-        Open the Logo and colours step on your checklist. Upload your logo and banner (a square PNG
-        or SVG works best for the logo) and pick your colours. Everyone who walks onto your floor
-        sees your brand, not ours.
+        Open the Logo and colours step on your checklist. Upload your logo (a square PNG or SVG
+        works best) and pick your colours. Everyone who walks onto your floor sees your brand, not
+        ours.
       </p>
 
       <h2 id="rooms">2. Rooms</h2>

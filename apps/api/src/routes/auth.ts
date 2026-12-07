@@ -25,7 +25,8 @@ import officeRoutes from "./office";
 function authedSend(req: any, reply: any, token: string, extra: Record<string, any> = {}) {
   return reply.send(isWebClient(req) ? extra : { token, ...extra });
 }
-import { sendMail, buildVerifyEmail, buildResetEmail } from "../lib/email";
+import { sendMail, buildVerifyEmail, buildResetEmail, raMailOpts } from "../lib/email";
+import { isOfficeRequest, OFFICE_SOURCE } from "../lib/officeMember";
 
 // Auth routes (extracted from index.ts): local register/login/logout, email
 // verification + password reset, Google OAuth, dev-login, username-check,
@@ -43,6 +44,16 @@ type Opts = {
   // GOD-or-allowlist check: lets a normal Weered session act as office host.
   isOfficeStaff: (userId?: string) => Promise<boolean>;
 };
+
+/** Reply All's account (made there) or a request from Reply All: its mail
+ *  is Reply All's. */
+async function raAccount(req: any, userId: string): Promise<boolean> {
+  if (isOfficeRequest(req)) return true;
+  const u = await prisma.user
+    .findUnique({ where: { id: userId }, select: { signupSource: true } })
+    .catch(() => null);
+  return u?.signupSource === OFFICE_SOURCE;
+}
 
 export default async function authRoutes(app: FastifyInstance, opts: Opts) {
   const {
@@ -218,8 +229,16 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
         .findUnique({ where: { usernameKey: username } })
         .catch(() => null);
       if (nameTaken) return reply.code(409).send({ error: "Username already exists" });
+      // Joined at Reply All: marked as the office's, which keeps the account
+      // off Weered's people search and its mail Reply All's.
+      const ra = isOfficeRequest(req as any);
       const user = await prisma.user.create({
-        data: { name: username, usernameKey: username, email },
+        data: {
+          name: username,
+          usernameKey: username,
+          email,
+          ...(ra ? { signupSource: OFFICE_SOURCE } : {}),
+        },
       });
       const passwordHash = await bcrypt.hash(password, 10);
 
@@ -239,10 +258,21 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
         },
       });
       if (email && verifyToken) {
-        const tmpl = buildVerifyEmail({ username, token: verifyToken });
-        sendMail({ to: email, subject: tmpl.subject, html: tmpl.html }).catch(swallow);
+        const tmpl = buildVerifyEmail({
+          username,
+          token: verifyToken,
+          brand: ra ? "replyall" : "weered",
+        });
+        sendMail({
+          to: email,
+          subject: tmpl.subject,
+          html: tmpl.html,
+          ...(ra ? raMailOpts() : {}),
+        }).catch(swallow);
       }
-      seedWelcomeDM(user.id).catch(swallow);
+      // Weered's welcome (the Operator, the Burner) is for Weered: a broker's
+      // welcome is their floor's front desk and tour.
+      if (!ra) seedWelcomeDM(user.id).catch(swallow);
       const token = jwt.sign({ sub: user.id, name: user.name }, JWT_SECRET, { expiresIn: "7d" });
       setAuthCookie(reply, token);
       return authedSend(req, reply, token, { user, pendingVerification: Boolean(email) });
@@ -306,8 +336,18 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
           where: { id: la.id },
           data: { verifyToken, verifyTokenExp },
         });
-        const tmpl = buildVerifyEmail({ username, token: verifyToken });
-        sendMail({ to: la.email, subject: tmpl.subject, html: tmpl.html }).catch(swallow);
+        const ra = await raAccount(req, la.userId);
+        const tmpl = buildVerifyEmail({
+          username,
+          token: verifyToken,
+          brand: ra ? "replyall" : "weered",
+        });
+        sendMail({
+          to: la.email,
+          subject: tmpl.subject,
+          html: tmpl.html,
+          ...(ra ? raMailOpts() : {}),
+        }).catch(swallow);
       }
       return reply.send({ ok: true });
     },
@@ -338,13 +378,24 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       if (la && la.email) {
         const resetToken = randomBytes(32).toString("hex");
         const resetExp = new Date(Date.now() + 60 * 60 * 1000);
-        const tmpl = buildResetEmail({ username: la.username, token: resetToken });
-        void prisma.localAuth
-          .update({
-            where: { id: la.id },
-            data: { passwordResetToken: resetToken, passwordResetTokenExp: resetExp },
+        void raAccount(req, la.userId)
+          .then(async (ra) => {
+            const tmpl = buildResetEmail({
+              username: la.username,
+              token: resetToken,
+              brand: ra ? "replyall" : "weered",
+            });
+            await prisma.localAuth.update({
+              where: { id: la.id },
+              data: { passwordResetToken: resetToken, passwordResetTokenExp: resetExp },
+            });
+            return sendMail({
+              to: la.email,
+              subject: tmpl.subject,
+              html: tmpl.html,
+              ...(ra ? raMailOpts() : {}),
+            });
           })
-          .then(() => sendMail({ to: la.email, subject: tmpl.subject, html: tmpl.html }))
           .catch(swallow);
       }
       return reply.send({ ok: true });

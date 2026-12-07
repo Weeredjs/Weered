@@ -49,7 +49,7 @@ const BOOK_PAGE = /^\/lobby\/[^/]+\/book\/?$/;
 /** A site's robots.txt or sitemap, which Reply All answers with its own. */
 const SEO_FILE = /^\/(robots\.txt|sitemap\.xml)$/;
 const NET_PAGE =
-  /^\/(about|features|pricing|contact|terms|privacy|guidelines|firm|help\/floor|tools|tools\/(?:paycheque|hsa|quote|appeal))\/?$/;
+  /^\/(about|features|pricing|contact|terms|privacy|guidelines|firm|help\/floor|tools|tools\/(?:paycheque|hsa|quote|appeal)|verify-email|reset-password)\/?$/;
 
 export async function middleware(req: NextRequest) {
   // This app has no server actions (test/middleware.test.ts keeps it so). A

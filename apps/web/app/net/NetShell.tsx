@@ -97,7 +97,8 @@ export default function NetShell({
     | "guidelines"
     | "firm"
     | "help"
-    | "tools";
+    | "tools"
+    | "account";
   children: ReactNode;
 }) {
   return (
