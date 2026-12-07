@@ -28,6 +28,8 @@ function authedSend(req: any, reply: any, token: string, extra: Record<string, a
 import { sendMail, buildVerifyEmail, buildResetEmail, raMailOpts } from "../lib/email";
 import { isOfficeRequest, OFFICE_SOURCE } from "../lib/officeMember";
 import { joinByDomain } from "./floorAffiliation";
+import { onDomain, readAff } from "../lib/floorAffiliation";
+import { findClaim, readClaims, stateOf } from "../lib/floorClaims";
 
 // Auth routes (extracted from index.ts): local register/login/logout, email
 // verification + password reset, Google OAuth, dev-login, username-check,
@@ -186,7 +188,24 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       const rawP = typeof body.password === "string" ? body.password : "";
       const rawE = typeof body.email === "string" ? body.email : "";
       const captchaToken = body.captchaToken ?? body.turnstileToken;
-      const username = (rawU || "").trim().toLowerCase().slice(0, 32);
+      const ra = isOfficeRequest(req as any);
+      // Reply All asks for a name, and people type theirs ("Lyn McGaughey",
+      // 2026-12-07): it becomes the username, and stays their display name.
+      const typed = (rawU || "").trim();
+      const fullName =
+        ra && !typed.includes("@") && /[\sA-Z\u00C0-\u024F.'-]/.test(typed)
+          ? (await cleanDisplayName(typed)) || ""
+          : "";
+      let username = (
+        fullName
+          ? typed
+              .normalize("NFKD")
+              .replace(/[\u0300-\u036f]/g, "")
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, "_")
+              .replace(/^_+|_+$/g, "")
+          : typed.toLowerCase()
+      ).slice(0, 32);
       const password = (rawP || "").trim();
       const email = (rawE || "").trim().toLowerCase().slice(0, 254) || null;
       if (!username || !password)
@@ -205,9 +224,37 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
         return reply.code(400).send({ error: "Invalid email" });
       const cap = await verifyCaptcha(captchaToken, req.ip);
-      if (!cap.ok) return reply.code(400).send({ error: "captcha_required", reason: cap.reason });
+      // Reply All's hosts weren't on the Turnstile widget (error 110200: Lyn at
+      // Atlas York couldn't sign up, 2026-12-07). Someone coming in on a firm's
+      // email domain, or holding a live claim link, goes through without it;
+      // the email still has to be confirmed before it joins anything.
+      const vouched = (): boolean => {
+        if (!ra) return false;
+        try {
+          if (Object.values(readAff().floors).some((f) => onDomain(email, f.domains || [])))
+            return true;
+          const tok = typeof body.claim === "string" ? body.claim.trim() : "";
+          if (!tok) return false;
+          const c = readClaims();
+          const l = findClaim(c, tok);
+          return !!l && stateOf(c, l) === "ready";
+        } catch {
+          return false;
+        }
+      };
+      if (!cap.ok && !vouched())
+        return reply.code(400).send({ error: "captcha_required", reason: cap.reason });
       const blocked = await registrationBlock(getSiteConfig);
       if (blocked) return reply.code(403).send({ error: blocked });
+      // A name someone else has: the next free one (lyn_mcgaughey_2).
+      if (fullName)
+        for (let n = 2; n < 12; n++) {
+          const taken =
+            (await prisma.localAuth.findUnique({ where: { username } }).catch(() => null)) ||
+            (await prisma.user.findUnique({ where: { usernameKey: username } }).catch(() => null));
+          if (!taken) break;
+          username = `${username.replace(/_\d+$/, "").slice(0, 29)}_${n}`;
+        }
       const existing = await prisma.localAuth.findUnique({ where: { username } }).catch(() => null);
       if (existing) return reply.code(409).send({ error: "Username already exists" });
       if (email) {
@@ -232,10 +279,9 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       if (nameTaken) return reply.code(409).send({ error: "Username already exists" });
       // Joined at Reply All: marked as the office's, which keeps the account
       // off Weered's people search and its mail Reply All's.
-      const ra = isOfficeRequest(req as any);
       const user = await prisma.user.create({
         data: {
-          name: username,
+          name: fullName || username,
           usernameKey: username,
           email,
           ...(ra ? { signupSource: OFFICE_SOURCE } : {}),
@@ -460,7 +506,13 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       const body: any = (req as any).body || {};
       const rawU = typeof body.username === "string" ? body.username : "";
       const rawP = typeof body.password === "string" ? body.password : "";
-      const username = (rawU || "").trim().toLowerCase().slice(0, 32);
+      // A username, or the email it was made with (Reply All asks people for
+      // their name, and they'll remember their address, 2026-12-07).
+      const byEmail = (rawU || "").includes("@");
+      const username = (rawU || "")
+        .trim()
+        .toLowerCase()
+        .slice(0, byEmail ? 254 : 32);
       const password = (rawP || "").trim();
       if (!username || !password)
         return reply.code(400).send({ error: "Missing username/password" });
@@ -470,7 +522,9 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
           error: "too_many_tries",
           message: "Too many tries for this name. Wait a few minutes, or reset your password.",
         });
-      const la = await prisma.localAuth.findUnique({ where: { username } }).catch(() => null);
+      const la = await prisma.localAuth
+        .findUnique({ where: byEmail ? { email: username } : { username } })
+        .catch(() => null);
       if (!la) {
         await noAccountDelay(password);
         loginFailed(username);

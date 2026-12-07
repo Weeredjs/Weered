@@ -227,7 +227,9 @@ function LoginForm() {
     setErr("");
     if (!u || !p) return setErr("Username and password required.");
     if (m === "register" && !e) return setErr("Email address required.");
-    if (m === "register" && TURNSTILE_SITE_KEY && !captchaToken) {
+    // Reply All's hosts: the server decides (a firm's email domain or a claim
+    // link goes through without the widget, which failed there: 2026-12-07).
+    if (m === "register" && TURNSTILE_SITE_KEY && !captchaToken && !pro) {
       return setErr("Please complete the captcha.");
     }
     setBusy(true);
@@ -236,6 +238,8 @@ function LoginForm() {
       const body: any = { username: u, password: p };
       if (m === "register") body.email = e;
       if (m === "register" && captchaToken) body.captchaToken = captchaToken;
+      const claimAt = /^\/claim\/([A-Za-z0-9_-]{20,40})$/.exec(nextPath || "");
+      if (m === "register" && pro && claimAt) body.claim = claimAt[1];
       // credentials: the session is the httpOnly cookie this response sets.
       // Production's fetch wrapper (app/layout.tsx) adds it for api.weered.ca,
       // but a stack on another origin (the CI E2E job) needs it said here, or
@@ -249,6 +253,10 @@ function LoginForm() {
       const j = await r.json().catch(() => ({}) as any);
       // A ban says where the person's appeal stands (lib/banAppeal.ts on the API).
       if (r.status === 403 && j?.error === "banned" && j?.message) throw new Error(j.message);
+      if (!r.ok && pro && j?.error === "captcha_required")
+        throw new Error(
+          "We couldn't check this sign-up. Use your work email, or Continue with LinkedIn or Google.",
+        );
       if (!r.ok) throw new Error(j?.error || j?.message || `Error ${r.status}`);
       // Web auth is the httpOnly cookie set by the server; no token in body.
       try {
