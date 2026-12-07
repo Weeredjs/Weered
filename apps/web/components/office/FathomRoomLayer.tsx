@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import FathomAsk from "./FathomAsk";
 import { createPortal } from "react-dom";
 import { isProHost } from "@/lib/officeFloors";
+import { deskFrameSrc } from "@/lib/fathomDesk";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -346,11 +347,7 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
           <iframe
             key={flows ? "flows" : "desk"}
             className="frl-frame"
-            src={(() => {
-              const o = me.origin || FATHOM;
-              if (flows) return `${o}/desk/workflows`;
-              return me.deskUrl && me.deskUrl.startsWith(`${o}/`) ? me.deskUrl : `${o}/desk`;
-            })()}
+            src={deskFrameSrc(me.origin || FATHOM, me.deskUrl, flows)}
             title="Your Fathom desk"
             referrerPolicy="no-referrer"
             allow="clipboard-write"
