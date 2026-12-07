@@ -132,7 +132,15 @@ export function pkcePair() {
   return { verifier, challenge };
 }
 
-export function authorizeUrl(o: { redirectUri: string; challenge: string; state: string }): string {
+export function authorizeUrl(o: {
+  redirectUri: string;
+  challenge: string;
+  state: string;
+  /** The member's verified address: Fathom skips Approve when its signed-in
+   *  login is the same (Fathom Build deead3c9, James: "Sign in once, no
+   *  Approve"). Never an address they only typed. */
+  loginHint?: string | null;
+}): string {
   const q = new URLSearchParams({
     response_type: "code",
     client_id: CLIENT_ID(),
@@ -143,6 +151,7 @@ export function authorizeUrl(o: { redirectUri: string; challenge: string; state:
     state: o.state,
     resource: FATHOM_RESOURCE,
   });
+  if (o.loginHint) q.set("login_hint", o.loginHint);
   return `${FATHOM_ORIGIN}/oauth/authorize?${q.toString()}`;
 }
 

@@ -18,6 +18,8 @@
 // guest. Everything else is for signed-in members.
 import type { FastifyInstance } from "fastify";
 import { fathomAllowed, readAff } from "../lib/floorAffiliation";
+import { verifiedEmailOf } from "./floorAffiliation";
+import { readCookie } from "../lib/authCookie";
 import crypto from "node:crypto";
 import { BoundedMap } from "../lib/boundedMap";
 import { prisma } from "../lib/prisma";
@@ -66,6 +68,7 @@ function originOf(req: any): string {
   return ORIGINS.find((o) => hostOf(o) === h) || ORIGINS[0];
 }
 const callbackOf = (origin: string) => `${origin}/api/fathom/callback`;
+const LINK_COOKIE = "ra_fathom_link";
 /** Where to land: a path on the same host, nothing else. */
 export function safeNext(v: unknown): string {
   const s = String(v || "");
@@ -108,7 +111,16 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
       const { verifier, challenge } = pkcePair();
       const state = crypto.randomBytes(24).toString("base64url");
       pending.set(state, { userId: u.id, verifier, origin, next, at: Date.now() });
-      return reply.redirect(authorizeUrl({ redirectUri: callbackOf(origin), challenge, state }));
+      // The state is this browser's too: with Approve skipped, a link started
+      // here can't be finished in someone else's browser (Fathom Build 12-06).
+      reply.header(
+        "Set-Cookie",
+        `${LINK_COOKIE}=${state}; HttpOnly; Secure; SameSite=Lax; Path=/api/fathom; Max-Age=600`,
+      );
+      const loginHint = await verifiedEmailOf(u.id).catch(() => null);
+      return reply.redirect(
+        authorizeUrl({ redirectUri: callbackOf(origin), challenge, state, loginHint }),
+      );
     },
   );
 
@@ -117,7 +129,13 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
     { config: { rateLimit: { max: 30, timeWindow: "10 minutes" } } },
     async (req, reply) => {
       const q = (req.query || {}) as Record<string, string>;
-      const p = pending.get(String(q.state || ""));
+      // Only the browser that started it (its cookie holds the state).
+      const mine = readCookie(req, LINK_COOKIE) === String(q.state || "");
+      reply.header(
+        "Set-Cookie",
+        `${LINK_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/api/fathom; Max-Age=0`,
+      );
+      const p = mine ? pending.get(String(q.state || "")) : undefined;
       if (p) pending.delete(String(q.state || ""));
       const origin = p?.origin || originOf(req);
       const back = (outcome: string) =>

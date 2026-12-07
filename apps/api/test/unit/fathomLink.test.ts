@@ -60,6 +60,19 @@ describe("the hand-off to Fathom", () => {
     expect(u.searchParams.get("code_challenge")).toBe(challenge);
     expect(u.searchParams.get("scope")).toBe("replyall");
     expect(u.searchParams.get("redirect_uri")).toBe("https://replyall.group/api/fathom/callback");
+    expect(u.searchParams.has("login_hint")).toBe(false);
+  });
+
+  it("names the member's verified address when it has one", () => {
+    const u = new URL(
+      authorizeUrl({
+        redirectUri: "https://replyall.group/api/fathom/callback",
+        challenge: "c",
+        state: "s2",
+        loginHint: "lyn@example.ca",
+      }),
+    );
+    expect(u.searchParams.get("login_hint")).toBe("lyn@example.ca");
   });
 
   it("lands only on a path of the same host", () => {
