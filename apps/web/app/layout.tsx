@@ -2,6 +2,8 @@ import "./globals.css";
 import "@fontsource/dm-mono/400.css";
 import "@fontsource/dm-mono/500.css";
 import React from "react";
+import type { Metadata } from "next";
+import { headers } from "next/headers";
 import RootFrame from "../components/RootFrame";
 import { PRELOADED_FONTS } from "../lib/fonts";
 import {
@@ -27,7 +29,7 @@ import {
 /** The default colourway's tokens, for the boot script's clean slate. */
 const DEFAULT_LOOK_VARS = nebulaVars(customPalette(DEFAULT_LOOK.accent || "#8b5cf6"));
 
-export const metadata = {
+const WEERED_META = {
   title: {
     default: "Weered: Real-Time Community Platform",
     template: "%s | Weered",
@@ -93,6 +95,55 @@ export const metadata = {
     },
   },
 };
+
+// Reply All's own name, icon and card on its hosts (James 2026-12-06: an
+// invite opened at replyall.group/login or /claim/... showed Weered's title,
+// logo and link card). A page's own title still wins.
+const RA_HOST = /^((www\.)?|[a-z0-9-]+\.)?replyall\.group$/i;
+const RA_CARD = "https://replyall.group/og/lobby/commons?brand=replyall";
+const RA_ABOUT = "The live network for Canada's group benefits people.";
+const RA_META: Metadata = {
+  title: { default: "Reply All", template: "%s · Reply All" },
+  description: RA_ABOUT,
+  applicationName: "Reply All",
+  metadataBase: new URL("https://replyall.group"),
+  icons: {
+    icon: [
+      { url: "/brand/replyall/icon.svg", type: "image/svg+xml" },
+      { url: "/brand/replyall/icon-32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: "/brand/replyall/apple-touch-180.png",
+    shortcut: "/brand/replyall/icon-32.png",
+  },
+  manifest: "/replyall.webmanifest",
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Reply All" },
+  openGraph: {
+    title: "Reply All",
+    description: RA_ABOUT,
+    siteName: "Reply All",
+    url: "https://replyall.group",
+    type: "website",
+    locale: "en_CA",
+    images: [{ url: RA_CARD, width: 1200, height: 630, alt: "Reply All" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Reply All",
+    description: RA_ABOUT,
+    images: [RA_CARD],
+  },
+  alternates: { canonical: null },
+};
+
+export async function generateMetadata(): Promise<Metadata> {
+  const h = await headers();
+  const host = String(h.get("x-forwarded-host") || h.get("host") || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, "");
+  return RA_HOST.test(host) ? RA_META : (WEERED_META as Metadata);
+}
 
 export const viewport = {
   themeColor: "#5800E5",
