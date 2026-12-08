@@ -19,9 +19,11 @@ export function subscriptionHolds(status: unknown): boolean {
 export async function checkFloorSubscriptions(): Promise<number> {
   const sk = process.env.SBT_STRIPE_SECRET_KEY || "";
   if (!sk) return 0;
-  const store = readTenants();
-  let changed = 0;
-  for (const f of store.floors) {
+  // Ask Stripe about a snapshot, then apply what lapsed to a FRESH read with
+  // no await before the write: a floor bought or claimed while Stripe answers
+  // is not overwritten by the stale copy.
+  const lapsed = new Map<string, string>();
+  for (const f of readTenants().floors) {
     if (f.status !== "active" || f.plan === "founding" || !f.subscription) continue;
     try {
       const res = await fetchWithTimeout(
@@ -31,16 +33,24 @@ export async function checkFloorSubscriptions(): Promise<number> {
       );
       if (!res.ok) continue;
       const sub: any = await res.json().catch(() => null);
-      if (sub && !subscriptionHolds(sub.status)) {
-        f.status = "lapsed";
-        (f as any).lapsedAt = new Date().toISOString();
-        (f as any).lapsedBecause = String(sub.status);
-        changed++;
-        log.info("[floor] lapsed", f.id, sub.status);
-      }
+      if (sub && !subscriptionHolds(sub.status))
+        lapsed.set(f.id + " " + f.subscription, String(sub.status));
     } catch {
       // Unreachable: try again next time.
     }
+  }
+  if (!lapsed.size) return 0;
+  const store = readTenants();
+  let changed = 0;
+  for (const f of store.floors) {
+    const why = lapsed.get(f.id + " " + f.subscription);
+    // Still the same subscription and still active: it lapsed.
+    if (!why || f.status !== "active") continue;
+    f.status = "lapsed";
+    (f as any).lapsedAt = new Date().toISOString();
+    (f as any).lapsedBecause = why;
+    changed++;
+    log.info("[floor] lapsed", f.id, why);
   }
   if (changed) writeTenants(store);
   return changed;

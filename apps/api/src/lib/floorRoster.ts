@@ -91,14 +91,18 @@ export async function applyRoster(
     select: { id: true, name: true, usernameKey: true, proTitle: true, proFirm: true },
   });
   if (!user) return null;
-  // Mark it first: a second sign-in racing this one does nothing. The entry
-  // notes it's been used (lib/retention.ts lets it go then).
-  r.applied[userId] = `${floorId} ${new Date().toISOString()}`;
-  const entry = r.floors[floorId].people.find(
+  // Mark it first, on a fresh read with no await before the write: a second
+  // sign-in racing this one does nothing, and a roster edit made during the
+  // lookups survives. The entry notes it's been used (lib/retention.ts lets
+  // it go then).
+  const r2 = readRosters();
+  if (r2.applied[userId] || !r2.floors[floorId]) return null;
+  r2.applied[userId] = `${floorId} ${new Date().toISOString()}`;
+  const entry = r2.floors[floorId].people.find(
     (p) => String(p.email).trim().toLowerCase() === String(person.email).trim().toLowerCase(),
   ) as (RosterPerson & { joinedAt?: string }) | undefined;
   if (entry) entry.joinedAt = new Date().toISOString();
-  writeRosters(r);
+  writeRosters(r2);
 
   try {
     // 1. Their card, where it's empty.
@@ -154,8 +158,19 @@ export async function applyRoster(
         },
       });
       crewId = c.id;
-      fr.crewId = crewId;
-      writeRosters(fresh);
+      // Fresh read, no await before the write. If another first-joiner made
+      // the team meanwhile, theirs stands and ours goes.
+      const now = readRosters();
+      const nf = now.floors[floorId];
+      const theirs = nf?.crewId && nf.crewId !== crewId ? nf.crewId : "";
+      if (nf && !theirs) {
+        nf.crewId = crewId;
+        writeRosters(now);
+      }
+      if (theirs) {
+        await prisma.crew.delete({ where: { id: crewId } }).catch(() => {});
+        crewId = theirs;
+      }
     }
     await prisma.crewMember.upsert({
       where: { crewId_userId: { crewId, userId } },

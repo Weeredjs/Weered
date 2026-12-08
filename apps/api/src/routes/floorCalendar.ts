@@ -461,10 +461,10 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
     reply.header("Cache-Control", "no-store");
     const f = await floorOf(String((req.params as any).id || ""));
     if (!f) return reply.code(404).send({ ok: false, error: "not_found" });
+    const host = await isHost(req, f);
     const c = readCal();
     const known = !!c.floors[f.id];
     const cal = floorCal(c, f.id, f.name);
-    const host = await isHost(req, f);
     if (host && !known) writeCal(c); // keep the feed's key from the first look
     return reply.send({
       ok: true,
@@ -515,8 +515,18 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
       cal.bookings = store.bookings;
       const b = r.booking as FloorBooking;
       b.key = newKey();
-      b.pass = await mintPass(f, Date.parse(b.end), `booking ${b.id}`);
+      // Held at once (no await between the clash check and the write, so two
+      // visitors can't both take one slot); the door pass is attached after,
+      // to a fresh read, and dropped if the booking went in the meantime.
       writeCal(c);
+      const pass = await mintPass(f, Date.parse(b.end), `booking ${b.id}`);
+      const c2 = readCal();
+      const held = c2.floors[f.id]?.bookings.find((x) => x.id === b.id && active(x));
+      if (held) {
+        held.pass = pass;
+        b.pass = pass;
+        writeCal(c2);
+      } else void dropPass(pass);
       void mailBooked(f, cal, b);
       return reply.send({ ok: true, booking: { start: b.start, end: b.end } });
     },
@@ -664,9 +674,18 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
       const c = readCal();
       const r = addRsvp(c, e.id, who);
       if (!r.ok) return reply.code(400).send(r);
-      if (r.fresh && !r.rsvp.userId)
-        r.rsvp.pass = await mintPass(f, evEnd(e).getTime(), `rsvp ${e.id}`);
       writeCal(c);
+      // The guest's door pass goes on after, to a fresh read (as bookings).
+      if (r.fresh && !r.rsvp.userId) {
+        const pass = await mintPass(f, evEnd(e).getTime(), `rsvp ${e.id}`);
+        const c2 = readCal();
+        const mine = (c2.rsvps[e.id] || []).find((x) => x.key === r.rsvp.key);
+        if (mine) {
+          mine.pass = pass;
+          r.rsvp.pass = pass;
+          writeCal(c2);
+        } else void dropPass(pass);
+      }
       const cal = c.floors[f.id];
       if (r.fresh) void mailRsvp(f, e, r.rsvp, cal?.settings?.tz);
       return reply.send({ ok: true, count: (c.rsvps[e.id] || []).length });
@@ -727,9 +746,10 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
       if (!e || e.lobbyId !== f.id) return reply.code(404).send({ ok: false, error: "not_found" });
       if (e.startsAt.getTime() < Date.now())
         return reply.code(409).send({ ok: false, error: "past" });
-      const c = readCal();
-      if (c.invited[e.id])
-        return reply.code(409).send({ ok: false, error: "already_invited", at: c.invited[e.id] });
+      if (readCal().invited[e.id])
+        return reply
+          .code(409)
+          .send({ ok: false, error: "already_invited", at: readCal().invited[e.id] });
       const me = userOf(req);
       const members = await prisma.lobbyMember.findMany({
         where: { lobbyId: f.id, NOT: { userId: me?.id || "" } },
@@ -740,6 +760,11 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
         where: { id: { in: members.map((m) => m.userId) }, banned: false, email: { not: null } },
         select: { id: true, email: true },
       });
+      // Check and mark on one fresh read, no await between: two clicks of
+      // "Invite" send one round of mail.
+      const c = readCal();
+      if (c.invited[e.id])
+        return reply.code(409).send({ ok: false, error: "already_invited", at: c.invited[e.id] });
       const going = new Set((c.rsvps[e.id] || []).map((r) => r.userId).filter(Boolean));
       const byId = new Map(members.map((m) => [m.userId, m.name]));
       const to = users.filter((u) => u.email && !going.has(u.id));
@@ -758,14 +783,37 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
 
   // --- Reminders: every five minutes, each one once ---
 
+  // Two steps (2026-12-08 hardening): look up the floors and events first,
+  // then mark and write on ONE fresh read with no await between. Holding a copy
+  // across the lookups erased any booking, cancel or RSVP made meanwhile.
   const remind = async () => {
-    const c = readCal();
     const now = Date.now();
+    const peek = readCal();
+    const floors = new Map<string, Floor | null>();
+    for (const [id, cal] of Object.entries(peek.floors))
+      if (cal.bookings.some((b) => active(b) && Date.parse(b.start) > now))
+        floors.set(id, (await floorOf(id)) ?? null);
+    const rsvpIds = Object.keys(peek.rsvps).filter((k) => peek.rsvps[k]?.length);
+    const events = rsvpIds.length
+      ? ((await prisma.event.findMany({
+          where: {
+            id: { in: rsvpIds },
+            status: "PUBLISHED",
+            startsAt: { gt: new Date(now), lte: new Date(now + 25 * 3600_000) },
+          },
+        })) as Ev[])
+      : [];
+    for (const e of events)
+      if (e.lobbyId && !floors.has(e.lobbyId))
+        floors.set(e.lobbyId, (await floorOf(e.lobbyId)) ?? null);
+
+    const c = readCal();
     let changed = false;
     for (const [id, cal] of Object.entries(c.floors)) {
       const due = cal.bookings.filter((b) => active(b) && Date.parse(b.start) > now);
       if (!due.length) continue;
-      let f: Floor | null | undefined;
+      const f = floors.get(id);
+      if (!f) continue;
       for (const b of due) {
         const start = Date.parse(b.start);
         const made = Date.parse(b.createdAt);
@@ -773,8 +821,6 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
         const hostSoon =
           !b.hostRemindedAt && start - now <= 15 * 60_000 && start - made >= 30 * 60_000;
         if (!kinds.length && !hostSoon) continue;
-        f ??= await floorOf(id);
-        if (!f) break;
         for (const k of kinds) {
           if (k === "day") b.remindedAt = new Date(now).toISOString();
           else b.reminded15At = new Date(now).toISOString();
@@ -787,17 +833,9 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
         changed = true;
       }
     }
-    const ids = Object.keys(c.rsvps).filter((k) => c.rsvps[k]?.length);
-    if (ids.length) {
-      const events = await prisma.event.findMany({
-        where: {
-          id: { in: ids },
-          status: "PUBLISHED",
-          startsAt: { gt: new Date(now), lte: new Date(now + 25 * 3600_000) },
-        },
-      });
-      for (const e of events as Ev[]) {
-        const f = await floorOf(e.lobbyId || "");
+    {
+      for (const e of events) {
+        const f = floors.get(e.lobbyId || "");
         if (!f) continue;
         const tz = c.floors[f.id]?.settings?.tz;
         for (const r of c.rsvps[e.id] || []) {

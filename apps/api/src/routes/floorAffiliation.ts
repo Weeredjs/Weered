@@ -109,8 +109,15 @@ export async function joinByDomain(userId: string): Promise<string | null> {
   });
   if (!l || l.deletedAt) return null;
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
-  const who = askFloor(a, l.id, { id: userId, name: u?.name || "Member", verifiedEmail: email });
-  writeAff(a);
+  // Write on a fresh read (no await before it): `a` was a look, and an
+  // owner's approval made during the lookups must survive.
+  const fresh = readAff();
+  const who = askFloor(fresh, l.id, {
+    id: userId,
+    name: u?.name || "Member",
+    verifiedEmail: email,
+  });
+  writeAff(fresh);
   if (who.status === "approved" && l.ownerId && l.ownerId !== userId)
     void tellOwner(l, who.name, "joined", who.email).catch(swallow);
   return who.status === "approved" ? l.id : null;
@@ -207,13 +214,14 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
       if (!f) return reply.code(404).send({ ok: false, error: "not_found" });
       const u = member(req);
       if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
+      const acct = await prisma.user.findUnique({ where: { id: u.id }, select: { name: true } });
+      const verifiedEmail = await verifiedEmailOf(u.id);
       const a = readAff();
       const before = a.floors[f.id]?.people?.[u.id]?.status;
-      const acct = await prisma.user.findUnique({ where: { id: u.id }, select: { name: true } });
       const who = askFloor(a, f.id, {
         id: u.id,
         name: acct?.name || u.name || "Member",
-        verifiedEmail: await verifiedEmailOf(u.id),
+        verifiedEmail,
       });
       // The owner is their own firm's.
       if (u.id === f.ownerId) {

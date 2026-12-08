@@ -164,6 +164,18 @@ export default async function floorClaimRoutes(app: FastifyInstance, opts: Opts)
       if (await runsIt(u.id, f.id)) return reply.code(409).send({ ok: false, error: "staff_side" });
       const acct = await prisma.user.findUnique({ where: { id: u.id }, select: { name: true } });
       const name = acct?.name || u.name || "Member";
+      const email = await verifiedEmailOf(u.id).catch(() => null);
+      const now = Date.now();
+
+      // Spend the link FIRST, on a fresh read with no await before the write:
+      // a second claim racing this one (another person, or a double click)
+      // finds it spent and is refused. Nothing moves until it is ours.
+      const fresh = readClaims();
+      const fl = findClaim(fresh, String((req.params as any).token || ""));
+      if (!fl || stateOf(fresh, fl) !== "ready")
+        return reply.code(409).send({ ok: false, error: fl ? stateOf(fresh, fl) : "not_found" });
+      spendClaim(fresh, fl, u.id, now);
+      writeClaims(fresh);
 
       // The floor is theirs; whoever had it stays on as an admin.
       await prisma.lobby.update({ where: { id: f.id }, data: { ownerId: u.id } });
@@ -180,7 +192,6 @@ export default async function floorClaimRoutes(app: FastifyInstance, opts: Opts)
           })
           .catch(swallow);
 
-      const now = Date.now();
       const t = readTenants();
       const tf = t.floors.find((x) => x.id === f.id);
       if (tf) {
@@ -191,7 +202,6 @@ export default async function floorClaimRoutes(app: FastifyInstance, opts: Opts)
       }
 
       // Their card shows the firm, confirmed (one firm per person).
-      const email = await verifiedEmailOf(u.id).catch(() => null);
       const a = readAff();
       for (const [id, other] of Object.entries(a.floors))
         if (id !== f.id) delete other.people?.[u.id];
@@ -203,9 +213,6 @@ export default async function floorClaimRoutes(app: FastifyInstance, opts: Opts)
         at: new Date(now).toISOString(),
       };
       writeAff(a);
-
-      spendClaim(c, l, u.id, now);
-      writeClaims(c);
       log.info("[floor] claimed", f.id, "by", u.id);
       // James hears of it, and the new owner's first day begins (lib/floorOnboarding.ts).
       void floorOpened({ id: f.id, name: f.name, ownerId: u.id, plan: "founding" }).catch(swallow);

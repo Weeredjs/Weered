@@ -192,14 +192,22 @@ export async function floorOpened(f: {
   industry?: string;
   referredBy?: string;
 }) {
-  const file = readFile();
-  const mark = (file.floors[f.id] ||= {});
-  mark.openedAt ||= new Date().toISOString();
   const owner = await prisma.user
     .findUnique({ where: { id: f.ownerId }, select: { name: true, email: true } })
     .catch(() => null);
   const link = `${ORIGIN}/lobby/${encodeURIComponent(f.id)}`;
-  if (!mark.noticedAt) {
+  // Decide and mark on one fresh read, write, THEN send (2026-12-08): a copy
+  // held across the sends erased an unsubscribe made meanwhile.
+  const file = readFile();
+  const mark = (file.floors[f.id] ||= {});
+  const at = new Date().toISOString();
+  mark.openedAt ||= at;
+  const notice = !mark.noticedAt;
+  const welcome = mailOn(f.id) && !!owner?.email && !mark.welcomedAt && !file.stopped?.[f.ownerId];
+  if (notice) mark.noticedAt = at;
+  if (welcome) mark.welcomedAt = at;
+  writeFile(file);
+  if (notice) {
     const plan = f.plan === "founding" ? "founding code" : f.plan === "year" ? "yearly" : "monthly";
     // Another trade, and a broker's referral, are worth knowing at a glance.
     const extra = [
@@ -215,9 +223,8 @@ export async function floorOpened(f: {
       html: `<p><b>${esc(f.name)}</b> just opened a floor (${plan}).</p>${extra.map((x) => `<p>${esc(x)}</p>`).join("")}<p>Owner: ${esc(owner?.name || "unknown")}${owner?.email ? ` &lt;${esc(owner.email)}&gt;` : ""}</p><p><a href="${esc(link)}">${esc(link)}</a></p><p style="color:#5b6b80;font-size:12px">Reply to write to the owner.</p>`,
       text: `${f.name} just opened a floor (${plan}).${extra.map((x) => `\n${x}`).join("")}\n\nOwner: ${owner?.name || "unknown"}${owner?.email ? ` <${owner.email}>` : ""}\n\n${link}\n\nReply to write to the owner.`,
     }).catch(swallow);
-    mark.noticedAt = new Date().toISOString();
   }
-  if (mailOn(f.id) && owner?.email && !mark.welcomedAt && !file.stopped?.[f.ownerId]) {
+  if (welcome && owner?.email) {
     const foot = footer(f.ownerId);
     const first = (owner.name || "").trim().split(/\s+/)[0] || "there";
     await sendMail({
@@ -229,9 +236,7 @@ export async function floorOpened(f: {
       html: welcomeHtml(first, f.name, link) + foot.html,
       text: welcomeText(first, f.name, link) + foot.text,
     }).catch(swallow);
-    mark.welcomedAt = new Date().toISOString();
   }
-  writeFile(file);
 }
 
 // The words are Daily Ops' drafts of 2026-12-05; they go out only once James
@@ -253,53 +258,77 @@ function welcomeHtml(first: string, firm: string, link: string) {
 
 /** Floors a day old with steps left: James's list, and the owners' one nudge. */
 export async function firstDayPass(now = Date.now()) {
-  const file = readFile();
-  const stuck: string[] = [];
-  let nudged = 0;
-  let changed = false;
+  // Three steps (2026-12-08): look up, then mark on ONE fresh read and write,
+  // then send. Marking from a copy held across the sends erased anything
+  // written meanwhile, an owner's unsubscribe included.
+  const peek = readFile();
+  type Due = { t: ReturnType<typeof activeTenantFloors>[number]; left: (typeof STEPS)[number][] };
+  const due: Due[] = [];
   for (const t of activeTenantFloors()) {
     // Only floors opened through the self-serve path (floorOpened marks them):
     // never James's own previews, Scotia Blue's or the common spaces.
-    const mark = file.floors[t.id];
+    const mark = peek.floors[t.id];
     if (t.preview || !mark?.openedAt) continue;
     const opened = Date.parse(mark.openedAt);
     if (!opened || now - opened < 86400_000) continue;
     if (mark.listedAt) continue;
     const steps = await setupOf(t.id).catch(() => null);
     if (!steps) continue;
-    const left = STEPS.filter((s) => !steps[s.key]);
+    due.push({ t, left: STEPS.filter((s) => !steps[s.key]) });
+  }
+  if (!due.length) return;
+  const owners = new Map<string, { name: string | null; email: string | null } | null>();
+  for (const { t, left } of due)
+    if (left.length && mailOn(t.id) && !owners.has(t.ownerId))
+      owners.set(
+        t.ownerId,
+        await prisma.user
+          .findUnique({ where: { id: t.ownerId }, select: { name: true, email: true } })
+          .catch(() => null),
+      );
+
+  const file = readFile();
+  const stuck: string[] = [];
+  const nudges: {
+    t: Due["t"];
+    left: Due["left"];
+    owner: { name: string | null; email: string };
+  }[] = [];
+  for (const { t, left } of due) {
+    const mark = (file.floors[t.id] ||= {});
+    if (mark.listedAt) continue; // another pass got here first
     mark.listedAt = new Date(now).toISOString();
-    changed = true;
     if (!left.length) continue;
     stuck.push(
       `${t.name}: ${left.length} left (${left.map((s) => s.label.toLowerCase()).join(", ")}) ${ORIGIN}/lobby/${t.id}`,
     );
-    if (mailOn(t.id) && !mark.nudgedAt && !file.stopped?.[t.ownerId]) {
-      const foot = footer(t.ownerId);
-      const owner = await prisma.user
-        .findUnique({ where: { id: t.ownerId }, select: { name: true, email: true } })
-        .catch(() => null);
-      if (owner?.email) {
-        const first = (owner.name || "").trim().split(/\s+/)[0] || "there";
-        const list = left.map((s) => s.label.toLowerCase()).join(", ");
-        const text = `Hi ${first},\n\nYour floor is open, but ${left.length} of the five setup steps are still waiting: ${list}. Each takes a few minutes, and the guide is here: ${ORIGIN}/help/floor\n\nWant a hand? Reply with a time and I'll meet you on your floor.\n\nJames`;
-        await sendMail({
-          to: owner.email,
-          subject: `${t.name}'s floor: ${left.length} steps to go`,
-          fromName: "James Stirling · Reply All",
-          fromAddress: fromAddress(),
-          replyTo: REPLY_TO(),
-          html:
-            text
-              .split("\n\n")
-              .map((p) => `<p>${esc(p)}</p>`)
-              .join("") + foot.html,
-          text: text + foot.text,
-        }).catch(swallow);
-        mark.nudgedAt = new Date(now).toISOString();
-        nudged++;
-      }
+    const owner = owners.get(t.ownerId);
+    if (mailOn(t.id) && !mark.nudgedAt && !file.stopped?.[t.ownerId] && owner?.email) {
+      mark.nudgedAt = new Date(now).toISOString();
+      nudges.push({ t, left, owner: { name: owner.name, email: owner.email } });
     }
+  }
+  writeFile(file);
+  const nudged = nudges.length;
+
+  for (const { t, left, owner } of nudges) {
+    const foot = footer(t.ownerId);
+    const first = (owner.name || "").trim().split(/\s+/)[0] || "there";
+    const list = left.map((s) => s.label.toLowerCase()).join(", ");
+    const text = `Hi ${first},\n\nYour floor is open, but ${left.length} of the five setup steps are still waiting: ${list}. Each takes a few minutes, and the guide is here: ${ORIGIN}/help/floor\n\nWant a hand? Reply with a time and I'll meet you on your floor.\n\nJames`;
+    await sendMail({
+      to: owner.email,
+      subject: `${t.name}'s floor: ${left.length} steps to go`,
+      fromName: "James Stirling · Reply All",
+      fromAddress: fromAddress(),
+      replyTo: REPLY_TO(),
+      html:
+        text
+          .split("\n\n")
+          .map((p) => `<p>${esc(p)}</p>`)
+          .join("") + foot.html,
+      text: text + foot.text,
+    }).catch(swallow);
   }
   if (stuck.length)
     await sendMail({
@@ -310,5 +339,4 @@ export async function firstDayPass(now = Date.now()) {
       html: `<p>A day in, these floors still have setup steps left:</p><ul>${stuck.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>${nudged === stuck.length ? "<p>Each owner was sent a nudge.</p>" : `<p>${nudged} of ${stuck.length} owners were sent a nudge (onboarding mail is off for the rest).</p>`}`,
       text: `A day in, these floors still have setup steps left:\n\n${stuck.join("\n")}\n\n${nudged === stuck.length ? "Each owner was sent a nudge." : `${nudged} of ${stuck.length} owners were sent a nudge (onboarding mail is off for the rest).`}`,
     }).catch(swallow);
-  if (changed) writeFile(file);
 }
