@@ -1,43 +1,59 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import NetShell, { NET_OPERATOR, NET_PLACE } from "../NetShell";
+import NetShell from "../NetShell";
 
+// The policy James approved (FINAL DRAFT 2026-12-07, published on his word
+// 2026-12-08). Change the words only on his word, and move the date with them.
 export const metadata: Metadata = {
   title: { absolute: "Privacy Policy · Reply All" },
-  description: "What Reply All collects, why, and what you can do about it.",
+  description:
+    "What Reply All collects, why, who helps us run it, how long we keep it, and your choices.",
 };
 
-const ROWS: [string, string, string][] = [
+const ADDRESS = "40 Loon Terrace, Bedford, Nova Scotia";
+
+const COLLECT: [string, string, string][] = [
   [
-    "Account",
-    "Username, email address, password (stored only as a hash)",
+    "Your account",
+    "Username, email address, password (stored only as a salted hash)",
     "To sign you in and reach you",
   ],
   [
     "Sign-in with Google or LinkedIn",
-    "The name and email address the provider shares when you choose it",
+    "The name, email address and picture the provider shares when you choose it, and whether it has verified the address",
     "To create or open your account",
   ],
   [
     "Your card and profile",
-    "Display name, what you do, your firm, your LinkedIn link, picture, status",
+    "Display name, title, firm, designations, bio, links, picture, status",
     "So members know who they're talking to",
   ],
   [
+    "Your firm",
+    "The floor you belong to, how you were confirmed (your firm's email domain or its owner), and whether its owner has turned Fathom on for you",
+    "To show your firm on your card and let your firm run its floor",
+  ],
+  [
     "What you post",
-    "Messages, forum posts, uploads, a floor's name and branding",
+    "Messages, forum posts, uploads, a floor's name, logo and rooms",
     "To deliver them to the people you post them for",
+  ],
+  [
+    "Meetings",
+    "Bookings made on a floor's booking page (name, email, time, an optional note) and the floor's hours",
+    "To send invites and reminders to both sides",
   ],
   [
     "Use",
     "Floors and rooms you open, who's in a room right now",
-    "To run presence, your Recent list, and to improve Reply All",
+    "To run presence and your Recent list, and to improve Reply All",
   ],
   [
-    "Your preferences",
-    "Your look, layout, sidebars, your firm in the menu",
-    "So Reply All looks and works the way you set it",
+    "Questions to Mate",
+    "What you type to Mate, the setup helper",
+    "To answer you; and, in aggregate, to improve the setup guide",
   ],
+  ["Your preferences", "Your look, layout and sidebars", "So Reply All works the way you set it"],
   ["Device", "IP address, browser and device type", "Security, abuse prevention, troubleshooting"],
   [
     "Notifications",
@@ -45,67 +61,126 @@ const ROWS: [string, string, string][] = [
     "To send the alerts you asked for",
   ],
   ["Contact form", "Your name, email and message", "To answer you"],
+  [
+    "Payments",
+    "For a firm's floor: the plan and Stripe's reference for the payment. We never see or store card numbers.",
+    "To bill for the floor",
+  ],
 ];
+
+const KEEP: [string, string][] = [
+  ["Your account and card", "While your account is open"],
+  [
+    "Messages, forum posts and files in rooms",
+    "While the room or floor exists; deleted within 30 days of the room or floor being deleted",
+  ],
+  ["Guest-pass names", "30 days after the pass ends"],
+  ["Bookings", "12 months"],
+  ["Questions to Mate", "90 days"],
+  ["Ordinary server and access logs", "90 days"],
+  [
+    "Security and audit records (sign-ins, admin and permission changes, floor hand-overs, deletions, exports)",
+    "12 months, for investigating problems",
+  ],
+  ["Billing, invoices and payment records", "6 years, as the Canada Revenue Agency requires"],
+  ["Records of any privacy breach", "24 months, as PIPEDA's breach regulations require"],
+  [
+    "A founding firm's list, for someone who never joins",
+    "12 months, or removed at once on request",
+  ],
+];
+
+function Table({ head, rows }: { head: string[]; rows: string[][] }) {
+  return (
+    <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 15 }}>
+        <thead>
+          <tr>
+            {head.map((h) => (
+              <th
+                key={h}
+                style={{
+                  textAlign: "left",
+                  padding: "8px 10px",
+                  borderBottom: "1px solid rgba(239,159,39,.35)",
+                  color: "#F6C36A",
+                }}
+              >
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r[0]}>
+              {r.map((v, i) => (
+                <td
+                  key={i}
+                  style={{
+                    padding: "8px 10px",
+                    borderBottom: "1px solid rgba(255,255,255,.07)",
+                    verticalAlign: "top",
+                    color: i === 0 ? "#fff" : "rgba(233,238,245,.82)",
+                  }}
+                >
+                  {v}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export default function Privacy() {
   return (
     <NetShell page="privacy">
       <p className="net-kicker">Privacy Policy</p>
       <h1>Privacy Policy</h1>
-      <p className="net-updated">Last updated: December 1, 2026</p>
+      <p className="net-updated">Last updated: December 8, 2026</p>
 
       <h2>1. Who we are</h2>
       <p>
-        Reply All (<strong>replyall.group</strong>, and the same service at
-        office.eastcoastemployeebenefits.com) is operated by <strong>{NET_OPERATOR}</strong>,{" "}
-        {NET_PLACE}. This policy says what we collect, why, who helps us run the service, and your
-        choices. We follow the Personal Information Protection and Electronic Documents Act (PIPEDA)
-        and Nova Scotia&apos;s privacy laws. The person accountable for privacy at Reply All is
-        James Stirling; reach him through the <Link href="/contact">Contact page</Link> (choose
-        &quot;Privacy&quot;).
+        Reply All (<strong>replyall.group</strong>, its firms&apos; addresses such as
+        firm.replyall.group, and the same service at office.eastcoastemployeebenefits.com) is run by{" "}
+        <strong>Scotia Blue Technology</strong>, Halifax, Nova Scotia. Mailing address: {ADDRESS}.
+        This policy explains what we collect, why, who helps us run Reply All, how long we keep
+        things, and your choices. We follow the Personal Information Protection and Electronic
+        Documents Act (PIPEDA) and Canada&apos;s Anti-Spam Legislation (CASL).
+      </p>
+      <p>
+        The person accountable for privacy at Reply All is James Stirling. Reach him through the{" "}
+        <Link href="/contact">Contact page</Link> (choose &quot;Privacy&quot;) or by mail at the
+        address above.
       </p>
 
-      <h2>2. What we collect</h2>
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 15 }}>
-          <thead>
-            <tr>
-              {["What", "Includes", "Why"].map((h) => (
-                <th
-                  key={h}
-                  style={{
-                    textAlign: "left",
-                    padding: "8px 10px",
-                    borderBottom: "1px solid rgba(239,159,39,.35)",
-                    color: "#F6C36A",
-                  }}
-                >
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {ROWS.map(([a, b, c]) => (
-              <tr key={a}>
-                {[a, b, c].map((v, i) => (
-                  <td
-                    key={i}
-                    style={{
-                      padding: "8px 10px",
-                      borderBottom: "1px solid rgba(255,255,255,.07)",
-                      verticalAlign: "top",
-                      color: i === 0 ? "#fff" : "rgba(233,238,245,.82)",
-                    }}
-                  >
-                    {v}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <h2>2. What we collect, and why</h2>
+      <Table head={["What", "Includes", "Why"]} rows={COLLECT} />
+
+      <h3>People who aren&apos;t members</h3>
+      <p>
+        <strong>Guests.</strong> Someone a floor invites with a guest pass gives only a name, and is
+        a guest of that floor until the pass ends. We keep the name and the pass until 30 days after
+        it ends.
+      </p>
+      <p>
+        <strong>People who book a meeting.</strong> Someone booking on a floor&apos;s booking page
+        gives a name and email (and a note, if they like) so they get an invite and reminders. We
+        keep the booking for 12 months.
+      </p>
+      <p>
+        <strong>A founding firm&apos;s people.</strong> When we build a floor for a founding firm,
+        we may list the people who work there (name, title, work email and designations, from the
+        firm&apos;s own website) so that, if they join, their account is set up from the start. The
+        list is used only to set up that person&apos;s own account when they sign in with that
+        address. It&apos;s never shown to anyone and never emailed. Anyone on a list can have
+        themselves taken off through the <Link href="/contact">Contact page</Link>. Once you&apos;ve
+        joined, everything that was filled in is yours to change or clear on your card, and you can
+        leave your firm&apos;s team yourself.
+      </p>
 
       <h2>3. What we don&apos;t collect or do</h2>
       <ul>
@@ -115,95 +190,138 @@ export default function Privacy() {
         </li>
         <li>We don&apos;t sell, rent or trade personal information.</li>
         <li>We don&apos;t run advertising or third-party tracking scripts.</li>
-        <li>
-          Reply All isn&apos;t meant for your clients&apos; or plan members&apos; personal
-          information, and our <Link href="/guidelines">guidelines</Link> ask you not to post it.
-        </li>
+        <li>We don&apos;t send marketing email without your express consent. See section 7.</li>
       </ul>
 
-      <h2>4. The weather window</h2>
+      <h2>4. Your firm&apos;s floor</h2>
       <p>
-        The window behind Reply All shows the weather where you are. Until you choose a city, it
-        uses the city your device&apos;s time zone points to, so you&apos;re never asked for your
-        location. If you press &quot;Use my location&quot;, your browser asks first; we keep only an
-        area rounded to about 50 km, in your own browser, not on your account. To fetch the weather
-        our server sends Environment and Climate Change Canada a box around that rounded area, never
-        your exact position.
+        A firm&apos;s floor is run by its owner and the admins they choose. They can see who&apos;s
+        on their floor and how each person was confirmed, the email domains they&apos;ve set, their
+        floor&apos;s bookings and guest passes, and what&apos;s posted in their floor&apos;s rooms.
+        They can remove people from their floor. If you join with a work address on your firm&apos;s
+        domain, you&apos;re confirmed for that firm and its owner is told. If you&apos;re not one of
+        theirs, they can remove you. Staff at Scotia Blue Technology can see what&apos;s needed to
+        run and support Reply All, limited by role.
       </p>
 
-      <h2>5. How we use it</h2>
-      <ul>
-        <li>To run Reply All: your account, rooms, messages, floors and presence.</li>
-        <li>To send email you need (sign-in, password resets) and alerts you turn on.</li>
-        <li>To answer you when you write to us.</li>
-        <li>To keep Reply All safe: preventing abuse, enforcing our terms and guidelines.</li>
-        <li>To understand, in aggregate, what&apos;s used, so we can improve it.</li>
-      </ul>
+      <h2>5. Fathom</h2>
+      <p>
+        Fathom is a renewal engine for benefits brokers, also made by Scotia Blue Technology.
+        It&apos;s a separate service with its own account and privacy policy. If you link your
+        Fathom desk to Reply All, Reply All keeps a key that lets it open your desk and the cases
+        you choose inside Reply All&apos;s rooms. When you open a case in a room, the people in that
+        room see it as Fathom shows it. Fathom shows group-level figures, not individual plan
+        members&apos; claims. You can unlink at any time. Your firm&apos;s owner decides who on the
+        floor may use the firm&apos;s Fathom.
+      </p>
 
       <h2>6. Who helps us run it</h2>
       <ul>
         <li>
-          <strong>DigitalOcean</strong>: our servers and DNS, in North America.
+          <strong>DigitalOcean</strong>: our servers, in Toronto, Canada, and our DNS.
         </li>
         <li>
-          <strong>LiveKit</strong> software on our own server: live voice, video and screen sharing.
+          <strong>LiveKit</strong> software, on our own server: live voice, video and screen
+          sharing.
         </li>
         <li>
-          <strong>Resend</strong>: sending our email.
+          <strong>Resend</strong> (on Amazon Web Services): sending our email.
+        </li>
+        <li>
+          <strong>Anthropic</strong>: the AI model behind Mate. It gets what you type to Mate and
+          the setup guide, never your rooms or messages. Anthropic doesn&apos;t use it to train its
+          models.
         </li>
         <li>
           <strong>Google</strong> and <strong>LinkedIn</strong>: sign-in, only if you choose them.
+        </li>
+        <li>
+          <strong>Stripe</strong>: payments for firm floors.
         </li>
         <li>
           <strong>Your browser&apos;s push service</strong>: notifications, only if you turn them
           on.
         </li>
         <li>
-          <strong>Environment and Climate Change Canada</strong>: weather, sent only a rounded area.
-        </li>
-        <li>
-          <strong>Stripe</strong>: payments, if we ever offer paid features. We never see full card
-          numbers.
+          <strong>Environment and Climate Change Canada</strong>: weather for the window behind
+          Reply All, sent only an area rounded to about 50 km.
         </li>
       </ul>
       <p>
-        Each handles information only to provide its service to us. Some are outside Canada, so your
-        information may be processed in the United States and subject to its laws.
+        Each handles information only to provide its service to us. Some are outside Canada (Resend,
+        Anthropic, Google, LinkedIn and Stripe process information in the United States), so your
+        information may be processed there and be subject to its laws.
       </p>
 
-      <h2>7. Security</h2>
+      <h2>7. Email</h2>
+      <ul>
+        <li>
+          <strong>Mail you need:</strong> confirming your address, resetting your password, meeting
+          invites and reminders, a guest pass someone sent you, and notices about your floor
+          (someone joined, someone asked to join).
+        </li>
+        <li>
+          <strong>Setting up a floor:</strong> if you open or claim a floor, we send a few emails to
+          help you set it up. They&apos;re about the floor you have with us, each says who it&apos;s
+          from and gives our mailing address, and one click on the link in any of them stops the
+          rest.
+        </li>
+        <li>
+          <strong>Anything else,</strong> such as news about Reply All, goes only to people
+          who&apos;ve said yes, and every one can be stopped with one click.
+        </li>
+      </ul>
+      <p>Our mail comes from Reply All at replyall.group. Replies reach a person.</p>
+
+      <h2>8. The weather window</h2>
+      <p>
+        The window behind Reply All shows the weather where you are. Until you choose a city, it
+        uses the city your device&apos;s time zone points to, so you&apos;re never asked for your
+        location. If you press &quot;Use my location&quot;, your browser asks first; we keep only an
+        area rounded to about 50 km, in your own browser, not on your account.
+      </p>
+
+      <h2>9. Security</h2>
       <p>
         Connections are encrypted (HTTPS), passwords are stored only as salted hashes, sign-in uses
-        a secure cookie, and staff access is limited by role. No system is perfectly secure, and we
-        can&apos;t promise yours never will be breached; if a breach puts you at real risk of
-        significant harm, we&apos;ll tell you and the Privacy Commissioner, as the law requires.
+        a secure cookie, and staff access is limited by role. No system is perfectly secure. If a
+        breach of our safeguards creates a real risk of significant harm to you, we&apos;ll tell you
+        and the Office of the Privacy Commissioner of Canada as the law requires, and we keep a
+        record of every breach.
       </p>
 
-      <h2>8. Keeping and deleting</h2>
+      <h2>10. How long we keep things</h2>
+      <Table head={["What", "How long"]} rows={KEEP} />
       <p>
-        We keep your account while it&apos;s open. Messages stay in their rooms for as long as the
-        room exists. To delete your account, ask through the{" "}
-        <Link href="/contact">Contact page</Link> (choose &quot;Privacy&quot;) from the email on
-        your account; we delete your profile, sign-in, preferences and push subscriptions within 30
-        days. Messages you posted stay in their rooms under a generic &quot;deleted user&quot; name.
-        We keep what the law requires us to, or records we need to prevent fraud and abuse.
+        You can delete your account yourself, any time, in Settings, or ask through the{" "}
+        <Link href="/contact">Contact page</Link> (choose &quot;Privacy&quot;). Deleting removes
+        your profile, sign-in, linked accounts and push subscriptions straight away (anything left
+        in backups is gone within 30 days), keeping only billing records (6 years) and security
+        records (12 months). Messages you posted in shared rooms stay, shown as from &quot;deleted
+        user&quot;.
       </p>
 
-      <h2>9. Cookies and browser storage</h2>
+      <h2>11. Cookies and browser storage</h2>
       <p>
-        One cookie keeps you signed in. Your browser also stores your preferences, your weather
+        One cookie keeps you signed in. Two short-lived cookies protect sign-in with Google or
+        LinkedIn and linking Fathom: they last ten minutes and only check that the browser finishing
+        the step is the one that started it. Your browser also stores your preferences, your weather
         window&apos;s place and your Recent list. None of it is shared with advertisers.
       </p>
 
-      <h2>10. Your rights</h2>
+      <h2>12. Your rights</h2>
       <p>
         You can ask to see the personal information we hold about you, have it corrected, have it
         deleted, or withdraw your consent (which may mean closing your account). Ask through the{" "}
-        <Link href="/contact">Contact page</Link>. If you&apos;re not satisfied with our answer, you
-        can complain to the Office of the Privacy Commissioner of Canada.
+        <Link href="/contact">Contact page</Link>; we answer within 30 days. If you&apos;re not
+        satisfied, you can complain to the Office of the Privacy Commissioner of Canada (
+        <a href="https://www.priv.gc.ca" target="_blank" rel="noopener noreferrer">
+          priv.gc.ca
+        </a>
+        ).
       </p>
 
-      <h2>11. Changes</h2>
+      <h2>13. Changes</h2>
       <p>
         We&apos;ll update the date above when this policy changes, and tell members of any
         significant change before it takes effect.
