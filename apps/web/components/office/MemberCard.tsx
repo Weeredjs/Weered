@@ -24,7 +24,7 @@ const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 /** Told to every card on the page when one of them saves. */
 const CARD_EVENT = "office:card";
 
-export type Card = { title: string; firm: string; link: string };
+export type Card = { title: string; firm: string; link: string; username?: string };
 
 const safePicture = (v: unknown): string =>
   typeof v === "string" && /^(https:\/\/|\/(?!\/))/.test(v) ? v : "";
@@ -319,6 +319,40 @@ export function CardForm({ onDone }: { onDone?: () => void }) {
   );
 }
 
+/** Dark or light writing on the floor's accent (each floor picks its own,
+ *  pale blue to deep navy): whichever reads. "light" means the accent is dark. */
+function useAccentInk(): "dark" | "light" {
+  const [ink, setInk] = useState<"dark" | "light">("dark");
+  useEffect(() => {
+    const read = () => {
+      const v = getComputedStyle(document.documentElement).getPropertyValue("--o-c6a15b").trim();
+      const hex = /^#([0-9a-f]{6})$/i.exec(v)?.[1];
+      const rgb = hex
+        ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))
+        : (/rgba?\(([^)]+)\)/.exec(v)?.[1] || "")
+            .split(",")
+            .slice(0, 3)
+            .map((x) => parseFloat(x));
+      if (rgb.length !== 3 || rgb.some((x) => !Number.isFinite(x))) return;
+      const [r, g, b] = rgb.map((c) => {
+        const s = c / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      });
+      setInk(0.2126 * r + 0.7152 * g + 0.0722 * b > 0.32 ? "dark" : "light");
+    };
+    read();
+    // A floor's look can arrive after the card does.
+    const t = setTimeout(read, 1500);
+    const mo = new MutationObserver(read);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+    return () => {
+      clearTimeout(t);
+      mo.disconnect();
+    };
+  }, []);
+  return ink;
+}
+
 /** Sign out here: this site, this browser. Never unlinks Fathom (James's
  *  12-06 ruling on Fathom's side, the same here). */
 async function signOutHere() {
@@ -343,10 +377,11 @@ export default function MemberCard() {
   const me = w?.me;
   const id = String(me?.id || "");
   const name = String(me?.name || me?.username || "").trim();
-  const handle = String(me?.username || "").trim();
   const { card } = useMyCard(!!id);
+  const handle = String(card?.username || me?.username || "").trim();
   const dress = useMyDress(id);
   const [editing, setEditing] = useState(false);
+  const ink = useAccentInk();
   // Weered's play money on the card (James 2026-12-02: "Add the money balance
   // back"): the balance, and today's 25 to claim when it's waiting.
   const { balance: paper, dailyReady, claimDaily } = usePaperBalance();
@@ -367,12 +402,13 @@ export default function MemberCard() {
     <section
       className="ofc-ucard"
       data-keep-shape
+      data-accent={ink === "light" ? "dark" : "light"}
       aria-label="Your account"
       data-rail="card"
       data-shell-key="card"
       data-shell-region="left"
     >
-      <div className="ofc-ucard-strip" data-keep-shape>
+      <div className="ofc-ucard-strip" data-keep-shape data-ink={ink}>
         <span className="ofc-ucard-kicker">Account</span>
         {handle && <span className="ofc-ucard-id">@{handle}</span>}
       </div>

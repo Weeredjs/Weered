@@ -333,9 +333,17 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
   app.get("/office/profile", async (req, reply) => {
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u || u.isGuest) return reply.code(401).send({ ok: false, error: "unauthorized" });
-    const row = await prisma.user.findUnique({ where: { id: u.id }, select: CARD as any });
+    // The @username is for the member's own corner only (MemberCard.tsx), never
+    // the floor's list of cards.
+    const row = await prisma.user.findUnique({
+      where: { id: u.id },
+      select: { ...CARD, usernameKey: true } as any,
+    });
     if (!row) return reply.code(404).send({ ok: false, error: "not_found" });
-    return reply.send({ ok: true, profile: card(row) });
+    return reply.send({
+      ok: true,
+      profile: { ...card(row), username: (row as any).usernameKey || "" },
+    });
   });
 
   // The cards of the people on a floor, for the list of who is there: what
