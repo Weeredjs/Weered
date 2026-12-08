@@ -22,6 +22,11 @@ export function GET(req: Request) {
         "Allow: /firm",
         "Allow: /brand/",
         "Allow: /og/",
+        // Every page in the sitemap, and the sitemap itself: Google wouldn't
+        // fetch a sitemap the Disallow below covered (Daily Ops, 2026-12-08).
+        "Allow: /help/",
+        "Allow: /sitemap.xml",
+        "Allow: /robots.txt",
         "Disallow: /",
         "",
         "Sitemap: https://replyall.group/sitemap.xml",
