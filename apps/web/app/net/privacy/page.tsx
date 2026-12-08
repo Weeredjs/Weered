@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     "What Reply All collects, why, who helps us run it, how long we keep it, and your choices.",
 };
 
-const ADDRESS = "40 Loon Terrace, Bedford, Nova Scotia";
+const ADDRESS = "40 Loon Terrace, Bedford, Nova Scotia B4A 3X9";
 
 const COLLECT: [string, string, string][] = [
   [

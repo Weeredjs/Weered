@@ -52,7 +52,8 @@ type File = {
 
 // CASL (James 2026-12-06, the privacy and terms answers): the setup mail says
 // who it's from with a postal address, and one click stops the rest.
-const POSTAL = () => process.env.SBT_MAILING_ADDRESS || "40 Loon Terrace, Bedford, Nova Scotia";
+const POSTAL = () =>
+  process.env.SBT_MAILING_ADDRESS || "40 Loon Terrace, Bedford, Nova Scotia B4A 3X9";
 const stopSecret = () => process.env.JWT_SECRET || "dev-only";
 /** The proof in a stop link that it was made for this person. */
 export function stopToken(userId: string): string {
