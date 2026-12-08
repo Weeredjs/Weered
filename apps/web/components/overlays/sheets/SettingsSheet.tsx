@@ -57,7 +57,7 @@ const KEY = "weered:settings:v0";
 
 const DEFAULTS: Settings = {
   theme: "nebula",
-  density: "comfortable",
+  density: "compact", // lib/uiPrefs.ts DEFAULT_DENSITY (James 2026-12-08)
   reduceMotion: false,
   // A fresh field: the old keepDefaultThemeInLobbies defaulted to true and sits
   // in most saved settings (see keepsDefaultTheme in lib/lobbyChrome).

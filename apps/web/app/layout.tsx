@@ -209,6 +209,7 @@ try {
     d.style.setProperty('--nb-bar-on', (${BAR_TEXT_ON_JS})(up.barColor));
   }
   if (s && s.density) d.setAttribute('data-weered-density', s.density);
+  else if (!d.hasAttribute('data-pro-host')) d.setAttribute('data-weered-density', 'compact');
   if (s && s.reduceMotion) d.setAttribute('data-weered-reduce-motion', '1');
   // Light effects (lib/displaySettings.ts): as chosen here, else as this device draws.
   if (s && s.lightEffects === true) d.setAttribute('data-weered-light', '1');

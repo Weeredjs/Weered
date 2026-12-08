@@ -138,7 +138,7 @@ function applySettingsToDom(s: any) {
   root.setAttribute("data-weered-light", lightEffectsOn(s) ? "1" : "0");
   if (!s) return;
   root.setAttribute("data-weered-theme", String(s?.theme || "nebula"));
-  if (!root.hasAttribute("data-pro-host")) root.setAttribute("data-weered-density", String(s?.density ?? "comfortable")); // Reply All: its own look sets size
+  if (!root.hasAttribute("data-pro-host")) root.setAttribute("data-weered-density", String(s?.density ?? "compact")); // Reply All: its own look sets size
   root.setAttribute("data-weered-reduce-motion", s?.reduceMotion ? "1" : "0");
 }
 

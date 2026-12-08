@@ -29,8 +29,8 @@ export default function ThemeRestore() {
       if (up.frames === false) d.setAttribute("data-weered-frames", "off");
       else d.removeAttribute("data-weered-frames");
       // On Reply All the size is the member's Reply All look (lib/officeLook.ts), never Weered's.
-      if (s && s.density && !d.hasAttribute("data-pro-host"))
-        d.setAttribute("data-weered-density", s.density);
+      if (!d.hasAttribute("data-pro-host"))
+        d.setAttribute("data-weered-density", (s && s.density) || "compact");
       if (s && s.reduceMotion) d.setAttribute("data-weered-reduce-motion", "1");
       if (localStorage.getItem("weered_user")) d.setAttribute("data-weered-authed", "1");
       markGuest();

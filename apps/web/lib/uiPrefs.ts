@@ -44,6 +44,8 @@ export type ShellShape = "round" | "soft" | "square" | "cut";
  *  is Standard, the name kept so saved looks still read. */
 export type Density = "roomy" | "comfortable" | "compact" | "dense";
 export const DENSITIES: Density[] = ["roomy", "comfortable", "compact", "dense"];
+/** A new account's size (James 2026-12-08: "on the compact setting"). */
+export const DEFAULT_DENSITY: Density = "compact";
 export const isDensity = (v: unknown): v is Density =>
   typeof v === "string" && (DENSITIES as string[]).includes(v);
 export type RailButtons = "tile" | "chevron" | "cut" | "pill";
@@ -141,7 +143,7 @@ export const DEFAULT_LOOK: UiPrefs = {
   stars: true,
   skyMotion: false,
   frames: true,
-  density: "comfortable",
+  density: DEFAULT_DENSITY,
   fx: "none",
   fxIntensity: 1,
   fxSymbol: "✦",

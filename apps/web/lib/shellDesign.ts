@@ -251,7 +251,7 @@ export function lookFromPrefs(p: UiPrefs): ShellLook {
       ? p.density
       : (() => {
           const a = document.documentElement.getAttribute("data-weered-density");
-          return isDensity(a) ? a : "comfortable";
+          return isDensity(a) ? a : "compact";
         })(),
   };
 }

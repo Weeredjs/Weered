@@ -518,14 +518,14 @@ export default function ShellGate({
     });
   };
 
-  // The left sidebar folds the same way (James 2026-11-05). Folded until the
-  // person opens it, like the right (James 2026-11-13: "both rails closed ...
-  // look cleaner"); the folded stack keeps its labelled buttons. A saved
+  // The left sidebar folds the same way (James 2026-11-05). Open until the
+  // person folds it, the right closed (James 2026-12-08: "left rail open right
+  // rail closed on the compact setting"); was folded from 11-13. A saved
   // choice wins. Read before paint, so it doesn't flash on every load.
-  const [leftCollapsed, setLeftCollapsed] = useState(true);
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
   useLayoutEffect(() => {
     try {
-      if (localStorage.getItem("weered_left_collapsed") === "0") setLeftCollapsed(false);
+      if (localStorage.getItem("weered_left_collapsed") === "1") setLeftCollapsed(true);
     } catch {}
   }, []);
   const setLeft = React.useCallback((folded: boolean) => {
