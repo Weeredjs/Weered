@@ -41,6 +41,7 @@ export function useMyCard(on = true) {
             title: String(j.profile.title || ""),
             firm: String(j.profile.firm || ""),
             link: String(j.profile.link || ""),
+            username: String(j.profile.username || ""),
           });
       })
       .catch(() => {});
