@@ -131,10 +131,20 @@ const onHost = (url: string, hosts: string[]): boolean => {
 export function cleanDeck(raw: string): string {
   // Some feeds carry the deck as escaped markup ("&lt;p&gt;..."), so what
   // arrives decoded once still has its tags, and a cut one at the end.
-  let s = decodeEntities(stripTags(String(raw || "").replace(/<[^>]*$/, "")))
-    .replace(/\s*The post .{0,200} appeared first on .*$/i, "")
-    .replace(/\s*(?:\.\.\.|…)?\s*Read more\s*(?:»|›|>)?.*$/i, "")
+  // Hardening 2026-12-08: cut first (a feed may send megabytes) and fold the
+  // whitespace BEFORE the trailer patterns. With runs of spaces or newlines
+  // left in, "\s*(…)?\s*Read more" backtracked in cube time: 3,000 newlines
+  // took 20 seconds, the API stopped meanwhile. Folded, each gap is one space.
+  let s = decodeEntities(
+    stripTags(
+      String(raw || "")
+        .slice(0, 3000)
+        .replace(/<[^>]*$/, ""),
+    ),
+  )
     .replace(/\s+/g, " ")
+    .replace(/ ?The post .{0,200} appeared first on .*$/i, "")
+    .replace(/ ?(?:\.\.\.|…)? ?Read more ?(?:»|›|>)?.*$/i, "")
     .trim();
   // An address in a deck is somebody's, not news.
   if (/[\w.+-]+@[\w-]+\.[\w.-]+/.test(s)) return "";

@@ -3,6 +3,8 @@ import { normalizeHost } from "../../src/routes/lobbyDesign";
 import { slugOf } from "../../src/routes/lobbyExtras";
 import { givenChannel } from "../../src/lib/build/common";
 import { forumExcerpt } from "../../src/lib/forumPreview";
+import { cleanDomains } from "../../src/lib/floorAffiliation";
+import { cleanDeck } from "../../src/lib/officeWire";
 
 // Hardening pass 2026-11-12. Four places tidied text with a pattern whose time
 // grew with the square of what it was given. On 60,000 characters each took
@@ -103,5 +105,32 @@ describe("a post's preview", () => {
     const long = "word ".repeat(2000);
     expect(forumExcerpt(long).length).toBeLessThanOrEqual(241);
     expect(forumExcerpt(long).endsWith("…")).toBe(true);
+  });
+});
+
+// Pass 2026-12-08 (SonarCloud S8786): a news feed's deck (feeds may send 2 MB)
+// and a firm's typed domains ran the same kind of pattern on all of it.
+describe("Reply All text from outside, however long", () => {
+  it("cleans a megabyte-long feed deck at once", () => {
+    for (const ch of ["<", "\n ", "a@"]) {
+      const [deck, ms] = timed(() => cleanDeck(ch.repeat(500_000) + "\u0001"));
+      expect(ms).toBeLessThan(AT_ONCE);
+      expect(deck.length).toBeLessThanOrEqual(181);
+    }
+  });
+
+  it("reads a megabyte-long domain at once", () => {
+    const [, ms] = timed(() => cleanDomains("/".repeat(1_000_000) + "\n\u0001"));
+    expect(ms).toBeLessThan(AT_ONCE);
+  });
+
+  it("still reads an ordinary deck and domain", () => {
+    expect(cleanDeck("<p>Rates rise 6%.</p> The post Rates appeared first on Benefits News.")).toBe(
+      "Rates rise 6%.",
+    );
+    expect(cleanDomains("https://www.ravelstone.ca/about, jo@larkspur.ca").domains).toEqual([
+      "ravelstone.ca",
+      "larkspur.ca",
+    ]);
   });
 });

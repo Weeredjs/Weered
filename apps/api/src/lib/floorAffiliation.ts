@@ -86,7 +86,10 @@ export function cleanDomains(raw: unknown): { domains: string[]; refused: string
   const domains: string[] = [];
   const refused: string[] = [];
   for (const x of list) {
+    // Cut first (hardening 2026-12-08): the patterns below take time with the
+    // square of what they're given. No domain, with a name and a path, needs more.
     const d = String(x || "")
+      .slice(0, 320)
       .trim()
       .toLowerCase()
       .replace(/^.*@/, "")
