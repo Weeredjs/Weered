@@ -133,6 +133,9 @@ const RA_META: Metadata = {
     images: [RA_CARD],
   },
   alternates: { canonical: null },
+  // Google Search Console, the https://replyall.group/ property (Daily Ops for
+  // James, 2026-12-08). Weered's own tag (env) stays on Weered's hosts.
+  verification: { google: "hyNIDiGPaYY2UXgq8el12OCJWh8Lhl2y5azx6uHnstk" },
 };
 
 export async function generateMetadata(): Promise<Metadata> {
