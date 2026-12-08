@@ -43,7 +43,7 @@ const NETWORK_HOST = /^(www\.)?replyall\.group$/i;
 const NETWORK_FIRM = /^(?!www\.)([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)\.replyall\.group$/i;
 /** Reply All's own pages (app/net), served at these paths on the office's hosts. */
 /** Members' pages on Reply All: a floor and everything under it, a room. */
-const MEMBERS_ONLY = /^\/(lobby|room)\/[^/]+/;
+const MEMBERS_ONLY = /^\/(?:(lobby|room)\/[^/]+|office\/?$)/;
 /** A floor's booking page, open to anyone (components/office/FloorBook.tsx). */
 const BOOK_PAGE = /^\/lobby\/[^/]+\/book\/?$/;
 /** A site's robots.txt or sitemap, which Reply All answers with its own. */
