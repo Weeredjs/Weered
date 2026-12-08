@@ -62,8 +62,10 @@ services:
     restart: unless-stopped
     # Ceilings so a Weered flood can't starve Fathom (scripts/fence-weered.sh).
     # Postgres stays uncapped: it holds Fathom's database too.
-    cpus: 1.0
-    mem_limit: 768m
+    # Webinars (James 2026-12-08): 1.5 of the 2 cores and 1 GB, leaving Fathom
+    # half a core and the rest of the memory at the busiest moment.
+    cpus: 1.5
+    mem_limit: 1g
     command: ["--config", "/etc/livekit.yaml"]
     depends_on:
       redis:
@@ -82,6 +84,9 @@ services:
       - "127.0.0.1:7880:7880"
       - "7881:7881/tcp"
       - "50000-50100:50000-50100/udp"
+      # One UDP port for every call (rtc.udp_port in livekit.yaml, 2026-12-08):
+      # the range above held about 50 people before media fell back to TCP.
+      - "7882:7882/udp"
     volumes:
       - ./services/livekit/livekit.yaml:/etc/livekit.yaml:ro
     networks:
