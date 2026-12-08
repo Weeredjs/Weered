@@ -18,6 +18,7 @@ import { useOverlay } from "../overlays/OverlayProvider";
 import { frameFx, nameFx } from "@/lib/looks";
 import { usePaperBalance } from "@/lib/paperBalance";
 import { weeredToast } from "@/lib/toast";
+import { onReplyAll } from "@/lib/officeFloors";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 /** Told to every card on the page when one of them saves. */
@@ -318,13 +319,31 @@ export function CardForm({ onDone }: { onDone?: () => void }) {
   );
 }
 
-/** The card at the head of the left rail. */
+/** Sign out here: this site, this browser. Never unlinks Fathom (James's
+ *  12-06 ruling on Fathom's side, the same here). */
+async function signOutHere() {
+  await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
+  try {
+    localStorage.removeItem("weered_user");
+    localStorage.removeItem("weered:role");
+  } catch {}
+  window.location.assign(onReplyAll() ? "/" : "/foyer");
+}
+
+/** The card at the head of the left rail: the account corner Reply All and
+ *  Fathom share (James 2026-12-08: "the same usercorner in both sites"; the
+ *  shape is Fathom's, web/components/desk/UserCorner.tsx there). Top to
+ *  bottom: the strip (ACCOUNT, @username), the person (face, name, title,
+ *  firm, status), the foot (Edit card | Sign out). Reply All's own extras
+ *  ride inside it, on James's word: the banner behind the person, the frame
+ *  and name colours, Paper, Decorate, LinkedIn. */
 export default function MemberCard() {
   const w = useWeered() as any;
   const { openSheet } = useOverlay() as any;
   const me = w?.me;
   const id = String(me?.id || "");
   const name = String(me?.name || me?.username || "").trim();
+  const handle = String(me?.username || "").trim();
   const { card } = useMyCard(!!id);
   const dress = useMyDress(id);
   const [editing, setEditing] = useState(false);
@@ -332,98 +351,129 @@ export default function MemberCard() {
   // back"): the balance, and today's 25 to claim when it's waiting.
   const { balance: paper, dailyReady, claimDaily } = usePaperBalance();
   if (!id) return null;
-
   const picture = dress?.avatar || safePicture(me?.avatar);
   const banner = dress?.banner || safePicture(me?.bannerUrl);
   const frame = frameFx(dress?.avatarFrame);
   const nfx = nameFx(dress?.nameEffect);
-  const line = [card?.title, card?.firm].filter(Boolean).join(" · ");
   const status = [dress?.statusEmoji, dress?.statusText].filter(Boolean).join(" ");
-
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((x) => x.charAt(0).toUpperCase())
+      .join("") || "?";
   return (
     <section
-      className="ofc-mcard"
-      aria-label="Your card"
+      className="ofc-ucard"
+      data-keep-shape
+      aria-label="Your account"
       data-rail="card"
       data-shell-key="card"
       data-shell-region="left"
     >
-      <div
-        className="ofc-mcard-banner"
-        style={banner ? { backgroundImage: `url(${banner})` } : undefined}
-        aria-hidden
-      />
-      {paper !== null && (
-        <button
-          type="button"
-          className={`ofc-mcard-paper${dailyReady ? " is-ready" : ""}`}
-          title={
-            dailyReady
-              ? `Paper: ${paper.toLocaleString()}. Claim today's 25`
-              : `Paper: ${paper.toLocaleString()}`
-          }
-          onClick={async () => {
-            const r = await claimDaily();
-            if (r.ok) weeredToast.success(`+${r.awarded} Paper. Back tomorrow for more.`);
-            else if (r.nextAt) {
-              const h = Math.max(1, Math.ceil((Date.parse(r.nextAt) - Date.now()) / 3600000));
-              weeredToast(`Today's Paper is claimed. More in ${h}h.`);
-            }
-          }}
-        >
-          <span aria-hidden>💵</span>
-          {paper.toLocaleString()}
-          {dailyReady && <span className="ofc-mcard-paper-plus">+25</span>}
-        </button>
-      )}
-      <div className="ofc-mcard-row">
-        <span className={`ofc-mcard-face${frame.className ? " has-frame" : ""}`} aria-hidden>
-          <span className={`ofc-mcard-pic ${frame.className || ""}`} style={frame.style}>
-            {picture ? <img src={picture} alt="" /> : (name || "?").charAt(0).toUpperCase()}
-          </span>
-        </span>
-        <div style={{ minWidth: 0 }}>
-          <div
-            className={`ofc-mcard-name${nfx.className ? ` has-fx ${nfx.className}` : ""}`}
-            style={nfx.style}
-          >
-            {name}
-          </div>
-          <div className="ofc-mcard-line">
-            {line || (card ? "Add what you do and your firm" : " ")}
-          </div>
-        </div>
+      <div className="ofc-ucard-strip" data-keep-shape>
+        <span className="ofc-ucard-kicker">Account</span>
+        {handle && <span className="ofc-ucard-id">@{handle}</span>}
       </div>
-      {status && <div className="ofc-mcard-status">{status}</div>}
-      <div className="ofc-mcard-foot">
-        {card?.link ? (
-          <a href={card.link} target="_blank" rel="noopener noreferrer" className="ofc-mcard-link">
-            LinkedIn
-          </a>
-        ) : (
-          <span />
-        )}
-        <span style={{ display: "flex", gap: 6 }}>
+      <div
+        className={`ofc-ucard-person${banner ? " has-banner" : ""}`}
+        data-keep-shape
+        style={
+          banner
+            ? ({ ["--ucard-banner" as any]: `url(${banner})` } as React.CSSProperties)
+            : undefined
+        }
+      >
+        <div className="ofc-ucard-tools">
+          {paper !== null && (
+            <button
+              type="button"
+              className={`ofc-ucard-chip${dailyReady ? " is-ready" : ""}`}
+              data-keep-shape
+              title={
+                dailyReady
+                  ? `Paper: ${paper.toLocaleString()}. Claim today's 25`
+                  : `Paper: ${paper.toLocaleString()}`
+              }
+              onClick={async () => {
+                const r = await claimDaily();
+                if (r.ok) weeredToast.success(`+${r.awarded} Paper. Back tomorrow for more.`);
+                else if (r.nextAt) {
+                  const h = Math.max(1, Math.ceil((Date.parse(r.nextAt) - Date.now()) / 3600000));
+                  weeredToast(`Today's Paper is claimed. More in ${h}h.`);
+                }
+              }}
+            >
+              <span aria-hidden>💵</span>
+              {paper.toLocaleString()}
+              {dailyReady && <span className="ofc-ucard-plus">+25</span>}
+            </button>
+          )}
           <button
             type="button"
-            className="ofc-mcard-edit"
+            className="ofc-ucard-chip"
+            data-keep-shape
             title="Your picture, banner, frame, name colours and status"
             onClick={() => openSheet?.("profile", { userId: id })}
           >
             Decorate
           </button>
-          <button
-            type="button"
-            className="ofc-mcard-edit"
-            aria-expanded={editing}
-            onClick={() => setEditing((v) => !v)}
-          >
-            {editing ? "Close" : "Edit card"}
-          </button>
-        </span>
+        </div>
+        <div className="ofc-ucard-row">
+          <span className={`ofc-ucard-face${frame.className ? " has-frame" : ""}`} aria-hidden>
+            <span
+              className={`ofc-ucard-pic ${frame.className || ""}`}
+              style={frame.style}
+              data-keep-shape
+            >
+              {picture ? <img src={picture} alt="" /> : initials}
+            </span>
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div
+              className={`ofc-ucard-name${nfx.className ? ` has-fx ${nfx.className}` : ""}`}
+              style={nfx.style}
+            >
+              {name}
+            </div>
+            {card?.title && <div className="ofc-ucard-title">{card.title}</div>}
+          </div>
+        </div>
+        <div className="ofc-ucard-rule" />
+        <div className="ofc-ucard-firm">
+          {card?.firm || (card ? "Add your firm on your card" : " ")}
+          {card?.link && (
+            <>
+              {" · "}
+              <a
+                href={card.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ofc-ucard-link"
+              >
+                LinkedIn
+              </a>
+            </>
+          )}
+        </div>
+        <div className="ofc-ucard-muted">{status || "No status set"}</div>
+      </div>
+      <div className="ofc-ucard-foot" data-keep-shape>
+        <button
+          type="button"
+          data-keep-shape
+          aria-expanded={editing}
+          onClick={() => setEditing((v) => !v)}
+        >
+          {editing ? "Close" : "Edit card"}
+        </button>
+        <button type="button" data-keep-shape onClick={() => void signOutHere()}>
+          Sign out
+        </button>
       </div>
       {editing && (
-        <div className="ofc-mcard-form">
+        <div className="ofc-ucard-form ofc-mcard-form">
           <CardForm onDone={() => setEditing(false)} />
         </div>
       )}
