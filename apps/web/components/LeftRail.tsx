@@ -229,7 +229,7 @@ export default function LeftRail() {
         700 + Math.random() * 2300,
       );
     };
-    const kinds = ["weered:presence:role"];
+    const kinds = ["weered:presence:role", "weered:lobby:activity"];
     for (const k of kinds) window.addEventListener(k, nudge);
     return () => {
       cancelled = true;

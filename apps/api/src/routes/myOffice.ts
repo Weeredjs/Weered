@@ -13,7 +13,7 @@ import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { log, swallow } from "../lib/logger";
 import { isUserOnline } from "../lib/notifications";
-import { rooms, broadcast, publishState } from "../lib/roomState";
+import { rooms, broadcast, publishState, pingFloorsOf } from "../lib/roomState";
 import { commonsLobbyId, isOfficeFloor } from "../lib/officeFloors";
 import { lobbyLevelOf } from "../lib/lobbyAccess";
 import { listedFor } from "../lib/officeRoomAccess";
@@ -209,6 +209,8 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
         const live: any = rooms.get(next.roomId);
         if (live) publishState(live);
       }
+      // Their status, live on whichever floor they're on (lib/roomState.ts).
+      if (next.mode !== cur.mode || next.text !== cur.text) pingFloorsOf(u.id);
       return reply.send(await view(u.id, next));
     },
   );

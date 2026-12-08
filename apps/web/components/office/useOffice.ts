@@ -88,7 +88,12 @@ export function useFloors(on = true): OfficeFloor[] | null {
         if (Date.now() - floorsStore.at > 4000) floorsStore.refresh?.();
       }, 1500);
     };
-    const events = ["weered:presence:join", "weered:presence:leave", "weered:presence:state"];
+    const events = [
+      "weered:presence:join",
+      "weered:presence:leave",
+      "weered:presence:state",
+      "weered:lobby:activity",
+    ];
     for (const e of events) window.addEventListener(e, kick);
     // The visitor's own arrival: the first read is before their socket is up.
     const first = setTimeout(kick, 4500);

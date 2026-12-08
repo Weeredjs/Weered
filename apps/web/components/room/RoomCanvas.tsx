@@ -676,8 +676,8 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
         <div style={{ position: "absolute", inset: 0, zIndex: 200, background: "rgba(10,10,18,0.92)", backdropFilter: "blur(12px)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16 }}>
           <div style={{ width: 56, height: 56, borderRadius: "50%", background: "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 20%, transparent)", border: "2px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 50%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, animation: "weered-pulse 2s ease-in-out infinite" }}>🚪</div>
           <div style={{ textAlign: "center" }}>
-            <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 6 }}>Waiting for admittance</div>
-            <div style={{ fontSize: 13, opacity: 0.5 }}>A moderator will let you in shortly</div>
+            <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 6 }}>{isProHost() ? "You knocked" : "Waiting for admittance"}</div>
+            <div style={{ fontSize: 13, opacity: 0.5 }}>{isProHost() ? "They know you're at the door. Hang on a moment." : "A moderator will let you in shortly"}</div>
           </div>
           <button onClick={() => { try { w?.leave?.(); } catch {} try { window.history.back(); } catch {} }} style={{ marginTop: 8, padding: "8px 20px", borderRadius: 9, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.6)", fontSize: 13, cursor: "pointer" }}>Cancel</button>
           <style>{`@keyframes weered-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.95)}}`}</style>

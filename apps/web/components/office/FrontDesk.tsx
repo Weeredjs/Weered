@@ -18,6 +18,7 @@ import { FloorMark, OPEN_DIRECTORY } from "./OfficeDirectory";
 import { conciergeLine, floorKind, visitorName } from "@/lib/officeFloors";
 import { OFFICE_NEWS, ago } from "@/lib/officeNews";
 import { useFloors } from "./useOffice";
+import { peopleByRoom, useFloorPresence, type FloorPerson } from "@/lib/floorPresence";
 import GuestPasses from "./GuestPasses";
 import FirmPeople from "./FirmPeople";
 import FloorSetup, { InviteTeam, useSetup } from "./FloorSetup";
@@ -34,6 +35,70 @@ const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 type Notice = { id: string; title: string; createdAt: string; authorName?: string };
 
 /** The floor's latest notices: its forum's Announcements, newest first. */
+/** "Jordan in there now", "Jordan and Priya", "Jordan, Priya and 2 more". */
+function whoIsThere(people: FloorPerson[], here: number): string {
+  const first = (p: FloorPerson) => String(p.name || "").split(/\s+/)[0] || "Someone";
+  const names = people.map(first);
+  const rest = Math.max(0, here - names.length);
+  if (!names.length) return `${here} ${here === 1 ? "person" : "people"} in there now`;
+  if (names.length === 1 && !rest) return `${names[0]} is in there now`;
+  if (names.length === 2 && !rest) return `${names[0]} and ${names[1]}`;
+  const shown = names.slice(0, 2);
+  const more = names.length - shown.length + rest;
+  return `${shown.join(", ")} and ${more} more`;
+}
+
+/** Their faces, small, overlapping: up to four. */
+function Faces({ people }: { people: FloorPerson[] }) {
+  return (
+    <span
+      className="ofc-desk-faces"
+      aria-hidden
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        marginLeft: "auto",
+        paddingLeft: 6,
+        flexShrink: 0,
+      }}
+    >
+      {people.slice(0, 4).map((p, i) => (
+        <span
+          key={p.id}
+          title={p.name}
+          style={{
+            width: 20,
+            height: 20,
+            borderRadius: "50%",
+            marginLeft: i ? -6 : 0,
+            border: "1.5px solid rgba(10,20,30,.9)",
+            overflow: "hidden",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: 9,
+            fontWeight: 700,
+            color: "#fff",
+            background: p.avatarColor || "#38506b",
+            flexShrink: 0,
+          }}
+        >
+          {p.avatar ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={p.avatar}
+              alt=""
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          ) : (
+            (p.name || "?")[0]?.toUpperCase()
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function useNotices(lobbyId: string): Notice[] {
   const [list, setList] = useState<Notice[]>([]);
   useEffect(() => {
@@ -100,6 +165,7 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   useEffect(() => setName(visitorName()), [lobbyId]);
 
   const notices = useNotices(lobbyId);
+  const floorPeople = useFloorPresence(lobbyId);
   const [allNews, setAllNews] = useState(false);
   const firm = !!floor && floor.kind !== "commons" && floor.tier !== "space";
   const cal = useCalendarDoor(lobbyId, !!floor);
@@ -138,9 +204,15 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
     return () => window.removeEventListener(OPEN_FLOOR_TOUR, go);
   }, []);
 
+  // Who is in each room, live (lib/floorPresence.ts): the cards name them.
+  const inRooms = peopleByRoom(floorPeople, lobbyId);
   if (!floor) return null;
   const line = conciergeLine(floor, name);
   const busy = (floor.roomList || [])
+    .map((r) => {
+      const people = inRooms.get(r.id) || [];
+      return { ...r, people, here: Math.max(r.here, people.length) };
+    })
     .filter((r) => r.here > 0)
     .sort((a, b) => b.here - a.here)
     .slice(0, 2);
@@ -203,8 +275,9 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
               <li key={r.id}>
                 <span className="ofc-desk-tag is-live">Live</span>
                 <Link href={`/room/${r.id}`} className="ofc-desk-text">
-                  <b>{r.name}</b> · {r.here} {r.here === 1 ? "person" : "people"} in there now
+                  <b>{r.name}</b> · {whoIsThere(r.people, r.here)}
                 </Link>
+                {r.people.length > 0 && <Faces people={r.people} />}
               </li>
             ))}
             {news.map((n) => (

@@ -459,9 +459,9 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
       ) {
         try { window.dispatchEvent(new CustomEvent(`weered:${msg.type}`, { detail: msg })); } catch {}
       }
-      // A Fathom case opened in a room (components/office/FathomRoomLayer.tsx).
-      if (msg.type === "fathom:case") {
-        try { window.dispatchEvent(new CustomEvent("weered:fathom:case", { detail: msg })); } catch {}
+      // A Fathom case opened in a room (office/FathomRoomLayer.tsx); on Reply All, a floor's comings and goings (lib/floorPresence.ts; the server sends them per floor now).
+      if (msg.type === "fathom:case" || (msg.type === "lobby:activity" && document.documentElement.hasAttribute("data-pro-host"))) {
+        try { window.dispatchEvent(new CustomEvent(`weered:${msg.type}`, { detail: msg })); } catch {}
       }
       // A file put on a room's screen from someone's Arsenal (components/office/ArsenalLayer.tsx).
       if (msg.type === "arsenal:screen") {
@@ -626,9 +626,9 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Someone's rank changed (promote, demote, a lobby rank): re-sort and badge
-      // now, and tell the left rail. Never fire presence:join/leave/state or
-      // lobby:activity as window events: lobby:activity reaches every socket on
-      // the site, and the rails refetch over HTTP on them (pulled 2026-10-31).
+      // now, and tell the left rail. Never fire presence:join/leave/state as
+      // window events (pulled 2026-10-31); lobby:activity only on Reply All, above,
+      // now that the server sends it to one floor, throttled (lib/roomState.ts).
       if (msg.type === "presence:role") {
         try { window.dispatchEvent(new CustomEvent("weered:presence:role", { detail: msg })); } catch {}
         const rid = String(msg.roomId || "");

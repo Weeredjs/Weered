@@ -9,6 +9,8 @@ import { avatarFill } from "../lib/avatarColor";
 import { isProHost } from "../lib/officeFloors";
 import { frameFx, nameFx } from "../lib/looks";
 import StatusDot from "./office/StatusDot";
+import { usePathname } from "next/navigation";
+import { placeOf, useFloorPresence } from "../lib/floorPresence";
 
 export function SteamIcon({ size = 14 }: { size?: number }) {
   return (
@@ -169,6 +171,11 @@ export default function PresenceRow({
   // status), never the game or stream a linked Steam or Twitch account reports,
   // and carries no gaming-platform badges.
   const office = isProHost();
+  // On a Reply All floor, the room they're in (lib/floorPresence.ts).
+  const floorId = (usePathname() || "").match(/^\/lobby\/([^/?#]+)/)?.[1] || "";
+  const floorPeople = useFloorPresence(floorId, office && !!floorId);
+  const place =
+    office && floorId ? placeOf(floorPeople, _userId, decodeURIComponent(floorId)) : null;
   const livePresence = office ? null : liveFeed;
   const platforms = office ? undefined : linked;
   // Nor a Weered card's banner or backdrop (a game's art, a rifle): the person, plainly.
@@ -500,6 +507,24 @@ export default function PresenceRow({
         >
           {secondary}
         </div>
+        {place && (
+          <div
+            className="pr-place"
+            title={`In ${place.roomName}`}
+            style={{
+              fontSize: compact ? 10.5 : 11.5,
+              fontWeight: 600,
+              color: "var(--o-d9b878, #D9B878)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              minWidth: 0,
+              lineHeight: 1.35,
+            }}
+          >
+            in {place.roomName}
+          </div>
+        )}
       </div>
 
       {action && (

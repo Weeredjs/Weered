@@ -1,4 +1,5 @@
 "use client";
+import SlimFaces from "./room/SlimFaces";
 import { pollLive } from "@/lib/floodMode";
 
 import RoomDescribe from "./build/RoomDescribe";
@@ -1251,6 +1252,7 @@ export default function LobbyRoomDirectory({
                       )}
                     </div>
 
+                    {slim && isLive && <SlimFaces users={onlineUsers} />}
                     {isLive ? (
                       <div
                         style={{

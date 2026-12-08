@@ -655,8 +655,12 @@ function pingLobbyActivity(room: RoomState) {
   const every = floodOn() ? 30_000 : isBigRoom(room) ? 10_000 : 2_000;
   if (now - (_lobbyActivityAt.get(room.roomId) || 0) <= every) return;
   _lobbyActivityAt.set(room.roomId, now);
-  const lobbyId = room.lobbyId || null;
-  const ping = JSON.stringify({ type: "lobby:activity", lobbyId, roomId: room.roomId });
+  sendLobbyPing(room.lobbyId || null, room.roomId);
+}
+export const _lobbyActivityAt = new Map<string, number>();
+
+function sendLobbyPing(lobbyId: string | null, roomId: string) {
+  const ping = JSON.stringify({ type: "lobby:activity", lobbyId, roomId });
   for (const sock of (_wss as any)?.clients ?? []) {
     const rid = (sock as Sock).roomId;
     if (!rid) continue;
@@ -665,7 +669,26 @@ function pingLobbyActivity(room: RoomState) {
     if (sameLobby) sendRaw(sock as Sock, ping);
   }
 }
-export const _lobbyActivityAt = new Map<string, number>();
+
+/** Someone's status changed (their office's Busy, Away, own words): every
+ *  floor they're standing on hears it the way it hears an arrival, so the
+ *  dots there catch up now instead of on the next 30 s read (James
+ *  2026-12-07, "Yes to all of that"). Same 2 s throttle, per floor. */
+export function pingFloorsOf(userId: string) {
+  const floors = new Set<string>();
+  for (const [, room] of rooms) {
+    if (!(room as any).users?.has?.(userId)) continue;
+    const lobbyId = room.lobbyId || room.roomId;
+    if (lobbyId) floors.add(lobbyId);
+  }
+  const now = Date.now();
+  for (const lobbyId of floors) {
+    const key = `status:${lobbyId}`;
+    if (now - (_lobbyActivityAt.get(key) || 0) <= 2_000) continue;
+    _lobbyActivityAt.set(key, now);
+    sendLobbyPing(lobbyId, "");
+  }
+}
 
 /**
  * Big rooms (flood readiness, 2026-11-02). Everyone on Home sits in one room,
