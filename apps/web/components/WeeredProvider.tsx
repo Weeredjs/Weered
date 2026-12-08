@@ -445,7 +445,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
         try { window.dispatchEvent(new CustomEvent("weered:crew:presence", { detail: { userId: msg.userId, name: msg.name, online: msg.online } })); } catch {}
       }
       if (msg.type === "poker:state") {
-        try { window.dispatchEvent(new CustomEvent("weered:poker:state", { detail: msg })); } catch {}
+        try { window.dispatchEvent(new CustomEvent("weered:poker:state", { detail: msg })); } catch {} } else if (msg.type === "qa:state") { /* the room's Q&A (components/room/RoomQa.tsx) */ try { window.dispatchEvent(new CustomEvent("weered:qa:state", { detail: msg })); } catch {}
       }
       // Custom blocks and games talking live (components/lobby-design/CustomBlockFrame.tsx).
       if (msg.type === "block:event") {

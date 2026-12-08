@@ -176,6 +176,7 @@ import { handleCanvas, handleCanvasRelay } from "./sockets/canvas";
 import { handleBlockRelay } from "./sockets/blockRelay";
 import { handleLaunch, handleYoutube } from "./sockets/roomMedia";
 import { handleVoice } from "./sockets/voiceWs";
+import { handleQa } from "./sockets/roomQa";
 import { handlePresence } from "./sockets/presence";
 import { handleChat, handleCrewDm, handleReactionToggle } from "./sockets/messaging";
 import { handleRoomClose, handleRoomMod } from "./sockets/roomMod";
@@ -1860,9 +1861,15 @@ async function main() {
             gt === "room:list" ||
             gt.startsWith("chat:") ||
             gt.startsWith("voice:") ||
+            gt.startsWith("qa:") ||
             gt === "reaction:toggle";
           if (!guestAllowed) return;
-          if (gt.startsWith("chat:") || gt.startsWith("voice:") || gt === "reaction:toggle") {
+          if (
+            gt.startsWith("chat:") ||
+            gt.startsWith("voice:") ||
+            gt.startsWith("qa:") ||
+            gt === "reaction:toggle"
+          ) {
             if (!ws.roomId) return;
             if (msg.roomId && normalizeRoomId(String(msg.roomId)) !== ws.roomId) return;
           }
@@ -1951,6 +1958,11 @@ async function main() {
 
         if (typeof msg.type === "string" && msg.type.startsWith("voice:")) {
           handleVoice(ws, msg, { broadcast, send, normalizeRoomId, rooms, isModOrOwner });
+          return;
+        }
+        // The room's Q&A (sockets/roomQa.ts).
+        if (typeof msg.type === "string" && msg.type.startsWith("qa:")) {
+          handleQa(ws, msg, { send, normalizeRoomId, rooms, isModOrOwner });
           return;
         }
         if (msg.type === "room:close") {

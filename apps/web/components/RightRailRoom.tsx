@@ -645,6 +645,7 @@ export default function RightRailRoom({ roomId }: { roomId: string }) {
               onSetMode={(m) => ctx?.setVoiceMode?.(m)}
               onApprove={(uid) => ctx?.approveSpeaker?.(uid)}
               onRevoke={(uid) => ctx?.revokeSpeaker?.(uid)}
+              roomId={roomId}
             />
           </div>
         </details>
@@ -938,7 +939,9 @@ function VoiceQueueControls({
   onSetMode,
   onApprove,
   onRevoke,
+  roomId,
 }: {
+  roomId: string;
   isOwner: boolean;
   isMod: boolean;
   voiceState: { mode: "OPEN" | "QUEUED" | "LISTEN_ONLY"; queue: string[]; speakers: string[] } | null | undefined;
@@ -956,6 +959,11 @@ function VoiceQueueControls({
     return m;
   }, [users]);
   if (!isOwner && !isMod) return null;
+  // Who could go on the stage: everyone in the room not already on it.
+  const audience = (users || []).filter((u: any) => {
+    const id = String(u?.id || "");
+    return id && !speakers.includes(id);
+  });
 
   const MODES: { id: "OPEN" | "QUEUED" | "LISTEN_ONLY"; label: string; hint: string }[] = [
     { id: "OPEN",        label: "Open",   hint: "Anyone can speak" },
@@ -965,6 +973,37 @@ function VoiceQueueControls({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {/* A webinar in one click (James 2026-12-08): the audience listens with
+          mic and camera off (the voice server holds it, api lib/livekitAdmin.ts),
+          raises a hand to speak, and asks in the Q&A (room/RoomQa.tsx). The host
+          and moderators speak; presenters are added below. */}
+      <button
+        type="button"
+        onClick={() => {
+          onSetMode("QUEUED");
+          try { window.dispatchEvent(new CustomEvent("weered:ws:send", { detail: { type: "qa:open", roomId, on: true } })); } catch {}
+        }}
+        title="Audience listens with mic and camera off, raises a hand to speak, and asks in Q&A"
+        style={{ padding: "7px 10px", borderRadius: 8, textAlign: "left", cursor: "pointer", border: "1px solid rgba(56,189,248,.35)", background: mode === "QUEUED" ? "rgba(56,189,248,.14)" : "rgba(56,189,248,.06)", color: "rgb(186,230,253)" }}
+      >
+        <div style={{ fontSize: 11, fontWeight: 800 }}>{mode === "QUEUED" ? "Webinar is on" : "Run as a webinar"}</div>
+        <div style={{ fontSize: 9, opacity: 0.7, marginTop: 2 }}>Audience listens, raises a hand to speak, asks in Q&amp;A</div>
+      </button>
+      {mode === "QUEUED" && audience.length > 0 && (
+        <label style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          <span style={{ fontSize: 10, opacity: 0.5, letterSpacing: ".5px", textTransform: "uppercase" }}>Add a presenter</span>
+          <select
+            value=""
+            onChange={(e) => { if (e.target.value) onApprove(e.target.value); }}
+            style={{ padding: "5px 6px", borderRadius: 6, border: "1px solid rgba(255,255,255,.10)", background: "var(--weered-room-hollow)", color: "inherit", fontSize: 11 }}
+          >
+            <option value="">Pick someone in the room…</option>
+            {audience.map((u: any) => (
+              <option key={String(u.id)} value={String(u.id)}>{u.name || u.username || String(u.id)}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <div>
         <div style={{ fontSize: 10, opacity: 0.5, letterSpacing: ".5px", textTransform: "uppercase", marginBottom: 4 }}>Mode</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 4 }}>

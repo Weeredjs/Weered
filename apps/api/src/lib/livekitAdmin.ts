@@ -35,3 +35,40 @@ export async function removeFromVoice(roomName: string, identity: string): Promi
     swallow(e);
   }
 }
+
+/**
+ * Who may speak in a call, held by the voice server itself (James 2026-12-08,
+ * webinars). A pass is checked once, at connect, so a change of who may speak
+ * (Listen, Queued, on or off the stage) is set on the voice server too, for
+ * everyone already in the call. `mayPublish` gets the
+ * person's Weered id (a host's second device is `<id>~<device>`).
+ */
+export async function applyVoicePublish(
+  roomName: string,
+  mayPublish: (userId: string) => boolean,
+  only?: string,
+): Promise<void> {
+  const c = serviceClient();
+  if (!c || !roomName) return;
+  try {
+    const people = await c.listParticipants(roomName);
+    await Promise.all(
+      people.map(async (p) => {
+        const userId = String(p.identity || "").split("~")[0];
+        if (!userId || (only && userId !== only)) return;
+        const canPublish = mayPublish(userId);
+        if (!!p.permission?.canPublish === canPublish) return;
+        await c
+          .updateParticipant(roomName, p.identity, undefined, {
+            canPublish,
+            canSubscribe: true,
+            canPublishData: true,
+          })
+          .catch(swallow);
+      }),
+    );
+  } catch (e) {
+    // No such room is the common case: nobody is in the call.
+    swallow(e);
+  }
+}

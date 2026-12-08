@@ -41,6 +41,7 @@ import { isProHost } from "@/lib/officeFloors";
 import FloorForum from "../office/FloorForum";
 import { openCalendar } from "../office/CalendarOverlay";
 import { isMyOfficeRoom } from "@/lib/myOffice";
+import RoomQa from "./RoomQa";
 import { isHostOf } from "@/lib/hostOf";
 
 // A short "knock-knock" chime for office walk-ins — synthesized (no asset to
@@ -724,6 +725,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
         onRaise={() => w?.raiseHand?.()}
         onLower={() => w?.lowerHand?.()}
         lobbyModuleType={lobbyContext?.moduleType ?? null}
+        roomId={roomId}
       />
 
       <LaunchPad roomId={roomId} moduleType={lobbyContext?.moduleType} />
@@ -1361,6 +1363,7 @@ function RoomMemberToolbar({
   onRaise,
   onLower,
   lobbyModuleType,
+  roomId,
 }: {
   soloViewing: boolean;
   setSoloViewing: (v: boolean) => void;
@@ -1371,6 +1374,7 @@ function RoomMemberToolbar({
   onRaise: () => void;
   onLower: () => void;
   lobbyModuleType?: string | null;
+  roomId: string;
 }) {
   const mode = voiceState?.mode || "OPEN";
   const queue = voiceState?.queue || [];
@@ -1425,6 +1429,8 @@ function RoomMemberToolbar({
           {handRaised ? `Hand raised · #${queue.indexOf(meId) + 1}` : "Raise hand"}
         </button>
       )}
+
+      <RoomQa roomId={roomId} host={isOwner || isMod} />
 
       {showSpeaker && (
         <span

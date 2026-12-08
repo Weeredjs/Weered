@@ -709,3 +709,34 @@ html[data-weered-chrome="min"] .weered-rail-stack .weered-rail-tab.has-knocks {
     animation: none;
   }
 }
+
+/* The room's Q&A (components/room/RoomQa.tsx). */
+.weered-qa-btn {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.weered-qa-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+}
+.weered-qa-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.weered-qa-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font-size: 10px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  opacity: 0.85;
+}

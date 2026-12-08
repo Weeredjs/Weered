@@ -2,6 +2,7 @@ import { swallow } from "../lib/logger";
 import { VoiceRoomMode } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { roomForOneMore } from "../lib/socketFrames";
+import { applyVoicePublish } from "../lib/livekitAdmin";
 
 // Voice WS handlers extracted from the index.ts main message handler:
 // voice:mode/raise/lower/approve/revoke + the two voice-exclusive helpers
@@ -26,6 +27,23 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
       queue: Array.from(room.voiceQueue || []),
       speakers: Array.from(room.voiceSpeakers || []),
     });
+  }
+  // The voice server holds the same rule the pass does (routes/voice.ts): open
+  // rooms let anyone speak; otherwise the owner, moderators and staff, and
+  // whoever is on the stage. Staff are known by their socket's role.
+  function enforce(room: any, only?: string) {
+    const roleOf = new Map<string, string>();
+    for (const sock of room.sockets || [])
+      if (sock.user?.id) roleOf.set(sock.user.id, sock.user.globalRole || "");
+    const mode = room.voiceMode || "OPEN";
+    void applyVoicePublish(
+      room.roomId,
+      (uid) =>
+        mode === "OPEN" ||
+        isModOrOwner(room, uid, roleOf.get(uid)) ||
+        (mode === "QUEUED" && !!room.voiceSpeakers?.has(uid)),
+      only,
+    );
   }
   function pushVoicePermission(room: any, userId: string) {
     for (const sock of room.sockets) {
@@ -58,6 +76,7 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
       .update({ where: { id: roomId }, data: { voiceMode: next as VoiceRoomMode } })
       .catch(swallow);
     broadcastVoiceState(room);
+    enforce(room);
     return;
   }
 
@@ -100,6 +119,7 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
     room.voiceSpeakers.add(target);
     broadcastVoiceState(room);
     pushVoicePermission(room, target);
+    enforce(room, target);
     return;
   }
 
@@ -115,6 +135,7 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
     room.voiceQueue?.delete(target);
     if (removed) pushVoicePermission(room, target);
     broadcastVoiceState(room);
+    enforce(room, target);
     return;
   }
 }

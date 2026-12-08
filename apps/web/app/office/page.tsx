@@ -8,8 +8,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { loadMyOffice, openMyOffice } from "@/lib/myOffice";
-
-const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
+import { API } from "@/lib/apiClient";
 
 export default function MyOfficeDoor() {
   const router = useRouter();
