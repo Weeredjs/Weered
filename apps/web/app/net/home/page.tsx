@@ -29,6 +29,9 @@ const CSS = `
 .ra-tile h2{margin:0 0 6px;font-size:18px}
 .ra-tile p{margin:0;font-size:15px;line-height:1.5}
 .ra-small{margin-top:18px;font-size:14px;color:rgba(214,226,240,.8)}
+.ra-tour{margin:22px 0 4px;max-width:900px}
+.ra-tour video{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;border:1px solid rgba(239,159,39,.28);background:#0a1d35;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.ra-tour figcaption{margin-top:8px;font-size:14px;color:rgba(214,226,240,.8)}
 `;
 
 export default function ReplyAllHome() {
@@ -49,6 +52,22 @@ export default function ReplyAllHome() {
             Sign in
           </Link>
         </div>
+        {/* The tour (James 2026-12-07: "Well this film. Probably somewhere there."):
+            self-hosted, never a YouTube embed (no trackers on Reply All). It
+            plays when someone presses play; nothing loads before then but
+            the poster. The file lives on the droplet (public/media, not in git). */}
+        <figure className="ra-tour">
+          <video
+            controls
+            preload="none"
+            playsInline
+            poster="/media/replyall-tour-poster.jpg"
+            aria-label="A 90-second tour of Reply All"
+          >
+            <source src="/media/replyall-tour-web.mp4" type="video/mp4" />
+          </video>
+          <figcaption>A 90-second tour. Invented people and firms.</figcaption>
+        </figure>
         <div className="ra-tiles">
           <div className="ra-tile">
             <h2>Every firm gets its own office</h2>

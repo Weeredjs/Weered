@@ -152,3 +152,7 @@ floor-rosters.json
 floor-rosters.json.tmp
 retention-runs.jsonl
 ra-mate-log.jsonl.tmp
+# Big media (films) live on the droplet, not in this public repo: copy them into
+# /opt/weered/apps/web/public/media before a deploy builds the web app.
+apps/web/public/media/*
+!apps/web/public/media/.gitkeep
