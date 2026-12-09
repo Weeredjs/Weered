@@ -527,7 +527,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
       if (msg.type === "presence:state") {
         const rid  = String(msg.roomId || "");
         const list = Array.isArray(msg.users) ? msg.users : [];
-        setUsersByRoom(prev => ({ ...prev, [rid]: list }));
+        setUsersByRoom(prev => ({ ...prev, [rid]: list })); alertedUsersRef.current[rid] = new Set(list.map((u: any) => String(u?.id || "")).filter(Boolean)); /* who was already here is not an arrival: a resend of them never badges the tab (James 2026-12-09) */
         const myId = String(((): any => { try { return (JSON.parse(localStorage.getItem("weered_user") || "{}") || {}).id || ""; } catch { return ""; } })());
         if (myId) {
           const meEntry = list.find((u: any) => String(u?.id || "") === myId);

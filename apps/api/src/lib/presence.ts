@@ -295,6 +295,13 @@ export async function runPresencePoll() {
         for (const [, room] of rooms) {
           const entry = room.users.get(u.id);
           if (!entry) continue;
+          // Tell the room only when the game status actually changed. A resend
+          // every minute read as a fresh arrival to a page that had just been
+          // reloaded, and badged the tab on the minute (James 2026-12-09).
+          if (
+            JSON.stringify((entry as any).livePresence ?? null) === JSON.stringify(primary ?? null)
+          )
+            continue;
           (entry as any).livePresence = primary ?? null;
           broadcast(room, { type: "presence:join", roomId: room.roomId, user: entry });
         }
