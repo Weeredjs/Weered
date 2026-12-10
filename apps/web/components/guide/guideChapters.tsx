@@ -623,7 +623,7 @@ function Lobbies({ go, actions }: { go: (id: ChapterId) => void; actions: GuideA
       <Head
         id="lobbies"
         title="Your community, built in a minute."
-        intro="Pick what it's for, name it, choose a look, say what's inside and which rooms it opens with. Then it's live, and Design opens on it. Communities are free, three each. A new one shows in Downtown once three people have joined it, and you choose who can find it: public, on Weered only, or link only."
+        intro="Pick what it's for, name it, choose a look, say what's inside and which rooms it opens with. Then it's live, and Design opens on it. Communities are free, three each. A new one shows in Communities once three people have joined it, and you choose who can find it: public, on Weered only, or link only."
       />
       <div className="wg-actions">
         <Btn primary onClick={actions.build}>

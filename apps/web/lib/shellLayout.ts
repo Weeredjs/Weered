@@ -212,7 +212,8 @@ export const CORE_META: Record<CoreId, CoreMeta> = {
   browse: {
     // James 2026-11-07: "Discord uses 'Discover' so we should choose something
     // else. More clever than browse." Home is yours; Downtown is everyone's.
-    name: "Downtown",
+    // Shown as "Communities" since 2026-12-10 (James: "leave communities").
+    name: "Communities",
     blurb: "Every community on Weered. The live ones first.",
     icon: "🏙",
     regions: ["home", "left", "right"],

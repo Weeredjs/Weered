@@ -79,7 +79,7 @@ type Go = {
 export const GO_TO: Go[] = [
   {
     id: "browse",
-    label: "Downtown",
+    label: "Communities",
     sub: "Every community, the busy ones first",
     words: "downtown browse all communities lobbies explore discover find city",
     icon: "▦",

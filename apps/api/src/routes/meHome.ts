@@ -33,7 +33,14 @@ export function registerMeHome(
     if (!lobbies.length) return reply.send(none);
     const byId = new Map<string, any>(lobbies.map((l: any) => [l.id, l]));
     const posts = await prisma.forumPost.findMany({
-      where: { lobbyId: { in: [...byId.keys()] }, category: "ANNOUNCEMENT", removedAt: null },
+      // News, not history: the last six weeks (a Home full of 200-day-old
+      // posts read as a dead place, James's screen 2026-12-10).
+      where: {
+        lobbyId: { in: [...byId.keys()] },
+        category: "ANNOUNCEMENT",
+        removedAt: null,
+        createdAt: { gte: new Date(Date.now() - 42 * 86400_000) },
+      },
       orderBy: { createdAt: "desc" },
       take: 8,
       select: { id: true, title: true, lobbyId: true, authorName: true, createdAt: true },

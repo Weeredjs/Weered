@@ -852,7 +852,7 @@ export default function CreateLobbyPage() {
               setSlugManual(true);
             }}
             onBlur={() => setSlugRaw(slug)}
-            placeholder="your-lobby"
+            placeholder="your-community"
             maxLength={40}
             autoComplete="off"
             spellCheck={false}

@@ -150,7 +150,7 @@ function WayIn({
         {art}
         {head}
         <div className="weered-wayin-box">
-          <UniversalSearch variant="tile" placeholder="Lobbies, rooms, people…" />
+          <UniversalSearch variant="tile" placeholder="Communities, rooms, people…" />
         </div>
       </div>
     );
