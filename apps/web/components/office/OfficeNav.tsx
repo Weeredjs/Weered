@@ -23,6 +23,7 @@ import { useFloors } from "./useOffice";
 import { FloorMark } from "./OfficeDirectory";
 import type { OfficeFloor } from "@/lib/officeFloors";
 import { readUiPrefs, saveUiPrefsToAccount, PREFS_EVENT } from "@/lib/uiPrefs";
+import { LOBBY_VIEW_EVENT } from "@/lib/lobbyChrome";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const RECENT_KEY = "office:recent:v1";
@@ -156,6 +157,26 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
     }
     return m;
   }, [floors]);
+  // Home and Forum both open the Commons; the page may already be there with
+  // the other tab showing, so ask it outright (James 2026-12-10: from the
+  // forum, Home in the rail didn't go home).
+  const askLobby = (v: string | null) => {
+    setView(v || "");
+    window.dispatchEvent(
+      new CustomEvent(LOBBY_VIEW_EVENT, { detail: { lobbyId: COMMONS, view: v } }),
+    );
+  };
+  // The rail lights the tab the lobby is actually showing, whichever way it got there.
+  useEffect(() => {
+    const d = document.documentElement;
+    const read = () => {
+      const at = d.getAttribute("data-weered-view");
+      if (at) setView(at === "feed" ? "feed" : "");
+    };
+    const mo = new MutationObserver(read);
+    mo.observe(d, { attributes: true, attributeFilter: ["data-weered-view"] });
+    return () => mo.disconnect();
+  }, []);
   const mark = (f: OfficeFloor | undefined, fallback: string) =>
     f ? <FloorMark floor={f} size={24} /> : fallback;
   useEffect(() => {
@@ -260,7 +281,13 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
   return (
     <div className="ofc-nav" ref={box}>
       {/* The Commons by its own address: "/" on the ECEB host is the Review Room's door. */}
-      <Row href={`/lobby/${COMMONS}`} icon="⌂" label="Home" active={onCommons && view !== "feed"} />
+      <Row
+        href={`/lobby/${COMMONS}`}
+        icon="⌂"
+        label="Home"
+        active={onCommons && view !== "feed"}
+        onClick={() => askLobby(null)}
+      />
 
       {/* Their own office, the briefcase (James 2026-12-05). */}
       <MyOfficeRow pathname={pathname} />
@@ -357,6 +384,7 @@ export default function OfficeNav({ pathname }: { pathname: string }) {
         icon="☷"
         label="Forum"
         active={onCommons && view === "feed"}
+        onClick={() => askLobby("feed")}
       />
       <Row href="/tools" icon="⚒" label="Tools" active={pathname.startsWith("/tools")} />
       {signedIn && <FathomRow />}

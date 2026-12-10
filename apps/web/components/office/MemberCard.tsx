@@ -19,6 +19,7 @@ import { frameFx, nameFx } from "@/lib/looks";
 import { usePaperBalance } from "@/lib/paperBalance";
 import { weeredToast } from "@/lib/toast";
 import { onReplyAll } from "@/lib/officeFloors";
+import { avatarFill, MY_COLOR_KEY } from "@/lib/avatarColor";
 import { readUiPrefs, PREFS_EVENT } from "@/lib/uiPrefs";
 import { useFloors } from "./useOffice";
 import { FloorMark } from "./OfficeDirectory";
@@ -77,6 +78,7 @@ type Dress = {
   banner: string;
   nameEffect: string | null;
   avatarFrame: string | null;
+  avatarColor: string | null;
   statusText: string;
   statusEmoji: string;
 };
@@ -97,6 +99,10 @@ function useMyDress(id: string): Dress | null {
             banner: safePicture(j.bannerUrl),
             nameEffect: typeof j.nameEffect === "string" ? j.nameEffect : null,
             avatarFrame: typeof j.avatarFrame === "string" ? j.avatarFrame : null,
+            avatarColor:
+              typeof j.avatarColor === "string" && /^#[0-9a-f]{3,8}$/i.test(j.avatarColor)
+                ? j.avatarColor
+                : null,
             statusText: String(j.statusText || "").slice(0, 80),
             statusEmoji: String(j.statusEmoji || "").slice(0, 8),
           });
@@ -405,6 +411,16 @@ export default function MemberCard() {
   const picture = dress?.avatar || safePicture(me?.avatar);
   const banner = dress?.banner || safePicture(me?.bannerUrl);
   const frame = frameFx(dress?.avatarFrame);
+  // Behind the picture: the colour they chose in their look, as everywhere
+  // else (lib/avatarColor.ts); none chosen, a picture stays see-through and an
+  // initial keeps the floor's colour (James 2026-12-10: "Can't change the
+  // usercorner avatar background color").
+  let stored: string | null = null;
+  try {
+    stored = localStorage.getItem(MY_COLOR_KEY);
+  } catch {}
+  const chosen = stored || dress?.avatarColor || null;
+  const fill = picture || chosen ? avatarFill(!!picture, name, true, chosen) : "";
   const nfx = nameFx(dress?.nameEffect);
   const status = [dress?.statusEmoji, dress?.statusText].filter(Boolean).join(" ");
   const initials =
@@ -476,7 +492,11 @@ export default function MemberCard() {
           <span className={`ofc-ucard-face${frame.className ? " has-frame" : ""}`} aria-hidden>
             <span
               className={`ofc-ucard-pic ${frame.className || ""}`}
-              style={frame.style}
+              style={
+                fill
+                  ? ({ ...frame.style, ["--ucard-fill" as any]: fill } as React.CSSProperties)
+                  : frame.style
+              }
               data-keep-shape
             >
               {picture ? <img src={picture} alt="" /> : initials}

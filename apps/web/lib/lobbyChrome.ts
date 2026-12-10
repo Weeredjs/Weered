@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { hydrateLobbyLang, clearLobbyLang } from "./lobbyLang";
 import { TIMBOS_LOBBY_ID } from "./timbosCopy";
@@ -182,13 +182,32 @@ export function initialLobbyView(lobbyId: string, view?: string | null): LobbyVi
  * re-run — hence watching `?view=`. Only acts when the param is present, so it
  * never fights the tab buttons.
  */
+/** Ask an open lobby page for one of its tabs: detail { lobbyId, view }. */
+export const LOBBY_VIEW_EVENT = "weered:lobby-view";
+
 export function useLobbyView(lobbyId: string): [LobbyView, (v: LobbyView) => void] {
   const sp = useSearchParams();
   const v = sp?.get("view") || null;
   const [view, setView] = useState<LobbyView>(() => initialLobbyView(lobbyId, v));
+  // The address dropped its view (Home from the rail while on the forum, or
+  // Back): the lobby goes back to its own first tab (James 2026-12-10).
+  const prevV = useRef(v);
   useEffect(() => {
     if (v) setView(initialLobbyView(lobbyId, v));
+    else if (prevV.current) setView(initialLobbyView(lobbyId, null));
+    prevV.current = v;
   }, [v, lobbyId]);
+  // A rail link to this lobby names its tab even when the address stays the
+  // same (a tab picked on the page never touches the address).
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ lobbyId?: string; view?: string | null }>).detail || {};
+      if (d.lobbyId && d.lobbyId !== lobbyId) return;
+      setView(initialLobbyView(lobbyId, d.view || null));
+    };
+    window.addEventListener(LOBBY_VIEW_EVENT, on);
+    return () => window.removeEventListener(LOBBY_VIEW_EVENT, on);
+  }, [lobbyId]);
   useEffect(() => {
     document.documentElement.setAttribute("data-weered-view", view);
     return () => document.documentElement.removeAttribute("data-weered-view");

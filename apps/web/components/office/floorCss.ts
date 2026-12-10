@@ -352,7 +352,7 @@ html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-over
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-face{width:44px;height:44px;flex-shrink:0;border-radius:50%!important;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-face.has-frame{box-shadow:none}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-pic{width:100%;height:100%;border-radius:50%!important;overflow:hidden;display:flex;align-items:center;justify-content:center;
-  background:var(--o-c6a15b)!important;color:#0C1524!important;font-size:15px;font-weight:700}
+  background:var(--ucard-fill,var(--o-c6a15b))!important;color:#0C1524!important;font-size:15px;font-weight:700}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-pic img{width:100%;height:100%;object-fit:cover;border-radius:50%!important}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-pic.weered-frame-custom{box-shadow:var(--ffx)!important}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-name{font-size:16px;font-weight:600;line-height:1.2;color:#F6F2E9!important;letter-spacing:0;text-transform:none;
@@ -378,7 +378,7 @@ html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-over
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-strip *{color:inherit!important}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-strip[data-ink="light"]{color:#F6F2E9!important}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard[data-accent="dark"] .ofc-ucard-title{color:color-mix(in srgb,var(--o-c6a15b) 45%,#fff)!important}
-html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard[data-accent="dark"] .ofc-ucard-pic{background:color-mix(in srgb,var(--o-c6a15b) 70%,#fff)!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard[data-accent="dark"] .ofc-ucard-pic{background:var(--ucard-fill,color-mix(in srgb,var(--o-c6a15b) 70%,#fff))!important}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard :is(.ofc-ucard-kicker,.ofc-ucard-id,.ofc-ucard-title,.ofc-ucard-firm,.ofc-ucard-muted,.ofc-ucard-foot button){font-family:inherit}
 
 /* ---- a person's profile on the office's host: their card under their name ---- */
