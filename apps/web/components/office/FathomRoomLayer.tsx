@@ -93,6 +93,16 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
   const [mailNote, setMailNote] = useState("");
   const [mailBusy, setMailBusy] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  // On a phone the two buttons take their own line under the room's tabs
+  // instead of floating over them (James 2026-12-09: "A lot going on").
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width:700px)");
+    const read = () => setPhone(mq.matches);
+    read();
+    mq.addEventListener("change", read);
+    return () => mq.removeEventListener("change", read);
+  }, []);
 
   useEffect(() => {
     if (!isProHost() || roomId.startsWith("mtg-")) return;
@@ -278,382 +288,401 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
     (c) => !q || `${c.client} ${c.carrier || ""}`.toLowerCase().includes(q.toLowerCase()),
   );
 
-  return createPortal(
-    <>
-      <style>{CSS}</style>
-      {me.linked && !frame.open && (
-        <div className="frl-bar">
-          <button
-            className="frl-pill"
-            onClick={() => setDesk(desk === "open" ? "small" : "open")}
-            title="Your own Fathom desk, on your screen only"
-          >
-            <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} /> My Fathom desk
-          </button>
-          <button
-            className="frl-pill"
-            onClick={() => void openPicker()}
-            title="Open one of your Fathom cases for everyone in this room"
-          >
-            Bring a case to the room
-          </button>
-        </div>
-      )}
-
-      {!me.linked && !!me.origin && !frame.open && (
-        <div className="frl-bar">
-          <button className="frl-pill" onClick={() => setAsk(true)} title="Fathom, for your firm">
-            <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} /> My Fathom desk
-          </button>
-          <button className="frl-pill" onClick={() => setAsk(true)} title="Fathom, for your firm">
-            Bring a case to the room
-          </button>
-        </div>
-      )}
-      {ask && <FathomAsk onClose={() => setAsk(false)} />}
-
-      {me.linked && desk !== "off" && (
-        <div
-          className={"frl-desk" + (desk === "small" ? " is-small" : "")}
-          role="region"
-          aria-label="Your Fathom desk"
+  const bar =
+    me.linked && !frame.open ? (
+      <div className="frl-bar">
+        <button
+          className="frl-pill"
+          onClick={() => setDesk(desk === "open" ? "small" : "open")}
+          title="Your own Fathom desk, on your screen only"
         >
-          <div className="frl-head">
-            <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} />
-            <b>Your Fathom desk</b>
-            <span className="frl-by">only you see this</span>
-            <span style={{ flex: 1 }} />
-            <button className="frl-btn" onClick={() => void openPicker()}>
-              Bring a case to the room
-            </button>
-            <button
-              className="frl-btn"
-              aria-pressed={flows}
-              title="Ask Fathom to build a workflow: where it starts, where it ends"
-              onClick={() => setFlows((v) => !v)}
-            >
-              {flows ? "Back to the desk" : "Workflows"}
-            </button>
-            <button
-              className="frl-btn"
-              onClick={() => setDesk(desk === "small" ? "open" : "small")}
-            >
-              {desk === "small" ? "Show" : "Minimize"}
-            </button>
-            <button className="frl-x" onClick={() => setDesk("off")} aria-label="Close your desk">
-              ×
-            </button>
-          </div>
-          <iframe
-            key={flows ? "flows" : "desk"}
-            className="frl-frame"
-            src={deskFrameSrc(me.origin || FATHOM, me.deskUrl, flows)}
-            title="Your Fathom desk"
-            referrerPolicy="no-referrer"
-            allow="clipboard-write"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
-          />
-        </div>
-      )}
-
-      {picking && (
-        <div className="frl-scrim" onClick={() => setPicking(false)}>
-          <div
-            className="frl-pick"
-            role="dialog"
-            aria-label="Open a Fathom case"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="frl-head">
-              <b>Open a Fathom case in this room</b>
-              <button className="frl-x" onClick={() => setPicking(false)} aria-label="Close">
-                ×
-              </button>
-            </div>
-            <div className="frl-aud">
-              <label className={audience === "client" ? "is-on" : ""}>
-                <input
-                  type="radio"
-                  checked={audience === "client"}
-                  onChange={() => setAudience("client")}
-                />
-                <span>
-                  <b>Client deck</b>
-                  <small>
-                    For everyone here, the client too. The deck as the client&apos;s own link shows
-                    it.
-                  </small>
-                </span>
-              </label>
-              <label className={audience === "team" ? "is-on" : ""}>
-                <input
-                  type="radio"
-                  checked={audience === "team"}
-                  onChange={() => setAudience("team")}
-                />
-                <span>
-                  <b>Team view</b>
-                  <small>
-                    Only while everyone here is linked to your Fathom workspace. Pauses if anyone
-                    else walks in.
-                  </small>
-                </span>
-              </label>
-            </div>
-            <input
-              className="frl-q"
-              placeholder="Search your cases"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <div className="frl-list">
-              {cases === null && <p className="frl-note">Loading your cases…</p>}
-              {cases?.length === 0 && !pickNote && (
-                <p className="frl-note">No cases on your desk.</p>
-              )}
-              {shown.map((c) => {
-                const blocked = audience === "client" && (!c.clientDeck || !me.canHostClients);
-                return (
-                  <button
-                    key={c.caseId}
-                    className="frl-case"
-                    disabled={blocked}
-                    onClick={() => void openCase(c)}
-                  >
-                    <b>{c.client}</b>
-                    <small>
-                      {[
-                        c.carrier,
-                        c.renewalDate && `renews ${String(c.renewalDate).slice(0, 10)}`,
-                        c.status,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      {audience === "client" && !c.clientDeck ? " · no client deck yet" : ""}
-                    </small>
-                  </button>
-                );
-              })}
-            </div>
-            {pickNote === "relink" ? (
-              <p className="frl-note frl-warn">
-                Fathom didn&apos;t accept your link any more, so it&apos;s been undone.{" "}
-                <a
-                  href={`/api/fathom/link?next=${encodeURIComponent(window.location.pathname + window.location.search)}`}
-                  style={{ color: "#F6C36A", fontWeight: 700 }}
-                >
-                  Link your Fathom desk again
-                </a>{" "}
-                and your cases come back.
-              </p>
-            ) : (
-              pickNote && <p className="frl-note frl-warn">{pickNote}</p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {frame.open && small && (
-        <button className="frl-pill is-left" onClick={() => setSmall(false)}>
-          <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} /> {frame.client} ·
-          Show the case
+          <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} /> My Fathom desk
         </button>
-      )}
-
-      {/* Minimized, the case stays loaded but hidden: a room view opens once,
-          so taking its frame away and back would show it closed. */}
-      {frame.open && (
-        <div
-          className="frl-stage"
-          role="region"
-          aria-label="Fathom case"
-          style={small ? { display: "none" } : undefined}
+        <button
+          className="frl-pill"
+          onClick={() => void openPicker()}
+          title="Open one of your Fathom cases for everyone in this room"
         >
-          <div className="frl-head">
-            <img src="/brand/replyall/fathom.png" alt="" width={20} height={20} />
-            <b>{frame.client}</b>
-            <span className="frl-tag">
-              {frame.audience === "team" ? "Team view" : "Client deck"}
-            </span>
-            <span className="frl-by">opened by {frame.by}</span>
-            <span style={{ flex: 1 }} />
-            {url && (
-              <button className="frl-btn" onClick={() => void mint()} title="Load the case again">
-                Reload
-              </button>
-            )}
-            {pulse.shown && frame.audience && (
-              <button
-                className="frl-btn"
-                onClick={() => {
-                  setMail(true);
-                  setDraft(null);
-                  setMailNote("");
-                }}
-              >
-                Draft the email
-              </button>
-            )}
-            <button className="frl-btn" onClick={() => setSmall(true)}>
-              Minimize
-            </button>
-            {me.linked && (
-              <button className="frl-btn frl-close" onClick={() => void closeCase()}>
-                Close for everyone
-              </button>
-            )}
-          </div>
-          <div className="frl-body">
-            {url ? (
-              <iframe
-                key={url}
-                className="frl-frame"
-                src={url}
-                title={`Fathom: ${frame.client}`}
-                referrerPolicy="no-referrer"
-                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
-              />
-            ) : (
-              <div className="frl-wait">{viewNote}</div>
-            )}
-            {pulse.shown && (
-              <aside className="frl-pulse" aria-label="On this case">
-                <div className="frl-pulse-h">On this case now</div>
-                {pulse.here?.length ? (
-                  pulse.here.map((p) => (
-                    <div key={p.fathomUserId} className="frl-here">
-                      <span className="frl-live" aria-hidden />
-                      <b>{p.name}</b>
-                      <small>
-                        {p.where === "composer"
-                          ? `in the composer${p.section ? `: ${p.section}` : ""}`
-                          : "on the case"}
-                      </small>
-                    </div>
-                  ))
-                ) : (
-                  <p className="frl-note">Nobody has it open in Fathom.</p>
-                )}
-                <div className="frl-pulse-h" style={{ marginTop: 14 }}>
-                  Activity
-                </div>
-                {pulse.items?.length ? (
-                  pulse.items.map((it, i) => (
-                    <div key={i} className="frl-act">
-                      <span>{it.text}</span>
-                      <small>{[it.who, ago(it.at)].filter(Boolean).join(" · ")}</small>
-                    </div>
-                  ))
-                ) : (
-                  <p className="frl-note">Nothing yet.</p>
-                )}
-              </aside>
-            )}
-          </div>
-        </div>
-      )}
-      {mail && (
-        <div className="frl-scrim" onClick={() => setMail(false)}>
-          <div
-            className="frl-pick"
-            role="dialog"
-            aria-label="Draft the client email"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="frl-head">
-              <b>The client email · {frame.client}</b>
-              <button className="frl-x" onClick={() => setMail(false)} aria-label="Close">
-                ×
-              </button>
-            </div>
-            {!draft ? (
-              <>
-                <p className="frl-note">
-                  Fathom writes it as its composer&apos;s Mail to client does. You get a draft to
-                  send from your own mail; nothing is sent from here.
-                </p>
-                <div className="frl-pulse-h">To: people in this room</div>
-                <div className="frl-people">
-                  {(pulse.people || []).length ? (
-                    (pulse.people || []).map((p) => (
-                      <label key={p.id} className={p.guest ? "is-off" : ""}>
-                        <input
-                          type="checkbox"
-                          disabled={p.guest}
-                          checked={mailPeople.has(p.id)}
-                          onChange={() =>
-                            setMailPeople((cur) => {
-                              const n = new Set(cur);
-                              if (n.has(p.id)) n.delete(p.id);
-                              else n.add(p.id);
-                              return n;
-                            })
-                          }
-                        />
-                        {p.name}
-                        {p.guest && <small> · a guest: type their address below</small>}
-                      </label>
-                    ))
-                  ) : (
-                    <p className="frl-note">Nobody else is here.</p>
-                  )}
-                </div>
-                <div className="frl-pulse-h">To: others</div>
-                <input
-                  className="frl-q"
-                  placeholder="name@firm.ca, Pat Lee <pat@client.ca>"
-                  value={mailTo}
-                  onChange={(e) => setMailTo(e.target.value)}
-                />
-                <div className="frl-pulse-h">Cc</div>
-                <input
-                  className="frl-q"
-                  placeholder="Optional"
-                  value={mailCc}
-                  onChange={(e) => setMailCc(e.target.value)}
-                />
-                <button
-                  className="frl-btn frl-close"
-                  disabled={mailBusy}
-                  onClick={() => void writeEmail()}
-                >
-                  {mailBusy ? "Fathom is writing…" : "Write the email"}
+          <span>
+            Bring a case<span className="frl-long"> to the room</span>
+          </span>
+        </button>
+      </div>
+    ) : !me.linked && !!me.origin && !frame.open ? (
+      <div className="frl-bar">
+        <button className="frl-pill" onClick={() => setAsk(true)} title="Fathom, for your firm">
+          <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} /> My Fathom desk
+        </button>
+        <button className="frl-pill" onClick={() => setAsk(true)} title="Fathom, for your firm">
+          <span>
+            Bring a case<span className="frl-long"> to the room</span>
+          </span>
+        </button>
+      </div>
+    ) : null;
+
+  return (
+    <>
+      {/* On a phone the bar sits in the page itself (a line of its own). */}
+      {phone && bar}
+      {createPortal(
+        <>
+          <style>{CSS}</style>
+          {!phone && bar}
+          {ask && <FathomAsk onClose={() => setAsk(false)} />}
+
+          {me.linked && desk !== "off" && (
+            <div
+              className={"frl-desk" + (desk === "small" ? " is-small" : "")}
+              role="region"
+              aria-label="Your Fathom desk"
+            >
+              <div className="frl-head">
+                <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} />
+                <b>Your Fathom desk</b>
+                <span className="frl-by">only you see this</span>
+                <span style={{ flex: 1 }} />
+                <button className="frl-btn" onClick={() => void openPicker()}>
+                  Bring a case to the room
                 </button>
-              </>
-            ) : (
-              <>
-                <div className="frl-pulse-h">Subject</div>
-                <b>{draft.subject}</b>
-                <pre className="frl-mail">{draft.text}</pre>
-                {draft.pdfAttached && <p className="frl-note">The deck PDF is attached.</p>}
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <button className="frl-btn frl-close" onClick={saveDraft}>
-                    Save the draft (.eml)
+                <button
+                  className="frl-btn"
+                  aria-pressed={flows}
+                  title="Ask Fathom to build a workflow: where it starts, where it ends"
+                  onClick={() => setFlows((v) => !v)}
+                >
+                  {flows ? "Back to the desk" : "Workflows"}
+                </button>
+                <button
+                  className="frl-btn"
+                  onClick={() => setDesk(desk === "small" ? "open" : "small")}
+                >
+                  {desk === "small" ? "Show" : "Minimize"}
+                </button>
+                <button
+                  className="frl-x"
+                  onClick={() => setDesk("off")}
+                  aria-label="Close your desk"
+                >
+                  ×
+                </button>
+              </div>
+              <iframe
+                key={flows ? "flows" : "desk"}
+                className="frl-frame"
+                src={deskFrameSrc(me.origin || FATHOM, me.deskUrl, flows)}
+                title="Your Fathom desk"
+                referrerPolicy="no-referrer"
+                allow="clipboard-write"
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
+              />
+            </div>
+          )}
+
+          {picking && (
+            <div className="frl-scrim" onClick={() => setPicking(false)}>
+              <div
+                className="frl-pick"
+                role="dialog"
+                aria-label="Open a Fathom case"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="frl-head">
+                  <b>Open a Fathom case in this room</b>
+                  <button className="frl-x" onClick={() => setPicking(false)} aria-label="Close">
+                    ×
                   </button>
+                </div>
+                <div className="frl-aud">
+                  <label className={audience === "client" ? "is-on" : ""}>
+                    <input
+                      type="radio"
+                      checked={audience === "client"}
+                      onChange={() => setAudience("client")}
+                    />
+                    <span>
+                      <b>Client deck</b>
+                      <small>
+                        For everyone here, the client too. The deck as the client&apos;s own link
+                        shows it.
+                      </small>
+                    </span>
+                  </label>
+                  <label className={audience === "team" ? "is-on" : ""}>
+                    <input
+                      type="radio"
+                      checked={audience === "team"}
+                      onChange={() => setAudience("team")}
+                    />
+                    <span>
+                      <b>Team view</b>
+                      <small>
+                        Only while everyone here is linked to your Fathom workspace. Pauses if
+                        anyone else walks in.
+                      </small>
+                    </span>
+                  </label>
+                </div>
+                <input
+                  className="frl-q"
+                  placeholder="Search your cases"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
+                <div className="frl-list">
+                  {cases === null && <p className="frl-note">Loading your cases…</p>}
+                  {cases?.length === 0 && !pickNote && (
+                    <p className="frl-note">No cases on your desk.</p>
+                  )}
+                  {shown.map((c) => {
+                    const blocked = audience === "client" && (!c.clientDeck || !me.canHostClients);
+                    return (
+                      <button
+                        key={c.caseId}
+                        className="frl-case"
+                        disabled={blocked}
+                        onClick={() => void openCase(c)}
+                      >
+                        <b>{c.client}</b>
+                        <small>
+                          {[
+                            c.carrier,
+                            c.renewalDate && `renews ${String(c.renewalDate).slice(0, 10)}`,
+                            c.status,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                          {audience === "client" && !c.clientDeck ? " · no client deck yet" : ""}
+                        </small>
+                      </button>
+                    );
+                  })}
+                </div>
+                {pickNote === "relink" ? (
+                  <p className="frl-note frl-warn">
+                    Fathom didn&apos;t accept your link any more, so it&apos;s been undone.{" "}
+                    <a
+                      href={`/api/fathom/link?next=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+                      style={{ color: "#F6C36A", fontWeight: 700 }}
+                    >
+                      Link your Fathom desk again
+                    </a>{" "}
+                    and your cases come back.
+                  </p>
+                ) : (
+                  pickNote && <p className="frl-note frl-warn">{pickNote}</p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {frame.open && small && (
+            <button className="frl-pill is-left" onClick={() => setSmall(false)}>
+              <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} /> {frame.client}{" "}
+              · Show the case
+            </button>
+          )}
+
+          {/* Minimized, the case stays loaded but hidden: a room view opens once,
+          so taking its frame away and back would show it closed. */}
+          {frame.open && (
+            <div
+              className="frl-stage"
+              role="region"
+              aria-label="Fathom case"
+              style={small ? { display: "none" } : undefined}
+            >
+              <div className="frl-head">
+                <img src="/brand/replyall/fathom.png" alt="" width={20} height={20} />
+                <b>{frame.client}</b>
+                <span className="frl-tag">
+                  {frame.audience === "team" ? "Team view" : "Client deck"}
+                </span>
+                <span className="frl-by">opened by {frame.by}</span>
+                <span style={{ flex: 1 }} />
+                {url && (
                   <button
                     className="frl-btn"
-                    onClick={() =>
-                      void navigator.clipboard?.writeText(`${draft.subject}\n\n${draft.text}`)
-                    }
+                    onClick={() => void mint()}
+                    title="Load the case again"
                   >
-                    Copy the email
+                    Reload
                   </button>
-                  <button className="frl-btn" onClick={() => setDraft(null)}>
-                    Change recipients
+                )}
+                {pulse.shown && frame.audience && (
+                  <button
+                    className="frl-btn"
+                    onClick={() => {
+                      setMail(true);
+                      setDraft(null);
+                      setMailNote("");
+                    }}
+                  >
+                    Draft the email
+                  </button>
+                )}
+                <button className="frl-btn" onClick={() => setSmall(true)}>
+                  Minimize
+                </button>
+                {me.linked && (
+                  <button className="frl-btn frl-close" onClick={() => void closeCase()}>
+                    Close for everyone
+                  </button>
+                )}
+              </div>
+              <div className="frl-body">
+                {url ? (
+                  <iframe
+                    key={url}
+                    className="frl-frame"
+                    src={url}
+                    title={`Fathom: ${frame.client}`}
+                    referrerPolicy="no-referrer"
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+                  />
+                ) : (
+                  <div className="frl-wait">{viewNote}</div>
+                )}
+                {pulse.shown && (
+                  <aside className="frl-pulse" aria-label="On this case">
+                    <div className="frl-pulse-h">On this case now</div>
+                    {pulse.here?.length ? (
+                      pulse.here.map((p) => (
+                        <div key={p.fathomUserId} className="frl-here">
+                          <span className="frl-live" aria-hidden />
+                          <b>{p.name}</b>
+                          <small>
+                            {p.where === "composer"
+                              ? `in the composer${p.section ? `: ${p.section}` : ""}`
+                              : "on the case"}
+                          </small>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="frl-note">Nobody has it open in Fathom.</p>
+                    )}
+                    <div className="frl-pulse-h" style={{ marginTop: 14 }}>
+                      Activity
+                    </div>
+                    {pulse.items?.length ? (
+                      pulse.items.map((it, i) => (
+                        <div key={i} className="frl-act">
+                          <span>{it.text}</span>
+                          <small>{[it.who, ago(it.at)].filter(Boolean).join(" · ")}</small>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="frl-note">Nothing yet.</p>
+                    )}
+                  </aside>
+                )}
+              </div>
+            </div>
+          )}
+          {mail && (
+            <div className="frl-scrim" onClick={() => setMail(false)}>
+              <div
+                className="frl-pick"
+                role="dialog"
+                aria-label="Draft the client email"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="frl-head">
+                  <b>The client email · {frame.client}</b>
+                  <button className="frl-x" onClick={() => setMail(false)} aria-label="Close">
+                    ×
                   </button>
                 </div>
-                <p className="frl-note">
-                  Open the .eml and it opens in your mail as a draft, addressed, ready for you to
-                  send.
-                </p>
-              </>
-            )}
-            {mailNote && <p className="frl-note frl-warn">{mailNote}</p>}
-          </div>
-        </div>
+                {!draft ? (
+                  <>
+                    <p className="frl-note">
+                      Fathom writes it as its composer&apos;s Mail to client does. You get a draft
+                      to send from your own mail; nothing is sent from here.
+                    </p>
+                    <div className="frl-pulse-h">To: people in this room</div>
+                    <div className="frl-people">
+                      {(pulse.people || []).length ? (
+                        (pulse.people || []).map((p) => (
+                          <label key={p.id} className={p.guest ? "is-off" : ""}>
+                            <input
+                              type="checkbox"
+                              disabled={p.guest}
+                              checked={mailPeople.has(p.id)}
+                              onChange={() =>
+                                setMailPeople((cur) => {
+                                  const n = new Set(cur);
+                                  if (n.has(p.id)) n.delete(p.id);
+                                  else n.add(p.id);
+                                  return n;
+                                })
+                              }
+                            />
+                            {p.name}
+                            {p.guest && <small> · a guest: type their address below</small>}
+                          </label>
+                        ))
+                      ) : (
+                        <p className="frl-note">Nobody else is here.</p>
+                      )}
+                    </div>
+                    <div className="frl-pulse-h">To: others</div>
+                    <input
+                      className="frl-q"
+                      placeholder="name@firm.ca, Pat Lee <pat@client.ca>"
+                      value={mailTo}
+                      onChange={(e) => setMailTo(e.target.value)}
+                    />
+                    <div className="frl-pulse-h">Cc</div>
+                    <input
+                      className="frl-q"
+                      placeholder="Optional"
+                      value={mailCc}
+                      onChange={(e) => setMailCc(e.target.value)}
+                    />
+                    <button
+                      className="frl-btn frl-close"
+                      disabled={mailBusy}
+                      onClick={() => void writeEmail()}
+                    >
+                      {mailBusy ? "Fathom is writing…" : "Write the email"}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="frl-pulse-h">Subject</div>
+                    <b>{draft.subject}</b>
+                    <pre className="frl-mail">{draft.text}</pre>
+                    {draft.pdfAttached && <p className="frl-note">The deck PDF is attached.</p>}
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button className="frl-btn frl-close" onClick={saveDraft}>
+                        Save the draft (.eml)
+                      </button>
+                      <button
+                        className="frl-btn"
+                        onClick={() =>
+                          void navigator.clipboard?.writeText(`${draft.subject}\n\n${draft.text}`)
+                        }
+                      >
+                        Copy the email
+                      </button>
+                      <button className="frl-btn" onClick={() => setDraft(null)}>
+                        Change recipients
+                      </button>
+                    </div>
+                    <p className="frl-note">
+                      Open the .eml and it opens in your mail as a draft, addressed, ready for you
+                      to send.
+                    </p>
+                  </>
+                )}
+                {mailNote && <p className="frl-note frl-warn">{mailNote}</p>}
+              </div>
+            </div>
+          )}
+        </>,
+        document.body,
       )}
-    </>,
-    document.body,
+    </>
   );
 }
 
@@ -690,7 +719,10 @@ const CSS = `
 .frl-frame{flex:1;width:100%;min-width:0;border:0;background:#fff}
 .frl-bar{position:fixed;left:150px;bottom:18px;z-index:70;display:flex;gap:8px}
 .frl-pill.is-left{left:150px;transform:none}
-@media (max-width:700px){.frl-bar,.frl-pill.is-left{left:12px;bottom:70px}}
+@media (max-width:700px){.frl-bar,.frl-pill.is-left{left:12px;bottom:70px}
+.weered-center-body>.frl-bar{position:static;order:1;flex-shrink:0;padding:8px 50px 8px 12px;gap:8px;border-top:1px solid rgba(255,255,255,.07)}
+.weered-center-body>.frl-bar .frl-long{display:none}
+.weered-center-body>.frl-bar .frl-pill{flex:1 1 0;min-width:0;justify-content:center;padding:7px 10px;font-size:12.5px;white-space:nowrap;box-shadow:none}}
 .frl-bar .frl-pill{position:static;transform:none}
 .frl-body{flex:1;display:flex;min-height:0}
 .frl-pulse{width:250px;flex-shrink:0;overflow:auto;padding:12px;background:#0C2140;border-left:1px solid #1E3A5F;color:#EEF3F9}

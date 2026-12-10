@@ -573,7 +573,7 @@ function VoiceCard({ tile, moduleType, roomUsers, getVideoElement }: { tile: any
     : tile.isLocal ? "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 6%, transparent)" : "var(--weered-room-hollow)";
 
   return (
-    <div style={{
+    <div className="weered-voice-card" style={{
       width: 200, borderRadius: 12, overflow: "hidden",
       border: `1.5px solid ${borderColor}`,
       background: bgColor,
@@ -739,14 +739,14 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
   return (
     <div style={{ background: "color-mix(in srgb, var(--weered-room-stage, #000000) 35%, transparent)", borderBottom: "1px solid rgba(148,163,184,.12)", padding: "12px 16px", display: "flex", flexDirection: "column", gap: 12, height: "100%", ...style }}>
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
+      <div className="weered-stage-head" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
         <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" as const, opacity: 0.5, display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ width: 7, height: 7, borderRadius: "50%", background: live ? "#22c55e" : "rgba(255,255,255,.2)", boxShadow: live ? "0 0 6px #22c55e" : "none", display: "inline-block" }} />
           People
           {connState === "connecting" && <span style={{ opacity: 0.5 }}> connecting…</span>}
           {connState === "error"      && <span style={{ color: "#fca5a5" }}> {errorMsg}</span>}
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <div className="weered-stage-ctl" style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {live && (
             <button onClick={toggleMute} style={{ padding: "5px 12px", borderRadius: 8, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: "var(--weered-room-surface-3)", color: "rgba(255,255,255,.8)" }}>
               {muted ? "🔇 Unmute" : "🎙 Mute"}

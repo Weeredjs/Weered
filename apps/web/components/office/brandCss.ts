@@ -99,6 +99,21 @@ html[data-pro-host] .uhc-tier{display:none}
   box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(10px);font-size:13px;color:#EEF3F9;max-width:calc(100vw - 24px)}
 .ofc-office-bar b{font-weight:700}
 .ofc-office-bar .ofc-office-door{font-size:12px;opacity:.75}
+/* A phone (James 2026-12-09, "A lot going on"): the office's status bar and
+   Fathom's two buttons each take a line of the page, above and below the
+   room, instead of floating over its title and its tabs. The room's own
+   controls keep their words on one line, and two people sit side by side. */
+@media (max-width:700px){
+html[data-pro-host] .weered-center-body:has(>.ofc-office-bar,>.frl-bar){display:flex;flex-direction:column}
+html[data-pro-host] .weered-center-body:has(>.ofc-office-bar,>.frl-bar)>div:not(.ofc-office-bar):not(.frl-bar){flex:1 1 0;min-height:0}
+.weered-center-body>.ofc-office-bar{position:static;transform:none;order:-1;flex-shrink:0;max-width:none;margin:8px 10px 4px;padding:6px 8px 6px 12px;
+  border-radius:14px;flex-wrap:wrap;gap:6px 10px;box-shadow:none;backdrop-filter:none}
+.ofc-office-pop,.ofc-office-knocks{top:96px}
+html[data-pro-host] .weered-stage-head{flex-wrap:wrap;gap:8px}
+html[data-pro-host] .weered-stage-ctl{flex-wrap:wrap}
+html[data-pro-host] .weered-stage-ctl button{white-space:nowrap}
+html[data-pro-host] .weered-voice-card{width:calc(50% - 5px)!important}
+}
 .ofc-office-shelf{display:inline-flex;gap:2px;font-size:16px;line-height:1;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.06)}
 .ofc-office-knocks{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:62;display:flex;flex-direction:column;gap:6px}
 .ofc-office-knock{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 16px;border-radius:999px;font-size:13.5px;color:#EEF3F9;
