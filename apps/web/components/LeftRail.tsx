@@ -268,10 +268,10 @@ export default function LeftRail() {
     if (!isLobbyActive || !lobbyPresence.length) return users;
     const seen = new Map<string, any>();
     for (const u of lobbyPresence) {
-      if (u?.id) seen.set(u.id, u);
+      if (u?.id) seen.set(u.id, { ...u, role: undefined }); // a room's star stays in that room
     }
     for (const u of Array.isArray(users) ? users : []) {
-      if (u?.id && !seen.has(u.id)) seen.set(u.id, u);
+      if (u?.id) seen.set(u.id, seen.has(u.id) ? { ...seen.get(u.id), role: u.role } : u);
     }
     return Array.from(seen.values());
   }, [isLobbyActive, lobbyPresence, users]);
