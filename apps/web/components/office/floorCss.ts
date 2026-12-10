@@ -326,13 +326,17 @@ html[data-pro-host] :is(.weered-left, .weered-overlay-panel-left) .ofc-mcard-sta
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---- the account corner Reply All and Fathom share (MemberCard.tsx; James
-   2026-12-08). Fathom's shape: white card, accent strip, dark person block,
-   white two-button foot. The rail's theme flattens what's put in it, so each
+   2026-12-08). Fathom's shape: strip, dark person block, two-button foot.
+   Reply All's colours (James 2026-12-09): Fathom's white strip and foot sit
+   on its light desk, but they glared on a dark floor, so here the whole card
+   is the floor's dark, the strip carries the accent as a line and its words,
+   and the foot is quiet. The rail's theme flattens what's put in it, so each
    rule says so firmly. ---- */
-html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard{margin:0 0 14px;border-radius:3px!important;overflow:hidden;background:#fff!important;border:0!important;
-  box-shadow:0 0 0 1px rgba(0,0,0,.06),0 1px 2px rgba(16,24,40,.05),0 14px 30px -18px rgba(16,24,40,.3)!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard{margin:0 0 14px;border-radius:3px!important;overflow:hidden;background:#0C1524!important;border:0!important;
+  box-shadow:0 0 0 1px rgba(255,255,255,.07),0 14px 30px -18px rgba(0,0,0,.6)!important}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;
-  background:var(--o-c6a15b)!important;color:#0C1524!important}
+  background:color-mix(in srgb,var(--o-c6a15b) 14%,#0C1524)!important;color:var(--o-c6a15b)!important;
+  box-shadow:inset 0 2px 0 var(--o-c6a15b),inset 0 -1px 0 rgba(255,255,255,.06)!important}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-kicker{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;font-weight:700;letter-spacing:.1em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
@@ -360,12 +364,12 @@ html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-over
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-firm{font-size:12px;font-weight:500;color:#C5CDD9!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-link{color:#C5CDD9!important;text-decoration:none;border-bottom:1px dotted rgba(197,205,217,.5)}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-muted{margin-top:3px;font-size:12px;color:#8A96A8!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-foot{display:grid;grid-template-columns:1fr 1fr;background:#fff!important}
-html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-foot button{padding:9px 0!important;border:0!important;border-radius:0!important;background:#fff!important;cursor:pointer;
-  font-size:11px!important;font-weight:600!important;color:#4C5768!important;letter-spacing:0;text-transform:none}
-html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-foot button+button{border-left:1px solid rgba(0,0,0,.08)!important}
-html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-foot button:hover{background:rgba(0,0,0,.03)!important}
-html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-form{padding:2px 12px 12px;background:#0C1524!important;border-top:1px solid rgba(0,0,0,.08)}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-foot{display:grid;grid-template-columns:1fr 1fr;background:#0C1524!important;border-top:1px solid rgba(255,255,255,.07)!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-foot button{padding:9px 0!important;border:0!important;border-radius:0!important;background:transparent!important;cursor:pointer;box-shadow:none!important;
+  font-size:11px!important;font-weight:600!important;color:#8A96A8!important;letter-spacing:0;text-transform:none}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-foot button+button{border-left:1px solid rgba(255,255,255,.07)!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-foot button:hover{background:rgba(255,255,255,.04)!important;color:#F6F2E9!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-form{padding:2px 12px 12px;background:#0C1524!important;border-top:1px solid rgba(255,255,255,.07)}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard-form .ofc-text{width:100%;padding:7px 10px!important;font-size:13px!important;border-radius:8px!important}
 /* The rail's theme rounds and squares what's in it; the corner keeps its own shape. */
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.weered-left, .weered-overlay-panel-left) .ofc-ucard :is(.ofc-ucard-strip,.ofc-ucard-person,.ofc-ucard-foot,.ofc-ucard-foot button){border-radius:0!important}
