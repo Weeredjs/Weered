@@ -9,6 +9,10 @@
 // - DELETE /office/booking/:id       host: cancel (the client is told)
 // - POST /office/booking/settings    host: hours, length, time away
 // - GET  /office/calendar/:key       the feed Outlook subscribes to
+// - GET/POST /office/booking/decide/:id   James confirms a request, offers
+//                                    other times, or says he can't (from his
+//                                    email's link, or his Bookings)
+// - GET/POST /office/booking/offer/:id    the visitor takes a time he offered
 //
 // Mail (copy settled with the Daily Ops session, 2026-11-16, verbatim). Until
 // James sets up office@eastcoastemployeebenefits.com, it goes out through
@@ -16,7 +20,7 @@
 // OFFICE_SMTP_HOST/USER/PASS and OFFICE_MAIL_FROM set on the server, it goes
 // from ECEB's own domain through Websavers and the invite becomes a REQUEST
 // (an Accept bar) with a matching CANCEL. Config only, no rebuild.
-import { randomBytes } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import nodemailer, { type Transporter } from "nodemailer";
 import type { FastifyInstance } from "fastify";
 import { sendMail } from "../lib/email";
@@ -25,6 +29,7 @@ import { swallow } from "../lib/logger";
 import {
   active,
   book,
+  confirmed,
   cleanSettings,
   firstName,
   icsCalendar,
@@ -140,7 +145,7 @@ const clientEvent = (b: Booking, sequence = 0) =>
   });
 const jamesEvent = (b: Booking) =>
   icsEvent(b, {
-    summary: `Follow-up: ${b.name}`,
+    summary: b.status === "pending" ? `Request (not confirmed): ${b.name}` : `Follow-up: ${b.name}`,
     description: `${b.name} <${b.email}>${b.note ? `\n\n${b.note}` : ""}\n\nThe office: ${OFFICE_LINK}`,
     location: OFFICE_LINK,
   });
@@ -249,6 +254,178 @@ async function mailReminder(b: Booking) {
   });
 }
 
+// --- Confirm first (James 2026-12-10, "Option 1") ------------------------------
+// The page only knows James's hours are open, not whether he's free. With
+// confirmFirst on, a visitor's booking is a request: they're told it's asked
+// for, James gets one link to confirm it, offer other times, or say he can't,
+// and only a confirmed booking gets the invite.
+
+const decideLink = (b: Booking) =>
+  `${OFFICE_LINK}/api/office/booking/decide/${encodeURIComponent(b.id)}?k=${encodeURIComponent(b.decideKey || "")}`;
+const offerLink = (b: Booking, start: string) =>
+  `${OFFICE_LINK}/api/office/booking/offer/${encodeURIComponent(b.id)}?k=${encodeURIComponent(b.offerKey || "")}&start=${encodeURIComponent(start)}`;
+
+async function mailRequested(b: Booking) {
+  const when = whenPlain(b.start);
+  const first = firstName(b.name);
+  await send({
+    to: b.email,
+    replyTo: JAMES(),
+    subject: `Requested: ${when} Atlantic`,
+    html: mailHtml([
+      `Hi ${esc(first)},`,
+      `Thanks. You've asked for <b>${esc(when)} Atlantic</b>.`,
+      `I'll confirm by email shortly, and the calendar invite comes with it.`,
+      `Need a different time? Reply to this email or call me at ${PHONE}.`,
+      `James`,
+    ]),
+    text: `Hi ${first},\n\nThanks. You've asked for ${when} Atlantic.\n\nI'll confirm by email shortly, and the calendar invite comes with it.\n\nNeed a different time? Reply to this email or call me at ${PHONE}.\n\nJames\n\n${SIGN_TEXT}`,
+  });
+  const link = decideLink(b);
+  await send({
+    to: JAMES(),
+    fromName: "The office",
+    replyTo: b.email,
+    subject: `[office] Confirm? ${b.name}, ${when}`,
+    html: `<p>${esc(b.name)} (${esc(b.email)}) asked for <b>${esc(when)} Atlantic</b>.</p>${b.note ? `<p>${esc(b.note)}</p>` : ""}<p><a href="${esc(link)}" style="display:inline-block;padding:10px 16px;background:#0c2140;color:#fff;text-decoration:none;font-weight:700">Confirm, offer other times, or say you can't</a></p><p>They've been told it's requested and that you'll confirm. The time is held for them until you answer. Reply to write to them.</p>`,
+    text: `${b.name} (${b.email}) asked for ${when} Atlantic.${b.note ? `\n\n${b.note}` : ""}\n\nConfirm, offer other times, or say you can't:\n${link}\n\nThey've been told it's requested and that you'll confirm. The time is held for them until you answer.`,
+  });
+}
+
+async function mailOffered(b: Booking, note: string) {
+  const when = whenPlain(b.start);
+  const first = firstName(b.name);
+  const times = b.offered || [];
+  const list = times
+    .map(
+      (t) =>
+        `<a href="${esc(offerLink(b, t))}" style="color:#a8843f;font-weight:700">${esc(whenPlain(t))} Atlantic</a>`,
+    )
+    .join("<br>");
+  await send({
+    to: b.email,
+    replyTo: JAMES(),
+    subject: `Another time? (instead of ${when})`,
+    html: mailHtml([
+      `Hi ${esc(first)},`,
+      `I can't do ${esc(when)}. Could one of these work instead?`,
+      list,
+      ...(note ? [esc(note)] : []),
+      `Pick one and it's booked; the invite comes straight away. Or reply with a time that suits you.`,
+      `James`,
+    ]),
+    text: `Hi ${first},\n\nI can't do ${when}. Could one of these work instead?\n\n${times.map((t) => `${whenPlain(t)} Atlantic: ${offerLink(b, t)}`).join("\n")}\n\n${note ? note + "\n\n" : ""}Pick one and it's booked; the invite comes straight away. Or reply with a time that suits you.\n\nJames\n\n${SIGN_TEXT}`,
+  });
+}
+
+async function mailDeclined(b: Booking, note: string) {
+  const when = whenPlain(b.start);
+  const first = firstName(b.name);
+  await send({
+    to: b.email,
+    replyTo: JAMES(),
+    subject: `About ${when}`,
+    html: mailHtml([
+      `Hi ${esc(first)},`,
+      `I'm sorry, I can't make ${esc(when)}.`,
+      ...(note ? [esc(note)] : []),
+      `Pick another time at ${officeA}, or reply and we'll find one.`,
+      `James`,
+    ]),
+    text: `Hi ${first},\n\nI'm sorry, I can't make ${when}.\n\n${note ? note + "\n\n" : ""}Pick another time at ${OFFICE_SHOWN}, or reply and we'll find one.\n\nJames\n\n${SIGN_TEXT}`,
+  });
+}
+
+async function mailNudge(b: Booking) {
+  const when = whenPlain(b.start);
+  const link = decideLink(b);
+  await send({
+    to: JAMES(),
+    fromName: "The office",
+    replyTo: b.email,
+    subject: `[office] Still waiting: ${b.name}, ${when}`,
+    html: `<p>${esc(b.name)} is still waiting to hear about <b>${esc(when)} Atlantic</b>.</p><p><a href="${esc(link)}">Confirm, offer other times, or say you can't</a></p>`,
+    text: `${b.name} is still waiting to hear about ${when} Atlantic.\n\n${link}`,
+  });
+}
+
+const sameKey = (a: string, b?: string) => {
+  if (!b || a.length !== b.length) return false;
+  return timingSafeEqual(Buffer.from(a), Buffer.from(b));
+};
+
+/** A plain page for the one-click links, in ECEB's letter look. Its script
+ *  posts back to the same address; nothing on the page acts on opening it, so
+ *  a mail scanner that opens the link changes nothing. */
+function pageHtml(title: string, body: string, script = ""): string {
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
+<style>
+body{margin:0;background:#f4f1ea;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b2a3d;padding:28px 14px}
+.card{max-width:600px;margin:0 auto;background:#fff;border:1px solid #e3dccb;border-radius:4px;padding:24px}
+.k{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#a8843f;margin-bottom:14px}
+h1{font-family:Georgia,serif;font-size:22px;margin:0 0 10px}
+p{line-height:1.55;margin:0 0 12px;color:#2b3a4c}
+.muted{color:#5b6876;font-size:13.5px}
+button{font:inherit;font-weight:700;cursor:pointer;padding:10px 16px;border-radius:3px;border:1px solid #0c2140;background:#0c2140;color:#fff}
+button.q{background:#fff;color:#0c2140}
+button:disabled{opacity:.5;cursor:default}
+.sec{margin-top:20px;padding-top:16px;border-top:1px solid #eee5d3}
+.day{font-weight:700;font-size:13px;margin:10px 0 6px}
+.slots{display:flex;flex-wrap:wrap;gap:6px}
+.slots label{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #d9d1bf;border-radius:3px;font-size:13.5px;cursor:pointer}
+.slots input:checked+span{font-weight:700}
+textarea{width:100%;box-sizing:border-box;min-height:64px;font:inherit;padding:8px;border:1px solid #d9d1bf;border-radius:3px}
+.done{padding:14px;background:#f1f7ef;border:1px solid #cfe3c8;border-radius:3px}
+</style></head><body><div class="card"><div class="k">East Coast Employee Benefits</div>${body}</div>${script ? `<script>${script}</script>` : ""}</body></html>`;
+}
+
+const PAGE_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+function sendPage(reply: any, code: number, html: string) {
+  reply
+    .code(code)
+    .header("Content-Type", "text/html; charset=utf-8")
+    .header("Cache-Control", "no-store")
+    .header("Referrer-Policy", "no-referrer")
+    .header("X-Robots-Tag", "noindex")
+    .header("Content-Security-Policy", PAGE_CSP);
+  return reply.send(html);
+}
+
+/** The script behind the pages' buttons: post the choice, show the answer. */
+const POST_SCRIPT = (key: string) => `
+const K=${JSON.stringify(key)};
+async function go(body,btn){
+  document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{
+    const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({k:K},body))});
+    const j=await r.json().catch(()=>({}));
+    const m=document.getElementById('main');
+    m.innerHTML='';const d=document.createElement('div');d.className='done';d.textContent=j.message||'Something went wrong. Try again, or reply to the email.';m.appendChild(d);
+  }catch(e){document.querySelectorAll('button').forEach(b=>b.disabled=false);alert('Could not reach the office. Try again.');}
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-do]');if(!b)return;
+  const act=b.getAttribute('data-do');
+  if(act==='suggest'){
+    const times=[...document.querySelectorAll('input[name=t]:checked')].map(i=>i.value);
+    if(!times.length){alert('Tick one to three times first.');return;}
+    go({do:'suggest',times,note:document.getElementById('sn').value},b);
+  }else if(act==='decline'){
+    go({do:'decline',note:document.getElementById('dn').value},b);
+  }else go({do:act,start:b.getAttribute('data-start')||undefined},b);
+});
+document.addEventListener('change',e=>{
+  if(e.target.name!=='t')return;
+  const on=document.querySelectorAll('input[name=t]:checked');
+  if(on.length>3)e.target.checked=false;
+});
+document.querySelectorAll('[data-local]').forEach(el=>{
+  try{const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;if(!tz||tz==='America/Halifax')return;
+  const t=new Intl.DateTimeFormat('en-CA',{timeZone:tz,weekday:'long',hour:'numeric',minute:'2-digit'}).format(new Date(el.getAttribute('data-local')));
+  el.textContent=' ('+t+' your time)';}catch(e){}
+});`;
+
 /** Bookings made without James in a day, at most (the public page's ceiling). */
 const PUBLIC_PER_DAY = 25;
 
@@ -303,13 +480,22 @@ export default async function officeBookingRoutes(app: FastifyInstance, opts: Op
       });
       if (!r.ok) return reply.code(409).send(r);
       writeStore(store);
-      void mailBooked(r.booking);
+      const pending = r.booking.status === "pending";
+      void (pending ? mailRequested(r.booking) : mailBooked(r.booking));
       if (!host)
         void alertOffice("booking", r.booking.id, {
-          title: `${r.booking.name} booked ${whenPlain(r.booking.start)}`,
-          body: "Atlantic time. It's on your office calendar.",
+          title: pending
+            ? `${r.booking.name} asked for ${whenPlain(r.booking.start)}`
+            : `${r.booking.name} booked ${whenPlain(r.booking.start)}`,
+          body: pending
+            ? "Atlantic time. Confirm it, offer other times, or say you can't: from your email or your Bookings."
+            : "Atlantic time. It's on your office calendar.",
         });
-      return reply.send({ ok: true, booking: { start: r.booking.start, end: r.booking.end } });
+      return reply.send({
+        ok: true,
+        pending,
+        booking: { start: r.booking.start, end: r.booking.end },
+      });
     },
   );
 
@@ -323,7 +509,19 @@ export default async function officeBookingRoutes(app: FastifyInstance, opts: Op
       ok: true,
       bookings: store.bookings
         .filter((b) => active(b) && Date.parse(b.end) > now - 3600_000)
-        .sort((a, b) => a.start.localeCompare(b.start)),
+        .sort((a, b) => a.start.localeCompare(b.start))
+        .map((b) => ({
+          id: b.id,
+          start: b.start,
+          end: b.end,
+          name: b.name,
+          email: b.email,
+          note: b.note,
+          by: b.by,
+          pending: b.status === "pending",
+          // His own link for offering other times, for a request.
+          ...(b.status === "pending" ? { decide: decideLink(b) } : {}),
+        })),
       settings: { ...store.settings, feedKey: undefined },
       feed: `${OFFICE_LINK}/api/office/calendar/${store.settings.feedKey}.ics`,
     });
@@ -357,6 +555,246 @@ export default async function officeBookingRoutes(app: FastifyInstance, opts: Op
     });
   });
 
+  // --- Confirm first: James's one link, and the visitor's offered times ----
+
+  /** James acting on a request: by his link's key, or signed in as the host. */
+  const decide = async (
+    b: Booking,
+    act: string,
+    times: unknown,
+    noteRaw: unknown,
+  ): Promise<string> => {
+    const first = firstName(b.name);
+    const when = whenPlain(b.start);
+    if (b.status !== "pending" || b.cancelledAt)
+      return b.cancelledAt
+        ? `Already done: ${first}'s request for ${when} was answered.`
+        : `Already confirmed: ${first} has ${when}.`;
+    const note = String(noteRaw || "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 400);
+    const store = readStore();
+    const live = store.bookings.find((x) => x.id === b.id);
+    if (!live) return "That request isn't on the calendar any more.";
+    const now = new Date().toISOString();
+    if (act === "confirm") {
+      delete live.status;
+      live.confirmedAt = now;
+      writeStore(store);
+      void mailBooked(live);
+      return `Confirmed. ${first} has the invite for ${when} Atlantic.`;
+    }
+    if (act === "decline") {
+      delete live.status;
+      live.declinedAt = now;
+      live.cancelledAt = now;
+      writeStore(store);
+      void mailDeclined(live, note);
+      return `Done. ${first} knows you can't make ${when}, and the time is open again.`;
+    }
+    if (act === "suggest") {
+      const open = new Set(openSlots(store));
+      const picked = (Array.isArray(times) ? times : [])
+        .map((t) => String(t))
+        .filter((t) => open.has(t))
+        .slice(0, 3);
+      if (!picked.length) return "Those times aren't open any more. Pick again.";
+      delete live.status;
+      live.declinedAt = now;
+      live.cancelledAt = now;
+      live.offered = picked.sort();
+      live.offerKey = randomBytes(18).toString("base64url");
+      writeStore(store);
+      void mailOffered(live, note);
+      return `Sent. ${first} can pick one of those, and it books straight away.`;
+    }
+    return "Pick confirm, other times, or can't make it.";
+  };
+
+  app.get("/office/booking/decide/:id", async (req, reply) => {
+    const id = String((req.params as any).id || "");
+    const k = String((req.query as any)?.k || "");
+    const store = readStore();
+    const b = store.bookings.find((x) => x.id === id);
+    if (!b || !sameKey(k, b.decideKey))
+      return sendPage(
+        reply,
+        404,
+        pageHtml(
+          "Not found",
+          `<h1>That link doesn't work</h1><p>It may be old. Your Bookings in the office have every request.</p>`,
+        ),
+      );
+    const when = whenPlain(b.start);
+    const first = firstName(b.name);
+    if (b.status !== "pending" || b.cancelledAt) {
+      const what = b.cancelledAt ? "answered" : "confirmed";
+      return sendPage(
+        reply,
+        200,
+        pageHtml(
+          "Already done",
+          `<h1>Already ${what}</h1><p>${esc(b.name)}, ${esc(when)} Atlantic.</p>`,
+        ),
+      );
+    }
+    // Other times to offer: the next open ones, a day at a time.
+    const slots = openSlots(store).slice(0, 60);
+    const byDay = new Map<string, string[]>();
+    for (const t of slots) {
+      const d = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Halifax",
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      }).format(new Date(t));
+      if (!byDay.has(d)) byDay.set(d, []);
+      byDay.get(d)!.push(t);
+    }
+    const days = [...byDay.entries()].slice(0, 6);
+    const grid = days.length
+      ? days
+          .map(
+            ([d, ts]) =>
+              `<div class="day">${esc(d)}</div><div class="slots">${ts
+                .map(
+                  (t) =>
+                    `<label><input type="checkbox" name="t" value="${esc(t)}"><span>${esc(timeText(t))}</span></label>`,
+                )
+                .join("")}</div>`,
+          )
+          .join("")
+      : `<p class="muted">No other open times in the next while. Open more hours in your Bookings, or say you can't and they can reply.</p>`;
+    const body = `<div id="main">
+<h1>${esc(b.name)} asked for ${esc(when)} Atlantic</h1>
+<p class="muted">${esc(b.email)}${b.note ? ` · ${esc(b.note)}` : ""}</p>
+<p><button data-do="confirm">Confirm it</button></p>
+<div class="sec"><b>Or offer other times</b> <span class="muted">(one to three; they pick one and it books)</span>${grid}
+<p style="margin-top:10px"><textarea id="sn" placeholder="A line to ${esc(first)} (optional)"></textarea></p>
+<p><button class="q" data-do="suggest">Send these times</button></p></div>
+<div class="sec"><b>Or say you can't make it</b>
+<p><textarea id="dn" placeholder="A line to ${esc(first)} (optional)"></textarea></p>
+<p><button class="q" data-do="decline">Tell ${esc(first)}</button></p></div>
+</div>`;
+    return sendPage(reply, 200, pageHtml(`${b.name}, ${when}`, body, POST_SCRIPT(k)));
+  });
+
+  app.post(
+    "/office/booking/decide/:id",
+    { config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } },
+    async (req, reply) => {
+      const id = String((req.params as any).id || "");
+      const body: any = req.body || {};
+      const store = readStore();
+      const b = store.bookings.find((x) => x.id === id);
+      const host =
+        b && !sameKey(String(body.k || ""), b.decideKey) ? await officeHostFromReq(req) : null;
+      if (!b || (!host && !sameKey(String(body.k || ""), b.decideKey)))
+        return reply.code(404).send({ ok: false, message: "That link doesn't work any more." });
+      const message = await decide(b, String(body.do || ""), body.times, body.note);
+      return reply.send({ ok: true, message });
+    },
+  );
+
+  // The visitor taking a time James offered: booked at once, no second wait.
+  app.get("/office/booking/offer/:id", async (req, reply) => {
+    const id = String((req.params as any).id || "");
+    const q: any = req.query || {};
+    const k = String(q.k || "");
+    const start = String(q.start || "");
+    const store = readStore();
+    const b = store.bookings.find((x) => x.id === id);
+    if (!b || !sameKey(k, b.offerKey) || !(b.offered || []).includes(start))
+      return sendPage(
+        reply,
+        404,
+        pageHtml(
+          "Not found",
+          `<h1>That link doesn't work</h1><p>Pick a time at <a href="${OFFICE_LINK}/book">${OFFICE_SHOWN}/book</a>, or reply to James's email.</p>`,
+        ),
+      );
+    const taken = store.bookings.some(
+      (x) =>
+        x.email.toLowerCase() === b.email.toLowerCase() &&
+        active(x) &&
+        (b.offered || []).includes(x.start),
+    );
+    if (taken)
+      return sendPage(
+        reply,
+        200,
+        pageHtml(
+          "Booked",
+          `<h1>You're booked</h1><p>One of James's times is already yours. The invite is in your email.</p>`,
+        ),
+      );
+    if (!openSlots(store).includes(start))
+      return sendPage(
+        reply,
+        200,
+        pageHtml(
+          "Taken",
+          `<h1>That time's just gone</h1><p>Try another of James's times, or pick one at <a href="${OFFICE_LINK}/book">${OFFICE_SHOWN}/book</a>.</p>`,
+        ),
+      );
+    const body = `<div id="main"><h1>${esc(whenPlain(start))} Atlantic<span data-local="${esc(start)}"></span></h1>
+<p>With James Stirling, East Coast Employee Benefits. ${esc(String(store.settings.slotMin))} minutes, in the office: no app, no sign-in.</p>
+<p><button data-do="take" data-start="${esc(start)}">Book it</button></p></div>`;
+    return sendPage(reply, 200, pageHtml("Book this time", body, POST_SCRIPT(k)));
+  });
+
+  app.post(
+    "/office/booking/offer/:id",
+    { config: { rateLimit: { max: 10, timeWindow: "10 minutes" } } },
+    async (req, reply) => {
+      const id = String((req.params as any).id || "");
+      const body: any = req.body || {};
+      const start = String(body.start || "");
+      const store = readStore();
+      const b = store.bookings.find((x) => x.id === id);
+      if (!b || !sameKey(String(body.k || ""), b.offerKey) || !(b.offered || []).includes(start))
+        return reply.code(404).send({ ok: false, message: "That link doesn't work any more." });
+      const mine = store.bookings.find(
+        (x) =>
+          x.email.toLowerCase() === b.email.toLowerCase() &&
+          active(x) &&
+          (b.offered || []).includes(x.start),
+      );
+      if (mine)
+        return reply.send({
+          ok: true,
+          message: `You're already booked for ${whenPlain(mine.start)} Atlantic. The invite is in your email.`,
+        });
+      const r = book(store, {
+        start,
+        name: b.name,
+        email: b.email,
+        note: b.note,
+        by: "visitor",
+        agreed: true,
+      });
+      if (!r.ok)
+        return reply.send({
+          ok: false,
+          message:
+            r.error === "slot_taken"
+              ? "That time's just gone. Try another of James's times, or reply to his email."
+              : "That couldn't be booked. Reply to James's email and he'll sort it.",
+        });
+      writeStore(store);
+      void mailBooked(r.booking);
+      void alertOffice("booking", r.booking.id, {
+        title: `${r.booking.name} took ${whenPlain(r.booking.start)}`,
+        body: "One of the times you offered. It's booked and on your office calendar.",
+      });
+      return reply.send({
+        ok: true,
+        message: `Booked: ${whenPlain(start)} Atlantic. The invite is on its way to your email.`,
+      });
+    },
+  );
+
   // The feed Outlook subscribes to (Add calendar → From internet). The key in
   // the address is the only lock, so it is long and can be replaced.
   app.get("/office/calendar/:key", async (req, reply) => {
@@ -380,7 +818,19 @@ export default async function officeBookingRoutes(app: FastifyInstance, opts: Op
       let changed = false;
       for (const b of store.bookings) {
         const t = Date.parse(b.start);
-        if (!active(b) || b.remindedAt || t <= now || t - now > 24 * 3600_000) continue;
+        // A request still waiting: nudge James once, 12 hours on.
+        if (
+          b.status === "pending" &&
+          active(b) &&
+          !b.nudgedAt &&
+          t > now &&
+          now - Date.parse(b.createdAt) > 12 * 3600_000
+        ) {
+          b.nudgedAt = new Date(now).toISOString();
+          changed = true;
+          void mailNudge(b);
+        }
+        if (!confirmed(b) || b.remindedAt || t <= now || t - now > 24 * 3600_000) continue;
         if (t - Date.parse(b.createdAt) < 30 * 3600_000) continue; // booked recently: they know
         b.remindedAt = new Date(now).toISOString();
         changed = true;

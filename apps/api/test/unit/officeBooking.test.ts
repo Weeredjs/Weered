@@ -16,6 +16,7 @@ import {
   whenPlain,
   timeText,
   firstName,
+  confirmed,
   type Store,
 } from "../../src/lib/officeBooking";
 
@@ -188,5 +189,58 @@ describe("office follow-up bookings", () => {
     expect(whenText("2026-11-17T13:00:00.000Z")).toMatch(
       /Tuesday, November 17 at 9:00 a\.m\. Atlantic time/,
     );
+  });
+
+  // Confirm first (James 2026-12-10): the page only knows the hours are open.
+  it("makes a visitor's booking a request when the host confirms first", () => {
+    const s = store();
+    s.settings.confirmFirst = true;
+    const slot = openSlots(s, MON_8AM)[0];
+    const r = book(
+      s,
+      { start: slot, name: "Lyn Mac", email: "lyn@example.com", by: "visitor" },
+      MON_8AM,
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.booking.status).toBe("pending");
+    expect(r.booking.decideKey?.length).toBeGreaterThanOrEqual(20);
+    expect(confirmed(r.booking)).toBe(false);
+    // The request holds its time: nobody else can take it meanwhile.
+    expect(openSlots(s, MON_8AM)).not.toContain(slot);
+    // Its invite is tentative until confirmed.
+    expect(
+      icsEvent(r.booking, { summary: "x", description: "y", location: "z" }).join("\n"),
+    ).toContain("STATUS:TENTATIVE");
+  });
+
+  it("books at once for the host, for a time the host offered, or with confirming off", () => {
+    const s = store();
+    s.settings.confirmFirst = true;
+    const [a, b] = openSlots(s, MON_8AM);
+    const byHost = book(s, { start: a, name: "A", email: "a@example.com", by: "host" }, MON_8AM);
+    const offered = book(
+      s,
+      { start: b, name: "B", email: "b@example.com", by: "visitor", agreed: true },
+      MON_8AM,
+    );
+    expect(byHost.ok && byHost.booking.status).toBeFalsy();
+    expect(offered.ok && offered.booking.status).toBeFalsy();
+    const off = store();
+    const c = book(
+      off,
+      { start: openSlots(off, MON_8AM)[0], name: "C", email: "c@example.com", by: "visitor" },
+      MON_8AM,
+    );
+    expect(c.ok && c.booking.status).toBeFalsy();
+  });
+
+  it("keeps the switch through saving settings", () => {
+    const base = defaultSettings();
+    const on = cleanSettings({ confirmFirst: true }, base);
+    expect(on.confirmFirst).toBe(true);
+    expect(cleanSettings({}, on).confirmFirst).toBe(true);
+    expect(cleanSettings({ confirmFirst: false }, on).confirmFirst).toBe(false);
+    expect(cleanSettings({ confirmFirst: "yes" }, base).confirmFirst).toBeUndefined();
   });
 });

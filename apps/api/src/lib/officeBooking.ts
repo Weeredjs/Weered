@@ -30,6 +30,9 @@ export type Settings = {
   feedKey: string;
   /** The zone the hours are in (a Reply All floor's own; the office is Halifax). */
   tz?: string;
+  /** A visitor's booking waits for the host to confirm it (James 2026-12-10:
+   *  the page only knows the hours are open, not whether he's free). */
+  confirmFirst?: boolean;
 };
 
 /** Canada's zones, by the name people use (a floor's calendar, 2026-12-05). */
@@ -55,6 +58,19 @@ export type Booking = {
   createdAt: string;
   cancelledAt?: string;
   remindedAt?: string;
+  /** Waiting for the host (Settings.confirmFirst); absent means confirmed. A
+   *  request holds its time so nobody else takes it meanwhile. */
+  status?: "pending";
+  /** The secret in the host's one-click links for this request. */
+  decideKey?: string;
+  confirmedAt?: string;
+  /** Turned down by the host (cancelledAt is set with it). */
+  declinedAt?: string;
+  /** Times the host offered instead, and the secret in the visitor's links. */
+  offered?: string[];
+  offerKey?: string;
+  /** The host was nudged about a request still waiting. */
+  nudgedAt?: string;
 };
 
 export type Store = { settings: Settings; bookings: Booking[] };
@@ -150,6 +166,11 @@ export function cleanSettings(raw: any, base: Settings): Settings {
     blocks,
     feedKey: base.feedKey,
     ...(ZONES[r.tz] ? { tz: r.tz as string } : base.tz ? { tz: base.tz } : {}),
+    ...(typeof r.confirmFirst === "boolean"
+      ? { confirmFirst: r.confirmFirst }
+      : base.confirmFirst
+        ? { confirmFirst: true }
+        : {}),
   };
 }
 
@@ -205,6 +226,8 @@ const addDays = (date: string, n: number) => {
 const overlaps = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 && b0 < a1;
 
 export const active = (b: Booking) => !b.cancelledAt;
+/** Booked and agreed: not cancelled, not waiting for the host. */
+export const confirmed = (b: Booking) => active(b) && b.status !== "pending";
 
 /** Open start times (ISO) from now through the horizon. */
 export function openSlots(store: Store, now = Date.now()): string[] {
@@ -251,7 +274,15 @@ export const cleanText = (v: unknown, max: number) =>
 /** Book a slot, or say why not. */
 export function book(
   store: Store,
-  input: { start: unknown; name: unknown; email: unknown; note?: unknown; by: "host" | "visitor" },
+  input: {
+    start: unknown;
+    name: unknown;
+    email: unknown;
+    note?: unknown;
+    by: "host" | "visitor";
+    /** Already agreed (a time the host offered): never waits for confirming. */
+    agreed?: boolean;
+  },
   now = Date.now(),
 ): { ok: true; booking: Booking } | { ok: false; error: string } {
   const start = typeof input.start === "string" ? input.start : "";
@@ -278,6 +309,9 @@ export function book(
     ...(input.note ? { note: cleanText(input.note, 400) } : {}),
     by: input.by,
     createdAt: new Date(now).toISOString(),
+    ...(store.settings.confirmFirst && input.by === "visitor" && !input.agreed
+      ? { status: "pending" as const, decideKey: randomBytes(18).toString("base64url") }
+      : {}),
   };
   store.bookings.push(booking);
   // Keep the file small: drop what ended over 90 days ago.
@@ -344,7 +378,11 @@ export function icsEvent(
     `DESCRIPTION:${icsText(opts.description)}`,
     `LOCATION:${icsText(opts.location)}`,
     `URL:${opts.location}`,
-    ...(b.cancelledAt ? ["STATUS:CANCELLED"] : ["STATUS:CONFIRMED"]),
+    ...(b.cancelledAt
+      ? ["STATUS:CANCELLED"]
+      : b.status === "pending"
+        ? ["STATUS:TENTATIVE"]
+        : ["STATUS:CONFIRMED"]),
     "END:VEVENT",
   ];
 }

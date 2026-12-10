@@ -169,6 +169,8 @@ export function BookFollowUp({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState<string>("");
+  // A request waiting for James to confirm (the office's confirmFirst).
+  const [pending, setPending] = useState(false);
 
   const load = useCallback(() => {
     fetch(`${API}/office/booking/slots`, { cache: "no-store" })
@@ -212,13 +214,36 @@ export function BookFollowUp({
           setPick("");
           load();
         }
-      } else setDone(pick);
+      } else {
+        setPending(!!j?.pending);
+        setDone(pick);
+      }
     } catch {
       setErr("Couldn't reach the office. Try again.");
     } finally {
       setBusy(false);
     }
   };
+
+  if (done && pending)
+    return (
+      <Frame title="Requested" onClose={onClose}>
+        <p style={B.lead}>
+          You&apos;ve asked for <b>{longWhen(done)}</b>{" "}
+          <span style={{ color: MUTED }}>Atlantic</span>
+          {yours(done) ? <span style={{ color: MUTED }}> ({yours(done)} your time)</span> : null}.
+        </p>
+        <p style={B.p}>
+          James will confirm by email at <b>{email}</b> shortly, and the calendar invite comes with
+          it. The time is held for you meanwhile.
+        </p>
+        {!page && (
+          <button style={B.primary} onClick={onClose}>
+            Done
+          </button>
+        )}
+      </Frame>
+    );
 
   if (done)
     return (
@@ -392,6 +417,9 @@ type Booking = {
   email: string;
   note?: string;
   by: string;
+  /** Waiting for James to confirm, and his own page for offering other times. */
+  pending?: boolean;
+  decide?: string;
 };
 type Settings = {
   hours: Record<string, Array<[string, string]>>;
@@ -399,6 +427,8 @@ type Settings = {
   leadHours: number;
   horizonDays: number;
   blocks: Array<{ id: string; start: string; end: string; note?: string }>;
+  /** A visitor's booking waits for James to confirm it. */
+  confirmFirst?: boolean;
 };
 const WEEK = [
   ["1", "Monday"],
@@ -445,6 +475,17 @@ export function BookingsDesk({
   }, [getToken]);
   useEffect(load, [load]);
 
+  // A request: confirm it, or say he can't (other times open his own page).
+  const [declining, setDeclining] = useState("");
+  const answer = async (id: string, act: "confirm" | "decline") => {
+    await fetch(`${API}/office/booking/decide/${encodeURIComponent(id)}`, {
+      method: "POST",
+      headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ do: act }),
+    }).catch(() => {});
+    setDeclining("");
+    load();
+  };
   const cancel = async (id: string) => {
     await fetch(`${API}/office/booking/${encodeURIComponent(id)}`, {
       method: "DELETE",
@@ -528,8 +569,46 @@ export function BookingsDesk({
                     {b.name} · {b.email}
                     {b.note ? ` · ${b.note}` : ""}
                   </div>
+                  {b.pending && (
+                    <div style={{ color: "#a8843f", fontSize: 12, fontWeight: 700, marginTop: 2 }}>
+                      Asked for: waiting for you to confirm
+                    </div>
+                  )}
                 </div>
-                {confirm === b.id ? (
+                {b.pending ? (
+                  declining === b.id ? (
+                    <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                      <span style={{ color: MUTED, fontSize: 12 }}>They&apos;ll get a note.</span>
+                      <button style={B.danger} onClick={() => answer(b.id, "decline")}>
+                        Can&apos;t make it
+                      </button>
+                      <button style={B.ghost} onClick={() => setDeclining("")}>
+                        Back
+                      </button>
+                    </span>
+                  ) : (
+                    <span
+                      style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}
+                    >
+                      <button style={B.primary} onClick={() => answer(b.id, "confirm")}>
+                        Confirm
+                      </button>
+                      {b.decide && (
+                        <a
+                          style={B.ghost}
+                          href={b.decide}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Other times…
+                        </a>
+                      )}
+                      <button style={B.ghost} onClick={() => setDeclining(b.id)}>
+                        Can&apos;t make it
+                      </button>
+                    </span>
+                  )
+                ) : confirm === b.id ? (
                   <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     <span style={{ color: MUTED, fontSize: 12 }}>They&apos;ll get an email.</span>
                     <button style={B.danger} onClick={() => cancel(b.id)}>
@@ -714,6 +793,23 @@ export function BookingsDesk({
               marginTop: 16,
             }}
           >
+            <label
+              style={{
+                display: "flex",
+                gap: 8,
+                alignItems: "center",
+                cursor: "pointer",
+                marginRight: "auto",
+              }}
+              title="A visitor's booking is a request until you confirm it; they get the invite then."
+            >
+              <input
+                type="checkbox"
+                checked={!!settings.confirmFirst}
+                onChange={(e) => setSettings({ ...settings, confirmFirst: e.target.checked })}
+              />
+              Confirm each booking myself
+            </label>
             <span style={{ color: MUTED, fontSize: 12.5 }}>{saved}</span>
             <button style={B.primary} onClick={() => save(settings)}>
               Save
