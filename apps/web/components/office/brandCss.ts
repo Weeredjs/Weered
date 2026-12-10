@@ -104,8 +104,8 @@ html[data-pro-host] .uhc-tier{display:none}
    room, instead of floating over its title and its tabs. The room's own
    controls keep their words on one line, and two people sit side by side. */
 @media (max-width:700px){
-html[data-pro-host] .weered-center-body:has(>.ofc-office-bar,>.frl-bar){display:flex;flex-direction:column}
-html[data-pro-host] .weered-center-body:has(>.ofc-office-bar,>.frl-bar)>div:not(.ofc-office-bar):not(.frl-bar){flex:1 1 0;min-height:0}
+html[data-pro-host] .weered-center-body:has(>.ofc-office-bar,>.frl-bar,>.rec-banner){display:flex;flex-direction:column}
+html[data-pro-host] .weered-center-body:has(>.ofc-office-bar,>.frl-bar,>.rec-banner)>div:not(.ofc-office-bar):not(.frl-bar):not(.rec-banner){flex:1 1 0;min-height:0}
 .weered-center-body>.ofc-office-bar{position:static;transform:none;order:-1;flex-shrink:0;max-width:none;margin:8px 10px 4px;padding:6px 8px 6px 12px;
   border-radius:14px;flex-wrap:wrap;gap:6px 10px;box-shadow:none;backdrop-filter:none}
 .ofc-office-pop,.ofc-office-knocks{top:96px}

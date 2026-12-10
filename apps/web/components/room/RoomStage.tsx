@@ -747,6 +747,8 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
           {connState === "error"      && <span style={{ color: "#fca5a5" }}> {errorMsg}</span>}
         </div>
         <div className="weered-stage-ctl" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          {/* Reply All's Record button lands here (components/room/RoomRecording.tsx). */}
+          <span data-room-slot="rec" style={{ display: "contents" }} />
           {live && (
             <button onClick={toggleMute} style={{ padding: "5px 12px", borderRadius: 8, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: "var(--weered-room-surface-3)", color: "rgba(255,255,255,.8)" }}>
               {muted ? "🔇 Unmute" : "🎙 Mute"}

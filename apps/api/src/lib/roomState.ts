@@ -17,6 +17,7 @@ import { lobbyLevelOf } from "./lobbyAccess";
 import { floodOn } from "./flood";
 import { openFrame } from "./socketFrames";
 import { removeFromVoice } from "./livekitAdmin";
+import { recordingLeft } from "../sockets/roomRecording";
 
 // In-memory room/WS state engine extracted from index.ts. wss is injected
 // once from main() so the lobby-activity ping can still reach all clients.
@@ -1052,6 +1053,8 @@ export function leaveRoom(ws: Sock) {
   if (!room) return;
 
   room.sockets.delete(ws);
+  // Whoever was recording here has gone, and their recording with them.
+  recordingLeft(room, ws, { broadcast, audit });
   if (ws.user) {
     let userHasOtherSocket = false;
     for (const s of room.sockets) {

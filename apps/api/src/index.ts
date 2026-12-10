@@ -177,6 +177,7 @@ import { handleBlockRelay } from "./sockets/blockRelay";
 import { handleLaunch, handleYoutube } from "./sockets/roomMedia";
 import { handleVoice } from "./sockets/voiceWs";
 import { handleQa } from "./sockets/roomQa";
+import { handleRecording } from "./sockets/roomRecording";
 import { handlePresence } from "./sockets/presence";
 import { handleChat, handleCrewDm, handleReactionToggle } from "./sockets/messaging";
 import { handleRoomClose, handleRoomMod } from "./sockets/roomMod";
@@ -1963,6 +1964,18 @@ async function main() {
         // The room's Q&A (sockets/roomQa.ts).
         if (typeof msg.type === "string" && msg.type.startsWith("qa:")) {
           handleQa(ws, msg, { send, normalizeRoomId, rooms, isModOrOwner });
+          return;
+        }
+        // A host recording on their own computer: who, told to the room (sockets/roomRecording.ts).
+        if (typeof msg.type === "string" && msg.type.startsWith("rec:")) {
+          handleRecording(ws, msg, {
+            send,
+            broadcast,
+            normalizeRoomId,
+            rooms,
+            isModOrOwner,
+            audit,
+          });
           return;
         }
         if (msg.type === "room:close") {

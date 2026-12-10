@@ -4,6 +4,7 @@ import FathomRoomLayer from "../../../components/office/FathomRoomLayer";
 import MyOfficeBar from "../../../components/office/MyOfficeBar";
 import ArsenalLayer from "../../../components/office/ArsenalLayer";
 import RoomGetOne from "../../../components/office/RoomGetOne";
+import RoomRecording from "../../../components/room/RoomRecording";
 import { NETWORK_ORIGIN, networkMetadata, onNetwork } from "@/lib/networkHost";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -58,6 +59,8 @@ export default async function RoomPage(props: { params: Promise<{ roomId: string
       <ArsenalLayer roomId={params.roomId} />
       {/* A guest on a firm's floor: a floor of their own (Reply All only). */}
       <RoomGetOne />
+      {/* A host recording the meeting on their own computer (Reply All only). */}
+      <RoomRecording roomId={params.roomId} />
     </>
   );
 }

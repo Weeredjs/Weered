@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { Room, RoomEvent, Track, TrackPublication, type LocalAudioTrack } from "livekit-client";
 import { VOICE_FX_KEY, savedVoiceFx, voiceFxProcessor, type VoiceFx } from "../lib/voiceFx";
 import { streamSettings } from "../lib/streamQuality";
+import { recordingConsent } from "../lib/roomRecorder";
 import {
   DEFAULT_PTT,
   isTypingTarget,
@@ -62,6 +63,8 @@ interface VoiceContextValue {
   ptt: Ptt;
   setPtt: (p: Ptt) => void;
   talking: boolean;
+  /** The live call itself, for recording it on this computer (lib/roomRecorder.ts). */
+  getRoom: () => Room | null;
 }
 
 const VoiceContext = createContext<VoiceContextValue | null>(null);
@@ -269,6 +272,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     async (roomId: string, opts?: { mic?: boolean }) => {
       const enableMic = opts?.mic !== false;
       if (connState === "connected" && activeRoomId === roomId) return;
+      // Someone is recording this room: they're told, and choose, before any
+      // microphone or camera of theirs opens (lib/roomRecorder.ts).
+      if (!(await recordingConsent(roomId))) return;
       if (roomRef.current) {
         void roomRef.current.disconnect();
         roomRef.current = null;
@@ -699,6 +705,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         ptt,
         setPtt,
         talking,
+        getRoom: () => roomRef.current,
       }}
     >
       {children}

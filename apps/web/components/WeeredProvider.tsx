@@ -460,7 +460,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
         try { window.dispatchEvent(new CustomEvent(`weered:${msg.type}`, { detail: msg })); } catch {}
       }
       // A Fathom case opened in a room (office/FathomRoomLayer.tsx); on Reply All, a floor's comings and goings (lib/floorPresence.ts; the server sends them per floor now).
-      if (msg.type === "fathom:case" || (msg.type === "lobby:activity" && document.documentElement.hasAttribute("data-pro-host"))) {
+      if (msg.type === "fathom:case" || msg.type === "rec:state" || (msg.type === "lobby:activity" && document.documentElement.hasAttribute("data-pro-host"))) {
         try { window.dispatchEvent(new CustomEvent(`weered:${msg.type}`, { detail: msg })); } catch {}
       }
       // A file put on a room's screen from someone's Arsenal (components/office/ArsenalLayer.tsx).
