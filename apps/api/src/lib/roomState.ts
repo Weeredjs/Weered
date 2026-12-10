@@ -17,7 +17,7 @@ import { lobbyLevelOf } from "./lobbyAccess";
 import { floodOn } from "./flood";
 import { openFrame } from "./socketFrames";
 import { removeFromVoice } from "./livekitAdmin";
-import { recordingLeft } from "../sockets/roomRecording";
+import { recordingLeft, recView } from "../sockets/roomRecording";
 
 // In-memory room/WS state engine extracted from index.ts. wss is injected
 // once from main() so the lobby-activity ping can still reach all clients.
@@ -1037,6 +1037,9 @@ export function publishStateToSocket(ws: Sock, room: RoomState) {
   );
   const uid = ws.user?.id;
   if (uid && isModOrOwner(room, uid, ws.user?.globalRole)) send(ws, adminStatePayload(room));
+  // Walking in while someone records: told at once, before anything else can
+  // open their microphone (sockets/roomRecording.ts).
+  if ((room as any).rec) send(ws, { type: "rec:state", roomId: room.roomId, ...recView(room) });
 }
 
 /** The room's state to everyone in it: at once in a small room, folded into

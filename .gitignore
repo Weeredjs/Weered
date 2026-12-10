@@ -156,3 +156,11 @@ ra-mate-log.jsonl.tmp
 # /opt/weered/apps/web/public/media before a deploy builds the web app.
 apps/web/public/media/*
 !apps/web/public/media/.gitkeep
+
+# The speech model and its runtime for transcripts made in the browser
+# (components/room/RoomRecording.tsx): about 105 MB, kept out of the repo.
+# Copy them to /opt/weered/apps/web/public/asr before a deploy builds the web
+# app (sources and licences in public/asr/SOURCES.txt, which is kept).
+apps/web/public/asr/*
+!apps/web/public/asr/worker.js
+!apps/web/public/asr/SOURCES.txt

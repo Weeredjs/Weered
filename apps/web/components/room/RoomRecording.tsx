@@ -20,6 +20,7 @@ import {
   type RecState,
   type Recording,
 } from "@/lib/roomRecorder";
+import { transcribe, transcriptText, type Progress } from "@/lib/transcribe";
 
 function send(msg: object) {
   try {
@@ -60,6 +61,17 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
   const [result, setResult] = useState<Recording | null>(null);
   const [saved, setSaved] = useState(false);
   const [href, setHref] = useState("");
+  // The transcript, made here once the recording has stopped.
+  const [tx, setTx] = useState<{
+    stage: "idle" | "working" | "done" | "error";
+    note: string;
+    text: string;
+  }>({
+    stage: "idle",
+    note: "",
+    text: "",
+  });
+  const [txHref, setTxHref] = useState("");
   const [discarding, setDiscarding] = useState(false);
   const [asking, setAsking] = useState<{ s: RecState; done: (ok: boolean) => void } | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -89,10 +101,14 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
     };
     window.addEventListener("weered:rec:state", onState);
     send({ type: "rec:get", roomId });
+    // Again shortly, in case joining the room landed after (the server also
+    // tells anyone who walks in while it runs).
     const t = setTimeout(() => send({ type: "rec:get", roomId }), 1500);
+    const t2 = setTimeout(() => send({ type: "rec:get", roomId }), 5000);
     return () => {
       window.removeEventListener("weered:rec:state", onState);
       clearTimeout(t);
+      clearTimeout(t2);
       setRecState(null);
     };
   }, [pro, roomId]);
@@ -121,6 +137,45 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
     let t = setTimeout(find, 0);
     return () => clearTimeout(t);
   }, [pro, inCall]);
+
+  // A new recording starts with no transcript.
+  useEffect(() => setTx({ stage: "idle", note: "", text: "" }), [result]);
+  useEffect(() => {
+    if (!tx.text) return setTxHref("");
+    const u = URL.createObjectURL(new Blob([tx.text], { type: "text/plain;charset=utf-8" }));
+    setTxHref(u);
+    return () => URL.revokeObjectURL(u);
+  }, [tx.text]);
+
+  const makeTranscript = async () => {
+    if (!result) return;
+    const say = (p: Progress) =>
+      setTx((t) => ({
+        ...t,
+        note:
+          p.stage === "model"
+            ? `Getting the speech model ready, once on this computer (${Math.round((p.loaded / Math.max(1, p.total)) * 100)}%)`
+            : p.stage === "listening"
+              ? `Listening: ${p.done} of ${p.of}`
+              : "Writing it out",
+      }));
+    setTx({ stage: "working", note: "Starting", text: "" });
+    try {
+      const lines = await transcribe(result.voices, say);
+      const title = recordingName(roomName, result.startedAt, "txt").replace(/\.txt$/, "");
+      setTx({
+        stage: "done",
+        note: lines.length ? "" : "No speech was heard in this recording.",
+        text: transcriptText(title, result.startedAt, lines),
+      });
+    } catch {
+      setTx({
+        stage: "error",
+        note: "The transcript couldn't be made on this computer.",
+        text: "",
+      });
+    }
+  };
 
   // One address for the finished file, let go when it's done with.
   useEffect(() => {
@@ -377,6 +432,41 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
                 </button>
               )}
             </div>
+            {result.voices.length > 0 && (
+              <div className="rec-tx">
+                {tx.stage === "idle" && (
+                  <button type="button" className="rec-go" onClick={() => void makeTranscript()}>
+                    Make a transcript
+                  </button>
+                )}
+                {tx.stage === "working" && (
+                  <p className="rec-small" role="status" aria-live="polite">
+                    {tx.note}… Keep this tab open. Nothing leaves this computer.
+                  </p>
+                )}
+                {tx.stage === "error" && <p className="rec-small">{tx.note}</p>}
+                {tx.stage === "done" && (
+                  <>
+                    {tx.note ? (
+                      <p className="rec-small">{tx.note}</p>
+                    ) : (
+                      <pre className="rec-pre">{tx.text.split("\n").slice(4, 9).join("\n")}</pre>
+                    )}
+                    {!tx.note && (
+                      <div className="rec-row">
+                        <a
+                          className="rec-go"
+                          href={txHref || undefined}
+                          download={recordingName(roomName, result.startedAt, "txt")}
+                        >
+                          Save the transcript
+                        </a>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
             <p className="rec-small">
               It&apos;s yours to keep or share. Tell the people in it where it&apos;s going, and
               delete it when you no longer need it.
@@ -440,4 +530,7 @@ const CSS = `
 .rec-go.is-quiet{color:rgba(238,243,249,.75)}
 .rec-link{align-self:flex-start;padding:4px 0;border:0;background:none;color:rgba(163,180,202,.95);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .rec-link.is-red{color:#fca5a5}
+.rec-tx{display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}
+.rec-pre{margin:0;max-height:120px;overflow:auto;padding:8px 10px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.08);
+  font:12px/1.45 ui-monospace,Consolas,monospace;color:rgba(238,243,249,.85);white-space:pre-wrap}
 `;
