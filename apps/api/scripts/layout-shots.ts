@@ -118,7 +118,8 @@ try {
       );
       await page.goto(BASE + "/home", { waitUntil: "domcontentloaded", timeout: 180_000 });
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
-      await page.locator(".weered-wayin-search").first().waitFor({ timeout: 120_000 });
+      // Home's own grid: every layout has it (the Search tile left Home 2026-11-10).
+      await page.locator('[data-shell-root="home"]').first().waitFor({ timeout: 120_000 });
       // Presence, the chat's lines, avatars, the carousel's pictures and the fonts.
       await page.waitForTimeout(SETTLE_MS);
       const png = await page.screenshot();

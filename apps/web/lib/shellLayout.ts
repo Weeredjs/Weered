@@ -879,7 +879,10 @@ export const SHELL_PRESETS: ShellPreset[] = [
     build: () => ({
       left: ["card", "nav", "favs"],
       right: ["friends"],
-      home: [...WAYS_IN],
+      // One thing on Home either way: the build card until they've joined a
+      // community, then that community's news (the card alone left a
+      // member's Home blank, 2026-12-10).
+      home: [...WAYS_IN, "announce"],
     }),
   },
   {
