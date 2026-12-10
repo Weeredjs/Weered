@@ -99,6 +99,18 @@ html[data-pro-host] .uhc-tier{display:none}
   box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(10px);font-size:13px;color:#EEF3F9;max-width:calc(100vw - 24px)}
 .ofc-office-bar b{font-weight:700}
 .ofc-office-bar .ofc-office-door{font-size:12px;opacity:.75}
+/* The call's people as a grid that fills the stage, a camera at least 280px
+   wide in 16:9 (James 2026-12-10: "they are small to begin with"); one clicked
+   spans the stage, and full screen shows the whole picture. */
+html[data-pro-host] .weered-voice-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));grid-auto-rows:max-content;gap:10px!important;align-content:start}
+html[data-pro-host] .weered-voice-card{width:auto!important;align-self:start!important}
+html[data-pro-host] .weered-voice-cam{height:auto!important;aspect-ratio:16/9}
+html[data-pro-host] .weered-voice-card.is-spot{grid-column:1/-1}
+html[data-pro-host] .weered-voice-card.is-spot .weered-voice-cam{aspect-ratio:auto;height:min(56vh,720px)!important}
+.weered-voice-cam:fullscreen{background:#000}
+.weered-voice-cam:fullscreen video{object-fit:contain!important}
+html[data-pro-host] .weered-voice-full{opacity:0;transition:opacity .15s}
+html[data-pro-host] .weered-voice-card:hover .weered-voice-full,html[data-pro-host] .weered-voice-full:focus-visible{opacity:1}
 /* A phone (James 2026-12-09, "A lot going on"): the office's status bar and
    Fathom's two buttons each take a line of the page, above and below the
    room, instead of floating over its title and its tabs. The room's own
@@ -112,7 +124,7 @@ html[data-pro-host] .weered-center-body:has(>.ofc-office-bar,>.frl-bar,>.rec-ban
 html[data-pro-host] .weered-stage-head{flex-wrap:wrap;gap:8px}
 html[data-pro-host] .weered-stage-ctl{flex-wrap:wrap}
 html[data-pro-host] .weered-stage-ctl button{white-space:nowrap}
-html[data-pro-host] .weered-voice-card{width:calc(50% - 5px)!important}
+html[data-pro-host] .weered-voice-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 .ofc-office-shelf{display:inline-flex;gap:2px;font-size:16px;line-height:1;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.06)}
 .ofc-office-knocks{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:62;display:flex;flex-direction:column;gap:6px}

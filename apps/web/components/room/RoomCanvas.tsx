@@ -1386,7 +1386,7 @@ function RoomMemberToolbar({
   const showSpeaker = mode === "QUEUED" && isSpeaker && !isMod && !isOwner;
 
   return (
-    <div className="flex items-center gap-2 px-4 py-1.5 border-b border-white/[0.05]" style={{ background: "rgba(8,8,14,0.4)" }}>
+    <div className="flex flex-wrap items-center gap-2 px-4 py-1.5 border-b border-white/[0.05]" style={{ background: "rgba(8,8,14,0.4)" }}>
       <button
         type="button"
         onClick={() => setSoloViewing(!soloViewing)}
@@ -1440,6 +1440,9 @@ function RoomMemberToolbar({
           <span style={{ fontSize: 11 }}>●</span> Approved speaker
         </span>
       )}
+
+      {/* Reply All's Arsenal and Fathom buttons land here (lib/useRoomSlot.ts). */}
+      <span data-room-slot="tools" className="ml-auto flex flex-wrap items-center gap-2" />
 
       {mode === "LISTEN_ONLY" && !isMod && !isOwner && (
         <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase text-white/35">

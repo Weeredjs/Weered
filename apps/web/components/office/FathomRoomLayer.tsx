@@ -11,6 +11,7 @@ import FathomAsk from "./FathomAsk";
 import { createPortal } from "react-dom";
 import { isProHost } from "@/lib/officeFloors";
 import { deskFrameSrc } from "@/lib/fathomDesk";
+import { useRoomSlot } from "@/lib/useRoomSlot";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -96,6 +97,7 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
   // On a phone the two buttons take their own line under the room's tabs
   // instead of floating over them (James 2026-12-09: "A lot going on").
   const [phone, setPhone] = useState(false);
+  const slot = useRoomSlot("tools", !phone);
   useEffect(() => {
     const mq = window.matchMedia("(max-width:700px)");
     const read = () => setPhone(mq.matches);
@@ -323,12 +325,17 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
 
   return (
     <>
-      {/* On a phone the bar sits in the page itself (a line of its own). */}
+      {/* On a phone the bar sits in the page itself (a line of its own); on a
+          computer, in the room's toolbar beside Arsenal (lib/useRoomSlot.ts). */}
       {phone && bar}
+      {!phone &&
+        slot &&
+        bar &&
+        createPortal(<div className="frl-bar in-slot">{bar.props.children}</div>, slot)}
       {createPortal(
         <>
           <style>{CSS}</style>
-          {!phone && bar}
+          {!phone && !slot && bar}
           {ask && <FathomAsk onClose={() => setAsk(false)} />}
 
           {me.linked && desk !== "off" && (
@@ -724,6 +731,9 @@ const CSS = `
 .weered-center-body>.frl-bar .frl-long{display:none}
 .weered-center-body>.frl-bar .frl-pill{flex:1 1 0;min-width:0;justify-content:center;padding:7px 10px;font-size:12.5px;white-space:nowrap;box-shadow:none}}
 .frl-bar .frl-pill{position:static;transform:none}
+.frl-bar.in-slot{position:static;display:flex;gap:6px}
+.frl-bar.in-slot .frl-pill{padding:4px 10px;font-size:12px;box-shadow:none;gap:6px}
+.frl-bar.in-slot .frl-pill img{width:14px;height:14px}
 .frl-body{flex:1;display:flex;min-height:0}
 .frl-pulse{width:250px;flex-shrink:0;overflow:auto;padding:12px;background:#0C2140;border-left:1px solid #1E3A5F;color:#EEF3F9}
 .frl-pulse-h{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(233,238,245,.55);margin-bottom:6px}

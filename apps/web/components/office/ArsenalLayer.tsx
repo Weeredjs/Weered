@@ -10,6 +10,7 @@ import { isProHost } from "@/lib/officeFloors";
 import { readXlsx } from "@/lib/xlsxRead";
 import { parseCsv } from "@/lib/census";
 import { useWeered } from "../WeeredProvider";
+import { useRoomSlot } from "@/lib/useRoomSlot";
 
 type File = {
   id: string;
@@ -50,6 +51,7 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
   const me = w?.me?.id && !w?.me?.guest ? String(w.me.id) : "";
   const [on, setOn] = useState(false);
   const [open, setOpen] = useState(false);
+  const slot = useRoomSlot("tools");
   const [files, setFiles] = useState<File[] | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -164,22 +166,26 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
 
   if (!on) return null;
   const mine = !!me && screen.byId === me;
+  // In the room's own toolbar when it has drawn one, not over the rail's call
+  // controls (James 2026-12-10).
+  const arsenalBtn =
+    me && pro ? (
+      <button
+        className={`ars-pill${slot ? " in-slot" : ""}`}
+        onClick={() => {
+          setOpen((v) => !v);
+          if (!files) load();
+        }}
+        title="Your Arsenal: put a file on this room's screen"
+      >
+        🗂 Arsenal
+      </button>
+    ) : null;
 
   return createPortal(
     <>
       <style>{CSS}</style>
-      {me && pro && (
-        <button
-          className="ars-pill"
-          onClick={() => {
-            setOpen((v) => !v);
-            if (!files) load();
-          }}
-          title="Your Arsenal: put a file on this room's screen"
-        >
-          🗂 Arsenal
-        </button>
-      )}
+      {slot ? arsenalBtn && createPortal(arsenalBtn, slot) : arsenalBtn}
 
       {open && (
         <div className="ars-drawer" role="dialog" aria-label="Your Arsenal">
@@ -295,6 +301,7 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
 
 const CSS = `
 .ars-pill{position:fixed;left:18px;bottom:18px;z-index:70;display:inline-flex;align-items:center;gap:7px;padding:9px 15px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:#EEF3F9;background:rgba(10,29,53,.96);border:1px solid rgba(255,255,255,.18);border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.ars-pill.in-slot{position:static;padding:4px 10px;font-size:12px;box-shadow:none}
 .ars-pill-show{left:auto;right:18px;color:#F6C36A;border-color:rgba(239,159,39,.55)}
 .ars-drawer{position:fixed;left:18px;bottom:70px;z-index:78;width:min(400px,92vw);max-height:70vh;display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:#0C2140;border:1px solid #1E3A5F;color:#EEF3F9;box-shadow:0 20px 50px rgba(0,0,0,.5)}
 .ars-head{display:flex;align-items:center;gap:9px}

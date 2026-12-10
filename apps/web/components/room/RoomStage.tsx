@@ -516,7 +516,7 @@ function useGuardianData(userId: string, moduleType?: string) {
 
 const CLASS_ICONS: Record<string, string> = { Warlock: "☀", Hunter: "🗡", Titan: "🛡" };
 
-function VoiceCard({ tile, moduleType, roomUsers, getVideoElement }: { tile: any; moduleType?: string; roomUsers?: any[]; getVideoElement?: (sid: string) => HTMLVideoElement | null }) {
+function VoiceCard({ tile, moduleType, roomUsers, getVideoElement, spot = false, onSpot }: { tile: any; moduleType?: string; roomUsers?: any[]; getVideoElement?: (sid: string) => HTMLVideoElement | null; spot?: boolean; onSpot?: () => void }) {
   const guardian = useGuardianData(tile.identity, moduleType);
   const mainChar = guardian?.characters?.[0];
   const notInVoice = tile._notInVoice === true;
@@ -551,8 +551,9 @@ function VoiceCard({ tile, moduleType, roomUsers, getVideoElement }: { tile: any
       el.style.display = "block";
       el.style.width = "100%";
       el.style.height = "100%";
-      // contain for a screen (show the whole desktop), cover for a face cam.
-      el.style.objectFit = isScreen ? "contain" : "cover";
+      // contain for a screen (show the whole desktop) or a camera made big,
+      // cover for a face cam in its tile.
+      el.style.objectFit = isScreen || spot ? "contain" : "cover";
       camRef.current.appendChild(el);
     };
     attach();
@@ -563,7 +564,7 @@ function VoiceCard({ tile, moduleType, roomUsers, getVideoElement }: { tile: any
         document.body.appendChild(el);
       }
     };
-  }, [streamSid, isScreen, getVideoElement]);
+  }, [streamSid, isScreen, getVideoElement, spot]);
 
   const borderColor = tile.isSpeaking
     ? "rgba(34,197,94,.5)"
@@ -573,8 +574,8 @@ function VoiceCard({ tile, moduleType, roomUsers, getVideoElement }: { tile: any
     : tile.isLocal ? "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 6%, transparent)" : "var(--weered-room-hollow)";
 
   return (
-    <div className="weered-voice-card" style={{
-      width: 200, borderRadius: 12, overflow: "hidden",
+    <div className={`weered-voice-card${spot ? " is-spot" : ""}`} style={{
+      width: spot ? "100%" : 200, flexBasis: spot ? "100%" : undefined, borderRadius: 12, overflow: "hidden",
       border: `1.5px solid ${borderColor}`,
       background: bgColor,
       transition: "border-color .2s, background .2s, opacity .2s",
@@ -583,7 +584,30 @@ function VoiceCard({ tile, moduleType, roomUsers, getVideoElement }: { tile: any
       opacity: notInVoice ? 0.5 : 1,
     }}>
       {hasStream ? (
-        <div ref={camRef} style={{ width: "100%", height: 112, background: "#000" }} />
+        <div style={{ position: "relative" }}>
+          <div
+            ref={camRef}
+            className="weered-voice-cam"
+            onClick={onSpot}
+            title={spot ? "Click to make smaller" : "Click to make bigger"}
+            style={{ width: "100%", height: spot ? "min(56vh, 720px)" : 112, background: "#000", cursor: onSpot ? (spot ? "zoom-out" : "zoom-in") : undefined }}
+          />
+          <button
+            type="button"
+            className="weered-voice-full"
+            aria-label={`${tile.name} full screen`}
+            title="Full screen"
+            onClick={(e) => {
+              e.stopPropagation();
+              const el = camRef.current;
+              if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+              else void el?.requestFullscreen?.().catch(() => {});
+            }}
+            style={{ position: "absolute", top: 6, left: 6, width: 26, height: 26, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid rgba(255,255,255,.25)", background: "rgba(0,0,0,.55)", color: "#fff", fontSize: 13, cursor: "pointer", borderRadius: 4 }}
+          >
+            ⤢
+          </button>
+        </div>
       ) : (
         <>
           {mainChar?.emblemBackgroundPath ? (
@@ -686,6 +710,9 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
   const voice = useVoice();
   const alreadyInRoom = voice.connState === "connected" && voice.activeRoomId === roomId;
   const [prompted, _setPrompted] = useState(alreadyInRoom);
+  // One camera made big across the stage (James 2026-12-10: "is there a way to
+  // expand the camera views"); click it again to put it back.
+  const [spot, setSpot] = useState<string | null>(null);
 
   const [, forceUpdate] = useState(0);
   useEffect(() => {
@@ -794,12 +821,20 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
         const allTiles = [...tiles, ...nonVoiceUsers];
 
         return allTiles.length > 0 ? (
-          <div style={{
+          <div className="weered-voice-grid" style={{
             display: "flex", gap: 10, flexWrap: "wrap" as const,
             alignContent: "start", flex: 1, overflow: "auto", padding: "4px 0",
           }}>
             {allTiles.map(t => (
-              <VoiceCard key={t.sid} tile={t} moduleType={moduleType} roomUsers={roomUsers} getVideoElement={getVideoElement} />
+              <VoiceCard
+                key={t.sid}
+                tile={t}
+                moduleType={moduleType}
+                roomUsers={roomUsers}
+                getVideoElement={getVideoElement}
+                spot={spot === t.sid}
+                onSpot={() => setSpot((s) => (s === t.sid ? null : t.sid))}
+              />
             ))}
           </div>
         ) : (
