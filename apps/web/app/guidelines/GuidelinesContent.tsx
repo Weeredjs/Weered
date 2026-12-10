@@ -243,7 +243,7 @@ export default function GuidelinesContent() {
                   <strong>Mute / Timeout</strong>: temporary restriction from chat or features
                 </li>
                 <li>
-                  <strong>Room/Lobby Ban</strong>: removed from a specific space
+                  <strong>Room/Community Ban</strong>: removed from a specific space
                 </li>
                 <li>
                   <strong>Account Suspension</strong>: temporary platform-wide ban

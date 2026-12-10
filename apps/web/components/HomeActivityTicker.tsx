@@ -166,7 +166,7 @@ export default function HomeActivityTicker() {
           font-size: 12px; color: rgba(232,232,236,.5); font-style: italic; letter-spacing: 0.04em;
         }
       `}</style>
-      <div className="home-ticker" aria-label="Live rooms and lobbies across Weered">
+      <div className="home-ticker" aria-label="Live rooms and communities across Weered">
         {/* "Live" only when a room has people in it; otherwise it's a list. */}
         <div className="home-ticker-label">
           {items.some((it) => it.live && it.online > 0) ? (
@@ -180,7 +180,7 @@ export default function HomeActivityTicker() {
         </div>
         <div className="home-ticker-track">
           {belt.length === 0 && hasFetched && (
-            <div className="home-ticker-empty">no lobbies to show right now</div>
+            <div className="home-ticker-empty">no communities to show right now</div>
           )}
           {belt.length === 0 && !hasFetched && (
             <div className="home-ticker-empty">loading the belt…</div>

@@ -128,7 +128,7 @@ export async function launchBarForMe({
     return {
       ok: false,
       message:
-        "Weered can't find Beyond All Reason on this PC. Set its folder in the lobby's Room launcher tab.",
+        "Weered can't find Beyond All Reason on this PC. Set its folder in the community's Room launcher tab.",
     };
   }
   if (status.error || !status.game) {

@@ -362,7 +362,7 @@ export default function LobbyBuilder(p: LobbyBuilderProps) {
           <Pill
             on={false}
             onClick={() => setDomainOpen(true)}
-            title="Put the lobby on your own domain"
+            title="Put the community on your own domain"
           >
             {p.domain.host ? `🌐 ${p.domain.host}` : "🌐 Domain"}
           </Pill>

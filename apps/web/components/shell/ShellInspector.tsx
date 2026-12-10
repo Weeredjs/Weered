@@ -69,7 +69,7 @@ function LobbyPicker({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       style={input}
-      aria-label="Which lobby"
+      aria-label="Which community"
     >
       <option value="">{none}</option>
       {!known && <option value={value}>{value}</option>}
@@ -82,7 +82,7 @@ function LobbyPicker({
           ))}
         </optgroup>
       )}
-      <optgroup label="All lobbies">
+      <optgroup label="All communities">
         {rest.map((l) => (
           <option key={l.id} value={l.id}>
             {l.name}

@@ -66,7 +66,7 @@ export async function apiFetch<T = any>(
 
 const ERROR_COPY: Record<string, string> = {
   bungie_not_linked:
-    'Link your Bungie account first — hit the "Link Bungie" pill in the destiny2 lobby tab bar, or open My Guardian.',
+    'Link your Bungie account first — hit the "Link Bungie" pill in the destiny2 community tab bar, or open My Guardian.',
   challenge_not_active: "This challenge is no longer active.",
   challenge_expired: "This challenge has expired.",
   unauthorized: "Sign in required.",

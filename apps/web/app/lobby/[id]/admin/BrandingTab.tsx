@@ -177,7 +177,7 @@ export function BrandingTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh:
             lineHeight: 1.5,
           }}
         >
-          {joinMode === "OPEN" && "Anyone can join this lobby instantly."}
+          {joinMode === "OPEN" && "Anyone can join this community instantly."}
           {joinMode === "APPROVAL" &&
             "Users submit a request. Moderators approve or deny from the Join Requests tab."}
           {joinMode === "PASSWORD" && "Users must enter the correct password to join."}
@@ -186,7 +186,7 @@ export function BrandingTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh:
         </div>
         {joinMode === "PASSWORD" && (
           <div style={{ marginBottom: 12 }}>
-            <div style={S.label}>Lobby Password</div>
+            <div style={S.label}>Community Password</div>
             <input
               style={S.input}
               type="text"

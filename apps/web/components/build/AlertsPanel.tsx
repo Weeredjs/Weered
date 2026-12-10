@@ -57,7 +57,7 @@ export default function AlertsPanel({
     setBusy(false);
   }
 
-  const all = [{ id: lobbyId, name: `${lobbyName} (the lobby's chat)` }, ...rooms];
+  const all = [{ id: lobbyId, name: `${lobbyName} (the community's chat)` }, ...rooms];
   const box: React.CSSProperties = {
     marginBottom: 18,
     padding: "14px 16px",
@@ -72,7 +72,7 @@ export default function AlertsPanel({
   if (denied)
     return (
       <div style={box}>
-        <div style={{ fontSize: 12.5, opacity: 0.75 }}>Join this lobby to set alerts.</div>
+        <div style={{ fontSize: 12.5, opacity: 0.75 }}>Join this community to set alerts.</div>
       </div>
     );
 

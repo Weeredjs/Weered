@@ -81,10 +81,10 @@ export default function BringYourPeople({
       <div style={{ fontSize: 15, fontWeight: 800, color: TEXT }}>Now bring your people</div>
       <div style={{ fontSize: 12.5, color: MUTED, marginTop: 4, lineHeight: 1.45 }}>
         {guest === undefined
-          ? "A lobby comes alive when they're in it. Getting your link…"
+          ? "A community comes alive when they're in it. Getting your link…"
           : isGuest
             ? "Send this. They walk in with just a name: no account, no download. It works for a week."
-            : "A lobby comes alive when they're in it. Send them this."}
+            : "A community comes alive when they're in it. Send them this."}
       </div>
       <div
         style={{

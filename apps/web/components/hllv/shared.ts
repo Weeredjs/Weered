@@ -204,9 +204,9 @@ export function linkError(code: string | null | undefined): string {
     case "protocol":
       return "Something answered, but not like a Hell Let Loose server.";
     case "mods_only":
-      return "Officers only — you need moderator on this lobby.";
+      return "Officers only — you need moderator on this community.";
     case "full":
-      return "This lobby has as many servers linked as it can hold.";
+      return "This community has as many servers linked as it can hold.";
     case "missing_fields":
       return "Name, host, port and password are all needed.";
     default:

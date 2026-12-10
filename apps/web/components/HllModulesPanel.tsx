@@ -698,7 +698,7 @@ function SeedingOps({ accent, currentUserId }: { accent: string; currentUserId?:
             : j?.error === "rally_exists"
               ? "That server already has an active rally."
               : j?.error === "mods_only"
-                ? "Only lobby moderators can arm a rally."
+                ? "Only community moderators can arm a rally."
                 : "That didn't go through.",
         );
         return;

@@ -1,7 +1,7 @@
 "use client";
 
 import { isProHost } from "../../lib/officeFloors";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useWeered } from "../WeeredProvider";
 import { forumFetch, timeAgo, CATEGORY_CONFIG, TIER_COLORS, FONT } from "./ForumHelpers";
@@ -66,7 +66,14 @@ const CATS = [
 export default function ForumPage({
   lobbyId,
   lobbyName,
-}: { lobbyId?: string; lobbyName?: string } = {}) {
+  matchSection,
+}: {
+  lobbyId?: string;
+  lobbyName?: string;
+  /** A room's name: open the community's section of the same name, if it has
+   *  one (r/weered review 2026-12-10, "Connect Feeds to Rooms"). */
+  matchSection?: string;
+} = {}) {
   const embedded = !!lobbyId;
   const router = useRouter();
   // Inside a lobby a thread opens IN PLACE. Routing to /forum/<id> leaves the
@@ -100,6 +107,7 @@ export default function ForumPage({
   const [sort, setSort] = useState("hot");
   const [category, setCategory] = useState("");
   const [sectionId, setSectionId] = useState("");
+  const autoPicked = useRef(false);
   const [sections, setSections] = useState<Section[]>([]);
   const [loading, setLoading] = useState(true);
   const [composing, setComposing] = useState(false);
@@ -128,8 +136,25 @@ export default function ForumPage({
     const data = await apiFetch<any>(`/forum/sections?lobbyId=${encodeURIComponent(lobbyId)}`, {
       silent: true,
     });
-    if (data?.ok) setSections(data.sections || []);
-  }, [lobbyId]);
+    if (data?.ok) {
+      const list: Section[] = data.sections || [];
+      setSections(list);
+      // Once: the room's own section, e.g. the "Bug Reports" room opens the
+      // Bug Reports threads. Picking another section afterwards is the reader's.
+      if (matchSection && !autoPicked.current) {
+        autoPicked.current = true;
+        const key = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const want = key(matchSection);
+        const hit =
+          list.find((x: any) => key(String(x.name || "")) === want || key(String(x.slug || "")) === want) ||
+          list.find((x: any) => {
+            const n = key(String(x.name || ""));
+            return n.length >= 4 && (want.includes(n) || n.includes(want));
+          });
+        if (hit) setSectionId(hit.id);
+      }
+    }
+  }, [lobbyId, matchSection]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -320,7 +345,7 @@ export default function ForumPage({
                 {embedded
                   ? activeSection
                     ? `${activeSection.icon || ""} ${activeSection.name}`.trim()
-                    : lobbyName || "Community Feed"
+                    : lobbyName ? `${lobbyName} forum` : "Forum"
                   : "Forum"}
               </h1>
               {!embedded && (
@@ -373,7 +398,7 @@ export default function ForumPage({
           <input
             value={searchQ}
             onChange={(e) => setSearchQ(e.target.value)}
-            placeholder={`Search ${embedded ? "this lobby" : "all forum posts"}...`}
+            placeholder={`Search ${embedded ? "this community" : "all forum posts"}...`}
             style={{
               flex: 1,
               padding: "8px 12px",

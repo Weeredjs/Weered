@@ -48,7 +48,7 @@ export function MembersTab({
   async function kickMember(userId: string, name: string) {
     const ok = await weeredConfirm({
       title: `Kick ${name}?`,
-      body: "They'll be removed from the lobby. They can rejoin unless you ban them.",
+      body: "They'll be removed from the community. They can rejoin unless you ban them.",
       confirmLabel: "Kick",
       destructive: true,
     });

@@ -1356,7 +1356,7 @@ export default function DndModulesPanel({
         <button
           type="button"
           onClick={sessionZero.show}
-          title="Reopen Session Zero, the D&D lobby walkthrough"
+          title="Reopen Session Zero, the D&D community walkthrough"
           className="dnd-lectern-quill"
         >
           <span style={{ fontStyle: "normal" }}>🪶</span>

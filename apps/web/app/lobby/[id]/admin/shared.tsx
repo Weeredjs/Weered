@@ -272,7 +272,7 @@ export const NAV_ITEMS = [
   { id: "members", label: "Members", icon: "👥", minLevel: 2 },
   { id: "audit", label: "Audit Log", icon: "📋", minLevel: 3 },
   // The owner only (DeleteTab checks it's really them).
-  { id: "delete", label: "Delete lobby", icon: "🗑️", minLevel: 5 },
+  { id: "delete", label: "Delete community", icon: "🗑️", minLevel: 5 },
 ] as const;
 
 export type NavId = (typeof NAV_ITEMS)[number]["id"];

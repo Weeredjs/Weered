@@ -42,6 +42,7 @@ import FloorForum from "../office/FloorForum";
 import { openCalendar } from "../office/CalendarOverlay";
 import { isMyOfficeRoom } from "@/lib/myOffice";
 import RoomQa from "./RoomQa";
+import RoomForumDrawer from "./RoomForumDrawer";
 import { isHostOf } from "@/lib/hostOf";
 
 // A short "knock-knock" chime for office walk-ins — synthesized (no asset to
@@ -226,7 +227,10 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
     if (isOfficeRoom && officeAccess) {
       base = [...base, { id: "office", icon: "◧", label: "Office", live: true }];
     }
-    if (isProHost() && currentLobbyId) base = [...base, { id: "forum", icon: "☷", label: "Forum", live: true }];
+    // The community's forum, beside the room: Reply All's floors, and every
+    // community on Weered but the Town Square (r/weered review 2026-12-10).
+    if (currentLobbyId && (isProHost() || currentLobbyId !== "lobby"))
+      base = [...base, { id: "forum", icon: isProHost() ? "☷" : "💬", label: "Forum", live: true }];
     if (isProHost() && isMyOfficeRoom(String(roomId || ""))) base = [...base, { id: "calendar", icon: "▦", label: "Calendar", live: true }];
     // Advisory-office labels for meeting rooms only (display-only; ids unchanged).
     if (isOfficeRoom) {
@@ -686,9 +690,11 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
       )}
 
       {joinStatus === "denied" && <RoomDenied roomIds={[activeRid, "room:" + activeRid, roomId]} />}
-      {roomForum && currentLobbyId && (
+      {roomForum && currentLobbyId && (isProHost() ? (
         <FloorForum lobbyId={currentLobbyId} floorName={lobbyContext?.name || "this floor"} onClose={() => setRoomForum(false)} />
-      )}
+      ) : (
+        <RoomForumDrawer lobbyId={currentLobbyId} lobbyName={lobbyContext?.name} roomName={String(roomLabel || "")} onClose={() => setRoomForum(false)} />
+      ))}
 
 
       <RoomHeader

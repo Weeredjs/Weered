@@ -174,7 +174,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 }
 
 function errorCopy(error: string | null) {
-  if (error === "members_only") return "Join the lobby to see who's playing.";
+  if (error === "members_only") return "Join the community to see who's playing.";
   if (error === "unauthorized") return "Sign in to see who's playing.";
   return "Beyond All Reason's live data is unreachable right now. It'll retry on its own.";
 }
@@ -214,7 +214,7 @@ function LiveTab({
         <>
           <Section title="Playing now">
             {playing.length === 0 ? (
-              <div style={muted}>Nobody from the lobby is in a game.</div>
+              <div style={muted}>Nobody from the community is in a game.</div>
             ) : (
               playing.map((m) => (
                 <div key={m.userId} style={card}>

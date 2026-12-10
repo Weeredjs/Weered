@@ -142,7 +142,7 @@ function Landing({ nextPath }: { nextPath: string }) {
               src={sizedImage(TOWN_SHOT, 1200)}
               srcSet={`${sizedImage(TOWN_SHOT, 828)} 828w, ${sizedImage(TOWN_SHOT, 1200)} 1200w, ${sizedImage(TOWN_SHOT, 1920)} 1920w`}
               sizes="(max-width: 1000px) 94vw, 960px"
-              alt="Downtown: every lobby on Weered, side by side"
+              alt="Downtown: every community on Weered, side by side"
               width={1600}
               height={1000}
               loading="lazy"

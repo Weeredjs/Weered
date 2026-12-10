@@ -470,7 +470,7 @@ function LoginForm() {
               <li>
                 <span aria-hidden>✦</span>
                 <span>
-                  <b>Vibe code your own lobby.</b> Say what you want and it builds.
+                  <b>Vibe code your own community.</b> Say what you want and it builds.
                 </span>
               </li>
               <li>
@@ -492,7 +492,7 @@ function LoginForm() {
                 </span>
               </li>
             </ul>
-            <div className="wa-fine">Free to join. Your own lobby is free too.</div>
+            <div className="wa-fine">Free to join. Your own community is free too.</div>
           </section>
         )}
 

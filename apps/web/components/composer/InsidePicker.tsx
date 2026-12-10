@@ -147,8 +147,8 @@ export function RoomChips({
       </div>
       <div style={{ fontSize: 12, color: FAINT, marginTop: 10 }}>
         {total === 0
-          ? "No rooms yet. You can open them later from the lobby."
-          : `${total} room${total === 1 ? "" : "s"} open the moment the lobby does.`}
+          ? "No rooms yet. You can open them later from the community."
+          : `${total} room${total === 1 ? "" : "s"} open the moment the community does.`}
       </div>
     </div>
   );

@@ -15,7 +15,7 @@ import CustomBlockFrame from "./CustomBlockFrame";
 import { chip, input, label } from "./designerKit";
 
 const PLAN_NOTE =
-  "AI-built blocks and games come with the lobby owner's Felon plan ($14 a month) and up.";
+  "AI-built blocks and games come with the community owner's Felon plan ($14 a month) and up.";
 
 type Built = { title: string; height: "s" | "m" | "l"; code: string };
 
@@ -169,9 +169,9 @@ export default function CustomBlockBuilder({
               style={{ ...chip(true, accent), flex: 1 }}
               onClick={save}
               disabled={busy || !canWrite}
-              title={canWrite ? "Save it to this lobby" : PLAN_NOTE}
+              title={canWrite ? "Save it to this community" : PLAN_NOTE}
             >
-              {busy ? "Saving…" : pr.customId ? "Save the change" : "Save it to the lobby"}
+              {busy ? "Saving…" : pr.customId ? "Save the change" : "Save it to the community"}
             </button>
             <button style={chip(false, accent)} onClick={() => setBig(true)}>
               Bigger

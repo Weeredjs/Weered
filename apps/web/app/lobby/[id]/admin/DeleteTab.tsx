@@ -58,7 +58,7 @@ export function DeleteTab({
           It disappears from Weered at once: lists, search, its address and its custom domain.
         </li>
         <li>Everyone in its rooms is sent out, and its invite links stop working.</li>
-        <li>It no longer counts toward your three free lobbies.</li>
+        <li>It no longer counts toward your three free communities.</li>
         <li>
           It&apos;s erased for good after 30 days. Until then nobody else can take its name, and
           Weered&apos;s staff can bring it back if this was a mistake.
@@ -74,7 +74,7 @@ export function DeleteTab({
           if (e.key === "Enter") void remove();
         }}
         placeholder={name}
-        aria-label="The lobby's name, to confirm"
+        aria-label="The community's name, to confirm"
         style={{ ...S.input, width: "100%", marginBottom: 10 }}
       />
       <button
@@ -83,7 +83,7 @@ export function DeleteTab({
         disabled={!matches || busy}
         style={{ ...S.btn, ...S.danger, opacity: matches && !busy ? 1 : 0.5 }}
       >
-        {busy ? "Deleting…" : "Delete this lobby"}
+        {busy ? "Deleting…" : "Delete this community"}
       </button>
       {err && <div style={{ marginTop: 10, fontSize: 12, color: "#fca5a5" }}>{err}</div>}
     </div>

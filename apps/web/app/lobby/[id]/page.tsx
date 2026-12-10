@@ -1065,7 +1065,7 @@ export default function LobbyIdPage() {
                       onMouseLeave={(e) => {
                         e.currentTarget.style.background = `${accent}12`;
                       }}
-                      title="Join this lobby — adds it to Your Lobbies"
+                      title="Join this community — adds it to Your Communities"
                     >
                       + Join
                     </button>
@@ -1075,7 +1075,7 @@ export default function LobbyIdPage() {
                   <button
                     onClick={async () => {
                       const ok = await weeredConfirm({
-                        title: "Leave this lobby?",
+                        title: "Leave this community?",
                         body: "You can rejoin anytime — you'll just stop seeing it in your active list.",
                         confirmLabel: "Leave",
                       });
@@ -1125,7 +1125,7 @@ export default function LobbyIdPage() {
                         ? window.dispatchEvent(new CustomEvent(OPEN_FLOOR_DESIGN))
                         : design.setDesigning(true)
                     }
-                    title="Design mode: arrange this lobby"
+                    title="Design mode: arrange this community"
                     className="weered-lobby-design"
                     style={{
                       marginLeft: "auto",
@@ -1230,9 +1230,9 @@ export default function LobbyIdPage() {
                   </button>
                   <button
                     type="button"
-                    title="Report this lobby"
+                    title="Report this community"
                     className="weered-lobby-report"
-                    aria-label="Report this lobby"
+                    aria-label="Report this community"
                     onClick={async () => {
                       const res = await weeredReport({ targetType: "LOBBY", targetId: lobbyId });
                       if (res?.ok) weeredToast.success("Report submitted. Staff will review.");

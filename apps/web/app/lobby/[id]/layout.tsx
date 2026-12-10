@@ -37,7 +37,7 @@ export async function generateMetadata(props: {
   let name = id;
   // The owner's Who can find it (api lib/discoverability.ts).
   let indexable = true;
-  let description = `Join the ${id} lobby on Weered. Live rooms, real-time chat, and community presence.`;
+  let description = `Join the ${id} community on Weered. Live rooms, real-time chat, and community presence.`;
   let own = "";
 
   try {

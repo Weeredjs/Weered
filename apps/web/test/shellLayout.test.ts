@@ -238,14 +238,26 @@ describe("custom colourway", () => {
   });
 });
 
-describe("Home without repeats, 2026-11-10", () => {
-  // The build blocks (Create and Change), every lobby drifting past, then the
-  // chat. Search and Downtown are the bar's, on every page.
-  const STOCK_HOME = ["build", "carousel", "homechat"];
+describe("Home without repeats, 2026-11-10; for members, 2026-12-10", () => {
+  // Every community drifting past, then a member's announcements and live
+  // rooms, then the build card (shown only to someone with no community yet).
+  // The Town Square chat is off Home (r/weered review, James "Go for it"),
+  // still at the page's edge and in Design. Search and Downtown are the bar's.
+  const STOCK_HOME = ["carousel", "announce", "myrooms", "build"];
   const TILES = ["search", "browse", "create", "change"];
-  const OFF = [...TILES, "pulse", "live", "featured", "news", "upgrade", "ticker", "hero"];
+  const OFF = [
+    ...TILES,
+    "homechat",
+    "pulse",
+    "live",
+    "featured",
+    "news",
+    "upgrade",
+    "ticker",
+    "hero",
+  ];
 
-  it("is the build blocks, the carousel and the chat, the rest off", () => {
+  it("is the carousel, the member panels and the build card, the chat and the rest off", () => {
     const s = stockShell();
     expect(s.home).toEqual(STOCK_HOME);
     expect(s.hidden).toEqual(expect.arrayContaining(OFF));
@@ -259,6 +271,7 @@ describe("Home without repeats, 2026-11-10", () => {
       ["search", "browse", "create", "change", "homechat"],
       ["search", "browse", "create", "change", "carousel", "homechat"],
       ["build", "search", "browse", "create", "change", "carousel", "homechat"],
+      ["build", "carousel", "homechat"],
     ]) {
       const l = sanitizeShell({ ...stockShell(), home: [...home], hidden: [] })!;
       expect(l.home).toEqual(STOCK_HOME);
@@ -277,7 +290,7 @@ describe("Home without repeats, 2026-11-10", () => {
     expect(l.home).toEqual(["build", "homechat"]);
   });
 
-  it("keeps a Home arranged by hand, with the ways in switched off there", () => {
+  it("keeps a Home arranged by hand, with the ways in and the member panels switched off there", () => {
     const l = sanitizeShell({
       ...stockShell(),
       home: ["featured", "ticker", "news", "upgrade", "pulse", "live"],
@@ -308,13 +321,15 @@ describe("Home without repeats, 2026-11-10", () => {
     expect(l.left[2]).toBe("homechat");
     l = placeItem(l, "browse", "right", 0);
     expect(l.right[0]).toBe("browse");
-    expect(l.home).toEqual(["build", "carousel"]);
+    expect(l.home).toEqual(STOCK_HOME);
     expect(l.hidden).not.toContain("browse");
     expectWhole(l);
   });
 
   it("puts the carousel between the ways in and the chat, where a layout has both", () => {
-    for (const id of ["weered", "social", "everything"]) {
+    // The standard Home leads with the carousel now (2026-12-10).
+    expect(presetLayout("weered")!.home[0]).toBe("carousel");
+    for (const id of ["social", "everything"]) {
       const home = presetLayout(id)!.home;
       const before = id === "everything" ? "change" : "build";
       expect(home[home.indexOf(before) + 1]).toBe("carousel");
@@ -336,7 +351,7 @@ describe("Home without repeats, 2026-11-10", () => {
     for (const p of SHELL_PRESETS) {
       const l = presetLayout(p.id)!;
       expectWhole(l);
-      expect(l.home[0]).toBe("build");
+      expect(l.home[0]).toBe(["weered", "streamer"].includes(p.id) ? "carousel" : "build");
       if (p.id !== "everything") for (const t of TILES) expect(l.home).not.toContain(t);
     }
     expect(

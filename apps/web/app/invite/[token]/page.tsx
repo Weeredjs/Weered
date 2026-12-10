@@ -385,7 +385,7 @@ export default function InvitePage() {
   const expiry = invite.expiresAt ? new Date(invite.expiresAt) : null;
   // No account yet and a guest link: a name is all it takes.
   const asGuest = invite.type === "GUEST" && !hasCachedUser();
-  const place = brand?.name || invite.targetName || "the lobby";
+  const place = brand?.name || invite.targetName || "the community";
   const joinBtn: React.CSSProperties = {
     width: "100%",
     padding: "13px 0",

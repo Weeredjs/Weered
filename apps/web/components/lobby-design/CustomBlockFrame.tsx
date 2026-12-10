@@ -136,7 +136,7 @@ export default function CustomBlockFrame({
             ? e.code === "sign_in"
               ? "Sign in to join in"
               : e.code === "staff_only"
-                ? "Only the lobby's staff can change that"
+                ? "Only the community's staff can change that"
                 : e.code
             : "error";
         return reply(m.id, false, undefined, why);
@@ -235,7 +235,7 @@ export default function CustomBlockFrame({
         title="Weered didn't write this block. Never type a password into one."
         style={{ fontSize: 10, letterSpacing: ".04em", opacity: 0.5, padding: "4px 2px 0" }}
       >
-        <span className="weered-block-made-w">Made by this lobby, not Weered</span>
+        <span className="weered-block-made-w">Made by this community, not Weered</span>
         <span className="weered-block-made-ra" style={{ display: "none" }}>
           Made by this floor, not Reply All
         </span>

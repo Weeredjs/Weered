@@ -249,7 +249,7 @@ export default function StartggPanel({
   if (!data) return <Empty text="Loading..." />;
   if (!data.configured)
     return (
-      <Empty text="No start.gg reference linked yet. A lobby admin can add one under Admin, Modules, start.gg." />
+      <Empty text="No start.gg reference linked yet. A community admin can add one under Admin, Modules, start.gg." />
     );
   if (data.missing) return <Empty text="start.gg has nothing at that reference any more." />;
   if (!data.upcoming?.length && !data.recent?.length)

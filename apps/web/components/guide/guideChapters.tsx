@@ -70,10 +70,10 @@ export const CHAPTERS: Chapter[] = [
   },
   {
     id: "lobbies",
-    name: "Build a lobby",
+    name: "Build a community",
     icon: "🏰",
     color: "#f5b700",
-    blurb: "A lobby for your game, crew, club or business, up in a minute.",
+    blurb: "A community for your game, crew, club or business, up in a minute.",
     fresh: true,
   },
   {
@@ -105,7 +105,7 @@ export const CHAPTERS: Chapter[] = [
     name: "Games",
     icon: "🎮",
     color: "#60a5fa",
-    blurb: `${GAME_LOBBIES.length} games with their own lobby, live data, LFG and squad finders.`,
+    blurb: `${GAME_LOBBIES.length} games with their own community, live data, LFG and squad finders.`,
   },
   {
     id: "play",
@@ -305,7 +305,7 @@ function Start({ go, actions }: { go: (id: ChapterId) => void; actions: GuideAct
       btn: <Btn onClick={actions.design}>✦ Open Design</Btn>,
     });
   steps.push({
-    lead: "Build a lobby.",
+    lead: "Build a community.",
     rest: "For your game, your crew, your club or your business.",
     btn: (
       <Btn primary onClick={actions.build}>
@@ -318,7 +318,7 @@ function Start({ go, actions }: { go: (id: ChapterId) => void; actions: GuideAct
       <Head
         id="start"
         title="A place for anything."
-        intro="Game lobbies, crews, clubs and offices. Every lobby is built the way its owner wants it, and your own Weered is yours to arrange too. This guide covers all of it."
+        intro="Game communities, crews, clubs and offices. Every community is built the way its owner wants it, and your own Weered is yours to arrange too. This guide covers all of it."
       />
       <div className="wg-pillars">
         {CHAPTERS.filter((c) => c.id !== "start").map((c) => (
@@ -449,13 +449,13 @@ function Samples({
 }
 
 function Yours({ actions }: { actions: GuideActions }) {
-  const groups = ["Essentials", "Media", "From a lobby"] as const;
+  const groups = ["Essentials", "Media", "From a community"] as const;
   return (
     <>
       <Head
         id="yours"
         title="Make Weered yours."
-        intro="Your sidebars and this Home are built from sections and blocks, the same way a lobby is. Arrange them in Design, then give the whole place a look. It saves to your account, so it follows you to every device."
+        intro="Your sidebars and this Home are built from sections and blocks, the same way a community is. Arrange them in Design, then give the whole place a look. It saves to your account, so it follows you to every device."
       />
       <div className="wg-actions">
         {actions.design && (
@@ -494,7 +494,7 @@ function Yours({ actions }: { actions: GuideActions }) {
         <Facts
           items={[
             [
-              "A lobby of your own.",
+              "A community of your own.",
               "At its own address on weered.ca that you share. Friends drop in and chat.",
             ],
             [
@@ -523,7 +523,7 @@ function Yours({ actions }: { actions: GuideActions }) {
 
       <Section
         title="Blocks"
-        note="Lobby blocks show a lobby you pick: its live rooms, next events, newest posts or request board. Webpage shows any site that allows it, live, and the rest as a link card."
+        note="Community blocks show a community you pick: its live rooms, next events, newest posts or request board. Webpage shows any site that allows it, live, and the rest as a link card."
       >
         {groups.map((g) => (
           <div key={g} className="wg-group">
@@ -607,7 +607,7 @@ function Yours({ actions }: { actions: GuideActions }) {
             ],
             ["Size:", "Roomy, Standard, Compact or Dense, under Change your drip."],
             ["Classic themes", "if you'd rather not use Nebula."],
-            ["Your colors", "style your ID card and your row in themed lobbies."],
+            ["Your colors", "style your ID card and your row in themed communities."],
           ]}
         />
       </Section>
@@ -622,8 +622,8 @@ function Lobbies({ go, actions }: { go: (id: ChapterId) => void; actions: GuideA
     <>
       <Head
         id="lobbies"
-        title="Your lobby, built in a minute."
-        intro="Pick what it's for, name it, choose a look, say what's inside and which rooms it opens with. Then it's live, and Design opens on it. Lobbies are free, three each. A new one shows in Downtown once three people have joined it, and you choose who can find it: public, on Weered only, or link only."
+        title="Your community, built in a minute."
+        intro="Pick what it's for, name it, choose a look, say what's inside and which rooms it opens with. Then it's live, and Design opens on it. Communities are free, three each. A new one shows in Downtown once three people have joined it, and you choose who can find it: public, on Weered only, or link only."
       />
       <div className="wg-actions">
         <Btn primary onClick={actions.build}>
@@ -631,7 +631,7 @@ function Lobbies({ go, actions }: { go: (id: ChapterId) => void; actions: GuideA
         </Btn>
       </div>
 
-      <Section title="Or just say it" note="Vibe code your own lobby.">
+      <Section title="Or just say it" note="Vibe code your own community.">
         <Facts
           items={[
             [
@@ -645,7 +645,7 @@ function Lobbies({ go, actions }: { go: (id: ChapterId) => void; actions: GuideA
             ["Undo.", "Every build can be taken back. Nothing is live until you hit Create."],
             [
               "In Design too.",
-              "✦ Describe on a lobby you run: “a countdown to Friday at 8, house rules up top”.",
+              "✦ Describe on a community you run: “a countdown to Friday at 8, house rules up top”.",
             ],
             ["How many.", "10 builds a day on a free account, 60 with a plan."],
           ]}
@@ -702,8 +702,8 @@ function Lobbies({ go, actions }: { go: (id: ChapterId) => void; actions: GuideA
       </Section>
 
       <Section
-        title="Lobby Design"
-        note="Open ✦ Design in your lobby. Its Home is a canvas of blocks you drag, size and style."
+        title="Community Design"
+        note="Open ✦ Design in your community. Its Home is a canvas of blocks you drag, size and style."
       >
         <div className="wg-group-label">Blocks</div>
         <Chips
@@ -753,7 +753,7 @@ function Lobbies({ go, actions }: { go: (id: ChapterId) => void; actions: GuideA
             ["A front door.", "A welcome, rules, questions and gates."],
             ["Five role levels,", "each with the title you give it."],
             ["Moderation:", "bans, chat lock and an audit log."],
-            ["Your own domain.", "Put the lobby on your own address."],
+            ["Your own domain.", "Put the community on your own address."],
           ]}
         />
         <div className="wg-actions">
@@ -770,7 +770,7 @@ function Door({ actions }: { actions: GuideActions }) {
       <Head
         id="door"
         title="Decide who gets in, and how."
-        intro="A screen every visitor sees before they join your lobby. Set it up in Admin → Front door, preview it, then switch it on."
+        intro="A screen every visitor sees before they join your community. Set it up in Admin → Front door, preview it, then switch it on."
       />
       <div className="wg-door" aria-hidden>
         <div className="wg-door-card">
@@ -812,10 +812,10 @@ function Door({ actions }: { actions: GuideActions }) {
       <Section title="How it works">
         <Facts
           items={[
-            ["Every join type.", "Open, password, approval and paid lobbies all use it."],
+            ["Every join type.", "Open, password, approval and paid communities all use it."],
             [
               "Answers come with the request.",
-              "Approval lobbies read them before saying yes, and moderators and up see them under Members.",
+              "Approval communities read them before saying yes, and moderators and up see them under Members.",
             ],
             ["Checked by the server.", "Skipping the screen doesn't get anyone in."],
           ]}
@@ -830,14 +830,14 @@ function Door({ actions }: { actions: GuideActions }) {
             ["Public.", "In Weered's browse, search and map, and in Google."],
             [
               "On Weered only.",
-              "People on Weered find it. Search engines are told to stay out of the lobby and its forum threads.",
+              "People on Weered find it. Search engines are told to stay out of the community and its forum threads.",
             ],
             ["Link only.", "Off every list and every search. Only your link finds it."],
             [
               "Chat stays in the room.",
               "Rooms are never published as web pages, whichever you pick.",
             ],
-            ["Featured lobbies.", "A lobby Weered features stays public."],
+            ["Featured communities.", "A community Weered features stays public."],
           ]}
         />
       </Section>
@@ -860,7 +860,7 @@ function Office({ actions }: { actions: GuideActions }) {
       <Head
         id="office"
         title="An office people can walk into."
-        intro="Pick Digital office in the lobby builder. You get the rooms, a sign-in at the front door, and a front desk on the lobby's Home."
+        intro="Pick Digital office in the community builder. You get the rooms, a sign-in at the front door, and a front desk on the community's Home."
       />
       <div className="wg-actions">
         <Btn primary onClick={() => actions.href("/lobby/create?start=OFFICE")}>
@@ -885,7 +885,7 @@ function Office({ actions }: { actions: GuideActions }) {
             ],
             ["One ring a minute", "per visitor, so nobody leans on the bell."],
             [
-              "Any lobby can have one.",
+              "Any community can have one.",
               "Add the Front desk block in Design and point it at a room.",
             ],
             [
@@ -912,9 +912,9 @@ function Rooms() {
       <Head
         id="rooms"
         title="Pull up a room."
-        intro="Every lobby is made of rooms. Talk, watch, share and play in them, with the chat beside you."
+        intro="Every community is made of rooms. Talk, watch, share and play in them, with the chat beside you."
       />
-      <Section title="In a room" note="A lobby's owner decides which of these its rooms offer.">
+      <Section title="In a room" note="A community's owner decides which of these its rooms offer.">
         <div className="wg-grid wg-grid-4">
           <Tile icon="🎙" name="Voice" blurb="Drop in, talk, leave. Low latency." />
           <Tile icon="📹" name="Video" blurb="Cameras on, in a grid." />
@@ -942,7 +942,7 @@ function Rooms() {
       </Section>
       <Section
         title="Game rooms"
-        note="Rooms in a game lobby add the game's own panel: profiles and stats, LFG, tables and boards."
+        note="Rooms in a game community add the game's own panel: profiles and stats, LFG, tables and boards."
       />
     </>
   );
@@ -953,8 +953,8 @@ function Games({ actions }: { actions: GuideActions }) {
     <>
       <Head
         id="games"
-        title="Lobbies that know the game."
-        intro={`${GAME_LOBBIES.length} games come with their own lobby: live data from the game, LFG and the right rooms. Join the official lobby, or build your own for your crew.`}
+        title="Communities that know the game."
+        intro={`${GAME_LOBBIES.length} games come with their own community: live data from the game, LFG and the right rooms. Join the official community, or build your own for your crew.`}
       />
       <div className="wg-grid wg-grid-3">
         {GAME_LOBBIES.map((g) => (
@@ -966,7 +966,7 @@ function Games({ actions }: { actions: GuideActions }) {
           items={[
             ["LFG with roles.", "Post a session, claim a role, and build a reliability record."],
             ["Squad finders", "by rank, region and playstyle."],
-            ["Tournaments", "with start.gg brackets on the lobby."],
+            ["Tournaments", "with start.gg brackets on the community."],
             [
               "Server boards,",
               "like Assetto Corsa's: who's on track, which circuit, how long left.",
@@ -979,7 +979,7 @@ function Games({ actions }: { actions: GuideActions }) {
         </p>
         <div className="wg-actions">
           <Btn onClick={() => actions.href("/lfg")}>Find a group</Btn>
-          <Btn onClick={actions.build}>Build a game lobby</Btn>
+          <Btn onClick={actions.build}>Build a game community</Btn>
         </div>
       </Section>
     </>

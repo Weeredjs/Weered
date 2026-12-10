@@ -22,7 +22,7 @@ export function RoomsTab({
   async function deleteRoom(roomId: string, name: string) {
     const ok = await weeredConfirm({
       title: `Delete room "${name}"?`,
-      body: "Every user in the room gets kicked and the room is removed from the lobby.",
+      body: "Every user in the room gets kicked and the room is removed from the community.",
       confirmLabel: "Delete",
       destructive: true,
     });

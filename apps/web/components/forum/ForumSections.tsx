@@ -60,7 +60,7 @@ export default function SectionSidebar({
         icon="📋"
         name="All"
         count={sections.reduce((sum, s) => sum + s.postCount, 0)}
-        description="All posts in this lobby"
+        description="All posts in this community"
       />
       {sections.map((s) => (
         <SectionRow

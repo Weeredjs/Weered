@@ -34,6 +34,8 @@ export const HOME_CORES = [
   "activity",
   "visited",
   "carousel",
+  "announce",
+  "myrooms",
 ] as const;
 /** Home's four ways in and its chat, which work anywhere (James 2026-11-05:
  *  "Search, Browse, Create, Change... Have a home chat and presence
@@ -113,14 +115,14 @@ export const CORE_META: Record<CoreId, CoreMeta> = {
   },
   nav: {
     name: "Navigation",
-    blurb: "Lobby, Home, Forum, Paper. Always on.",
+    blurb: "Home, Town Square, Communities, Forum. Always on.",
     icon: "🧭",
     regions: ["left"],
     locked: true,
   },
   presence: {
     name: "Presence",
-    blurb: "Who's in the room or lobby you're in.",
+    blurb: "Who's in the room or community you're in.",
     icon: "👥",
     regions: ["left"],
   },
@@ -128,7 +130,7 @@ export const CORE_META: Record<CoreId, CoreMeta> = {
   recent: { name: "Recent", blurb: "Where you've been lately.", icon: "🕘", regions: ["left"] },
   whoshere: {
     name: "Who's here",
-    blurb: "Faces in this lobby. Shows until you have friends or a crew.",
+    blurb: "Faces in this community. Shows until you have friends or a crew.",
     icon: "👋",
     regions: ["left", "right"],
   },
@@ -148,19 +150,19 @@ export const CORE_META: Record<CoreId, CoreMeta> = {
   discover: {
     // Not Discord's word (James 2026-11-07); the hot spots of Downtown.
     name: "Hot spots",
-    blurb: "Hot lobbies. Shows until you have friends or a crew.",
+    blurb: "Hot communities. Shows until you have friends or a crew.",
     icon: "🔭",
     regions: ["left", "right"],
   },
   build: {
     name: "Build your own",
-    blurb: "Build a lobby, change your drip, and the lobbies you run.",
+    blurb: "Build a community, change your drip, and the communities you run.",
     icon: "🛠",
     regions: ["home"],
   },
   ticker: {
     name: "Activity ticker",
-    blurb: "Live rooms and lobbies, scrolling past.",
+    blurb: "Live rooms and communities, scrolling past.",
     icon: "📣",
     regions: ["home"],
   },
@@ -170,7 +172,12 @@ export const CORE_META: Record<CoreId, CoreMeta> = {
     icon: "💫",
     regions: ["home"],
   },
-  hero: { name: "Featured lobby", blurb: "The big banner up top.", icon: "🏟", regions: ["home"] },
+  hero: {
+    name: "Featured community",
+    blurb: "The big banner up top.",
+    icon: "🏟",
+    regions: ["home"],
+  },
   live: {
     name: "Live now",
     blurb: "The featured stream and rooms with people in them.",
@@ -178,7 +185,7 @@ export const CORE_META: Record<CoreId, CoreMeta> = {
     regions: ["home"],
   },
   featured: {
-    name: "Featured lobbies",
+    name: "Featured communities",
     blurb: "Verified communities, browse, build your own.",
     icon: "✦",
     regions: ["home"],
@@ -197,7 +204,7 @@ export const CORE_META: Record<CoreId, CoreMeta> = {
   },
   search: {
     name: "Search",
-    blurb: "Find a lobby, a room or a game.",
+    blurb: "Find a community, a room or a game.",
     icon: "🔎",
     regions: ["home", "left", "right"],
     homeSpan: 3,
@@ -206,14 +213,14 @@ export const CORE_META: Record<CoreId, CoreMeta> = {
     // James 2026-11-07: "Discord uses 'Discover' so we should choose something
     // else. More clever than browse." Home is yours; Downtown is everyone's.
     name: "Downtown",
-    blurb: "Every lobby on Weered. The live ones first.",
+    blurb: "Every community on Weered. The live ones first.",
     icon: "🏙",
     regions: ["home", "left", "right"],
     homeSpan: 3,
   },
   create: {
     name: "Create",
-    blurb: "A lobby for anything. Say what you want and it's built.",
+    blurb: "A community for anything. Say what you want and it's built.",
     icon: "✨",
     regions: ["home", "left", "right"],
     homeSpan: 3,
@@ -228,7 +235,7 @@ export const CORE_META: Record<CoreId, CoreMeta> = {
   homechat: {
     name: "Chat",
     blurb:
-      "Who's here and what they're saying: the Town Square on Home, a lobby's own chat in a lobby.",
+      "Who's here and what they're saying: the Town Square on Home, a community's own chat in a community.",
     icon: "🗨",
     regions: ["home", "left", "right"],
   },
@@ -247,9 +254,21 @@ export const CORE_META: Record<CoreId, CoreMeta> = {
     regions: ["home"],
   },
   carousel: {
-    name: "Lobby carousel",
-    blurb: "Every lobby drifting past, the busy ones first. Click one to go in.",
+    name: "Community carousel",
+    blurb: "Every community drifting past, the busy ones first. Click one to go in.",
     icon: "🎠",
+    regions: ["home"],
+  },
+  announce: {
+    name: "Announcements",
+    blurb: "The newest announcements from the communities you're in.",
+    icon: "📣",
+    regions: ["home"],
+  },
+  myrooms: {
+    name: "Live in your communities",
+    blurb: "Rooms with people in them now, in the communities you're in.",
+    icon: "🔴",
     regions: ["home"],
   },
 };
@@ -259,7 +278,7 @@ export type ShellBlockMeta = {
   name: string;
   blurb: string;
   icon: string;
-  group: "Essentials" | "Media" | "From a lobby";
+  group: "Essentials" | "Media" | "From a community";
   /** Reads from a lobby the viewer picks (Weered's own when none). */
   lobbyBound?: boolean;
   /** The paid-plan candidates, for when SHELL_GATE is switched on. */
@@ -331,17 +350,17 @@ export const SHELL_BLOCKS: ShellBlockMeta[] = [
   {
     type: "rooms",
     name: "Rooms",
-    blurb: "Live rooms in a lobby you pick.",
+    blurb: "Live rooms in a community you pick.",
     icon: "🎙",
-    group: "From a lobby",
+    group: "From a community",
     lobbyBound: true,
   },
   {
     type: "events",
     name: "Up next",
-    blurb: "The next events in a lobby you pick.",
+    blurb: "The next events in a community you pick.",
     icon: "📅",
-    group: "From a lobby",
+    group: "From a community",
     lobbyBound: true,
   },
   {
@@ -349,15 +368,15 @@ export const SHELL_BLOCKS: ShellBlockMeta[] = [
     name: "Pulse",
     blurb: "Members, online now, rooms live.",
     icon: "📊",
-    group: "From a lobby",
+    group: "From a community",
     lobbyBound: true,
   },
   {
     type: "feed",
     name: "Latest posts",
-    blurb: "The newest posts in a lobby you pick.",
+    blurb: "The newest posts in a community you pick.",
     icon: "🗞",
-    group: "From a lobby",
+    group: "From a community",
     lobbyBound: true,
   },
   {
@@ -365,7 +384,7 @@ export const SHELL_BLOCKS: ShellBlockMeta[] = [
     name: "Request board",
     blurb: "What people want built next.",
     icon: "🗳",
-    group: "From a lobby",
+    group: "From a community",
     lobbyBound: true,
   },
 ];
@@ -415,10 +434,11 @@ export const itemIcon = (it: ShellItem): string =>
 const STOCK: Record<ShellRegion, CoreId[]> = {
   left: ["card", "nav", "presence", "favs", "recent"],
   right: ["whoshere", "rooms", "friends", "crew", "discover"],
-  home: ["build", "carousel", "homechat"],
+  home: ["carousel", "announce", "myrooms", "build"],
 };
 /** Sections that start switched off. */
 const STOCK_OFF: CoreId[] = [
+  "homechat",
   "search",
   "browse",
   "create",
@@ -441,6 +461,7 @@ const OLD_STOCK_HOMES: CoreId[][] = [
   ["search", "browse", "create", "change", "homechat"],
   ["search", "browse", "create", "change", "carousel", "homechat"],
   ["build", "search", "browse", "create", "change", "carousel", "homechat"],
+  ["build", "carousel", "homechat"],
 ];
 /** Home as it came before 2026-10-30. A saved Home still in exactly this order
  *  was never arranged by hand, so it follows the new one; the office desk
@@ -629,6 +650,11 @@ export function sanitizeShell(raw: unknown, follow = true): ShellLayout | null {
   if (ownHome)
     for (const id of [...ANY_CORES, "carousel" as const, "build" as const])
       if (!placed.has(id)) hidden.push(id);
+  // The member panels (2026-12-10) likewise start off on any Home its owner
+  // arranged: there for the taking in Design, never pushed onto it.
+  if (Array.isArray(r.home) && r.home.length > 0 && !legacy)
+    for (const id of ["announce", "myrooms"] as const)
+      if (!placed.has(id) && !hidden.includes(id)) hidden.push(id);
   const preset = typeof r.preset === "string" && PRESET_IDS.has(r.preset) ? r.preset : undefined;
   return restoreMissing({ v: 1, ...(preset ? { preset } : {}), left, right, home, hidden });
 }
@@ -829,6 +855,8 @@ export const SHELL_PRESETS: ShellPreset[] = [
         ...FOUR_TILES,
         "carousel",
         "homechat",
+        "announce",
+        "myrooms",
         "pulse",
         "ticker",
         "hero",

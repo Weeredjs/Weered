@@ -622,13 +622,13 @@ export default function CreateLobbyPage() {
       }
       if (code === "name_reserved") {
         setSlugStatus("reserved");
-        setError(j?.message || "This lobby name is reserved and cannot be used.");
+        setError(j?.message || "This community name is reserved and cannot be used.");
         focusName();
         return;
       }
       if (code === "Unauthorized")
         setError("Your session has expired. Sign in again, then come back.");
-      else setError(j?.message || j?.error || "Failed to create lobby");
+      else setError(j?.message || j?.error || "Failed to create community");
       return;
     }
 
@@ -790,7 +790,7 @@ export default function CreateLobbyPage() {
       />
 
       <div style={{ ...card, marginTop: 14 }}>
-        <div style={kicker}>New lobby</div>
+        <div style={kicker}>New community</div>
         <label htmlFor="cz-lobby-name" className="sr-only">
           Lobby name
         </label>

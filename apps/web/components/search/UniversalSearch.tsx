@@ -80,13 +80,13 @@ export const GO_TO: Go[] = [
   {
     id: "browse",
     label: "Downtown",
-    sub: "Every lobby, the busy ones first",
-    words: "downtown browse all lobbies explore discover find city",
+    sub: "Every community, the busy ones first",
+    words: "downtown browse all communities lobbies explore discover find city",
     icon: "▦",
   },
   {
     id: "create",
-    label: "Create a lobby",
+    label: "Create a community",
     sub: "Say what you want and it's built",
     words: "create new make build vibe code",
     icon: "+",
@@ -132,7 +132,7 @@ export const GO_TO: Go[] = [
     id: "lobby",
     label: "Town Square",
     sub: "Everyone on Weered, in one place",
-    words: "town square lobby main",
+    words: "town square lobby main community",
     icon: "◫",
   },
   {
@@ -255,7 +255,7 @@ const LENS = (
 
 export default function UniversalSearch({
   variant = "bar",
-  placeholder = "Search everything: lobbies, rooms, people, crews, posts",
+  placeholder = "Search everything: communities, rooms, people, crews, posts",
 }: {
   variant?: "bar" | "tile";
   placeholder?: string;

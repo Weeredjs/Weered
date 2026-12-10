@@ -18,7 +18,7 @@ const VERTICALS: Vertical[] = [
   {
     id: "gaming",
     label: "Gaming",
-    tagline: "Lobbies, clans, game integrations.",
+    tagline: "Communities, clans, game integrations.",
     theme: "ishimura",
     emoji: "🎮",
     accent: "#f97316",

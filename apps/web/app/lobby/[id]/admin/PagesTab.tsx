@@ -115,7 +115,7 @@ export function PagesTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh: ()
     setMsg(
       j.ok
         ? show
-          ? "The Pages tab is on your lobby."
+          ? "The Pages tab is on your community."
           : "The Pages tab is hidden."
         : "Couldn't change the tab.",
     );

@@ -129,7 +129,7 @@ export default function HandoverPage() {
             </div>
             <div style={{ opacity: 0.6, fontSize: 14, lineHeight: 1.5 }}>
               {state === "gone"
-                ? "If the lobby is yours, it's in your Weered already. If not, reply to the email it came in and we'll send a new one."
+                ? "If the community is yours, it's in your Weered already. If not, reply to the email it came in and we'll send a new one."
                 : "Check your connection and try again."}
             </div>
             <a href="/" style={{ color: "rgb(216,180,254)", fontWeight: 700, fontSize: 14 }}>

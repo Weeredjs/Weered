@@ -67,7 +67,7 @@ export default function LobbyBranding({
       <div style={{ display: "flex", flexDirection: "column", gap: 18, minWidth: 0 }}>
         {showName && (
           <>
-            <Field label={pro ? "Firm name" : "Lobby name"}>
+            <Field label={pro ? "Firm name" : "Community name"}>
               <input
                 value={value.name}
                 onChange={(e) => onChange({ name: e.target.value })}
@@ -82,7 +82,7 @@ export default function LobbyBranding({
                 onChange={(e) => onChange({ description: e.target.value })}
                 maxLength={LOBBY_TEXT.description}
                 placeholder={
-                  pro ? "What your firm does, in a line or two" : "What's this lobby about?"
+                  pro ? "What your firm does, in a line or two" : "What's this community about?"
                 }
                 rows={3}
                 style={{ ...inputStyle, resize: "vertical", minHeight: 70, fontFamily: "inherit" }}
@@ -204,7 +204,7 @@ export default function LobbyBranding({
 }
 
 function LobbyPreview({ value, accent }: { value: BrandingValue; accent: string }) {
-  const name = value.name.trim() || "Your Lobby";
+  const name = value.name.trim() || "Your Community";
   return (
     <div
       style={{
@@ -297,7 +297,7 @@ function LobbyPreview({ value, accent }: { value: BrandingValue; accent: string 
         <span style={{ color: "#fff", borderBottom: `2px solid ${accent}`, paddingBottom: 4 }}>
           Rooms
         </span>
-        <span style={{ color: "rgba(148,163,184,.5)" }}>Feed</span>
+        <span style={{ color: "rgba(148,163,184,.5)" }}>Forum</span>
         <span style={{ color: "rgba(148,163,184,.5)" }}>Events</span>
       </div>
     </div>

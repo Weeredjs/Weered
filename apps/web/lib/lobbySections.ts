@@ -36,7 +36,7 @@ import { VOCN_LOBBY_ID, VOCN_SECTIONS, VOCN_SECTION_ICONS } from "./vocnCopy";
 const GENERIC: Record<string, Bi> = {
   rooms: { en: "Lobby", fr: "Salon" },
   modules: { en: "Modules", fr: "Modules" },
-  feed: { en: "Feed", fr: "Fil" },
+  feed: { en: "Forum", fr: "Forum" },
   events: { en: "Events", fr: "Événements" },
   brackets: { en: "Brackets", fr: "Tableaux" },
   lfg: { en: "Looking for Group", fr: "Recherche de groupe" },
@@ -46,7 +46,7 @@ const GENERIC: Record<string, Bi> = {
 const GENERIC_ICONS: Record<string, string> = {
   rooms: "🏠",
   modules: "🧩",
-  feed: "📰",
+  feed: "💬",
   events: "🗓",
   brackets: "🏆",
   lfg: "🎯",

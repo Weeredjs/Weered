@@ -19,7 +19,7 @@ const SHOW: [keyof OverlayConfig["show"], string][] = [
   ["status", "LIVE badge"],
   ["avatar", "Avatar"],
   ["tier", "Rank"],
-  ["place", "Lobby and room"],
+  ["place", "Community and room"],
   ["count", "People in it"],
   ["join", "Join link"],
   ["people", "Who's with me"],

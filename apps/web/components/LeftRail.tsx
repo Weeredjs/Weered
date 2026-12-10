@@ -17,7 +17,7 @@ import { useBuildingRail } from "./office/useBuildingRail";
 import { useLobbyLang, pick } from "../lib/lobbyLang";
 import { TIMBOS_NAV, TIMBOS_NAV_ICONS, TIMBOS_LOBBY_ID } from "../lib/timbosCopy";
 import { isScopedRailLobby } from "../lib/lobbyChrome";
-import { SECTION_ORDER, sectionLabel, sectionIcon, HOME_LINK } from "../lib/lobbySections";
+import LobbyRailBox from "./LobbyRailBox";
 import { isOfficeRoomPath } from "@/lib/officeRooms";
 import { accentForRoom, groupRank, lobbyHref, normRoomKey, pickFirstString } from "../lib/leftRail";
 import ShellSlot from "./shell/ShellSlot";
@@ -105,9 +105,6 @@ export default function LeftRail() {
     return () => obs.disconnect();
   }, []);
 
-  const isWindrose = lobbyTheme === "windrose";
-  const isDestiny = lobbyTheme === "destiny2";
-  const isDnd = lobbyTheme === "dnd";
   // Timbo's is the first BILINGUAL lobby: its vocabulary varies by language as
   // well as by theme, so its labels come from a map keyed on both rather than
   // from another arm of the ternary chain. See lib/timbosCopy.ts.
@@ -128,48 +125,27 @@ export default function LeftRail() {
   const tb = (key: string, fallback: string) =>
     isTimbos && TIMBOS_NAV[key] ? pick(TIMBOS_NAV[key], lang) : fallback;
 
+  // The site's own links say the same thing in every community (r/weered
+  // review 2026-12-10: a lobby renaming them made leaving one confusing). A
+  // lobby's own words are in its own box (components/LobbyRailBox.tsx);
+  // Timbo's French is a language, not a rename, so it stays.
   const navLabels = {
-    // Outside a lobby this link is the Town Square (lobbyHrefMain), so it says so.
-    lobby: tb(
-      "lobby",
-      isWindrose
-        ? "Port"
-        : isDestiny
-          ? "Tower"
-          : isDnd
-            ? "Tavern"
-            : (!currentLobbyId || currentLobbyId === "lobby") && !/^\/r\//i.test(pathname)
-              ? "Town Square"
-              : "Lobby",
-    ),
-    home: tb("home", isWindrose ? "Home" : isDestiny ? "Relay" : isDnd ? "Hearth" : "Home"),
-    forum: tb(
-      "forum",
-      isWindrose ? "Ship's Log" : isDestiny ? "Vanguard Report" : isDnd ? "Tales" : "Forum",
-    ),
-    downtown: tb("downtown", "Downtown"),
-    locator: tb(
-      "locator",
-      isWindrose ? "Sextant" : isDestiny ? "Ghost" : isDnd ? "Compass" : "Locator",
-    ),
-    ops: tb(
-      "ops",
-      isWindrose ? "Quartermaster" : isDestiny ? "Vanguard" : isDnd ? "DM Screen" : "Ops",
-    ),
-    communities: tb(
-      "communities",
-      isWindrose ? "Fleet" : isDestiny ? "Clans" : isDnd ? "Parties" : "Communities",
-    ),
+    lobby: tb("lobby", "Town Square"),
+    home: tb("home", "Home"),
+    forum: tb("forum", "Forum"),
+    downtown: tb("downtown", "Communities"),
+    locator: tb("locator", "Locator"),
+    ops: tb("ops", "Ops"),
   };
   const ti = (key: string, fallback: string) =>
     isTimbos && TIMBOS_NAV_ICONS[key] ? TIMBOS_NAV_ICONS[key] : fallback;
   const navIcons = {
-    lobby: ti("lobby", isWindrose ? "⚓" : isDestiny ? "🛡" : isDnd ? "🍺" : "🏠"),
-    home: ti("home", isWindrose ? "🏴‍☠️" : isDestiny ? "🛰" : isDnd ? "🔥" : "📡"),
-    forum: ti("forum", isWindrose ? "📜" : isDestiny ? "📖" : isDnd ? "📜" : "💬"),
+    lobby: ti("lobby", "🏠"),
+    home: ti("home", "📡"),
+    forum: ti("forum", "💬"),
     downtown: ti("downtown", "🏙"),
-    locator: ti("locator", isWindrose ? "🧭" : isDestiny ? "👁" : isDnd ? "🗺" : "🎯"),
-    ops: ti("ops", isWindrose ? "🗝" : isDestiny ? "⚔" : isDnd ? "🎲" : "⚙"),
+    locator: ti("locator", "🎯"),
+    ops: ti("ops", "⚙"),
   };
 
   const profileUserId = (me?.id ?? me?.userId ?? me?.name ?? me?.username ?? "me").toString();
@@ -720,155 +696,125 @@ export default function LeftRail() {
         data-shell-region="left"
       >
         <div className="weered-left-title">
-          {pro ? "Your desk" : office ? "Practice" : navLabels.communities}
+          {pro ? "Your desk" : office ? "Practice" : "Weered"}
         </div>
         {pro && <OfficeNav pathname={pathname} />}
 
         {(pro
           ? []
-          : scopedRail
-            ? // A branded lobby's rail lists THIS lobby's sections. Real links
-              // carrying ?view= rather than click handlers, so a member can
-              // bookmark or share a section. See lib/lobbyChrome.ts.
-              [
-                ...SECTION_ORDER.filter((k) => availableViews.includes(k)).map((k) => ({
-                  href: `${lobbyHrefMain}?view=${k}`,
-                  label: pick(sectionLabel(scopedLobbyId, k), lang),
-                  icon: sectionIcon(scopedLobbyId, k),
-                  active: searchView === k,
-                  onClick: undefined as any,
-                  key: k,
-                })),
-                // The single way out. Browse and search stay in the top bar for
-                // anyone who wants to go looking; this is just the door.
+          : office
+            ? [
                 {
-                  href: HOME_LINK.href,
-                  label: pick(HOME_LINK.label, lang),
-                  icon: HOME_LINK.icon,
+                  href: "/room/mtg-eceb-office",
+                  label: "The Desk",
+                  icon: "▤",
+                  active: isOfficeRoomPath(pathname),
+                  onClick: undefined as any,
+                  key: "lobby",
+                },
+                {
+                  href: "https://agent.eastcoastemployeebenefits.com",
+                  label: "Book of Business",
+                  icon: "☰",
                   active: false,
+                  onClick: undefined as any,
+                  key: "book",
+                  target: "_blank",
+                  rel: "noopener noreferrer",
+                },
+                ...(globalRole === "GOD" || globalRole === "STAFF" || globalRole === "SUPPORT"
+                  ? [
+                      {
+                        href: "/staff",
+                        label: "Admin",
+                        icon: "⚙",
+                        active: pathname.startsWith("/staff"),
+                        onClick: undefined as any,
+                        key: "ops",
+                      },
+                    ]
+                  : []),
+              ]
+            : [
+                {
+                  href: "/lobby",
+                  label: navLabels.lobby,
+                  icon: navIcons.lobby,
+                  active: pathname === "/lobby",
+                  onClick: undefined as any,
+                  key: "lobby",
+                },
+                {
+                  href: "/home",
+                  label: navLabels.home,
+                  icon: navIcons.home,
+                  active: isHomeActive,
                   onClick: (e: any) => {
                     e.preventDefault();
                     try {
                       leave();
                     } catch {}
-                    router.push(HOME_LINK.href);
+                    router.push("/home");
                   },
-                  key: "weered-home",
+                  key: "home",
                 },
+                {
+                  // Every lobby (components/LobbyBrowser.tsx), over the page.
+                  href: "/home",
+                  label: navLabels.downtown,
+                  icon: navIcons.downtown,
+                  active: false,
+                  onClick: (e: any) => {
+                    e.preventDefault();
+                    window.dispatchEvent(new CustomEvent("weered:lobby:browse"));
+                  },
+                  key: "downtown",
+                },
+                {
+                  href: "/forum",
+                  label: navLabels.forum,
+                  icon: navIcons.forum,
+                  active: pathname.startsWith("/forum"),
+                  onClick: undefined as any,
+                  key: "forum",
+                },
+                {
+                  href: "/map",
+                  label: navLabels.locator,
+                  icon: navIcons.locator,
+                  active: pathname.startsWith("/map"),
+                  onClick: undefined as any,
+                  key: "locator",
+                },
+                ...(globalRole === "GOD" || globalRole === "STAFF" || globalRole === "SUPPORT"
+                  ? [
+                      {
+                        href: "/staff",
+                        label: navLabels.ops,
+                        icon: navIcons.ops,
+                        active: pathname.startsWith("/staff"),
+                        onClick: undefined as any,
+                        key: "ops",
+                      },
+                      // The ECEB office, one click from anywhere (James
+                      // 2026-11-11: "I have to blind nav to it everytime"):
+                      // a host pass for office staff, into the Review Room
+                      // itself, the room clients sit in (api /office/host-pass).
+                      {
+                        href: "/api/office/host-pass",
+                        label: "ECEB office",
+                        icon: "⚓",
+                        active: false,
+                        // A full load: it's an API redirect to another host.
+                        onClick: (e: any) => {
+                          e.preventDefault();
+                          window.location.assign("/api/office/host-pass");
+                        },
+                        key: "eceb-office",
+                      },
+                    ]
+                  : []),
               ]
-            : office
-              ? [
-                  {
-                    href: "/room/mtg-eceb-office",
-                    label: "The Desk",
-                    icon: "▤",
-                    active: isOfficeRoomPath(pathname),
-                    onClick: undefined as any,
-                    key: "lobby",
-                  },
-                  {
-                    href: "https://agent.eastcoastemployeebenefits.com",
-                    label: "Book of Business",
-                    icon: "☰",
-                    active: false,
-                    onClick: undefined as any,
-                    key: "book",
-                    target: "_blank",
-                    rel: "noopener noreferrer",
-                  },
-                  ...(globalRole === "GOD" || globalRole === "STAFF" || globalRole === "SUPPORT"
-                    ? [
-                        {
-                          href: "/staff",
-                          label: "Admin",
-                          icon: "⚙",
-                          active: pathname.startsWith("/staff"),
-                          onClick: undefined as any,
-                          key: "ops",
-                        },
-                      ]
-                    : []),
-                ]
-              : [
-                  {
-                    href: lobbyHrefMain,
-                    label: navLabels.lobby,
-                    icon: navIcons.lobby,
-                    active: isLobbyActive && !pathname.startsWith("/lobby/create"),
-                    onClick: undefined as any,
-                    key: "lobby",
-                  },
-                  {
-                    href: "/home",
-                    label: navLabels.home,
-                    icon: navIcons.home,
-                    active: isHomeActive,
-                    onClick: (e: any) => {
-                      e.preventDefault();
-                      try {
-                        leave();
-                      } catch {}
-                      router.push("/home");
-                    },
-                    key: "home",
-                  },
-                  {
-                    // Every lobby (components/LobbyBrowser.tsx), over the page.
-                    href: "/home",
-                    label: navLabels.downtown,
-                    icon: navIcons.downtown,
-                    active: false,
-                    onClick: (e: any) => {
-                      e.preventDefault();
-                      window.dispatchEvent(new CustomEvent("weered:lobby:browse"));
-                    },
-                    key: "downtown",
-                  },
-                  {
-                    href: "/forum",
-                    label: navLabels.forum,
-                    icon: navIcons.forum,
-                    active: pathname.startsWith("/forum"),
-                    onClick: undefined as any,
-                    key: "forum",
-                  },
-                  {
-                    href: "/map",
-                    label: navLabels.locator,
-                    icon: navIcons.locator,
-                    active: pathname.startsWith("/map"),
-                    onClick: undefined as any,
-                    key: "locator",
-                  },
-                  ...(globalRole === "GOD" || globalRole === "STAFF" || globalRole === "SUPPORT"
-                    ? [
-                        {
-                          href: "/staff",
-                          label: navLabels.ops,
-                          icon: navIcons.ops,
-                          active: pathname.startsWith("/staff"),
-                          onClick: undefined as any,
-                          key: "ops",
-                        },
-                        // The ECEB office, one click from anywhere (James
-                        // 2026-11-11: "I have to blind nav to it everytime"):
-                        // a host pass for office staff, into the Review Room
-                        // itself, the room clients sit in (api /office/host-pass).
-                        {
-                          href: "/api/office/host-pass",
-                          label: "ECEB office",
-                          icon: "⚓",
-                          active: false,
-                          // A full load: it's an API redirect to another host.
-                          onClick: (e: any) => {
-                            e.preventDefault();
-                            window.location.assign("/api/office/host-pass");
-                          },
-                          key: "eceb-office",
-                        },
-                      ]
-                    : []),
-                ]
         ).map((item: any) => (
           <Link
             key={item.key}
@@ -897,6 +843,20 @@ export default function LeftRail() {
             </span>
           ) : null}
         </div>
+        {!pro && !office && scopedRail && (
+          <LobbyRailBox
+            lobbyId={scopedLobbyId}
+            title={
+              getRoomName(scopedLobbyId) !== scopedLobbyId
+                ? getRoomName(scopedLobbyId)
+                : "This community"
+            }
+            views={availableViews}
+            active={pathname.startsWith("/lobby") ? searchView : "none"}
+            hrefBase={lobbyHrefMain}
+            lang={lang}
+          />
+        )}
       </div>
 
       <div

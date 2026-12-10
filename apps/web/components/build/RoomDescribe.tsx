@@ -28,7 +28,7 @@ const OPENS: Record<string, string> = {
 };
 const WHO: Record<string, string> = {
   anyone: "Anyone who visits",
-  members: "Members of this lobby",
+  members: "Members of this community",
   crew: "Trusted members and up",
   staff: "Staff only",
 };

@@ -72,7 +72,7 @@ const ROLE_PLAIN: Record<string, string> = {
   STAFF: "Weered staff",
   SUPPORT: "support, helps people out",
   MOD: "moderator",
-  OWNER: "runs this lobby",
+  OWNER: "runs this community",
 };
 const ROLE_DISPLAY_WINDROSE: Record<string, string> = {
   GOD: "ADMIRAL",
@@ -558,7 +558,7 @@ export default function UserCorner() {
         >
           <img
             src={lobbyLogo}
-            alt="Lobby logo"
+            alt="Community logo"
             style={{
               width: "100%",
               height: "100%",

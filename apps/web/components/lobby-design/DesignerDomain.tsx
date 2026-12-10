@@ -57,13 +57,13 @@ function WeeredAddress({ lobbyId, accent }: { lobbyId: string; accent: string })
       ? "That address belongs to someone's place."
       : a.problem === "official"
         ? "Addresses with Weered in them are kept for Weered's own pages."
-        : "This lobby's name can't be a web address."
+        : "This community's name can't be a web address."
     : a.on
       ? a.live
         ? "Live."
         : "On, but the owner's plan doesn't cover it right now."
       : a.allowance === 0
-        ? "Comes with Felon ($14 a month) for one lobby, or Condemned ($25) for three."
+        ? "Comes with Felon ($14 a month) for one community, or Condemned ($25) for three."
         : "";
 
   return (

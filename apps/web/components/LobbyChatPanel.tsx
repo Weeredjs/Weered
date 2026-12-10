@@ -282,7 +282,7 @@ export default function LobbyChatPanel(
     const lobbyId = String(ctx?.currentLobbyId || "");
     if (!lobbyId) {
       try {
-        weeredToast.error("Not in a lobby");
+        weeredToast.error("Not in a community");
       } catch {}
       return;
     }

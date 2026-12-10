@@ -547,7 +547,7 @@ export default function LobbyBrowser() {
         <div className="weered-dt-search" style={{ flex: 1, maxWidth: 480 }}>
           <input
             ref={searchRef}
-            placeholder="Search lobbies..."
+            placeholder="Search communities..."
             value={q}
             onChange={(e) => setQ(e.target.value)}
             style={{
@@ -777,7 +777,7 @@ export default function LobbyBrowser() {
                 ? "Tuning in..."
                 : q.trim()
                   ? "Nothing matches that search."
-                  : "No lobbies yet. Be the first to start one."}
+                  : "No communities yet. Be the first to start one."}
             </div>
           )}
         </div>

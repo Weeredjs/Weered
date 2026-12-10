@@ -16,7 +16,7 @@ const KINDS: { id: Kind; label: string; hint: string }[] = [
   { id: "LINK_BLOCK", label: "Link block", hint: "Trigger when URL host isn't in the allowlist." },
   {
     id: "KARMA_MIN",
-    label: "Min lobby karma",
+    label: "Min community karma",
     hint: "Trigger when author karma is below threshold.",
   },
   {
@@ -537,7 +537,7 @@ function ConfigForm({
         type="number"
         value={value?.min ?? 0}
         onChange={(e) => onChange({ ...value, min: e.target.value })}
-        placeholder="Minimum lobby karma"
+        placeholder="Minimum community karma"
         style={inputStyle}
       />
     );

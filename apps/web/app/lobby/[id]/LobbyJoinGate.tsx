@@ -407,7 +407,7 @@ export default function LobbyJoinGate({
           }}
         >
           {mode === "OPEN"
-            ? "Join this Lobby"
+            ? "Join this Community"
             : mode === "PASSWORD"
               ? "Password Required"
               : "Request to Join"}
@@ -420,9 +420,11 @@ export default function LobbyJoinGate({
             lineHeight: 1.5,
           }}
         >
-          {mode === "OPEN" && "Become a member to access rooms, chat, and all lobby features."}
-          {mode === "PASSWORD" && "This lobby is password protected. Enter the password to join."}
-          {mode === "APPROVAL" && "This lobby requires admin approval. Submit a request to join."}
+          {mode === "OPEN" && "Become a member to access rooms, chat, and all community features."}
+          {mode === "PASSWORD" &&
+            "This community is password protected. Enter the password to join."}
+          {mode === "APPROVAL" &&
+            "This community requires admin approval. Submit a request to join."}
         </p>
 
         {mode === "PASSWORD" && (
@@ -431,7 +433,7 @@ export default function LobbyJoinGate({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleJoin()}
-            placeholder="Enter lobby password"
+            placeholder="Enter community password"
             style={{
               width: "100%",
               padding: "10px 14px",
@@ -488,7 +490,7 @@ export default function LobbyJoinGate({
             transition: "background 0.15s",
           }}
         >
-          {loading ? "..." : mode === "APPROVAL" ? "Submit Request" : "Join Lobby"}
+          {loading ? "..." : mode === "APPROVAL" ? "Submit Request" : "Join Community"}
         </button>
       </div>
     </div>

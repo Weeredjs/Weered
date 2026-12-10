@@ -31,7 +31,7 @@ type Lobby = {
 /** Ways into the composer (/lobby/create?start=): a group of templates, or
  *  one template (components/composer/catalog.ts ids). */
 const STARTS = [
-  { id: "games", icon: "🎮", label: "Game lobby" },
+  { id: "games", icon: "🎮", label: "Game community" },
   { id: "NONE", icon: "✦", label: "Community" },
   { id: "CLUB", icon: "🛡", label: "Club" },
   { id: "OFFICE", icon: "🛎", label: "Digital office" },
@@ -139,9 +139,9 @@ export default function HomeBuild({
           )}
           <div className="home-build-body">
             <div className="home-build-eyebrow">Build your own</div>
-            {/* James 2026-10-30: "Vibe code your own lobby". Live since the
+            {/* James 2026-10-30: "Vibe code your own community". Live since the
                 builder could do it (2026-10-31, lib/aiBuild.ts). */}
-            <h2 className="home-build-title">Vibe code your own lobby</h2>
+            <h2 className="home-build-title">Vibe code your own community</h2>
             <p className="home-build-line">
               Say what you want: your game, your crew, your club or your business. Rooms, a front
               door and your own look, built in seconds.
@@ -162,7 +162,7 @@ export default function HomeBuild({
                 onChange={(e) => setAsk(e.target.value)}
                 placeholder="A Helldivers crew, dark and loud, war room, squad board"
                 maxLength={600}
-                aria-label="Describe your lobby"
+                aria-label="Describe your community"
               />
               <button type="submit" className="home-build-go" disabled={ask.trim().length < 3}>
                 <span aria-hidden>✦</span> Build it

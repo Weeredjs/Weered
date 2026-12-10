@@ -585,7 +585,7 @@ export default function SetupFlow({
                 id="su-look"
                 n={2}
                 title="Look"
-                kicker="One layout, your colours. Changes everywhere but themed lobbies."
+                kicker="One layout, your colours. Changes everywhere but themed communities."
                 accent={C.a}
               >
                 <div className="cz-presets">

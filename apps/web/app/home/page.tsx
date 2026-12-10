@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeAnnouncements, HomeLiveRooms, NewcomerOnly } from "@/components/HomeMine";
 import { poll } from "@/lib/floodMode";
 import React, { useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -150,7 +151,7 @@ function HeroBanner({ lobby, onJoin }: { lobby: any; onJoin: (id: string, pinned
       {banner && (
         <Image
           src={banner}
-          alt={`${roomName(lobby)} lobby banner`}
+          alt={`${roomName(lobby)} community banner`}
           fill
           // The featured card spans the centre column (~1,430 px on a desktop):
           // at "720px" the optimizer sent a half-width image, stretched and soft.
@@ -1026,7 +1027,17 @@ export default function HomePage() {
     if (isAnyCore(id)) return <AnyCoreSection id={id} region="home" roomId="lobby" lobbies={driftLobbies} />;
     switch (id) {
       case "build":
-        return <HomeBuild lobbies={lobbies} signedIn={!!me?.id} canDesign={!!me && !office} />;
+        // For someone who hasn't joined a community yet (r/weered review
+        // 2026-12-10: the build offer belongs with creating, not on a member's Home).
+        return (
+          <NewcomerOnly>
+            <HomeBuild lobbies={lobbies} signedIn={!!me?.id} canDesign={!!me && !office} />
+          </NewcomerOnly>
+        );
+      case "announce":
+        return <HomeAnnouncements />;
+      case "myrooms":
+        return <HomeLiveRooms />;
       case "ticker":
         return (
           <>
@@ -1079,7 +1090,7 @@ export default function HomePage() {
               const cardLobbies = ordered.slice(0, lead ? 6 : 8);
               return (
                 <div style={{ marginTop: 24 }}>
-                  <SectionHeader icon="&#10022;" label="Featured Lobbies" sub="verified communities" />
+                  <SectionHeader icon="&#10022;" label="Featured Communities" sub="verified communities" />
                   <div className="weered-lobby-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
                     {lead && <LeadLobbyCard lobby={lead} onVisit={handleLobbyVisit} />}
                     {cardLobbies.map((r, i) => <LobbyCard key={roomId(r) || i} room={r} idx={i} onJoin={(id) => { handleLobbyVisit(id); handleJoin(id, true); }} />)}
@@ -1243,7 +1254,7 @@ export default function HomePage() {
           <EmptyState
             icon={<img src="/brand/logo/weered-shieldlogo-512.png" alt="" style={{ width: 72, height: 72, opacity: 0.45 }} />}
             title="Nothing's happening yet."
-            hint="Head over to Lobby to find a room — or be the first to start something."
+            hint="Head over to the Town Square to find a room, or be the first to start something."
           />
         )}
 

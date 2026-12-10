@@ -99,7 +99,7 @@ export default function LobbyEvents({
         setFDesc("");
         await load();
       } else {
-        setErr(j?.error === "forbidden" ? "Lobby admins only." : "Couldn't post the event.");
+        setErr(j?.error === "forbidden" ? "Community admins only." : "Couldn't post the event.");
       }
     } catch {
       setErr("Couldn't post the event.");

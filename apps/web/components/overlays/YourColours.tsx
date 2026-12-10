@@ -117,8 +117,8 @@ export function YourColours({ nebula = false }: { nebula?: boolean }) {
         }}
       >
         {nebula
-          ? "Nebula paints your own Weered from your colourway in Change your drip. These colours dress your ID card and your row inside lobbies with their own theme, and for anyone on Classic. Changes save automatically."
-          : "Personalize how you appear in lobbies and on your ID card. Changes save automatically."}
+          ? "Nebula paints your own Weered from your colourway in Change your drip. These colours dress your ID card and your row inside communities with their own theme, and for anyone on Classic. Changes save automatically."
+          : "Personalize how you appear in communities and on your ID card. Changes save automatically."}
       </div>
 
       <ColorPreview
@@ -184,7 +184,7 @@ export function YourColours({ nebula = false }: { nebula?: boolean }) {
 
       <ColorPickerRow
         label="Accent color"
-        hint="Your accent on the ID card and rail — the crew tag, brackets and avatar ring. Applies inside themed lobbies, where it sits against that community's own skin; the default theme keeps the platform accent."
+        hint="Your accent on the ID card and rail — the crew tag, brackets and avatar ring. Applies inside themed communities, where it sits against that community's own skin; the default theme keeps the platform accent."
         value={panelAccentColor}
         onChange={(v) => {
           setPanelAccentColor(v);

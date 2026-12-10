@@ -297,7 +297,7 @@ export function ThemeDock({
               <button
                 style={{ ...chip(!!th.symbolLogo, accent), padding: "2px 8px", fontSize: 12 }}
                 onClick={() => setTheme({ symbolLogo: th.symbolLogo ? undefined : true })}
-                title="Float the lobby's own logo instead"
+                title="Float the community's own logo instead"
               >
                 <img
                   src={logoUrl}

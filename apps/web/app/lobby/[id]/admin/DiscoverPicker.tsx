@@ -19,7 +19,7 @@ const CHOICES: { mode: Mode; name: string; says: string }[] = [
   {
     mode: "weered",
     name: "On Weered only",
-    says: "People on Weered can find it. Search engines are told to stay out: no Google results for the lobby or its forum threads.",
+    says: "People on Weered can find it. Search engines are told to stay out: no Google results for the community or its forum threads.",
   },
   {
     mode: "link",
@@ -68,8 +68,8 @@ export default function DiscoverPicker({
       <div style={S.sectionTitle}>Who can find it</div>
       <div style={{ fontSize: 12, opacity: 0.6, margin: "-4px 0 10px", lineHeight: 1.5 }}>
         {locked
-          ? "Weered features this lobby, so it stays public."
-          : "Chat rooms are never published as web pages, whichever you pick. This decides who can find the lobby itself."}
+          ? "Weered features this community, so it stays public."
+          : "Chat rooms are never published as web pages, whichever you pick. This decides who can find the community itself."}
       </div>
       <div role="radiogroup" aria-label="Who can find it" style={{ display: "grid", gap: 6 }}>
         {CHOICES.map((c) => {

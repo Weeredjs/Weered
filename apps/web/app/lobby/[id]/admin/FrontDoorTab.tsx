@@ -25,7 +25,7 @@ import {
 const MODE_WORDS: Record<string, string> = {
   OPEN: "Open: once through the door, they're in.",
   APPROVAL: "Approval: the door sends you a request with their answers to approve.",
-  PASSWORD: "Password: they also need the lobby password.",
+  PASSWORD: "Password: they also need the community password.",
   PAID: "Paid: they pick a tier at the door. Questions aren't asked for paid joins.",
 };
 
@@ -235,7 +235,7 @@ export function FrontDoorTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh
             <div style={S.label}>Picture (https link)</div>
             <input
               value={d.image}
-              placeholder="Empty: the lobby's banner"
+              placeholder="Empty: the community's banner"
               onChange={(e) => set({ image: e.target.value })}
               style={S.input}
             />

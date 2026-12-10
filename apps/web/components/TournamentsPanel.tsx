@@ -857,7 +857,7 @@ function EmptyState({ isStaff, onCreate }: { isStaff?: boolean; onCreate: () => 
       <div style={{ fontSize: 12, color: "rgba(255,255,255,.55)", marginBottom: 16 }}>
         {isStaff
           ? "Spin one up. Crucible 6v6, Trials weekly, raid race — whatever your community runs."
-          : "Watch this space. When the lobby admins kick one off, it'll show up here."}
+          : "Watch this space. When the community admins kick one off, it'll show up here."}
       </div>
       {isStaff && (
         <button onClick={onCreate} style={{ padding: "8px 18px", background: `linear-gradient(135deg, ${ACCENT} 0%, #ff9a40 100%)`, color: "#1a0e04", border: `1px solid ${ACCENT}`, borderRadius: 4, fontSize: 12, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase", cursor: "pointer", fontFamily: "inherit" }}>+ Create First Tournament</button>
@@ -1351,7 +1351,7 @@ function TournamentFormModal({
                 <input type="number" value={pointsToWin} onChange={e => setPointsToWin(e.target.value)} placeholder={winCondition === "THRESHOLD" ? "e.g. 300" : "blank = no cap"} style={inputS} />
               </Field>
             </div>
-            <Field label={`Challenge Pool (${poolIds.length === 0 ? "any in lobby" : `${poolIds.length} selected`})`}>
+            <Field label={`Challenge Pool (${poolIds.length === 0 ? "any in community" : `${poolIds.length} selected`})`}>
               <div style={{ maxHeight: 160, overflow: "auto", border: "1px solid rgba(245,130,32,.25)", borderRadius: 3, padding: 6, background: "rgba(10,8,4,.5)" }}>
                 {defOptions.length === 0 ? (
                   <div style={{ fontSize: 11, color: "rgba(255,255,255,.55)", padding: 6, lineHeight: 1.5 }}>
@@ -1361,7 +1361,7 @@ function TournamentFormModal({
                       <>
                         No active challenges in this lobby yet.
                         <br />
-                        <span style={{ opacity: 0.7 }}>Your tournament will count any challenge a participant completes in this lobby.</span>
+                        <span style={{ opacity: 0.7 }}>Your tournament will count any challenge a participant completes in this community.</span>
                       </>
                     )}
                   </div>

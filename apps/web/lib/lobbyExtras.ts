@@ -48,9 +48,9 @@ export function extrasErrorText(e: unknown): string {
       return "Sign in first.";
     case "forbidden":
     case "no_permission":
-      return "Only this lobby's staff can do that.";
+      return "Only this community's staff can do that.";
     case "too_many":
-      return "That's the most this lobby can have. Remove one first.";
+      return "That's the most this community can have. Remove one first.";
     case "in_the_past":
       return "That time has already passed. Pick a later one.";
     case "bad_feed":
@@ -60,7 +60,7 @@ export function extrasErrorText(e: unknown): string {
     case "persona_required":
       return "Say who your host is first.";
     case "staff_only":
-      return "Only the lobby's staff can change that.";
+      return "Only the community's staff can change that.";
     case "too_big":
       return "That's too much to save in one go.";
     case "full":

@@ -243,7 +243,7 @@ function ServerBoard({ lobbyId, accent }: { lobbyId: string; accent: string }) {
       <EmptyState
         icon="🏁"
         title="No servers on the board yet."
-        hint="A lobby admin can add this community's Assetto Corsa servers, and the board fills itself in — no bot required."
+        hint="A community admin can add this community's Assetto Corsa servers, and the board fills itself in — no bot required."
       />
     );
   }

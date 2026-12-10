@@ -270,8 +270,8 @@ function ModQueuePage() {
         >
           You don't have mod permissions for this view.{" "}
           {lobbyId
-            ? "Verify the lobby id and your role."
-            : "Set a lobby id you moderate, or sign in as staff."}
+            ? "Verify the community id and your role."
+            : "Set a community id you moderate, or sign in as staff."}
         </div>
       )}
 

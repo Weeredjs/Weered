@@ -303,7 +303,7 @@ export const GAMES: GameEntry[] = [
     id: "CHESS",
     lobby: "chess",
     name: "Chess",
-    blurb: "Lobby challenges, tournaments, your chess profile, streams.",
+    blurb: "Community challenges, tournaments, your chess profile, streams.",
     art: "repeating-conic-gradient(#769656 0 25%, #eeeed2 0 50%) 0 0 / 28px 28px",
     glyph: "♞",
     tint: "#9fc46b",

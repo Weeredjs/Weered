@@ -20,7 +20,7 @@ export function FlairEditor({
 }) {
   return (
     <div>
-      <div style={S.sectionTitle}>Tournaments in this lobby</div>
+      <div style={S.sectionTitle}>Tournaments in this community</div>
       <div style={{ fontSize: 12, opacity: 0.55, marginBottom: 14, lineHeight: 1.5 }}>
         Attach a flair reward to a tournament. The first-place entry is granted the item on
         tournament completion. Items shown are from the platform store (BADGE / TITLE / AVATAR

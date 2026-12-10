@@ -122,7 +122,7 @@ export function buildErrorText(e: unknown): string {
       return "One at a time. Give it a minute.";
     case "no_permission":
     case "forbidden":
-      return "Only this lobby's owner and admins can do that.";
+      return "Only this community's owner and admins can do that.";
     case "layout_too_large":
       return "This Home page is too big to change by describing it. Take a few blocks off first.";
     case "prompt_required":

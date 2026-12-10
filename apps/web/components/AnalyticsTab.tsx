@@ -450,7 +450,7 @@ export default function AnalyticsTab() {
         ))}
       </div>
 
-      <div style={sectionTitle}>Lobby Leaderboard</div>
+      <div style={sectionTitle}>Community Leaderboard</div>
       <div
         style={{
           background: C.purpleDim,

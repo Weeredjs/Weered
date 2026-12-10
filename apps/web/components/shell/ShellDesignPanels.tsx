@@ -562,7 +562,7 @@ export function DeviceSwitches({ accent }: { accent: string }) {
         accent={accent}
         onClick={() => setD(setDisplay({ reduceMotion: !d.reduceMotion }))}
         title="Animations"
-        blurb="Effects, the starfield and transitions, here and in lobbies. Off stops all of it. On this device."
+        blurb="Effects, the starfield and transitions, here and in communities. Off stops all of it. On this device."
       />
       <Toggle
         on={!light}
@@ -579,8 +579,8 @@ export function DeviceSwitches({ accent }: { accent: string }) {
         on={d.keepDefaultTheme}
         accent={accent}
         onClick={() => setD(setDisplay({ keepDefaultTheme: !d.keepDefaultTheme }))}
-        title="Your look in themed lobbies too"
-        blurb="Lobbies with their own theme (vOCN, Windrose, D&D and others) show yours instead."
+        title="Your look in themed communities too"
+        blurb="Communities with their own theme (vOCN, Windrose, D&D and others) show yours instead."
       />
     </>
   );

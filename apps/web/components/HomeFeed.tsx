@@ -278,7 +278,7 @@ function FeedRow({
           </span>
           {VERIFIED_DOMAINS.has(item.domain) && (
             <span
-              title="Verified Lobby"
+              title="Verified Community"
               style={{
                 fontSize: 9,
                 fontWeight: 800,

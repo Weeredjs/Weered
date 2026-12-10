@@ -75,10 +75,10 @@ export default async function LobbySeoSlab({ lobbyId }: { lobbyId: string }) {
   const url = `${SITE}/lobby/${encodeURIComponent(id)}`;
 
   return (
-    <aside className="seo-slab" aria-label={`${lobby.name} lobby overview`}>
+    <aside className="seo-slab" aria-label={`${lobby.name} community overview`}>
       <div className="seo-slab-inner">
         <header className="seo-slab-header">
-          <p className="seo-slab-eyebrow">Weered lobby</p>
+          <p className="seo-slab-eyebrow">Weered community</p>
           <h1 className="seo-slab-title">{lobby.name}</h1>
           {lobby.description && <p className="seo-slab-desc">{lobby.description}</p>}
         </header>
@@ -99,7 +99,7 @@ export default async function LobbySeoSlab({ lobbyId }: { lobbyId: string }) {
 
         {rooms.length > 0 && (
           <section className="seo-slab-section">
-            <h2>Rooms in this lobby</h2>
+            <h2>Rooms in this community</h2>
             <ul>
               {rooms.map((r) => {
                 const rid = r.id || r.roomId;

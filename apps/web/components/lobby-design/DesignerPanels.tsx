@@ -300,7 +300,7 @@ export function LobbyWords({
         onChange={(e) => onName(e.target.value)}
         maxLength={LOBBY_TEXT.name}
         style={input}
-        aria-label="Lobby name"
+        aria-label="Community name"
       />
       <div style={label}>One-liner</div>
       <textarea
@@ -309,7 +309,7 @@ export function LobbyWords({
         maxLength={LOBBY_TEXT.description}
         rows={3}
         style={{ ...input, resize: "vertical" }}
-        aria-label="Lobby description"
+        aria-label="Community description"
       />
       <div style={{ fontSize: 11, opacity: 0.5, marginTop: 4 }}>Saved when you publish.</div>
       <div style={label}>Room order · drag</div>

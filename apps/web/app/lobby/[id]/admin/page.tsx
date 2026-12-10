@@ -131,7 +131,7 @@ export default function LobbyAdminPage() {
             href={`/lobby/${encodeURIComponent(lobbyId)}`}
             style={{ color: "rgb(216,180,254)", textDecoration: "underline" }}
           >
-            {pro ? "Back to the floor" : "Back to lobby"}
+            {pro ? "Back to the floor" : "Back to community"}
           </a>
         </div>
       </div>

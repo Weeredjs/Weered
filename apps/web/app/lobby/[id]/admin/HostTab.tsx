@@ -57,7 +57,7 @@ export function HostTab({ lobby }: { lobby: LobbyData }) {
   const lines = h.welcomeLines.length ? h.welcomeLines : [""];
   return (
     <div style={{ maxWidth: 640 }}>
-      <div style={S.sectionTitle}>Your lobby&apos;s host</div>
+      <div style={S.sectionTitle}>Your community&apos;s host</div>
       <div style={{ fontSize: 12, opacity: 0.6, margin: "-4px 0 14px", lineHeight: 1.55 }}>
         A character who lives in your lobby&apos;s chat. It says hello to new members, answers when
         someone writes @{h.name || "its name"}, and posts your scheduled messages in its own voice.

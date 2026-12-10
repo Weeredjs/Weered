@@ -55,7 +55,7 @@ export const OBJECTIVE_TYPES = [
 export const CATEGORY_OPTIONS = ["crucible", "pve", "raid", "dungeon", "seasonal"];
 
 export const SCOPE_OPTIONS = [
-  { value: "LOBBY", label: "This Lobby" },
+  { value: "LOBBY", label: "This Community" },
   { value: "GLOBAL", label: "Global" },
 ];
 

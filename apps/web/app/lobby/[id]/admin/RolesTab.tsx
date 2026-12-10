@@ -125,7 +125,7 @@ export function RolesTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh: ()
           accent="#7c3aed"
           title="Member perks"
           action="Save these perks"
-          note="These replace the perks on your lobby's page."
+          note="These replace the perks on your community's page."
           onAction={savePerks}
           onDismiss={() => setPerks(null)}
         >

@@ -75,7 +75,7 @@ export default function LobbyPages({
               .
             </>
           ) : (
-            "When this lobby writes some, they'll be here."
+            "When this community writes some, they'll be here."
           )}
         </div>
       </div>

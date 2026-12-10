@@ -8,16 +8,17 @@ import { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Town Square",
-  description: "The Town Square: everyone on Weered talks here, and every lobby is one door away.",
+  description:
+    "The Town Square: everyone on Weered talks here, and every community is one door away.",
   openGraph: {
     title: "Town Square — Weered",
-    description: "Everyone on Weered talks here, and every lobby is one door away.",
+    description: "Everyone on Weered talks here, and every community is one door away.",
     url: "https://weered.ca/lobby",
   },
   twitter: {
     card: "summary_large_image",
     title: "Town Square — Weered",
-    description: "Everyone on Weered talks here, and every lobby is one door away.",
+    description: "Everyone on Weered talks here, and every community is one door away.",
   },
   alternates: { canonical: "https://weered.ca/lobby" },
 };

@@ -894,7 +894,7 @@ export default function LobbyRoomDirectory({
         {showAlerts && (
           <AlertsPanel
             lobbyId={lobbyId}
-            lobbyName={lobbyName || "This lobby"}
+            lobbyName={lobbyName || "This community"}
             accent={accent}
             rooms={rooms.map((r) => ({ id: r.id, name: r.name || r.id }))}
           />

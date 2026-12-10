@@ -108,8 +108,8 @@ export default function UniversalBar() {
           className="home-topbar-secondary weered-ubar-downtown"
           data-guest-hide
           data-pro-hide
-          aria-label="Downtown"
-          title="Every lobby on Weered"
+          aria-label="Communities"
+          title="Every community on Weered"
           onClick={() => window.dispatchEvent(new CustomEvent("weered:lobby:browse"))}
         >
           <svg
@@ -125,7 +125,7 @@ export default function UniversalBar() {
           >
             <path d="M3 21h18M5 21V10h4v11M9 21V4h6v17M15 21v-8h4v8M12 8v.01M12 12v.01M12 16v.01" />
           </svg>
-          <span className="weered-ubar-label">Downtown</span>
+          <span className="weered-ubar-label">Communities</span>
         </button>
         <Link
           href="/desktop"

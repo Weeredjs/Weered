@@ -97,7 +97,7 @@ export default function LandingFilm() {
         }}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        aria-label="A minute of Weered: a lobby built from one sentence, rooms, a place of your own, a crew and the lobbies to explore"
+        aria-label="A minute of Weered: a community built from one sentence, rooms, a place of your own, a crew and the communities to explore"
       />
       {src &&
         (still && !playing ? (

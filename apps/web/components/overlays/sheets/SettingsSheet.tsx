@@ -336,7 +336,7 @@ export default function SettingsSheet({ initialTab }: { initialTab?: string } = 
           {tab === "privacy" && (
             <>
               <Section title="Privacy" onReset={() => patch({ showOnline: DEFAULTS.showOnline, allowDMs: DEFAULTS.allowDMs })}>
-                <Row label="Show online status" hint="Broadcast presence in lobbies and crews.">
+                <Row label="Show online status" hint="Broadcast presence in communities and crews.">
                   <Toggle checked={s.showOnline} onChange={(v) => patch({ showOnline: v })} />
                 </Row>
                 <Row label="Allow DMs" hint="Let anyone send you a direct message.">

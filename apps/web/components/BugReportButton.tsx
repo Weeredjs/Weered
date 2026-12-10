@@ -26,7 +26,7 @@ const CATEGORY_LABELS: Record<Category, { label: string; placeholder: string }> 
   },
   LOBBY_MODULE_REQUEST: {
     label: "Request a module",
-    placeholder: "Which lobby? What kind of module? What should it do?",
+    placeholder: "Which community? What kind of module? What should it do?",
   },
   FEEDBACK: { label: "Feedback / suggestion", placeholder: "What should we change or add?" },
 };

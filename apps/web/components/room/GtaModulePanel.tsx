@@ -11,7 +11,7 @@ type TabId = "lfg" | "reddit" | "forum";
 const TABS: { id: TabId; label: string }[] = [
   { id: "lfg", label: "LFG" },
   { id: "reddit", label: "r/GTA6" },
-  { id: "forum", label: "Feed" },
+  { id: "forum", label: "Forum" },
 ];
 
 export default function GtaModulePanel({

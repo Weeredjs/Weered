@@ -9,7 +9,7 @@ const ACTION_LABELS: Record<string, string> = {
   VOICE_JOINED: "Voice chat",
   CREW_CREATED: "Founded a crew",
   CREW_JOINED: "Joined a crew",
-  LOBBY_CREATED: "Created a lobby",
+  LOBBY_CREATED: "Created a community",
   FRIEND_ADDED: "Made a friend",
   BIO_COMPLETE: "Completed your bio",
   AVATAR_SET: "Set your avatar",

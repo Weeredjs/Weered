@@ -417,7 +417,7 @@ function RoomsPanel({ currentRoomId, lobbyId }: { currentRoomId: string; lobbyId
 
   async function createRoom() {
     const name = newRoom.trim();
-    if (!name || !lobbyId) { setErr(!lobbyId ? "No lobby context." : ""); return; }
+    if (!name || !lobbyId) { setErr(!lobbyId ? "No community context." : ""); return; }
     setCreating(true); setErr("");
     try {
       const j = await fetch(`${API_BASE}/rooms`, {
@@ -817,7 +817,7 @@ function LobbyModPanel({ globalRole, lobbyId }: { globalRole: string; lobbyId: s
 
   return (
     <div className="weered-rr-section" style={{ marginBottom: 16 }}>
-      <div className="weered-rr-section-title" style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase", marginBottom: 8 }}>{pro ? "Floor controls" : "Lobby Controls"}</div>
+      <div className="weered-rr-section-title" style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase", marginBottom: 8 }}>{pro ? "Floor controls" : "Community Controls"}</div>
       <div className="weered-rr-mod-panel" style={{ borderRadius: 12, border: "1px solid rgba(255,255,255,.08)", background: "rgba(255,255,255,.02)", padding: "14px 18px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span style={{ fontSize: 10, fontWeight: 700, opacity: 0.55, letterSpacing: ".6px", textTransform: "uppercase", flexShrink: 0 }}>Chat</span>

@@ -262,7 +262,7 @@ function DirectoryTab({
       <EmptyState
         icon="🏢"
         title="No offices yet."
-        hint="Create rooms in this lobby to set up your HQ."
+        hint="Create rooms in this community to set up your HQ."
       />
     );
   }
