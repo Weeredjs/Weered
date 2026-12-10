@@ -11,6 +11,24 @@ import React, { useEffect, useMemo, useState } from "react";
 import { findCarriers } from "@/lib/officeCarriers";
 
 const PINS_KEY = "office:desk:pins";
+// public/brand/carriers/<id>.png, each the icon the insurer's own site serves
+// (fetched 2026-12-10); where each came from is in SOURCES.txt there.
+const LOGOS = new Set([
+  "bbd",
+  "beneva",
+  "canada-life",
+  "chambers",
+  "cooperators",
+  "desjardins",
+  "empire",
+  "equitable",
+  "greenshield",
+  "ia",
+  "manulife",
+  "medavie",
+  "rbc",
+  "sun-life",
+]);
 
 function readPins(): string[] {
   try {
@@ -69,8 +87,10 @@ export default function CarrierDesk({ className = "" }: { className?: string }) 
             const pinned = pins.includes(c.id);
             return (
               <div key={c.id} className="ofc-carrier">
-                <span className="ofc-plate" aria-hidden>
-                  {c.mark}
+                {/* The insurer's own site icon, from its own domain (James
+                    2026-12-10: "Carrier logos"); its initials if none. */}
+                <span className={`ofc-plate${LOGOS.has(c.id) ? " has-logo" : ""}`} aria-hidden>
+                  {LOGOS.has(c.id) ? <img src={`/brand/carriers/${c.id}.png`} alt="" /> : c.mark}
                 </span>
                 <div className="ofc-carrier-main">
                   <a

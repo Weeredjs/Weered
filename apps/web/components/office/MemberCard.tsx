@@ -19,6 +19,9 @@ import { frameFx, nameFx } from "@/lib/looks";
 import { usePaperBalance } from "@/lib/paperBalance";
 import { weeredToast } from "@/lib/toast";
 import { onReplyAll } from "@/lib/officeFloors";
+import { readUiPrefs, PREFS_EVENT } from "@/lib/uiPrefs";
+import { useFloors } from "./useOffice";
+import { FloorMark } from "./OfficeDirectory";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 /** Told to every card on the page when one of them saves. */
@@ -386,6 +389,18 @@ export default function MemberCard() {
   // Weered's play money on the card (James 2026-12-02: "Add the money balance
   // back"): the balance, and today's 25 to claim when it's waiting.
   const { balance: paper, dailyReady, claimDaily } = usePaperBalance();
+  // Their firm's mark beside its name, 32 by 32 (James 2026-12-10): the floor
+  // of the brokerage they've set as theirs, the one the rail's row shows.
+  const floors = useFloors(!!id);
+  const [home, setHome] = useState<{ label: string; floor: string } | null>(null);
+  useEffect(() => {
+    if (!id) return setHome(null);
+    const read = () => setHome(readUiPrefs().officeHome ?? null);
+    read();
+    window.addEventListener(PREFS_EVENT, read);
+    return () => window.removeEventListener(PREFS_EVENT, read);
+  }, [id]);
+  const firmFloor = home ? (floors || []).find((f) => f.id === home.floor) : undefined;
   if (!id) return null;
   const picture = dress?.avatar || safePicture(me?.avatar);
   const banner = dress?.banner || safePicture(me?.bannerUrl);
@@ -478,23 +493,28 @@ export default function MemberCard() {
           </div>
         </div>
         <div className="ofc-ucard-rule" />
-        <div className="ofc-ucard-firm">
-          {card?.firm || (card ? "Add your firm on your card" : " ")}
-          {card?.link && (
-            <>
-              {" · "}
-              <a
-                href={card.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ofc-ucard-link"
-              >
-                LinkedIn
-              </a>
-            </>
-          )}
+        <div className="ofc-ucard-co">
+          {firmFloor && <FloorMark floor={firmFloor} size={32} />}
+          <div style={{ minWidth: 0 }}>
+            <div className="ofc-ucard-firm">
+              {card?.firm || home?.label || (card ? "Add your firm on your card" : " ")}
+              {card?.link && (
+                <>
+                  {" · "}
+                  <a
+                    href={card.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ofc-ucard-link"
+                  >
+                    LinkedIn
+                  </a>
+                </>
+              )}
+            </div>
+            <div className="ofc-ucard-muted">{status || "No status set"}</div>
+          </div>
         </div>
-        <div className="ofc-ucard-muted">{status || "No status set"}</div>
       </div>
       <div className="ofc-ucard-foot" data-keep-shape>
         <button

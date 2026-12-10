@@ -16,12 +16,12 @@ export const OFFICE_SHAPE_CSS = String.raw`
 
 /* ============ CORNERS AND TYPE ============ */
 html[data-pro-host]{
-  --o-r:12px;--o-r-s:7px;
+  --o-r:10px;--o-r-s:4px;--o-r-t:2px;
   --o-font:var(--font-rajdhani),"Rajdhani",system-ui,sans-serif;
   --o-font-weight:500;
 }
-html[data-pro-host][data-office-shape="round"]{--o-r:18px;--o-r-s:999px}
-html[data-pro-host][data-office-shape="square"]{--o-r:0px;--o-r-s:0px}
+html[data-pro-host][data-office-shape="round"]{--o-r:18px;--o-r-s:999px;--o-r-t:999px}
+html[data-pro-host][data-office-shape="square"]{--o-r:0px;--o-r-s:0px;--o-r-t:0px}
 html[data-pro-host][data-office-font="condensed"]{--o-font:var(--font-barlow),"Barlow Condensed",sans-serif}
 html[data-pro-host][data-office-font="serif"]{--o-font:var(--font-cormorant),"Cormorant Garamond",Georgia,serif;--o-font-weight:500}
 html[data-pro-host][data-office-font="stencil"]{--o-font:var(--font-saira-stencil),"Saira Stencil One",Bahnschrift,sans-serif;--o-font-weight:400}
@@ -60,4 +60,31 @@ html[data-pro-host]:not(#o-a):not(#o-b) body{font-weight:var(--o-font-weight)}
 html[data-pro-host]:not(#o-a):not(#o-b) :is(.weered-ubar-hey, .weered-hero-name, .ofc-title, .ofc-lead-title, .ofc-mcard-name, h1, h2, h3){
   font-weight:600!important;letter-spacing:.01em!important;
 }
+
+/* ============ SHARP, NOT PILLS (James 2026-12-10) ============ */
+/* "Not pills. They are everywhere, on everyone's site ... something more
+   unique, sharp and professional", after the booking page's day and time
+   tiles. Controls are tiles: a hairline, a flat fill, small square corners
+   (--o-r-s, 4px). Tags are square-cornered labels (--o-r-t, 2px). Nothing is
+   a capsule unless a member picks round corners for their own look. Four ids:
+   these settle what the rail's corner and the room layers say with three. */
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c):not(#o-d) :is(.ofc-ucard-chip, .frl-pill, .ofc-office-bar, .ofc-office-knock, .ofc-office-shelf, .ofc-setup-person, .ofc-spot,
+  .ofc-door, .ofc-chip, .ofc-ticker-clock, .ofc-mcard-edit, .ofc-member, .ofc-nav-edit, .ofc-getone, .ars-pill, .ofc-forum-switch,
+  .ofc-setup-bar, .ofc-mate-fab){border-radius:var(--o-r-s)!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c):not(#o-d) :is(.ofc-desk-tag, .ofc-setup-chip, .ofc-dir-h span, .ofc-ucard-plus, .frl-tag){border-radius:var(--o-r-t)!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c):not(#o-d) .ofc-desk-tag{letter-spacing:.08em}
+/* The insurer desk: each sign-in door a small tile, like a time slot. */
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c):not(#o-d) .ofc-carrier-doors{gap:5px;margin-top:4px}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c):not(#o-d) a.ofc-carrier-door{display:inline-flex;align-items:center;height:22px;padding:0 8px;font-size:11px;font-weight:600;
+  color:rgba(222,231,242,.9)!important;text-decoration:none;background:rgba(255,255,255,.04)!important;
+  border:1px solid rgba(255,255,255,.14)!important;border-radius:var(--o-r-t)!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c):not(#o-d) a.ofc-carrier-door:hover{color:#fff!important;border-color:color-mix(in srgb,var(--o-c6a15b) 65%,transparent)!important;
+  background:color-mix(in srgb,var(--o-c6a15b) 10%,transparent)!important}
+/* The insurer's own icon on a white tile, the same size for all of them. */
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c):not(#o-d) .ofc-plate.has-logo{width:32px;height:32px;padding:3px;background:#fff!important;border:0!important;box-shadow:none;border-radius:var(--o-r-s)!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c):not(#o-d) .ofc-plate.has-logo img{width:100%;height:100%;object-fit:contain;border-radius:var(--o-r-t)!important}
+/* The account corner: the firm's mark beside its name and the status. */
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c):not(#o-d) .ofc-ucard-co{display:flex;align-items:center;gap:10px;min-width:0}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c):not(#o-d) .ofc-ucard-co > span[aria-hidden]{width:32px!important;height:32px!important;border-radius:var(--o-r-s)!important}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c):not(#o-d) .ofc-ucard-co > span[aria-hidden] img{padding:2px!important}
 `;
