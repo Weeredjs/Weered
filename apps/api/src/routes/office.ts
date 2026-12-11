@@ -117,7 +117,7 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
     auto: boolean;
     walkIn: boolean;
   }) => {
-    writeFileSync(officeStateFile(), JSON.stringify(st));
+    writeFileSync(officeStateFile(), JSON.stringify(st), { mode: 0o600 });
   };
 
   // Auto schedule: edge-triggered Mon-Fri 9-17 America/Halifax. Fires only when a
@@ -179,7 +179,7 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
     try {
       const arr = readWaiting();
       arr.push({ name: (name || "Visitor").slice(0, 40), at: Date.now() });
-      writeFileSync(OFFICE_WAITING_FILE, JSON.stringify(arr.slice(-20)));
+      writeFileSync(OFFICE_WAITING_FILE, JSON.stringify(arr.slice(-20)), { mode: 0o600 });
     } catch {
       /* best effort */
     }
@@ -613,14 +613,14 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
       const cards = loadRateCards();
       if (body.card === null) {
         delete cards[rcKey(book, id)];
-        writeFileSync(RATECARD_FILE, JSON.stringify(cards));
+        writeFileSync(RATECARD_FILE, JSON.stringify(cards), { mode: 0o600 });
         return reply.send({ ok: true, card: null });
       }
       const card = sanitizeRateCard(body.card);
       if (!card) return reply.code(400).send({ ok: false, error: "invalid_ratecard" });
       card.updatedAt = Date.now();
       cards[rcKey(book, id)] = card;
-      writeFileSync(RATECARD_FILE, JSON.stringify(cards));
+      writeFileSync(RATECARD_FILE, JSON.stringify(cards), { mode: 0o600 });
       return reply.send({ ok: true, card });
     },
   );

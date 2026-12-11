@@ -44,7 +44,7 @@ export function readRosters(): RosterFile {
 }
 export function writeRosters(r: RosterFile) {
   const tmp = FILE() + ".tmp";
-  writeFileSync(tmp, JSON.stringify(r, null, 1));
+  writeFileSync(tmp, JSON.stringify(r, null, 1), { mode: 0o600 });
   renameSync(tmp, FILE());
 }
 

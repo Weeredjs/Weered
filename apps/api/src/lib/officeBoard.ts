@@ -37,7 +37,7 @@ export function readBoard(file = BOARD_FILE()): Note[] {
 }
 
 export function writeBoard(notes: Note[], file = BOARD_FILE()): void {
-  writeFileSync(file, JSON.stringify(notes.slice(-MAX_NOTES)));
+  writeFileSync(file, JSON.stringify(notes.slice(-MAX_NOTES)), { mode: 0o600 });
 }
 
 /** Trimmed, no runs of blank lines, at most MAX_BODY characters. */

@@ -40,7 +40,7 @@ export function readAff(file = AFFILIATION_FILE()): AffFile {
 
 export function writeAff(a: AffFile, file = AFFILIATION_FILE()): void {
   const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(a, null, 2));
+  writeFileSync(tmp, JSON.stringify(a, null, 2), { mode: 0o600 });
   renameSync(tmp, file);
 }
 

@@ -109,7 +109,7 @@ function readFile(): File {
 function writeFile(x: File) {
   const f = ONBOARDING_FILE();
   const tmp = `${f}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(x, null, 2));
+  writeFileSync(tmp, JSON.stringify(x, null, 2), { mode: 0o600 });
   renameSync(tmp, f);
 }
 

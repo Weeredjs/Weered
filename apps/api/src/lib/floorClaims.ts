@@ -47,7 +47,7 @@ export function readClaims(): ClaimFile {
 export function writeClaims(c: ClaimFile) {
   const f = CLAIMS_FILE();
   const tmp = `${f}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(c, null, 2));
+  writeFileSync(tmp, JSON.stringify(c, null, 2), { mode: 0o600 });
   renameSync(tmp, f);
 }
 

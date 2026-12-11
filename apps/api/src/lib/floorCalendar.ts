@@ -84,7 +84,7 @@ export function readCal(file = FLOOR_CAL_FILE()): CalFile {
 
 export function writeCal(c: CalFile, file = FLOOR_CAL_FILE()): void {
   const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(c, null, 2));
+  writeFileSync(tmp, JSON.stringify(c, null, 2), { mode: 0o600 });
   renameSync(tmp, file);
 }
 

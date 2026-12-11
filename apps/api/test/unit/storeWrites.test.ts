@@ -77,3 +77,26 @@ describe("a JSON store is never written from a copy taken before an await", () =
     expect(gaps(fixed)).toEqual([]);
   });
 });
+
+// Hardening pass 2026-12-11: the stores hold names, emails, bookings and who
+// owns which floor, and were readable by every account on the server. A store
+// is written owner-only (written through a temp file and renamed, so a mode set
+// once by hand would not last).
+describe("JSON stores are written owner-only", () => {
+  it("passes mode 0o600 wherever JSON is written to a file", () => {
+    const bad: string[] = [];
+    for (const f of walk(SRC)) {
+      readFileSync(f, "utf8")
+        .split("\n")
+        .forEach((line, i) => {
+          if (
+            /writeFileSync\(/.test(line) &&
+            /JSON\.stringify/.test(line) &&
+            !/mode:\s*0o600/.test(line)
+          )
+            bad.push(`${relative(SRC, f)}:${i + 1}`);
+        });
+    }
+    expect(bad).toEqual([]);
+  });
+});

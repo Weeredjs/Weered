@@ -101,7 +101,7 @@ export function writeTenants(store: TenantStore) {
     codes: store.codes,
     pending: store.pending.filter((p) => now - Date.parse(p.at) < HOLD_MS),
   };
-  writeFileSync(tmp, JSON.stringify(clean, null, 2));
+  writeFileSync(tmp, JSON.stringify(clean, null, 2), { mode: 0o600 });
   renameSync(tmp, file);
   cache = { at: now, store: clean };
 }

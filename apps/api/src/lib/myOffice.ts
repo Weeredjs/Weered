@@ -115,7 +115,7 @@ function readStore(): Store {
 function writeStore(s: Store) {
   const file = FILE();
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s));
+  fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
   fs.renameSync(tmp, file);
   cache = null;
 }
@@ -223,6 +223,6 @@ export function saveSpots(userId: string, roomIds: string[]) {
   const s = readSpots();
   s.spots[userId] = [...new Set(roomIds)].slice(0, 3);
   const tmp = `${SPOTS_FILE()}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s));
+  fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
   fs.renameSync(tmp, SPOTS_FILE());
 }

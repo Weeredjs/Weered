@@ -119,7 +119,7 @@ export function readStore(file = BOOKING_FILE()): Store {
 
 export function writeStore(s: Store, file = BOOKING_FILE()): void {
   const tmp = `${file}.tmp`;
-  writeFileSync(tmp, JSON.stringify(s, null, 2));
+  writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
   renameSync(tmp, file);
 }
 

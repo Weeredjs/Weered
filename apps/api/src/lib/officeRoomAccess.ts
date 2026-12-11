@@ -48,7 +48,7 @@ function readStore(): Store {
 function writeStore(s: Store) {
   const file = FILE();
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s));
+  fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
   fs.renameSync(tmp, file);
   cache = null;
 }
