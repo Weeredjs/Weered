@@ -1,6 +1,6 @@
 "use client";
 
-import { HomeAnnouncements, HomeLiveRooms, NewcomerOnly } from "@/components/HomeMine";
+import { HomeAnnouncements, HomeLiveRooms } from "@/components/HomeMine";
 import { poll } from "@/lib/floodMode";
 import React, { useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -1032,13 +1032,9 @@ export default function HomePage() {
     if (isAnyCore(id)) return <AnyCoreSection id={id} region="home" roomId="lobby" lobbies={driftLobbies} />;
     switch (id) {
       case "build":
-        // For someone who hasn't joined a community yet (r/weered review
-        // 2026-12-10: the build offer belongs with creating, not on a member's Home).
-        return (
-          <NewcomerOnly>
-            <HomeBuild lobbies={lobbies} signedIn={!!me?.id} canDesign={!!me && !office} />
-          </NewcomerOnly>
-        );
+        // Everyone's, at the top (James 2026-12-11: "Our value above everyone
+        // else is you can do anything here").
+        return <HomeBuild lobbies={lobbies} signedIn={!!me?.id} canDesign={!!me && !office} />;
       case "announce":
         return <HomeAnnouncements hideEmpty={busyHome} />;
       case "myrooms":

@@ -4,8 +4,7 @@
 // "a panel showing the most recent announcements made in the lobbies that
 // you're currently in, in order of most recent. Another panel could list
 // currently active rooms in any lobbies you're in." Both come from one call
-// (api GET /me/home). The build card is for newcomers (NewcomerOnly): no
-// community yet, or an account in its first two weeks, joined or not.
+// (api GET /me/home). The build card sits above them, for everyone.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -32,8 +31,6 @@ type LiveRoom = {
 };
 type MeHome = {
   member: boolean;
-  /** No community yet, or an account under two weeks old. */
-  newcomer: boolean;
   announcements: Announcement[];
   live: LiveRoom[];
 };
@@ -52,7 +49,6 @@ function load(): Promise<MeHome | null> {
       j?.ok
         ? {
             member: !!j.member,
-            newcomer: j.newcomer === undefined ? !j.member : !!j.newcomer,
             announcements: Array.isArray(j.announcements) ? j.announcements : [],
             live: Array.isArray(j.live) ? j.live : [],
           }
@@ -79,14 +75,6 @@ export function useMeHome(): MeHome | null {
     };
   }, []);
   return data;
-}
-
-/** Only for a newcomer (the build card): no community yet, or an account in
- *  its first two weeks, so joining one in minute three doesn't take it away. */
-export function NewcomerOnly({ children }: { children: React.ReactNode }) {
-  const d = useMeHome();
-  if (d && !d.newcomer) return null;
-  return <>{children}</>;
 }
 
 const ago = (iso: string) => {

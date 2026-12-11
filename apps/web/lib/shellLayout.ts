@@ -437,7 +437,10 @@ const STOCK: Record<ShellRegion, CoreId[]> = {
   right: ["whoshere", "rooms", "friends", "crew", "discover"],
   // The chat back under them the same evening (James 2026-12-10: "Center
   // column blanks"): on a quiet night the member panels are empty and hide.
-  home: ["carousel", "announce", "myrooms", "build", "homechat"],
+  // The build blocks back on top, for everyone (James 2026-12-11: "We are
+  // now just like everyone else at first glance ... Our value above everyone
+  // else is you can do anything here").
+  home: ["build", "carousel", "announce", "myrooms", "homechat"],
 };
 /** Sections that start switched off. */
 const STOCK_OFF: CoreId[] = [
@@ -465,6 +468,7 @@ const OLD_STOCK_HOMES: CoreId[][] = [
   ["build", "search", "browse", "create", "change", "carousel", "homechat"],
   ["build", "carousel", "homechat"],
   ["carousel", "announce", "myrooms", "build"],
+  ["carousel", "announce", "myrooms", "build", "homechat"],
 ];
 /** Home as it came before 2026-10-30. A saved Home still in exactly this order
  *  was never arranged by hand, so it follows the new one; the office desk

@@ -239,15 +239,15 @@ describe("custom colourway", () => {
 });
 
 describe("Home without repeats, 2026-11-10; for members, 2026-12-10", () => {
-  // Every community drifting past, then a member's announcements and live
-  // rooms (hidden when empty), then the build card (shown only to someone
-  // with no community yet), then the Town Square chat, back the same evening
-  // (James: "Center column blanks"). Search and Downtown are the bar's.
-  const STOCK_HOME = ["carousel", "announce", "myrooms", "build", "homechat"];
+  // The build card on top, for everyone (James 2026-12-11: "you can do
+  // anything here"), every community drifting past, a member's announcements
+  // and live rooms (hidden when empty), then the Town Square chat (James
+  // 2026-12-10: "Center column blanks"). Search and Communities are the bar's.
+  const STOCK_HOME = ["build", "carousel", "announce", "myrooms", "homechat"];
   const TILES = ["search", "browse", "create", "change"];
   const OFF = [...TILES, "pulse", "live", "featured", "news", "upgrade", "ticker", "hero"];
 
-  it("is the carousel, the member panels, the build card and the chat, the rest off", () => {
+  it("is the build card, the carousel, the member panels and the chat, the rest off", () => {
     const s = stockShell();
     expect(s.home).toEqual(STOCK_HOME);
     expect(s.hidden).toEqual(expect.arrayContaining(OFF));
@@ -263,6 +263,7 @@ describe("Home without repeats, 2026-11-10; for members, 2026-12-10", () => {
       ["build", "search", "browse", "create", "change", "carousel", "homechat"],
       ["build", "carousel", "homechat"],
       ["carousel", "announce", "myrooms", "build"],
+      ["carousel", "announce", "myrooms", "build", "homechat"],
     ]) {
       const l = sanitizeShell({ ...stockShell(), home: [...home], hidden: [] })!;
       expect(l.home).toEqual(STOCK_HOME);
@@ -318,8 +319,8 @@ describe("Home without repeats, 2026-11-10; for members, 2026-12-10", () => {
   });
 
   it("puts the carousel between the ways in and the chat, where a layout has both", () => {
-    // The standard Home leads with the carousel now (2026-12-10).
-    expect(presetLayout("weered")!.home[0]).toBe("carousel");
+    // The standard Home leads with the build card again (2026-12-11).
+    expect(presetLayout("weered")!.home[0]).toBe("build");
     for (const id of ["social", "everything"]) {
       const home = presetLayout(id)!.home;
       const before = id === "everything" ? "change" : "build";
@@ -342,7 +343,7 @@ describe("Home without repeats, 2026-11-10; for members, 2026-12-10", () => {
     for (const p of SHELL_PRESETS) {
       const l = presetLayout(p.id)!;
       expectWhole(l);
-      expect(l.home[0]).toBe(["weered", "streamer"].includes(p.id) ? "carousel" : "build");
+      expect(l.home[0]).toBe("build");
       if (p.id !== "everything") for (const t of TILES) expect(l.home).not.toContain(t);
     }
     expect(
