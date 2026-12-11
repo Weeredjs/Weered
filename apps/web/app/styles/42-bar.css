@@ -154,6 +154,15 @@
   border-color: rgba(255, 255, 255, 0.34);
   background: rgba(255, 255, 255, 0.12);
 }
+.weered-ubar .weered-ubar-customize {
+  border: 1px solid rgba(88, 0, 229, 0.55);
+  background: rgba(88, 0, 229, 0.18);
+  color: #f4f2ff;
+}
+.weered-ubar .weered-ubar-customize:hover {
+  border-color: rgba(124, 58, 237, 0.85);
+  background: rgba(88, 0, 229, 0.3);
+}
 .weered-ubar .weered-ubar-desktop {
   padding: 7px 12px;
   border: 1px solid rgba(245, 183, 0, 0.25);
@@ -175,6 +184,24 @@
   background: linear-gradient(135deg, rgba(124, 58, 237, 0.25), rgba(124, 58, 237, 0.15));
 }
 
+/* A narrow bar (a laptop with both rails open): Desktop app steps aside and
+   Communities keeps its skyline, so the search keeps its width (measured
+   2026-12-11: four full buttons left it 120px in an 800px bar). */
+.weered-ubar {
+  container: weered-ubar / inline-size;
+}
+@container weered-ubar (max-width: 1060px) {
+  .weered-ubar .weered-ubar-desktop {
+    display: none;
+  }
+  .weered-ubar .weered-ubar-downtown {
+    padding: 7px 10px;
+  }
+  .weered-ubar-downtown .weered-ubar-label {
+    display: none;
+  }
+}
+
 /* Designing Home: the page is what's being worked on. */
 html[data-weered-shell-design="1"] .weered-ubar-search,
 html[data-weered-shell-design="1"] .weered-ubar-actions {
@@ -190,12 +217,14 @@ html[data-weered-shell-design="1"] .weered-ubar-actions {
   .weered-ubar .home-topbar-secondary {
     display: none;
   }
-  /* Downtown stays, as its skyline. */
-  .weered-ubar .weered-ubar-downtown {
+  /* Communities stays, as its skyline; Customize as its palette. */
+  .weered-ubar .weered-ubar-downtown,
+  .weered-ubar .weered-ubar-customize {
     display: inline-flex;
     padding: 8px 10px;
   }
-  .weered-ubar-downtown .weered-ubar-label {
+  .weered-ubar-downtown .weered-ubar-label,
+  .weered-ubar-customize .weered-ubar-label {
     display: none;
   }
 }

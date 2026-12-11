@@ -15,8 +15,16 @@ export function registerMeHome(
   app.get("/me/home", async (req, reply) => {
     reply.header("Cache-Control", "no-store");
     const u = authFromHeader((req as any).headers?.authorization);
-    const none = { ok: true, member: false, announcements: [], live: [] };
+    const none = { ok: true, member: false, newcomer: true, announcements: [], live: [] };
     if (!u) return reply.send(none);
+    // The build card ("Change your drip") stays for an account's first two
+    // weeks, not only until the first join (James 2026-12-11: joined the
+    // wrong community in minute three, back Home, the tools were gone).
+    const acct = await prisma.user
+      .findUnique({ where: { id: u.id }, select: { createdAt: true } })
+      .catch(() => null);
+    const newcomer =
+      !acct?.createdAt || Date.now() - new Date(acct.createdAt).getTime() < 14 * 86400_000;
     const ms = await prisma.lobbyMember.findMany({
       where: { userId: u.id },
       select: { lobbyId: true },
@@ -69,6 +77,7 @@ export function registerMeHome(
     return reply.send({
       ok: true,
       member: true,
+      newcomer,
       announcements: posts.map((p: any) => ({
         id: p.id,
         title: p.title,

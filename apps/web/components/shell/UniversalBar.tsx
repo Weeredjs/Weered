@@ -103,6 +103,38 @@ export default function UniversalBar() {
       </div>
 
       <div className="home-topbar-actions weered-ubar-actions">
+        {/* Make it yours, from every page (James 2026-12-11: a new member who
+            joins the wrong community and comes back Home found "all of the
+            customization tools are gone"). The designer lives on Home. */}
+        {!!w?.me?.id && (
+          <button
+            type="button"
+            className="home-topbar-secondary weered-ubar-customize"
+            data-guest-hide
+            data-pro-hide
+            aria-label="Customize"
+            title="Your colours, your layout, your Home"
+            onClick={() => (pathname === "/home" ? startDesign() : router.push("/home?design=1"))}
+          >
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d="M12 22a10 10 0 1 1 10-10c0 2.2-1.8 3-3.5 3H16a2 2 0 0 0-1.4 3.4A2 2 0 0 1 12 22z" />
+              <circle cx="7.5" cy="10.5" r="1" />
+              <circle cx="12" cy="7.5" r="1" />
+              <circle cx="16.5" cy="10.5" r="1" />
+            </svg>
+            <span className="weered-ubar-label">Customize</span>
+          </button>
+        )}
         <button
           type="button"
           className="home-topbar-secondary weered-ubar-downtown"
