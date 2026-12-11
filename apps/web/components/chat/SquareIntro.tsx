@@ -38,7 +38,7 @@ export function SquareIntro() {
       }}
     >
       <span style={{ flex: 1, minWidth: 0 }}>
-        <b>Town Square.</b> Everyone on Weered talks here. The tag by a name is the lobby
+        <b>Town Square.</b> Everyone on Weered talks here. The tag by a name is the community
         they&apos;re from. Click it to walk in.
       </span>
       <button

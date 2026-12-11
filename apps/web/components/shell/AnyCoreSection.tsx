@@ -307,8 +307,38 @@ function ChatHere({ region, roomId }: { region: ShellRegion; roomId?: string }) 
   const rid = String(roomId || ctx?.joinedRoomId || ctx?.activeRoomId || "lobby");
   const here = (useRoomUsers(rid) as any[]).filter((u: any) => u?.id && u.id !== "operator");
   const rail = region !== "home";
+  // On Home the chat reaches the foot of the window (James 2026-12-10: with
+  // the build card gone for members it stopped two-thirds down and left a
+  // dead band). Never shorter than 380px; re-measured as the window or
+  // anything above it (a member panel arriving) changes.
+  const box = React.useRef<HTMLElement | null>(null);
+  const [bodyH, setBodyH] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    if (rail) return;
+    const sec = box.current;
+    const scroller = sec?.closest<HTMLElement>('[data-shell-scroller="home"]');
+    if (!sec || !scroller) return;
+    const fit = () => {
+      const body = sec.querySelector<HTMLElement>(".weered-chathere-body");
+      if (!body) return;
+      const head = sec.getBoundingClientRect().height - body.getBoundingClientRect().height;
+      const top =
+        sec.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      const room = scroller.clientHeight - top - head - 44;
+      setBodyH(Math.max(380, Math.round(room)));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(scroller);
+    if (sec.parentElement?.parentElement) ro.observe(sec.parentElement.parentElement);
+    window.addEventListener("resize", fit);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [rail]);
   return (
-    <section className={`weered-chathere${rail ? " is-rail" : ""}`} aria-label="Chat">
+    <section ref={box} className={`weered-chathere${rail ? " is-rail" : ""}`} aria-label="Chat">
       <header className="weered-chathere-head">
         <span className="weered-chathere-title">{rid === "lobby" ? "Town Square" : "Chat"}</span>
         <span className="weered-chathere-count">
@@ -336,7 +366,7 @@ function ChatHere({ region, roomId }: { region: ShellRegion; roomId?: string }) 
           ))}
         </span>
       </header>
-      <div className="weered-chathere-body">
+      <div className="weered-chathere-body" style={bodyH ? { height: bodyH } : undefined}>
         <LobbyChatPanel roomId={rid} embedded />
       </div>
     </section>
