@@ -6,6 +6,7 @@ import { prisma } from "../lib/prisma";
 import { assertSafeUrl } from "../lib/ssrfGuard";
 import { BoundedMap } from "../lib/boundedMap";
 import { elementBlocks, findTags, firstInner, readCapped, tagAttrs } from "../lib/htmlScan";
+import { listLimit } from "../lib/listLimit";
 
 // Rows stored before titles were decoded at ingestion still hold entities
 // (&#8216;); decoding again on the way out is harmless for clean ones.
@@ -20,7 +21,7 @@ export default async function newsRoutes(app: FastifyInstance) {
 
   app.get("/news/feed", async (req, reply) => {
     const category = String((req as any).query?.category || "top").toLowerCase();
-    const limit = Math.min(Number((req as any).query?.limit) || 30, 60);
+    const limit = listLimit((req as any).query?.limit, 30, 60);
     const source = String((req as any).query?.source || "").trim();
     const cacheKey = `feed:${category}:${source}:${limit}`;
     const cached = newsCache.get(cacheKey);

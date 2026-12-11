@@ -775,6 +775,14 @@ export default async function profileRoutes(app: FastifyInstance, opts: Opts) {
               statusEmoji: null,
               bannerUrl: null,
               lastSeenLocation: null,
+              // The professional card and the sign-ins linked to it, which the
+              // office's public card and people lists served (hardening 2026-12-11).
+              proTitle: null,
+              proFirm: null,
+              proLink: null,
+              linkedinId: null,
+              discordId: null,
+              overlayToken: null,
               deletedAt: new Date(),
               tokensValidAfter: cutoffNow(),
             },

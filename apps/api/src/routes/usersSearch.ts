@@ -28,6 +28,7 @@ export default async function usersSearchRoutes(app: FastifyInstance) {
         ],
         banned: false,
         isGuest: false,
+        deletedAt: null,
       },
       select: {
         id: true,

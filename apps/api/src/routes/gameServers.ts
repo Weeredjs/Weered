@@ -11,6 +11,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
+import { listLimit } from "../lib/listLimit";
 
 /** A seed is "working" once a server is climbing toward the population where
  *  Hell Let Loose stops being a walking simulator. 40 is the number the
@@ -29,7 +30,7 @@ export default async function gameServerRoutes(app: FastifyInstance) {
     const region = String(q.region || "")
       .trim()
       .toUpperCase();
-    const take = Math.min(Number(q.limit) || 200, 500);
+    const take = listLimit(q.limit, 200, 500);
 
     const rows = await prisma.gameServer.findMany({
       where: {

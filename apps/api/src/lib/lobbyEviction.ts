@@ -1,5 +1,6 @@
 import { leaveRoom } from "./roomState";
 import { removeFromVoice } from "./livekitAdmin";
+import { forgetLobbyBan } from "./lobbyBanCache";
 
 /**
  * Take a user out of a lobby's live rooms after a kick, ban or demotion.
@@ -25,6 +26,8 @@ export function evictFromLobbyRooms(opts: {
   reason: "lobby_banned" | "lobby_kicked" | "level_required";
 }): number {
   const { rooms, send, lobbyId, userId, allowedLevel, reason } = opts;
+  // A ban counts on the socket at once, not after the cache's half minute.
+  forgetLobbyBan(lobbyId, userId);
   let removed = 0;
   for (const [roomId, room] of rooms) {
     // A lobby's rooms, plus its own chat container (the room whose id IS the lobby id).

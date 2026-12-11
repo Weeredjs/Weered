@@ -2,6 +2,8 @@
 import React from "react";
 import { avatarBg, avatarFill } from "../../lib/avatarColor";
 import LinkPreviewCard from "../LinkPreviewCard";
+import { isOwnPicture } from "../chat/chatShared";
+import { OutsidePicture } from "../chat/messageRender";
 
 // Pure helpers + small presentational atoms extracted from DockShell.
 
@@ -38,23 +40,30 @@ export function linkify(text: string): React.ReactNode {
   return (
     <>
       <div>{nodes}</div>
-      {images.map((src, i) => (
-        <img
-          key={`dm-img-${i}`}
-          src={src}
-          alt="Chat image"
-          loading="lazy"
-          style={{
-            maxWidth: 200,
-            maxHeight: 160,
-            borderRadius: 8,
-            marginTop: 4,
-            border: "1px solid rgba(255,255,255,.1)",
-            display: "block",
-          }}
-          onError={(e) => (e.currentTarget.style.display = "none")}
-        />
-      ))}
+      {/* A picture from another site waits for the reader to ask, as in room
+          chat: a stranger's server learns nothing from a DM being read
+          (hardening 2026-12-11). */}
+      {images.map((src, i) =>
+        isOwnPicture(src) ? (
+          <img
+            key={`dm-img-${i}`}
+            src={src}
+            alt="Chat image"
+            loading="lazy"
+            style={{
+              maxWidth: 200,
+              maxHeight: 160,
+              borderRadius: 8,
+              marginTop: 4,
+              border: "1px solid rgba(255,255,255,.1)",
+              display: "block",
+            }}
+            onError={(e) => (e.currentTarget.style.display = "none")}
+          />
+        ) : (
+          <OutsidePicture key={`dm-img-${i}`} src={src} />
+        ),
+      )}
       {previews.slice(0, 1).map((url, i) => (
         <LinkPreviewCard key={`dm-lp-${i}`} url={url} />
       ))}

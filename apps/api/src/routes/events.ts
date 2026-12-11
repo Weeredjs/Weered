@@ -5,6 +5,7 @@ import { randomUUID } from "crypto";
 import { isSafeLink } from "../lib/brandValues";
 import { isRealDate, sizeProblem } from "../lib/fieldSize";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
+import { listLimit } from "../lib/listLimit";
 
 // What an event may hold (lib/fieldSize.ts). The longest live title is 39
 // characters and description 206. These routes stored whatever they were sent,
@@ -73,7 +74,7 @@ export default async function eventsRoutes(app: FastifyInstance, opts: Opts) {
     const events = await prisma.event.findMany({
       where,
       orderBy: { startsAt: "asc" },
-      take: Math.min(Number(q.limit) || 50, 200),
+      take: listLimit(q.limit, 50, 200),
     });
     return reply.send({ ok: true, events });
   });
@@ -212,7 +213,7 @@ export default async function eventsRoutes(app: FastifyInstance, opts: Opts) {
         OR: [{ lobbyId: null }, { promotionStatus: "APPROVED" }],
       },
       orderBy: { startsAt: "asc" },
-      take: Math.min(Number(q.limit) || 20, 100),
+      take: listLimit(q.limit, 20, 100),
       include: { lobby: { select: { id: true, name: true, logoUrl: true } } },
     });
     return reply.send({ ok: true, events });

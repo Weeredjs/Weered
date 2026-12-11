@@ -10,6 +10,7 @@ import {
   ForumAutoModKind,
   ForumAutoModAction,
 } from "@prisma/client";
+import { listLimit } from "../lib/listLimit";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -323,7 +324,7 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
     if (!u) return reply.code(401).send({ error: "unauthorized" });
     const lobbyId = String((req as any).query?.lobbyId || "").trim() || null;
     const status = String((req as any).query?.status || "PENDING").toUpperCase();
-    const limit = Math.min(Number((req as any).query?.limit) || 50, 200);
+    const limit = listLimit((req as any).query?.limit, 50, 200);
 
     const perm = await isLobbyModOrStaff(u.id, lobbyId, opts);
     if (!perm.ok) return reply.code(403).send({ error: "forbidden" });
@@ -569,7 +570,7 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
     if (!u) return reply.code(401).send({ error: "unauthorized" });
     const lobbyId = String((req as any).query?.lobbyId || "").trim() || null;
     const modId = String((req as any).query?.modId || "").trim() || null;
-    const limit = Math.min(Number((req as any).query?.limit) || 50, 200);
+    const limit = listLimit((req as any).query?.limit, 50, 200);
     const perm = await isLobbyModOrStaff(u.id, lobbyId, opts);
     if (!perm.ok) return reply.code(403).send({ error: "forbidden" });
     const where: any = {};

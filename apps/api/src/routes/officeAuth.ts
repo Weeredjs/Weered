@@ -361,7 +361,7 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
         .slice(0, 60);
       if (!ids.length) return reply.send({ ok: true, people: [] });
       const rows = await prisma.user.findMany({
-        where: { id: { in: ids }, isGuest: false, banned: false },
+        where: { id: { in: ids }, isGuest: false, banned: false, deletedAt: null },
         select: CARD as any,
       });
       // A firm that confirmed them (lib/floorAffiliation.ts) stands in for the

@@ -16,6 +16,7 @@ import { getAI } from "../lib/ai";
 import { isSafeLink } from "../lib/brandValues";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { isMyOfficeRoom } from "../lib/myOffice";
+import { isLobbyBanned } from "../lib/lobbyBanCache";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -383,9 +384,10 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
       const r: any = await prisma.room.findUnique({ where: { id: roomId } });
       if (!r) return reply.code(404).send({ ok: false, error: "not_found" });
 
-      const isOwner = r.ownerId && r.ownerId === u.id;
       const globalRole = String((await getGlobalRole(u.id)) || "USER").toUpperCase();
       const isStaff = ["GOD", "ADMIN", "STAFF", "SUPPORT"].includes(globalRole);
+      // A room's owner who is banned from its community owns nothing there.
+      const isOwner = r.ownerId && r.ownerId === u.id && !(await isLobbyBanned(r.lobbyId, u.id));
       if (!isOwner && !isStaff) return reply.code(403).send({ ok: false, error: "not_authorized" });
 
       const body: any = (req as any).body || {};

@@ -15,6 +15,8 @@ import { applyAutoModSideEffects, fileAutoModReport } from "./forum-mod";
 import { listedBody } from "../lib/forumPreview";
 import { safeFileName } from "../lib/safeFileName";
 import { officeFloors } from "../lib/officeFloors";
+import { listLimit } from "../lib/listLimit";
+import { isLobbyBanned } from "../lib/lobbyBanCache";
 
 /** A firm's own floor on Reply All (not the Commons, not a shared space): its
  *  forum is its members' (James 2026-12-06 put it on the floor and in its
@@ -105,7 +107,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     const sort = String((req as any).query?.sort || "hot").toLowerCase();
     const cat = String((req as any).query?.category || "").toUpperCase();
     const sectionId = String((req as any).query?.sectionId || "").trim() || undefined;
-    const limit = Math.min(Number((req as any).query?.limit) || 25, 50);
+    const limit = listLimit((req as any).query?.limit, 25, 50);
     const cursor = String((req as any).query?.cursor || "");
 
     const u = authFromHeader((req as any).headers?.authorization);
@@ -259,6 +261,9 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       const { title, body, category, lobbyId, sectionId, tags } = (req as any).body || {};
       if (!title?.trim() || !body?.trim())
         return reply.code(400).send({ error: "Title and body required" });
+      // Banned from the community: not on its board either (hardening 2026-12-11).
+      if (lobbyId && (await isLobbyBanned(String(lobbyId), u.id)))
+        return reply.code(403).send({ error: "lobby_banned" });
       if (title.trim().length > 200) return reply.code(400).send({ error: "Title too long" });
       if (body.trim().length > 10000) return reply.code(400).send({ error: "Body too long" });
 
@@ -595,6 +600,8 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       const post = await prisma.forumPost.findUnique({ where: { id: postId } });
       if (!post) return reply.code(404).send({ error: "Post not found" });
       if (post.locked) return reply.code(403).send({ error: "Post is locked" });
+      if (await isLobbyBanned(post.lobbyId, u.id))
+        return reply.code(403).send({ error: "lobby_banned" });
 
       let depth = 0;
       let path = "";
@@ -912,7 +919,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
   app.get("/forum/me/bookmarks", async (req, reply) => {
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
-    const limit = Math.min(Number((req as any).query?.limit) || 50, 100);
+    const limit = listLimit((req as any).query?.limit, 50, 100);
     const offset = Math.max(0, Number((req as any).query?.offset) || 0);
 
     const bms = await prisma.forumBookmark.findMany({
@@ -1282,69 +1289,64 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     const wantPosts = type === "all" || type === "posts";
     const wantComments = type === "all" || type === "comments";
 
+    // The same fences as the board itself (hardening 2026-12-11): a firm's
+    // floor is read signed in, and never in a search across communities; an
+    // unlisted or deleted community stays out of that search too. The text
+    // index is built as it goes (the boards are small; there is no stored
+    // search column).
+    const u = authFromHeader((req as any).headers?.authorization);
+    const firms = firmFloorIds();
+    if (lobbyId && firms.includes(lobbyId) && !signedMember(u))
+      return reply.code(401).send({ ok: false, error: "sign_in" });
+
     let posts: any[] = [];
     let comments: any[] = [];
 
     if (wantPosts) {
-      if (lobbyId) {
-        posts = await prisma.$queryRaw<any[]>`
+      posts = await prisma.$queryRaw<any[]>`
         SELECT p.id, p.title, p."authorId", p."authorName", p."lobbyId", p."sectionId",
                p.score, p."commentCount", p."createdAt", p.pinned, p.locked,
                LEFT(p.body, 240) AS snippet,
-               ts_rank(p."searchVector", plainto_tsquery('english', ${q})) AS rank
+               ts_rank(to_tsvector('english', coalesce(p.title, '') || ' ' || coalesce(p.body, '')),
+                       plainto_tsquery('english', ${q})) AS rank
         FROM "ForumPost" p
-        WHERE p."searchVector" @@ plainto_tsquery('english', ${q})
+        LEFT JOIN "Lobby" l ON l.id = p."lobbyId"
+        WHERE to_tsvector('english', coalesce(p.title, '') || ' ' || coalesce(p.body, ''))
+                @@ plainto_tsquery('english', ${q})
           AND p."removedAt" IS NULL
-          AND p."lobbyId" = ${lobbyId}
+          AND (p."lobbyId" IS NULL OR l."deletedAt" IS NULL)
+          AND (
+            (${lobbyId}::text IS NOT NULL AND p."lobbyId" = ${lobbyId})
+            OR (${lobbyId}::text IS NULL AND (p."lobbyId" IS NULL OR
+                (l.unlisted = false AND NOT (p."lobbyId" = ANY(${firms}::text[])))))
+          )
         ORDER BY rank DESC, p."createdAt" DESC
         LIMIT ${limit}
       `;
-      } else {
-        posts = await prisma.$queryRaw<any[]>`
-        SELECT p.id, p.title, p."authorId", p."authorName", p."lobbyId", p."sectionId",
-               p.score, p."commentCount", p."createdAt", p.pinned, p.locked,
-               LEFT(p.body, 240) AS snippet,
-               ts_rank(p."searchVector", plainto_tsquery('english', ${q})) AS rank
-        FROM "ForumPost" p
-        WHERE p."searchVector" @@ plainto_tsquery('english', ${q})
-          AND p."removedAt" IS NULL
-        ORDER BY rank DESC, p."createdAt" DESC
-        LIMIT ${limit}
-      `;
-      }
     }
 
     if (wantComments) {
-      if (lobbyId) {
-        comments = await prisma.$queryRaw<any[]>`
+      comments = await prisma.$queryRaw<any[]>`
         SELECT c.id, c."postId", c."authorId", c."authorName", c.score, c."createdAt",
                LEFT(c.body, 240) AS snippet,
                p.title AS "postTitle", p."lobbyId", p."sectionId",
-               ts_rank(c."searchVector", plainto_tsquery('english', ${q})) AS rank
+               ts_rank(to_tsvector('english', coalesce(c.body, '')),
+                       plainto_tsquery('english', ${q})) AS rank
         FROM "ForumComment" c
         JOIN "ForumPost" p ON p.id = c."postId"
-        WHERE c."searchVector" @@ plainto_tsquery('english', ${q})
+        LEFT JOIN "Lobby" l ON l.id = p."lobbyId"
+        WHERE to_tsvector('english', coalesce(c.body, '')) @@ plainto_tsquery('english', ${q})
           AND c."removedAt" IS NULL
           AND p."removedAt" IS NULL
-          AND p."lobbyId" = ${lobbyId}
+          AND (p."lobbyId" IS NULL OR l."deletedAt" IS NULL)
+          AND (
+            (${lobbyId}::text IS NOT NULL AND p."lobbyId" = ${lobbyId})
+            OR (${lobbyId}::text IS NULL AND (p."lobbyId" IS NULL OR
+                (l.unlisted = false AND NOT (p."lobbyId" = ANY(${firms}::text[])))))
+          )
         ORDER BY rank DESC, c."createdAt" DESC
         LIMIT ${limit}
       `;
-      } else {
-        comments = await prisma.$queryRaw<any[]>`
-        SELECT c.id, c."postId", c."authorId", c."authorName", c.score, c."createdAt",
-               LEFT(c.body, 240) AS snippet,
-               p.title AS "postTitle", p."lobbyId", p."sectionId",
-               ts_rank(c."searchVector", plainto_tsquery('english', ${q})) AS rank
-        FROM "ForumComment" c
-        JOIN "ForumPost" p ON p.id = c."postId"
-        WHERE c."searchVector" @@ plainto_tsquery('english', ${q})
-          AND c."removedAt" IS NULL
-          AND p."removedAt" IS NULL
-        ORDER BY rank DESC, c."createdAt" DESC
-        LIMIT ${limit}
-      `;
-      }
     }
 
     const authorIds = [...posts.map((p) => p.authorId), ...comments.map((c) => c.authorId)];

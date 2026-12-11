@@ -1,6 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { findLobbiesAndRooms } from "./lobbySearch";
+import { officeFloors } from "../lib/officeFloors";
+
+/** A firm's own floor on Reply All: its board is never in a search across
+ *  communities (routes/forum.ts, hardening 2026-12-11). */
+const firmFloorIds = () =>
+  officeFloors()
+    .filter((f) => f.kind === "suite" && f.tier !== "space")
+    .map((f) => f.id);
 
 // The search in the bar at the top of every page (James 2026-11-06: "Just
 // search that taps into everything"): lobbies and rooms under the header
@@ -57,6 +65,7 @@ export default async function searchRoutes(app: FastifyInstance, opts: Opts) {
             ],
             banned: false,
             isGuest: false,
+            deletedAt: null,
           },
           select: {
             id: true,
@@ -91,10 +100,13 @@ export default async function searchRoutes(app: FastifyInstance, opts: Opts) {
           SELECT p.id, p.title, p."lobbyId", p."commentCount", l.name AS "lobbyName"
           FROM "ForumPost" p
           LEFT JOIN "Lobby" l ON l.id = p."lobbyId"
-          WHERE p."searchVector" @@ plainto_tsquery('english', ${q})
+          WHERE to_tsvector('english', coalesce(p.title, '') || ' ' || coalesce(p.body, ''))
+                  @@ plainto_tsquery('english', ${q})
             AND p."removedAt" IS NULL
-            AND (p."lobbyId" IS NULL OR (l.unlisted = false AND l."deletedAt" IS NULL))
-          ORDER BY ts_rank(p."searchVector", plainto_tsquery('english', ${q})) DESC,
+            AND (p."lobbyId" IS NULL OR (l.unlisted = false AND l."deletedAt" IS NULL
+                 AND NOT (p."lobbyId" = ANY(${firmFloorIds()}::text[]))))
+          ORDER BY ts_rank(to_tsvector('english', coalesce(p.title, '') || ' ' || coalesce(p.body, '')),
+                           plainto_tsquery('english', ${q})) DESC,
                    p."createdAt" DESC
           LIMIT 5
         `.catch(() => [] as any[]),

@@ -172,8 +172,9 @@ export function AttachmentBlock({
   );
 }
 
-/** A picture from another site: drawn only once the reader asks for it. */
-function OutsidePicture({ src }: { src: string }) {
+/** A picture from another site: drawn only once the reader asks for it
+ *  (room chat, and DMs and the dock via dock/shellHelpers.tsx). */
+export function OutsidePicture({ src }: { src: string }) {
   const [shown, setShown] = React.useState(false);
   if (!shown)
     return (

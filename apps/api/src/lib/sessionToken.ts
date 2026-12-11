@@ -48,6 +48,9 @@ export function makeVerifyToken(secret: string) {
       } else if (decoded?.host) {
         (out as any).host = true;
         (out as any).scope = decoded?.scope ?? null;
+        // Who issued the pass: hostPassStands checks it, on the socket too
+        // (dropped here, a revoked pass still signed a socket in; 2026-12-11).
+        if (typeof decoded?.by === "string") (out as any).by = decoded.by;
       }
       return out;
     } catch {

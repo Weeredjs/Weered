@@ -37,6 +37,7 @@ import type { DiscoverMode } from "../lib/discoverability";
 import { endLobbyTier } from "../lib/lobbyTierEnd";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { officeListed, privacyOf } from "../lib/officeRoomAccess";
+import { namesOccupants } from "../lib/roomOccupants";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -126,9 +127,8 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
     const out = list.map((r) => {
       const wsRoom = rooms.get(r.id);
       const onlineUsers: { id: string; name: string; avatar?: string }[] = [];
-      // A gated room (Room.minLevel) shows how many are inside, never who: the
-      // occupants of a staff room are part of what the gate protects.
-      if (wsRoom?.users && !(Number((r as any).minLevel) > 0)) {
+      // A closed room shows how many are inside, never who (lib/roomOccupants).
+      if (wsRoom?.users && namesOccupants(r as any, wsRoom)) {
         for (const [uid, u] of wsRoom.users) {
           if (onlineUsers.length >= 4) break;
           onlineUsers.push({ id: uid, name: u?.name || uid, avatar: u?.avatar || undefined });
@@ -343,9 +343,8 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
     const enrichedRooms = lobby.rooms.map((r: any) => {
       const wsRoom = rooms.get(r.id);
       const onlineUsers: { id: string; name: string; avatar?: string }[] = [];
-      // A gated room (Room.minLevel) shows how many are inside, never who: the
-      // occupants of a staff room are part of what the gate protects.
-      if (wsRoom?.users && !(Number((r as any).minLevel) > 0)) {
+      // A closed room shows how many are inside, never who (lib/roomOccupants).
+      if (wsRoom?.users && namesOccupants(r as any, wsRoom)) {
         for (const [uid, u] of wsRoom.users) {
           if (onlineUsers.length >= 4) break;
           onlineUsers.push({ id: uid, name: u?.name || uid, avatar: u?.avatar || undefined });

@@ -1,6 +1,7 @@
 import { log } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
+import { listLimit } from "../lib/listLimit";
 
 export default async function pgaRoutes(app: FastifyInstance) {
   const ESPN_PGA = "https://site.api.espn.com/apis/site/v2/sports/golf/pga";
@@ -58,7 +59,7 @@ export default async function pgaRoutes(app: FastifyInstance) {
 
   app.get("/pga/news", async (req, reply) => {
     try {
-      const limit = Math.min(Number((req as any).query?.limit) || 15, 30);
+      const limit = listLimit((req as any).query?.limit, 15, 30);
       const res = await fetchWithTimeout(`${ESPN_PGA}/news?limit=${limit}`);
       const data = await res.json();
       const articles = (data?.articles || []).map((a: any) => ({

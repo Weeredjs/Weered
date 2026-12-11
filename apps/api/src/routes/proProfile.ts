@@ -50,13 +50,15 @@ export default async function proProfileRoutes(app: FastifyInstance, opts: Opts)
           avatar: true,
           isGuest: true,
           banned: true,
+          deletedAt: true,
           createdAt: true,
           proTitle: true,
           proFirm: true,
           proLink: true,
         } as any,
       });
-      if (!u || u.isGuest || u.banned)
+      // A deleted account has no card (hardening 2026-12-11).
+      if (!u || u.isGuest || u.banned || u.deletedAt)
         return reply.code(404).send({ ok: false, error: "not_found" });
 
       const floors = listedFloors("").map((f) => f.id);

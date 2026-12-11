@@ -19,7 +19,7 @@ function lobbyHeroes(): Promise<Record<string, string>> {
       const out: Record<string, string> = {};
       for (const l of Array.isArray(j?.lobbies) ? j.lobbies : []) {
         const b = typeof l?.bannerUrl === "string" ? l.bannerUrl.trim() : "";
-        if (l?.id && (/^https?:\/\//i.test(b) || /^\/(?!\/)/.test(b))) out[l.id] = b;
+        if (l?.id && (/^https?:\/\//i.test(b) || /^\/(?![/\\])/.test(b))) out[l.id] = b;
       }
       return out;
     })

@@ -3,6 +3,7 @@ import { decodeEntities, stripTags } from "./lib/htmlText";
 import { log, logger, swallow } from "./lib/logger";
 import { shortMessage } from "./lib/zodSafe";
 import { bearerToken, makeVerifyToken } from "./lib/sessionToken";
+import { isLobbyBanned } from "./lib/lobbyBanCache";
 import { registerWriteBudget } from "./lib/writeBudget";
 import { lobbyLevelOf } from "./lib/lobbyAccess";
 // Before anything decodes an image: switches off the vulnerable HEIF/AVIF loader.
@@ -2018,6 +2019,17 @@ async function main() {
         const actorId = ws.user.id;
         const actorName = ws.user.name;
         const actorGlobalRole = ws.user.globalRole || "USER";
+        // Banned from the community: nothing in its rooms, not even a room they
+        // owned or moderated (hardening 2026-12-11). A join still goes through
+        // so it is turned away with its reason.
+        if (
+          !isCrewOrDm &&
+          room?.lobbyId &&
+          msg.type !== "presence:join" &&
+          !isElevatedGlobal(actorGlobalRole) &&
+          (await isLobbyBanned(room.lobbyId, actorId))
+        )
+          return;
         // In the office's rooms only the office (its host pass, or office
         // staff) moderates: a global staff role used to be enough to unlock the
         // consult room or admit a visitor (fan-out audit, 2026-11-13).

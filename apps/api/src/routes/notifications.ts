@@ -2,6 +2,7 @@ import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
+import { listLimit } from "../lib/listLimit";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string } | null;
@@ -194,7 +195,7 @@ export default async function notificationsRoutes(app: FastifyInstance, opts: Op
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
 
-    const limit = Math.min(Number((req as any).query?.limit) || 50, 100);
+    const limit = listLimit((req as any).query?.limit, 50, 100);
     const cursor = (req as any).query?.cursor || undefined;
 
     const where: any = { userId: u.id };

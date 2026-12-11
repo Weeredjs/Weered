@@ -41,6 +41,14 @@ describe("a session token", () => {
     });
   });
 
+  it("keeps who issued a host pass, so a revoked one is caught on the socket too", () => {
+    expect(verify(session({ host: true, scope: { office: "eceb" }, by: "staff1" }))).toMatchObject({
+      host: true,
+      by: "staff1",
+    });
+    expect((verify(session({ by: "staff1" })) as any).by).toBeUndefined();
+  });
+
   it("is refused when it isn't ours", () => {
     expect(verify(undefined)).toBeNull();
     expect(verify("nonsense")).toBeNull();

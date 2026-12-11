@@ -7,6 +7,7 @@ import { setTradableSymbols } from "../lib/binanceFeed";
 import { z } from "zod";
 import { payFakeoutProfit } from "../lib/fakeoutPaper";
 import { canManageLobby } from "../lib/lobbyAccess";
+import { listLimit } from "../lib/listLimit";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -89,7 +90,7 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
     const q: any = (req as any).query || {};
     const symbol = String(q.symbol || "BTCUSDT").toUpperCase();
     const interval = String(q.interval || "1m");
-    const limit = Math.min(Number.parseInt(q.limit) || 200, 1000);
+    const limit = listLimit(q.limit, 200, 1000);
 
     try {
       const url = `${BINANCE_REST}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;

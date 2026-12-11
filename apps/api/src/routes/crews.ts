@@ -7,6 +7,7 @@ import { crewImageOk } from "../lib/ownImages";
 import { blockedEitherWay } from "../lib/blocks";
 import { isOfficeRoom } from "../lib/officeRooms";
 import { z } from "zod";
+import { listLimit } from "../lib/listLimit";
 
 const tagTaken = (tag: string) => ({
   ok: false,
@@ -44,7 +45,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
   } = opts;
 
   app.get("/crews/leaderboard", async (req, reply) => {
-    const limit = Math.min(Number((req as any).query?.limit || 25), 50);
+    const limit = listLimit((req as any).query?.limit, 25, 50);
     const db = prisma as any;
     const crews = await db.crew.findMany({
       include: { members: { select: { userId: true } } },

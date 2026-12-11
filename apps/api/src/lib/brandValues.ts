@@ -11,7 +11,15 @@ export function isSafeLink(v: string, allowHttp = false): boolean {
   const s = v.trim();
   if (!s) return true;
   if (s.length > 500 || /[\s"'<>\`]/.test(s)) return false;
-  if (s.startsWith("/")) return !s.startsWith("//");
+  // A path on this site only: browsers read "/\host" like "//host", another
+  // site, so the path must resolve to this one (hardening 2026-12-11).
+  if (s.startsWith("/")) {
+    try {
+      return new URL(s, "https://site.invalid").origin === "https://site.invalid";
+    } catch {
+      return false;
+    }
+  }
   try {
     const p = new URL(s).protocol;
     return p === "https:" || (allowHttp && p === "http:");
