@@ -46,6 +46,39 @@ export async function endLobbyTier(
   return ended;
 }
 
+/**
+ * A deleted account stops paying for everything: its own plan and every
+ * lobby tier, each at the close of the period already paid for (hardening
+ * 2026-12-11: deleting an account left Stripe billing it). Never throws.
+ */
+export async function endAllBillingFor(
+  userId: string,
+  stripePost: (path: string, body: Record<string, string>) => Promise<any> = defaultStripePost,
+): Promise<void> {
+  try {
+    const own = await prisma.subscription
+      .findUnique({ where: { userId }, select: { id: true, stripeSubId: true, status: true } })
+      .catch(() => null);
+    if (own?.stripeSubId && LIVE.includes(String(own.status))) {
+      const r = await stripePost(`/subscriptions/${encodeURIComponent(own.stripeSubId)}`, {
+        cancel_at_period_end: "true",
+      }).catch(() => null);
+      if (r && !r.error)
+        await prisma.subscription
+          .update({ where: { id: own.id }, data: { cancelAtPeriodEnd: true } })
+          .catch(swallow);
+      else log.error("[endAllBillingFor] plan", own.id, String(r?.error?.code || "error"));
+    }
+    const tiers = await prisma.lobbyTierSub
+      .findMany({ where: { userId, status: { in: LIVE } }, select: { lobbyId: true } })
+      .catch(() => [] as Array<{ lobbyId: string }>);
+    for (const lobbyId of new Set(tiers.map((t) => t.lobbyId)))
+      await endLobbyTier(lobbyId, userId, stripePost);
+  } catch (e) {
+    swallow(e);
+  }
+}
+
 async function defaultStripePost(path: string, body: Record<string, string>) {
   const key = process.env.STRIPE_SECRET_KEY || "";
   if (!key) return { error: { code: "stripe_not_configured" } };

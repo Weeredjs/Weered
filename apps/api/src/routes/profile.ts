@@ -7,6 +7,7 @@ import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { prisma } from "../lib/prisma";
 import { ownImageOk } from "../lib/ownImages";
 import { cutoffNow, forgetAccount } from "../lib/sessionCutoff";
+import { endAllBillingFor } from "../lib/lobbyTierEnd";
 import { Prisma } from "@prisma/client";
 
 // Profile routes (extracted from index.ts): public profile view, profile edit,
@@ -800,6 +801,8 @@ export default async function profileRoutes(app: FastifyInstance, opts: Opts) {
           await tx.userGameAccount.deleteMany({ where: { userId } });
         });
         forgetAccount(userId);
+        // Billing ends with the account (lib/lobbyTierEnd.ts).
+        void endAllBillingFor(userId);
 
         try {
           for (const sock of getWss().clients) {

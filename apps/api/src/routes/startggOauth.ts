@@ -19,6 +19,9 @@ import jwt from "jsonwebtoken";
 import { prisma } from "../lib/prisma";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { hasLobbyPerm } from "../lib/lobbyPerms";
+import { timingSafeEqual } from "node:crypto";
+import { linkCookieName, linkNonce } from "../lib/oauthState";
+import { readCookie } from "../lib/authCookie";
 
 type Opts = {
   lobbyAdminAccess: (req: any, reply: any, minLevel?: number) => Promise<any>;
@@ -68,9 +71,19 @@ export default async function startggOauthRoutes(app: FastifyInstance, opts: Opt
     ) {
       return reply.code(403).send({ ok: false, error: "no_permission" });
     }
-    const state = jwt.sign({ lobbyId: ctx.lobby.id, by: ctx.user?.id || null }, jwtSecret, {
-      expiresIn: "10m",
-    });
+    // Finished only in this browser, as Bungie, EVE and PoE links are
+    // (lib/oauthState.ts): a link someone else started can't land a stranger's
+    // grant on their lobby (hardening 2026-12-11).
+    const nonce = linkNonce();
+    reply.header(
+      "Set-Cookie",
+      `${linkCookieName("startgg")}=${nonce}; HttpOnly; Secure; SameSite=Lax; Path=/startgg/oauth; Max-Age=600`,
+    );
+    const state = jwt.sign(
+      { lobbyId: ctx.lobby.id, by: ctx.user?.id || null, n: nonce },
+      jwtSecret,
+      { expiresIn: "10m" },
+    );
     const url =
       `${AUTHORIZE}?response_type=code` +
       `&client_id=${encodeURIComponent(CLIENT_ID())}` +
@@ -97,6 +110,10 @@ export default async function startggOauthRoutes(app: FastifyInstance, opts: Opt
     }
     const lobbyId = String(state?.lobbyId || "");
     if (!lobbyId) return reply.code(400).send({ ok: false, error: "bad_state" });
+    const n = String(state?.n || "");
+    const c = readCookie(req, linkCookieName("startgg"));
+    if (!n || !c || n.length !== c.length || !timingSafeEqual(Buffer.from(n), Buffer.from(c)))
+      return reply.code(400).send({ ok: false, error: "bad_state" });
 
     let tok: any = null;
     try {
