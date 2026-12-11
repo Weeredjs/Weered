@@ -23,6 +23,7 @@ import {
   readAff,
   writeAff,
 } from "../lib/floorAffiliation";
+import { isStaffUser } from "../lib/isStaffUser";
 
 const ORIGIN = "https://replyall.group";
 type Opts = { authFromHeader: (h?: string) => any };
@@ -192,9 +193,28 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
     if (!f) return reply.code(404).send({ ok: false, error: "not_found" });
     const u = member(req);
     if (!u || u.id !== f.ownerId) return reply.code(403).send({ ok: false, error: "owner_only" });
-    const { domains, refused } = cleanDomains((req.body as any)?.domains);
+    const { domains: asked, refused } = cleanDomains((req.body as any)?.domains);
+    // A domain is a firm's own (hardening 2026-12-11): one floor only, and only
+    // one the owner's own confirmed address is on. Anything else, ask us; a
+    // domain already on this floor's list stays. Looked up before the read
+    // below, so nothing awaits between it and the write.
+    const ownEmail = await verifiedEmailOf(u.id);
+    const staff = await isStaffUser(u.id);
     const a = readAff();
     const fp = floorPeople(a, f.id);
+    const takenBy = new Set(
+      Object.entries(a.floors)
+        .filter(([id]) => id !== f.id)
+        .flatMap(([, x]) => x.domains || []),
+    );
+    const domains: string[] = [];
+    const taken: string[] = [];
+    const unproven: string[] = [];
+    for (const d of asked) {
+      if (takenBy.has(d)) taken.push(d);
+      else if (staff || (fp.domains || []).includes(d) || onDomain(ownEmail, [d])) domains.push(d);
+      else unproven.push(d);
+    }
     fp.domains = domains;
     // Those already waiting whose proven address is now on the list are in.
     for (const p of Object.values(fp.people))
@@ -203,7 +223,7 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
         p.via = "domain";
       }
     writeAff(a);
-    return reply.send({ ok: true, refused, ...(await ownerView(f.id)) });
+    return reply.send({ ok: true, refused, taken, unproven, ...(await ownerView(f.id)) });
   });
 
   app.post(

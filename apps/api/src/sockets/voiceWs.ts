@@ -3,6 +3,7 @@ import { VoiceRoomMode } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { roomForOneMore } from "../lib/socketFrames";
 import { applyVoicePublish } from "../lib/livekitAdmin";
+import { allowEvery } from "../lib/frameThrottle";
 
 // Voice WS handlers extracted from the index.ts main message handler:
 // voice:mode/raise/lower/approve/revoke + the two voice-exclusive helpers
@@ -65,6 +66,10 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
     if (!isModOrOwner(room, ws.user.id, ws.user?.globalRole)) return;
     const next = String(msg.mode || "").toUpperCase();
     if (!["OPEN", "QUEUED", "LISTEN_ONLY"].includes(next)) return;
+    // A change only, and one a second per room: each one writes the room and
+    // asks LiveKit about everyone in it.
+    if (room.voiceMode === next) return;
+    if (!allowEvery(`voicemode:${roomId}`, 1000)) return;
     room.voiceMode = next as any;
     if (next === "LISTEN_ONLY" || next === "OPEN") {
       const dropped = new Set([...(room.voiceSpeakers || []), ...(room.voiceQueue || [])]);

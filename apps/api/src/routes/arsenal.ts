@@ -66,7 +66,9 @@ export default async function arsenalRoutes(app: FastifyInstance, opts: Opts) {
             ? "That file is over 15 MB."
             : r === "full"
               ? "Your Arsenal is full. Remove a file first."
-              : "PDFs, pictures (PNG, JPG, WebP), Excel (.xlsx) and CSV files only.";
+              : r === "disk"
+                ? "The Arsenal can't take new files right now. Try again later."
+                : "PDFs, pictures (PNG, JPG, WebP), Excel (.xlsx) and CSV files only.";
         return reply.code(400).send({ ok: false, error: r, message });
       }
       log.info("[arsenal] added", { kind: r.kind, size: r.size });

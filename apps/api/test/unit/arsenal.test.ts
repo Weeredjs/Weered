@@ -14,6 +14,7 @@ import {
 // The Arsenal (2026-12-05).
 beforeAll(() => {
   process.env.ARSENAL_DIR = path.join(os.tmpdir(), `arsenal-${process.pid}`);
+  process.env.ARSENAL_MIN_FREE_GB = "0";
 });
 
 describe("what goes in the Arsenal", () => {

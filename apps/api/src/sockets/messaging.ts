@@ -17,6 +17,7 @@ import {
 import { isLobbyGuest } from "../lib/guestScope";
 import { hideSpoilers } from "../lib/spoilers";
 import { blockedEitherWay } from "../lib/blocks";
+import { allowEvery } from "../lib/frameThrottle";
 
 // Chat WS handlers extracted from the index.ts main message handler:
 // chat:pin/unpin/typing/send/edit/delete. Void async handler (dispatcher
@@ -118,6 +119,8 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
     const room = rooms.get(ws.roomId);
     // Muted or locked out: no typing line either (lib/roomGate.ts).
     if (!room || !mayAct(room, ws.user, { chat: true })) return;
+    // One typing line per person per room every 1.5 s: each goes to everyone in it.
+    if (!allowEvery(`typing:${room.roomId}:${ws.user.id}`, 1500)) return;
     broadcast(room, {
       type: "chat:typing",
       roomId: room.roomId,

@@ -81,9 +81,17 @@ export default function FirmPeople({
     setBusy("");
     take(j);
     if (!j?.ok) return setSaved("Couldn't save.");
+    // Why a domain was left out (the server's checks, routes/floorAffiliation.ts).
+    const out = [
+      j.refused?.length ? `${j.refused.join(", ")}: webmail or not a domain` : "",
+      j.taken?.length ? `${j.taken.join(", ")}: another firm's floor has it` : "",
+      j.unproven?.length
+        ? `${j.unproven.join(", ")}: not on your own address, so ask us to add it`
+        : "",
+    ].filter(Boolean);
     setSaved(
-      j.refused?.length
-        ? `Saved. Left out ${j.refused.join(", ")}: webmail or not a domain.`
+      out.length
+        ? `Saved. Left out ${out.join("; ")}.`
         : "Saved. Verified addresses on these join on their own.",
     );
   };
