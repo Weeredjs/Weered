@@ -3,7 +3,10 @@ import type { FastifyInstance } from "fastify";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { BoundedMap } from "../lib/boundedMap";
 
-export default async function youtubeRoutes(app: FastifyInstance) {
+export default async function youtubeRoutes(
+  app: FastifyInstance,
+  opts: { authFromHeader?: (h?: string) => any } = {},
+) {
   // YT Data API default quota is ~100 search calls/day TOTAL. Cache aggressively
   // and rate-limit per IP so one client can't exhaust the daily quota.
   const ytCache = new BoundedMap<string, { results: any[]; expiresAt: number }>(300);
@@ -15,6 +18,11 @@ export default async function youtubeRoutes(app: FastifyInstance) {
       config: { rateLimit: { max: 15, timeWindow: "1 minute" } },
     },
     async (req, reply) => {
+      // The day's quota is the whole site's: a signed-in member's search only
+      // (hardening 2026-12-11).
+      const who = opts.authFromHeader?.((req as any).headers?.authorization);
+      if (!who || who.guest)
+        return reply.code(401).send({ ok: false, error: "sign_in", results: [] });
       const q = String((req.query as any).q || "")
         .trim()
         .slice(0, 100)

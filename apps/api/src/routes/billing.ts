@@ -424,6 +424,12 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
       });
       if (!tier || !tier.stripePriceId)
         return reply.code(404).send({ ok: false, error: "tier_not_found" });
+      // A ban isn't bought off (hardening 2026-12-11).
+      const banned = await prisma.lobbyBan.findUnique({
+        where: { lobbyId_userId: { lobbyId, userId: u.id } },
+        select: { id: true },
+      });
+      if (banned) return reply.code(403).send({ ok: false, error: "lobby_banned" });
 
       const existingSub = await prisma.lobbyTierSub.findUnique({
         where: { lobbyId_userId: { lobbyId, userId: u.id } },
@@ -533,6 +539,9 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
     const lobbyTier = await prisma.lobbyTier.findUnique({ where: { id: lts.lobbyTierId } });
     if (!lobbyTier) return null;
     const where = { lobbyId_userId: { lobbyId: lts.lobbyId, userId: lts.userId } };
+    // Someone banned after paying keeps the ban: no seat comes with the tier.
+    if (await prisma.lobbyBan.findUnique({ where, select: { id: true } }).catch(() => null))
+      return null;
     const member = await prisma.lobbyMember.findUnique({ where });
     const prior = member ? (member.roleLevel ?? 1) : 0;
     let granted: number | null = null;

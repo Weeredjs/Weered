@@ -296,7 +296,7 @@ function YoutubeStage({ roomId, onClose, style }: { roomId: string; onClose: () 
   const doSearch = (q: string) => {
     if (!q.trim()) { setSearchResults([]); return; }
     setSearching(true);
-    fetch(`${API_BASE}/youtube/search?q=${encodeURIComponent(q.trim())}`)
+    fetch(`${API_BASE}/youtube/search?q=${encodeURIComponent(q.trim())}`, { credentials: "include" })
       .then(r => r.json())
       .then(j => { setSearchResults(j.results || []); setSearching(false); })
       .catch(() => setSearching(false));

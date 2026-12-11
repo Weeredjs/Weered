@@ -1625,7 +1625,7 @@ async function main() {
 
   await app.register(desktopRoutes, {} as any);
 
-  await app.register(youtubeRoutes);
+  await app.register(youtubeRoutes, { authFromHeader });
 
   await app.register(aiRoutes, { authFromHeader, isAIAvailable, getAI, rooms });
 

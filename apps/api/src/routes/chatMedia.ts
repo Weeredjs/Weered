@@ -112,12 +112,14 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
 
       let full: Buffer, thumb: Buffer;
       try {
-        const img = sharp(buf, { animated: false }).rotate(); // bakes EXIF orientation, then EXIF is dropped by re-encode
+        // The 40 MP cap every other upload has (lib/imageModeration.ts): a small
+        // file that unpacks to hundreds of millions of pixels is refused.
+        const img = sharp(buf, { animated: false, limitInputPixels: 40_000_000 }).rotate(); // bakes EXIF orientation, then EXIF is dropped by re-encode
         full = await img
           .resize(MAX_DIM, MAX_DIM, { fit: "inside", withoutEnlargement: true })
           .webp({ quality: 82 })
           .toBuffer();
-        thumb = await sharp(buf)
+        thumb = await sharp(buf, { limitInputPixels: 40_000_000 })
           .rotate()
           .resize(THUMB_DIM, THUMB_DIM, { fit: "inside", withoutEnlargement: true })
           .webp({ quality: 74 })

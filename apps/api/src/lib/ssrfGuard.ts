@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
 import net from "node:net";
+import os from "node:os";
 import http from "node:http";
 import https from "node:https";
 import zlib from "node:zlib";
@@ -8,6 +9,33 @@ import { Readable } from "node:stream";
 // Blocks SSRF: rejects non-http(s) URLs and any host that resolves to a
 // private / loopback / link-local / cloud-metadata address. Use before any
 // fetch() of a URL that originates (even partly) from client input.
+
+/** This machine's own addresses, public ones included: a request from the box
+ *  to its own public address arrives on loopback, where the firewall lets it
+ *  reach services it hides from the internet (hardening 2026-12-11). Only the
+ *  web ports are let through there (Caddy, as public as it gets), so a link
+ *  to our own sites still previews; raw TCP never. */
+let ownCache: { at: number; set: Set<string> } | null = null;
+function ownAddresses(): Set<string> {
+  if (ownCache && Date.now() - ownCache.at < 60_000) return ownCache.set;
+  const set = new Set<string>();
+  try {
+    for (const list of Object.values(os.networkInterfaces()))
+      for (const n of list || []) set.add(String(n.address).toLowerCase());
+  } catch {
+    // none known: the ranges below still apply
+  }
+  for (const x of String(process.env.SSRF_OWN_IPS || "").split(/[\s,]+/))
+    if (x) set.add(x.toLowerCase());
+  ownCache = { at: Date.now(), set };
+  return set;
+}
+
+function isOwnAddress(ip: string): boolean {
+  const low = String(ip).toLowerCase();
+  return ownAddresses().has(low.startsWith("::ffff:") ? low.slice(7) : low);
+}
+const webPort = (port: number) => port === 80 || port === 443;
 
 function isPrivateIp(ip: string): boolean {
   if (net.isIPv4(ip)) {
@@ -53,14 +81,17 @@ export async function assertSafeUrl(raw: string, opts: SafeUrlOpts = {}): Promis
     throw new Error("bad_port");
   }
   const host = u.hostname.replaceAll(/(^\[)|(\]$)/g, "");
+  const port = Number(u.port) || (u.protocol === "https:" ? 443 : 80);
   if (net.isIP(host)) {
     if (isPrivateIp(host)) throw new Error("private_host");
+    if (isOwnAddress(host) && !webPort(port)) throw new Error("private_host");
     return u;
   }
   const results = await lookup(host, { all: true });
   if (!results.length) throw new Error("dns_empty");
   for (const r of results) {
     if (isPrivateIp(r.address)) throw new Error("private_host");
+    if (isOwnAddress(r.address) && !webPort(port)) throw new Error("private_host");
   }
   return u;
 }
@@ -79,13 +110,14 @@ export async function resolveSafeHost(host: string): Promise<string> {
     .replaceAll(/(^\[)|(\]$)/g, "");
   if (!h || h.length > 253) throw new Error("invalid_host");
   if (net.isIP(h)) {
-    if (isPrivateIp(h)) throw new Error("private_host");
+    if (isPrivateIp(h) || isOwnAddress(h)) throw new Error("private_host");
     return h;
   }
   if (!/^[a-z0-9.-]+$/i.test(h)) throw new Error("invalid_host");
   const results = await lookup(h, { all: true });
   if (!results.length) throw new Error("dns_empty");
-  for (const r of results) if (isPrivateIp(r.address)) throw new Error("private_host");
+  for (const r of results)
+    if (isPrivateIp(r.address) || isOwnAddress(r.address)) throw new Error("private_host");
   return results[0].address;
 }
 
@@ -103,10 +135,12 @@ export function pinnedLookup(
   hostname: string,
   options: any,
   cb: (err: Error | null, address?: any, family?: number) => void,
+  port = 443,
 ): void {
   const h = String(hostname || "").replaceAll(/(^\[)|(\]$)/g, "");
+  const inward = (ip: string) => isPrivateIp(ip) || (isOwnAddress(ip) && !webPort(port));
   if (net.isIP(h)) {
-    if (isPrivateIp(h)) return cb(new Error("private_host"));
+    if (inward(h)) return cb(new Error("private_host"));
     return options?.all
       ? cb(null, [{ address: h, family: net.isIP(h) }])
       : cb(null, h, net.isIP(h));
@@ -114,7 +148,7 @@ export function pinnedLookup(
   lookup(h, { all: true }).then(
     (rs) => {
       if (!rs.length) return cb(new Error("dns_empty"));
-      for (const r of rs) if (isPrivateIp(r.address)) return cb(new Error("private_host"));
+      for (const r of rs) if (inward(r.address)) return cb(new Error("private_host"));
       if (options?.all) cb(null, rs);
       else cb(null, rs[0].address, rs[0].family);
     },
@@ -141,7 +175,12 @@ function pinnedRequest(target: string, init: RequestInit, timeoutMs: number): Pr
     let settled = false;
     const req = mod.request(
       u,
-      { method: init.method || "GET", headers, lookup: pinnedLookup as any },
+      {
+        method: init.method || "GET",
+        headers,
+        lookup: ((h: string, o: any, cb: any) =>
+          pinnedLookup(h, o, cb, Number(u.port) || (u.protocol === "https:" ? 443 : 80))) as any,
+      },
       (res) => {
         const h = new Headers();
         for (const [k, v] of Object.entries(res.headers))

@@ -638,11 +638,26 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       if (typeof body.recruiting === "boolean") data.recruiting = body.recruiting;
       if (typeof body.recruitingNote === "string")
         data.recruitingNote = body.recruitingNote.trim().slice(0, 400);
-      if (Array.isArray(body.publicInLobbies))
-        data.publicInLobbies = body.publicInLobbies
-          .map((x: any) => String(x).trim())
-          .filter(Boolean)
-          .slice(0, 20);
+      if (Array.isArray(body.publicInLobbies)) {
+        // Only communities the crew's owner belongs to, never someone's place
+        // (hardening 2026-12-11): a crew listed itself in any "Crews here".
+        const asked = [
+          ...new Set(
+            body.publicInLobbies
+              .map((x: any) => String(x).trim())
+              .filter((x: string) => x && !x.startsWith("u-")),
+          ),
+        ].slice(0, 20) as string[];
+        const ownerId = String((crew as any)?.ownerId || "");
+        const mine = asked.length
+          ? await db.lobbyMember.findMany({
+              where: { userId: ownerId, lobbyId: { in: asked }, lobby: { deletedAt: null } },
+              select: { lobbyId: true },
+            })
+          : [];
+        const ok = new Set(mine.map((m: any) => m.lobbyId));
+        data.publicInLobbies = asked.filter((x) => ok.has(x));
+      }
       try {
         const updated = await db.crew.update({ where: { id: crewId }, data });
         return reply.send({ ok: true, crew: updated });

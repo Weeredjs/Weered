@@ -110,7 +110,9 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
         online: roomId !== null,
         roomId: joinOff ? null : roomId,
         roomName: joinOff ? null : roomName,
-        roomIsLobby: roomId ? lobbySet.has(roomId) : false,
+        roomIsLobby: roomId && !joinOff ? lobbySet.has(roomId) : false,
+        // Where they were last is as private as where they are (hardening 2026-12-11).
+        lastSeenLocation: joinOff ? null : p.lastSeenLocation,
         isAway: Boolean(pres?.isAway),
         livePresence: p.livePresence || null,
         primaryCrew: crew
