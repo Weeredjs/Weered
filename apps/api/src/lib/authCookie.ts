@@ -63,8 +63,15 @@ export function readCookieToken(req: any): string | null {
   if (!raw) return null;
   for (const part of String(raw).split(";")) {
     const i = part.indexOf("=");
-    if (i > 0 && part.slice(0, i).trim() === AUTH_COOKIE)
-      return decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0 && part.slice(0, i).trim() === AUTH_COOKIE) {
+      // Decoded, then trimmed: an encoded space or newline must not survive
+      // into the Authorization value (hardening 2026-12-11).
+      try {
+        return decodeURIComponent(part.slice(i + 1).trim()).trim() || null;
+      } catch {
+        return null;
+      }
+    }
   }
   return null;
 }

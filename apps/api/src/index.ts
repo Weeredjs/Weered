@@ -2,7 +2,7 @@ import { shownLookBg } from "./lib/lookBg";
 import { decodeEntities, stripTags } from "./lib/htmlText";
 import { log, logger, swallow } from "./lib/logger";
 import { shortMessage } from "./lib/zodSafe";
-import { makeVerifyToken } from "./lib/sessionToken";
+import { bearerToken, makeVerifyToken } from "./lib/sessionToken";
 import { registerWriteBudget } from "./lib/writeBudget";
 import { lobbyLevelOf } from "./lib/lobbyAccess";
 // Before anything decodes an image: switches off the vulnerable HEIF/AVIF loader.
@@ -469,9 +469,7 @@ const verifyToken = (token?: string): AuthedUser | null => verifyAnyToken(token)
 
 function authFromHeader(authHeader?: string): AuthedUser | null {
   if (!authHeader) return null;
-  const raw = String(authHeader).trim();
-  if (/^Bearer\s/i.test(raw)) return verifyToken(raw.replace(/^Bearer\s+/i, ""));
-  return verifyToken(raw);
+  return verifyToken(bearerToken(authHeader));
 }
 
 /**
@@ -850,7 +848,7 @@ async function main() {
     if (!a) return;
     let decoded: any = null;
     try {
-      decoded = jwt.verify(String(a).replace(/^Bearer\s+/i, ""), JWT_SECRET, {
+      decoded = jwt.verify(bearerToken(a), JWT_SECRET, {
         algorithms: ["HS256"],
       });
     } catch {

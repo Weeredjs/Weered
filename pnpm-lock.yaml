@@ -6,7 +6,7 @@ settings:
 
 overrides:
   fast-uri: '>=4.2.3 <5'
-  ws: '>=8.20.1'
+  ws: '>=8.23.2 <9'
   shell-quote: '>=1.11.0 <2'
   esbuild: '>=0.28.1'
   postcss: '>=8.5.18'
@@ -150,8 +150,8 @@ importers:
         specifier: ^3.6.7
         version: 3.6.7
       ws:
-        specifier: '>=8.20.1'
-        version: 8.21.0
+        specifier: '>=8.23.2 <9'
+        version: 8.23.2
       zod:
         specifier: ^3.24.1
         version: 3.25.76
@@ -7418,8 +7418,8 @@ packages:
     resolution: {integrity: sha512-7KxauUdBmSdWnmpaGFg+ppNjKF8uNLry8LyzjauQDOVONfFLNKrKvQOxZ/VuTIcS/gge/YNahf5RIIQWTSarlg==}
     engines: {node: ^12.13.0 || ^14.15.0 || >=16.0.0}
 
-  ws@8.21.0:
-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+  ws@8.23.2:
+    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -8777,7 +8777,7 @@ snapshots:
       terminal-link: 2.1.1
       toqr: 0.1.1
       wrap-ansi: 7.0.0
-      ws: 8.21.0
+      ws: 8.23.2
       zod: 3.25.76
     optionalDependencies:
       expo-router: 55.0.12(1ffe18b9d8c3ed3200f13572f98b01d1)
@@ -9925,7 +9925,7 @@ snapshots:
       nullthrows: 1.1.1
       open: 7.4.2
       serve-static: 1.16.3
-      ws: 8.21.0
+      ws: 8.23.2
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -13594,7 +13594,7 @@ snapshots:
       serialize-error: 2.1.0
       source-map: 0.5.7
       throat: 5.0.0
-      ws: 8.21.0
+      ws: 8.23.2
       yargs: 17.7.2
     transitivePeerDependencies:
       - bufferutil
@@ -13640,7 +13640,7 @@ snapshots:
       serialize-error: 2.1.0
       source-map: 0.5.7
       throat: 5.0.0
-      ws: 8.21.0
+      ws: 8.23.2
       yargs: 17.7.2
     transitivePeerDependencies:
       - bufferutil
@@ -14109,7 +14109,7 @@ snapshots:
   react-devtools-core@6.1.5:
     dependencies:
       shell-quote: 1.12.0
-      ws: 8.21.0
+      ws: 8.23.2
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -14278,7 +14278,7 @@ snapshots:
       semver: 7.7.4
       stacktrace-parser: 0.1.11
       whatwg-fetch: 3.6.20
-      ws: 8.21.0
+      ws: 8.23.2
       yargs: 17.7.2
     optionalDependencies:
       '@types/react': 19.2.14
@@ -15204,7 +15204,7 @@ snapshots:
       imurmurhash: 0.1.4
       signal-exit: 3.0.7
 
-  ws@8.21.0: {}
+  ws@8.23.2: {}
 
   xcode@3.0.1:
     dependencies:

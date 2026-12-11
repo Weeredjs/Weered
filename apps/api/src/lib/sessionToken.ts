@@ -18,6 +18,17 @@ import type { AuthedUser } from "./roomState";
 /** The claim that marks a socket ticket. */
 export const TICKET_CLAIM = "tkt";
 
+/** The token in an Authorization value, read the one way every route and
+ *  the guest/host fence read it: trimmed, "Bearer " off, trimmed again. A
+ *  fence that read it any other way could fail to verify a token the routes
+ *  then accept (hardening 2026-12-11). */
+export function bearerToken(h: unknown): string {
+  return String(h ?? "")
+    .trim()
+    .replace(/^Bearer\s+/i, "")
+    .trim();
+}
+
 export function makeVerifyToken(secret: string) {
   /** The caller, or null. `forSocket` is the socket's sign-in: it takes a ticket too. */
   return function verifyToken(token?: string, forSocket = false): AuthedUser | null {

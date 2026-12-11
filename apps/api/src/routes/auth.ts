@@ -781,6 +781,8 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
   app.post("/auth/onboarding", async (req, reply) => {
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
+    // A guest or a host pass never becomes an account here (hardening 2026-12-11).
+    if ((u as any).guest || (u as any).host) return reply.code(403).send({ error: "Forbidden" });
     const body: any = (req as any).body || {};
     const raw = typeof body.username === "string" ? body.username : "";
     const usernameKey = raw
