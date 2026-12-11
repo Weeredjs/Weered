@@ -45,6 +45,17 @@ describe("ws handleCanvasRelay - tabletop relay", () => {
     expect(sent.length).toBe(0);
   });
 
+  it("never passes on a member's own map or fog frame (only the map routes send those)", () => {
+    const room = mkRoom();
+    room.sockets.add({ user: { id: "bob" } });
+    for (const type of ["map:token-move", "map:fog-reveal", "map:fog-clear"]) {
+      const ws = { user: { id: "alice" } };
+      room.sockets.add(ws);
+      expect(handleCanvasRelay(ws, { type }, { room, roomId: "r1" }, opts())).toBe(true);
+    }
+    expect(sent.length).toBe(0);
+  });
+
   it("returns false for an unrelated message type", () => {
     const room = mkRoom();
     room.users.set("alice", {});

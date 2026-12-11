@@ -1957,7 +1957,22 @@ async function main() {
           return;
 
         if (typeof msg.type === "string" && msg.type.startsWith("voice:")) {
-          handleVoice(ws, msg, { broadcast, send, normalizeRoomId, rooms, isModOrOwner });
+          // In the office's rooms only the office runs the voice, as it runs
+          // everything else there: a global staff role is not enough (hardening
+          // 2026-12-11; the same gate as the moderation frames below).
+          const vRoom = normalizeRoomId(String(msg.roomId || ws.roomId || ""));
+          const vGate =
+            !!vRoom &&
+            isOfficeRoom(vRoom) &&
+            !(ws.user as any).host &&
+            !(await isOfficeStaff(ws.user.id));
+          handleVoice(ws, msg, {
+            broadcast,
+            send,
+            normalizeRoomId,
+            rooms,
+            isModOrOwner: vGate ? () => false : isModOrOwner,
+          });
           return;
         }
         // The room's Q&A (sockets/roomQa.ts).

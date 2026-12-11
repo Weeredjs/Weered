@@ -98,20 +98,27 @@ function relayAllowed(ws: any): boolean {
   return w.n <= RELAY_MAX_PER_WINDOW;
 }
 
+// Map moves and fog come from the map routes alone (routes/maps.ts checks the
+// DM or the token's owner, then broadcasts); a member's socket can't send them
+// to the room itself (hardening 2026-12-11).
 export function handleCanvasRelay(
   ws: any,
   msg: any,
   snap: { room: any; roomId: string },
   opts: { send: (ws: any, m: any) => void },
 ): boolean {
+  // Taken, and dropped: not passed on, and not on to any other handler.
+  if (
+    msg.type === "map:token-move" ||
+    msg.type === "map:fog-reveal" ||
+    msg.type === "map:fog-clear"
+  )
+    return true;
   if (
     msg.type === "dnd:initiative" ||
     msg.type === "dnd:roll" ||
     msg.type === "dnd:combatant:damage" ||
-    msg.type === "dnd:combatant:select" ||
-    msg.type === "map:token-move" ||
-    msg.type === "map:fog-reveal" ||
-    msg.type === "map:fog-clear"
+    msg.type === "dnd:combatant:select"
   ) {
     const { room, roomId } = snap;
     if (!mayAct(room, ws.user)) return true;
