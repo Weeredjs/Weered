@@ -1020,6 +1020,11 @@ export default function HomePage() {
     } catch {}
   }
 
+  // Something else fills this Home (a section besides the member panels and
+  // the build card, or a block): then an empty member panel can step aside.
+  const busyHome = homeLayout.some(
+    (it) => !isCore(it) || !["announce", "myrooms", "build"].includes(it as string),
+  );
   // Home's built-in sections, by id. The viewer's layout (lib/shellLayout.ts)
   // decides which show and in what order, with their blocks between them.
   const homeSection = (id: string): React.ReactNode => {
@@ -1035,9 +1040,9 @@ export default function HomePage() {
           </NewcomerOnly>
         );
       case "announce":
-        return <HomeAnnouncements />;
+        return <HomeAnnouncements hideEmpty={busyHome} />;
       case "myrooms":
-        return <HomeLiveRooms />;
+        return <HomeLiveRooms hideEmpty={busyHome} />;
       case "ticker":
         return (
           <>

@@ -435,11 +435,12 @@ export const itemIcon = (it: ShellItem): string =>
 const STOCK: Record<ShellRegion, CoreId[]> = {
   left: ["card", "nav", "presence", "favs", "recent"],
   right: ["whoshere", "rooms", "friends", "crew", "discover"],
-  home: ["carousel", "announce", "myrooms", "build"],
+  // The chat back under them the same evening (James 2026-12-10: "Center
+  // column blanks"): on a quiet night the member panels are empty and hide.
+  home: ["carousel", "announce", "myrooms", "build", "homechat"],
 };
 /** Sections that start switched off. */
 const STOCK_OFF: CoreId[] = [
-  "homechat",
   "search",
   "browse",
   "create",
@@ -463,6 +464,7 @@ const OLD_STOCK_HOMES: CoreId[][] = [
   ["search", "browse", "create", "change", "carousel", "homechat"],
   ["build", "search", "browse", "create", "change", "carousel", "homechat"],
   ["build", "carousel", "homechat"],
+  ["carousel", "announce", "myrooms", "build"],
 ];
 /** Home as it came before 2026-10-30. A saved Home still in exactly this order
  *  was never arranged by hand, so it follows the new one; the office desk

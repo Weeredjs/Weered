@@ -240,24 +240,14 @@ describe("custom colourway", () => {
 
 describe("Home without repeats, 2026-11-10; for members, 2026-12-10", () => {
   // Every community drifting past, then a member's announcements and live
-  // rooms, then the build card (shown only to someone with no community yet).
-  // The Town Square chat is off Home (r/weered review, James "Go for it"),
-  // still at the page's edge and in Design. Search and Downtown are the bar's.
-  const STOCK_HOME = ["carousel", "announce", "myrooms", "build"];
+  // rooms (hidden when empty), then the build card (shown only to someone
+  // with no community yet), then the Town Square chat, back the same evening
+  // (James: "Center column blanks"). Search and Downtown are the bar's.
+  const STOCK_HOME = ["carousel", "announce", "myrooms", "build", "homechat"];
   const TILES = ["search", "browse", "create", "change"];
-  const OFF = [
-    ...TILES,
-    "homechat",
-    "pulse",
-    "live",
-    "featured",
-    "news",
-    "upgrade",
-    "ticker",
-    "hero",
-  ];
+  const OFF = [...TILES, "pulse", "live", "featured", "news", "upgrade", "ticker", "hero"];
 
-  it("is the carousel, the member panels and the build card, the chat and the rest off", () => {
+  it("is the carousel, the member panels, the build card and the chat, the rest off", () => {
     const s = stockShell();
     expect(s.home).toEqual(STOCK_HOME);
     expect(s.hidden).toEqual(expect.arrayContaining(OFF));
@@ -272,6 +262,7 @@ describe("Home without repeats, 2026-11-10; for members, 2026-12-10", () => {
       ["search", "browse", "create", "change", "carousel", "homechat"],
       ["build", "search", "browse", "create", "change", "carousel", "homechat"],
       ["build", "carousel", "homechat"],
+      ["carousel", "announce", "myrooms", "build"],
     ]) {
       const l = sanitizeShell({ ...stockShell(), home: [...home], hidden: [] })!;
       expect(l.home).toEqual(STOCK_HOME);
@@ -321,7 +312,7 @@ describe("Home without repeats, 2026-11-10; for members, 2026-12-10", () => {
     expect(l.left[2]).toBe("homechat");
     l = placeItem(l, "browse", "right", 0);
     expect(l.right[0]).toBe("browse");
-    expect(l.home).toEqual(STOCK_HOME);
+    expect(l.home).toEqual(STOCK_HOME.filter((x) => x !== "homechat"));
     expect(l.hidden).not.toContain("browse");
     expectWhole(l);
   });

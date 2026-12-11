@@ -132,10 +132,13 @@ function Head({ icon, label, count }: { icon: string; label: string; count?: num
   );
 }
 
-/** Announcements from the communities you're in, newest first. */
-export function HomeAnnouncements() {
+/** Announcements from the communities you're in, newest first. With other
+ *  things on Home (the chat, the carousel) an empty panel keeps out of the
+ *  way; alone on a Home it says there's nothing new, so Home is never blank. */
+export function HomeAnnouncements({ hideEmpty = false }: { hideEmpty?: boolean }) {
   const d = useMeHome();
   if (!d?.member) return null;
+  if (hideEmpty && !d.announcements.length) return null;
   return (
     <div className="home-mine" style={{ marginTop: 20 }}>
       <Head icon="📣" label="Announcements from your communities" count={d.announcements.length} />
@@ -205,10 +208,11 @@ export function HomeAnnouncements() {
   );
 }
 
-/** Rooms with people in them now, in the communities you're in. */
-export function HomeLiveRooms() {
+/** Rooms with people in them now, in the communities you're in (empty: as above). */
+export function HomeLiveRooms({ hideEmpty = false }: { hideEmpty?: boolean }) {
   const d = useMeHome();
   if (!d?.member) return null;
+  if (hideEmpty && !d.live.length) return null;
   return (
     <div className="home-mine" style={{ marginTop: 20 }}>
       <Head icon="🔴" label="Live in your communities" count={d.live.length} />
