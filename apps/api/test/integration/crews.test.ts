@@ -30,6 +30,7 @@ async function makeApp() {
 
 const crews: string[] = [];
 const users: string[] = [];
+const lobbies: string[] = [];
 async function newUser(tag: string) {
   const stamp = Date.now() + "_" + Math.floor(performance.now());
   const u = await prisma.user.create({
@@ -42,6 +43,11 @@ async function newUser(tag: string) {
 
 describe("crews - create / invite / join-request", () => {
   afterEach(async () => {
+    if (lobbies.length) {
+      await prisma.lobbyMember.deleteMany({ where: { lobbyId: { in: lobbies } } }).catch(() => {});
+      await prisma.lobby.deleteMany({ where: { id: { in: lobbies } } }).catch(() => {});
+      lobbies.length = 0;
+    }
     for (const c of crews) {
       await (prisma as any).crewJoinRequest.deleteMany({ where: { crewId: c } }).catch(() => {});
       await (prisma as any).crewMember.deleteMany({ where: { crewId: c } }).catch(() => {});
@@ -165,6 +171,13 @@ describe("crews - create / invite / join-request", () => {
     const owner = await newUser("shape");
     const auth = { authorization: `Bearer ${testToken(owner)}` };
     const lobbyId = "itest_shape_" + Date.now();
+    // A crew is shown only in communities its leader belongs to (hardening
+    // 2026-12-11), so the leader is a member of this one.
+    await prisma.lobby.create({ data: { id: lobbyId, name: "Shape lobby", ownerId: owner } });
+    await prisma.lobbyMember.create({
+      data: { lobbyId, userId: owner, roleLevel: 5, name: "shape" } as any,
+    });
+    lobbies.push(lobbyId);
     const created = await app.inject({
       method: "POST",
       url: "/crews",
@@ -177,9 +190,15 @@ describe("crews - create / invite / join-request", () => {
       method: "PATCH",
       url: `/crews/${crewId}`,
       headers: auth,
-      payload: { tagShape: "square", accentColor: "#ff4f9a", publicInLobbies: [lobbyId] },
+      payload: {
+        tagShape: "square",
+        accentColor: "#ff4f9a",
+        publicInLobbies: [lobbyId, "itest_not_theirs_" + Date.now(), "u-someones-place"],
+      },
     });
     expect(patched.statusCode).toBe(200);
+    // Only the community its leader belongs to is kept.
+    expect(patched.json().crew.publicInLobbies).toEqual([lobbyId]);
 
     const one = (await app.inject({ method: "GET", url: `/crews/${crewId}` })).json().crew;
     expect(one.tagShape).toBe("square");
