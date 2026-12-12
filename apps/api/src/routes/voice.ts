@@ -8,6 +8,7 @@ import { isOfficeRoom } from "../lib/officeRooms";
 import { guestMayEnter } from "../lib/guestScope";
 import { streamQuality } from "../lib/tiers";
 import { isStaffRole } from "../lib/lobbyAuth";
+import { NO_SCREEN, roomScreenPolicy } from "../lib/livekitAdmin";
 
 // LiveKit voice token minting (extracted from index.ts). The LIVEKIT_* config
 // and the AccessToken SDK are voice-exclusive and live here. Room state + the
@@ -194,12 +195,16 @@ export default async function voiceRoutes(app: FastifyInstance, opts: Opts) {
         name: u.name,
         ttl: "10m",
       });
+      // While the call's host keeps screens to the hosts (voice:screen), a pass
+      // for anyone else carries camera and mic only.
+      const noScreen = !isOwnerOrMod && (await roomScreenPolicy(lookup)) === "hosts";
       at.addGrant({
         roomJoin: true,
         room: lookup,
         canPublish,
         canSubscribe: true,
         canPublishData: true,
+        ...(noScreen ? { canPublishSources: NO_SCREEN } : {}),
       });
       const token = await at.toJwt();
       if (!(u as any).guest) awardNotoriety(u.id, "VOICE_JOINED").catch(swallow);

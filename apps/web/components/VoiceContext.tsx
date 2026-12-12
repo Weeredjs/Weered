@@ -6,6 +6,14 @@ import { VOICE_FX_KEY, savedVoiceFx, voiceFxProcessor, type VoiceFx } from "../l
 import { streamSettings } from "../lib/streamQuality";
 import { recordingConsent } from "../lib/roomRecorder";
 import {
+  deviceCanShare,
+  permitsScreen,
+  screenPolicyOf,
+  screenStartedAt,
+  screenTrackName,
+  type ScreenPolicy,
+} from "../lib/screenShare";
+import {
   DEFAULT_PTT,
   isTypingTarget,
   readPtt,
@@ -30,6 +38,8 @@ export interface ParticipantTile {
   hasScreenShare: boolean;
   videoTrackSid: string | null;
   screenTrackSid: string | null;
+  /** When their share started (lib/screenShare.ts); 0 if unknown. */
+  screenAt: number;
 }
 
 interface VoiceContextValue {
@@ -40,6 +50,12 @@ interface VoiceContextValue {
   deafened: boolean;
   cameraOn: boolean;
   screenShareOn: boolean;
+  /** May this person share a screen in this call? (The host may keep it to the hosts.) */
+  screenAllowed: boolean;
+  /** The call's screen rule, as the voice server holds it. */
+  screenPolicy: ScreenPolicy;
+  /** Can this browser share a screen at all? Phones can't. */
+  screenSupported: boolean;
   errorMsg: string;
   mics: { deviceId: string; label: string }[];
   micId: string | null;
@@ -109,6 +125,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const pttAllows = () => !pttRef.current.on || heldRef.current;
   const [cameraOn, setCameraOn] = useState(false);
   const [screenShareOn, setScreenShareOn] = useState(false);
+  const [screenAllowed, setScreenAllowed] = useState(true);
+  const [screenPolicy, setScreenPolicy] = useState<ScreenPolicy>("all");
+  const [screenSupported, setScreenSupported] = useState(true);
+  useEffect(() => setScreenSupported(deviceCanShare()), []);
   const [errorMsg, setErrorMsg] = useState("");
   const [mics, setMics] = useState<{ deviceId: string; label: string }[]>([]);
   const [micId, setMicId] = useState<string | null>(null);
@@ -231,6 +251,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       let hasScreenShare = false;
       let videoTrackSid: string | null = null;
       let screenTrackSid: string | null = null;
+      let screenAt = 0;
 
       const pubs = [...(p.trackPublications?.values() || [])] as TrackPublication[];
       for (const pub of pubs) {
@@ -242,6 +263,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           } else if (pub.source === Track.Source.ScreenShare) {
             hasScreenShare = !pub.isMuted;
             screenTrackSid = sid;
+            screenAt = screenStartedAt(pub.trackName);
           }
         }
       }
@@ -261,6 +283,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         hasScreenShare,
         videoTrackSid,
         screenTrackSid,
+        screenAt,
       });
     };
     addP(room.localParticipant, true);
@@ -289,6 +312,8 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       setActiveRoomId(roomId);
       setCameraOn(false);
       setScreenShareOn(false);
+      setScreenAllowed(true);
+      setScreenPolicy("all");
       try {
         // Auth is the httpOnly session cookie (credentials: include); the API's
         // onRequest hook reads it. The old localStorage bearer was cleared by the
@@ -315,6 +340,24 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           },
         });
         roomRef.current = room;
+
+        // The call's screen rule, and whether this person may share under it
+        // (lib/screenShare.ts). The host's "stop" arrives as their share muted
+        // by the voice server; a share no longer allowed stops itself.
+        const stopOwnScreen = () => {
+          setScreenShareOn(false);
+          void room.localParticipant.setScreenShareEnabled(false).catch(() => {});
+        };
+        const readScreenRule = () => {
+          setScreenPolicy(screenPolicyOf(room.metadata));
+          const ok = permitsScreen(room.localParticipant.permissions as any);
+          setScreenAllowed(ok);
+          if (!ok && room.localParticipant.isScreenShareEnabled) stopOwnScreen();
+        };
+        room.on(RoomEvent.RoomMetadataChanged, readScreenRule);
+        room.on(RoomEvent.ParticipantPermissionsChanged, (_prev, p) => {
+          if (p === room.localParticipant) readScreenRule();
+        });
 
         room.on(RoomEvent.TrackSubscribed, (track, _pub, participant) => {
           if (!track.sid) return;
@@ -358,7 +401,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         room.on(RoomEvent.ParticipantConnected, () => rebuildTiles(room));
         room.on(RoomEvent.ParticipantDisconnected, () => rebuildTiles(room));
         room.on(RoomEvent.ActiveSpeakersChanged, () => rebuildTiles(room));
-        room.on(RoomEvent.TrackMuted, () => rebuildTiles(room));
+        room.on(RoomEvent.TrackMuted, (pub, p) => {
+          if (p === room.localParticipant && pub.source === Track.Source.ScreenShare)
+            stopOwnScreen();
+          rebuildTiles(room);
+        });
         room.on(RoomEvent.TrackUnmuted, () => rebuildTiles(room));
         room.on(RoomEvent.LocalTrackPublished, (pub) => {
           if (pub.kind === Track.Kind.Video && pub.track) {
@@ -384,6 +431,8 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           rebuildTiles(room);
         });
         room.on(RoomEvent.LocalTrackUnpublished, (pub) => {
+          // The browser's own "Stop sharing" bar ends a share here too.
+          if (pub.source === Track.Source.ScreenShare) setScreenShareOn(false);
           if (pub.kind === Track.Kind.Video) {
             const sids = [pub.track?.sid, pub.trackSid].filter(Boolean);
             for (const sid of sids) {
@@ -410,6 +459,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         });
 
         await room.connect(url, token);
+        readScreenRule();
         if (enableMic) {
           try {
             await room.localParticipant.setMicrophoneEnabled(true);
@@ -571,6 +621,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       await room.localParticipant.setScreenShareEnabled(
         next,
         next ? { resolution: qualityRef.current.screen } : undefined,
+        next ? { name: screenTrackName() } : undefined,
       );
       setScreenShareOn(next);
       rebuildTiles(room);
@@ -685,6 +736,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         deafened,
         cameraOn,
         screenShareOn,
+        screenAllowed,
+        screenPolicy,
+        screenSupported,
         errorMsg,
         mics,
         micId,

@@ -6,10 +6,32 @@
 // renders into (screenEl). This wraps that box: while a share is up, a button
 // grows it to fill the window (a double-click or Esc toggles back), and from
 // there the browser's own full screen.
+//
+// Several shares at once (James 2026-12-12): the newest is on the screen for
+// everyone; the row under it switches this viewer to another, and the host
+// may stop a guest's share from it.
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
 
-export function ScreenStage({ screenEl }: { screenEl: RefObject<HTMLDivElement | null> }) {
+/** One share in the call (page.tsx makeRoomConn keeps the list). */
+export type ScreenShareItem = { id: string; name: string; local: boolean };
+
+export function ScreenStage({
+  screenEl,
+  shares = [],
+  shownId = null,
+  onShow,
+  canStop,
+  onStop,
+}: {
+  screenEl: RefObject<HTMLDivElement | null>;
+  shares?: ScreenShareItem[];
+  shownId?: string | null;
+  onShow?: (id: string) => void;
+  /** The host only: may this share be stopped from here? */
+  canStop?: (s: ScreenShareItem) => boolean;
+  onStop?: (id: string) => void;
+}) {
   const [sharing, setSharing] = useState(false);
   const [big, setBig] = useState(false);
   const wrap = useRef<HTMLDivElement | null>(null);
@@ -71,6 +93,38 @@ export function ScreenStage({ screenEl }: { screenEl: RefObject<HTMLDivElement |
         </div>
       )}
       <div ref={screenEl} style={big ? S.boxBig : S.box} />
+      {sharing &&
+        (() => {
+          const shown = shares.find((x) => x.id === shownId) || null;
+          const others = shares.filter((x) => x.id !== shownId);
+          const stop = shown && onStop && canStop?.(shown);
+          if (!others.length && !stop) return null;
+          return (
+            <div style={big ? { ...S.row, position: "static", padding: "8px 0 0" } : S.row}>
+              {others.map((x) => (
+                <button
+                  key={x.id}
+                  className="fx-ctl"
+                  style={S.chip}
+                  onClick={() => onShow?.(x.id)}
+                  title={`Show ${x.local ? "your" : `${x.name}'s`} screen instead (just for you)`}
+                >
+                  Show {x.local ? "your screen" : `${x.name}'s screen`}
+                </button>
+              ))}
+              {stop && shown && (
+                <button
+                  className="fx-ctl"
+                  style={{ ...S.chip, ...S.stop }}
+                  onClick={() => onStop?.(shown.id)}
+                  title="End this person's screen share for everyone"
+                >
+                  Stop {shown.name}&apos;s share
+                </button>
+              )}
+            </div>
+          );
+        })()}
       {!big && sharing && (
         <button
           className="fx-ctl"
@@ -137,6 +191,28 @@ const S: Record<string, CSSProperties> = {
     background: "linear-gradient(180deg,#D9B878,#C6A15B 55%,#A8853F)",
     color: "#10233F",
     fontWeight: 600,
+  },
+  row: {
+    display: "flex",
+    flexWrap: "wrap",
+    gap: 6,
+    padding: "6px 0 0",
+  },
+  chip: {
+    padding: "4px 10px",
+    borderRadius: 4,
+    border: "1px solid #1E3A5F",
+    background: "#122A4A",
+    color: "rgba(236,242,250,.95)",
+    fontSize: 12,
+    fontWeight: 600,
+    fontFamily: "'Segoe UI', Inter, system-ui, sans-serif",
+    cursor: "pointer",
+  },
+  stop: {
+    marginLeft: "auto",
+    border: "1px solid rgba(220,90,80,.55)",
+    color: "#F3B4AC",
   },
   grow: {
     position: "absolute",

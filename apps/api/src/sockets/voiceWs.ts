@@ -2,7 +2,7 @@ import { swallow } from "../lib/logger";
 import { VoiceRoomMode } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { roomForOneMore } from "../lib/socketFrames";
-import { applyVoicePublish } from "../lib/livekitAdmin";
+import { applyVoicePublish, setScreenPolicy, stopScreens } from "../lib/livekitAdmin";
 import { allowEvery } from "../lib/frameThrottle";
 
 // Voice WS handlers extracted from the index.ts main message handler:
@@ -37,13 +37,13 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
     for (const sock of room.sockets || [])
       if (sock.user?.id) roleOf.set(sock.user.id, sock.user.globalRole || "");
     const mode = room.voiceMode || "OPEN";
+    const host = (uid: string) => isModOrOwner(room, uid, roleOf.get(uid));
     void applyVoicePublish(
       room.roomId,
       (uid) =>
-        mode === "OPEN" ||
-        isModOrOwner(room, uid, roleOf.get(uid)) ||
-        (mode === "QUEUED" && !!room.voiceSpeakers?.has(uid)),
+        mode === "OPEN" || host(uid) || (mode === "QUEUED" && !!room.voiceSpeakers?.has(uid)),
       only,
+      host,
     );
   }
   function pushVoicePermission(room: any, userId: string) {
@@ -82,6 +82,42 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
       .catch(swallow);
     broadcastVoiceState(room);
     enforce(room);
+    return;
+  }
+
+  // Who may share a screen (James 2026-12-12): "all" or "hosts". The rule is
+  // kept on the voice server's room for the length of the call
+  // (lib/livekitAdmin.ts), and set on everyone already in it.
+  if (msg.type === "voice:screen") {
+    const roomId = normalizeRoomId(String(msg.roomId || ws.roomId || ""));
+    if (!roomId) return;
+    const room = rooms.get(roomId);
+    if (!room) return;
+    if (!isModOrOwner(room, ws.user.id, ws.user?.globalRole)) return;
+    const next = msg.mode === "hosts" ? "hosts" : msg.mode === "all" ? "all" : "";
+    if (!next) return;
+    if (!allowEvery(`voicescreen:${roomId}`, 1000)) return;
+    void setScreenPolicy(room.roomId, next).then((ok) => {
+      if (ok) enforce(room);
+    });
+    return;
+  }
+
+  // A host stops someone's screen share: someone who isn't a host themselves.
+  if (msg.type === "voice:unshare") {
+    const roomId = normalizeRoomId(String(msg.roomId || ws.roomId || ""));
+    if (!roomId) return;
+    const room = rooms.get(roomId);
+    if (!room) return;
+    if (!isModOrOwner(room, ws.user.id, ws.user?.globalRole)) return;
+    const target = String(msg.userId || "").trim();
+    if (!target || target === ws.user.id) return;
+    let targetRole = "";
+    for (const sock of room.sockets || [])
+      if (sock.user?.id === target) targetRole = sock.user.globalRole || "";
+    if (isModOrOwner(room, target, targetRole)) return;
+    if (!allowEvery(`voiceunshare:${roomId}`, 500)) return;
+    void stopScreens(room.roomId, target);
     return;
   }
 

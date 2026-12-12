@@ -17,7 +17,21 @@ import OfficeWindow from "./OfficeWindow";
 import OfficeWall, { officeYt, resetOfficeYt } from "./OfficeWall";
 import { BookFollowUp, BookingsDesk } from "./BookingPanel";
 import { Faces } from "./Faces";
-import { ScreenStage } from "./ScreenStage";
+import { ScreenStage, type ScreenShareItem } from "./ScreenStage";
+import {
+  deviceCanShare,
+  permitsScreen,
+  pickShare,
+  screenPolicyOf,
+  screenStartedAt,
+  screenTrackName,
+  SHARE_NOTE,
+  shownShare,
+  sortShares,
+  userOfIdentity,
+  type ScreenPolicy,
+  type SharePick,
+} from "@/lib/screenShare";
 import { FloorMark } from "@/components/office/OfficeDirectory";
 import { goToFloor, loadFloors, type OfficeFloor } from "@/lib/officeFloors";
 
@@ -188,6 +202,10 @@ function makeRoomConn(opts: {
   onDropped: () => void;
   // local screen-share ended (incl. the browser's native "Stop sharing")
   onLocalScreenEnd: () => void;
+  /** Every share in the call, newest first, and the one on this screen. */
+  onScreens?: (shares: ScreenShareItem[], shownId: string | null) => void;
+  /** Whether this person may share now, under the call's rule (lib/screenShare.ts). */
+  onScreenRule?: (rule: { allowed: boolean; policy: ScreenPolicy }) => void;
   leavingRef: { current: boolean };
   /** The host's device (a phone beside the PC): its own participant. */
   device?: string;
@@ -260,11 +278,47 @@ function makeRoomConn(opts: {
   }
 
   // A screen-share renders LARGE (the focus of a consult), not as a grid tile.
-  // Only one screen at a time — a new share replaces the old.
+  // One screen at a time: the newest share, for everyone (James 2026-12-12,
+  // lib/screenShare.ts). When it ends, the screen goes back to whoever is
+  // still sharing, and a viewer may switch to another share for themselves.
+  const screens = new Map<
+    string,
+    {
+      video: HTMLVideoElement;
+      name: string;
+      label: string;
+      at: number;
+      local: boolean;
+      muted: boolean;
+    }
+  >();
+  let pick: SharePick = null;
+  const liveShares = () =>
+    [...screens].filter(([, s]) => !s.muted).map(([id, s]) => ({ id, at: s.at }));
+  function renderScreen() {
+    const live = liveShares();
+    const shown = shownShare(live, pick);
+    const s = shown ? screens.get(shown.id) : undefined;
+    if (s) setScreenVideo(s.video, s.label);
+    else clearScreen();
+    opts.onScreens?.(
+      sortShares(live).map(({ id }) => {
+        const x = screens.get(id)!;
+        return { id, name: x.name, local: x.local };
+      }),
+      shown?.id ?? null,
+    );
+  }
+  function showShare(id: string) {
+    pick = pickShare(liveShares(), id);
+    renderScreen();
+  }
   function setScreenVideo(video: HTMLVideoElement, label: string) {
     whenMounted(opts.screenEl, video, (host) => putScreen(host, video, label));
   }
   function putScreen(host: HTMLDivElement, video: HTMLVideoElement, label: string) {
+    // Already on the screen: leave it playing.
+    if (host.contains(video)) return;
     host.innerHTML = "";
     video.autoplay = true;
     video.playsInline = true;
@@ -279,6 +333,7 @@ function makeRoomConn(opts: {
     wrap.appendChild(video);
     wrap.appendChild(tag);
     host.appendChild(wrap);
+    void video.play?.().catch(() => {});
   }
   function clearScreen() {
     const host = opts.screenEl();
@@ -338,7 +393,15 @@ function makeRoomConn(opts: {
         document.body.appendChild(a);
         a.play?.().catch(() => {});
       } else if (pub?.source === Track.Source.ScreenShare) {
-        setScreenVideo(el as HTMLVideoElement, `${participant.name || "Guest"} · screen`);
+        screens.set(participant.identity, {
+          video: el as HTMLVideoElement,
+          name: participant.name || "Guest",
+          label: `${participant.name || "Guest"} · screen`,
+          at: screenStartedAt(pub.trackName),
+          local: false,
+          muted: !!pub.isMuted,
+        });
+        renderScreen();
       } else if (track.kind === Track.Kind.Video) {
         addTile(participant.identity, participant.name || "Guest", el as HTMLVideoElement);
       }
@@ -347,8 +410,10 @@ function makeRoomConn(opts: {
     r.on(RoomEvent.TrackUnsubscribed, (track, pub, participant) => {
       track.detach().forEach((e) => e.remove());
       if (ref.current !== r) return;
-      if (pub?.source === Track.Source.ScreenShare) clearScreen();
-      else if (track.kind === Track.Kind.Video) removeTile(participant.identity);
+      if (pub?.source === Track.Source.ScreenShare) {
+        screens.delete(participant.identity);
+        renderScreen();
+      } else if (track.kind === Track.Kind.Video) removeTile(participant.identity);
       opts.onRoster();
     });
     r.on(RoomEvent.ParticipantConnected, () => {
@@ -358,6 +423,7 @@ function makeRoomConn(opts: {
     r.on(RoomEvent.ParticipantDisconnected, (p) => {
       if (ref.current !== r) return;
       removeTile(p.identity);
+      if (screens.delete(p.identity)) renderScreen();
       document
         .querySelectorAll(
           `audio[data-lk-conn="${connId}"][data-lk-audio="${CSS.escape(p.identity)}"]`,
@@ -376,7 +442,15 @@ function makeRoomConn(opts: {
     r.on(RoomEvent.LocalTrackPublished, (pub) => {
       if (ref.current !== r || !pub.track) return;
       if (pub.source === Track.Source.ScreenShare) {
-        setScreenVideo(pub.track.attach() as HTMLVideoElement, "Your screen");
+        screens.set(r.localParticipant.identity, {
+          video: pub.track.attach() as HTMLVideoElement,
+          name: "you",
+          label: "Your screen",
+          at: screenStartedAt(pub.trackName) || Date.now(),
+          local: true,
+          muted: false,
+        });
+        renderScreen();
       } else if (pub.kind === Track.Kind.Video) {
         addTile(
           r.localParticipant.identity,
@@ -394,11 +468,42 @@ function makeRoomConn(opts: {
       }
       if (ref.current !== r) return;
       if (pub.source === Track.Source.ScreenShare) {
-        clearScreen();
+        screens.delete(r.localParticipant.identity);
+        renderScreen();
         opts.onLocalScreenEnd(); // incl. the browser's native "Stop sharing" control
       } else if (pub.kind === Track.Kind.Video) {
         removeTile(r.localParticipant.identity);
       }
+    });
+
+    // A share muted by the voice server is one the host stopped: off the
+    // screen for everyone, and the sharer's own page ends it.
+    const screenMuted = (on: boolean) => (pub: any, p: any) => {
+      if (ref.current !== r || pub?.source !== Track.Source.ScreenShare) return;
+      if (p === r.localParticipant) {
+        if (on) void setScreen(false).then(() => opts.onLocalScreenEnd());
+        return;
+      }
+      const s = screens.get(p.identity);
+      if (s && s.muted !== on) {
+        s.muted = on;
+        renderScreen();
+      }
+    };
+    r.on(RoomEvent.TrackMuted, screenMuted(true));
+    r.on(RoomEvent.TrackUnmuted, screenMuted(false));
+    // The call's screen rule (the host's "only me"), and this person's own
+    // permission under it. A share no longer allowed ends itself.
+    const readScreenRule = () => {
+      if (ref.current !== r) return;
+      const allowed = permitsScreen(r.localParticipant.permissions as any);
+      opts.onScreenRule?.({ allowed, policy: screenPolicyOf(r.metadata) });
+      if (!allowed && r.localParticipant.isScreenShareEnabled)
+        void setScreen(false).then(() => opts.onLocalScreenEnd());
+    };
+    r.on(RoomEvent.RoomMetadataChanged, readScreenRule);
+    r.on(RoomEvent.ParticipantPermissionsChanged, (_prev, p) => {
+      if (p === r.localParticipant) readScreenRule();
     });
 
     // The host's two devices: commands from the other one, and its state.
@@ -450,6 +555,7 @@ function makeRoomConn(opts: {
       }
     }
     if (myGen !== gen) throw new Error("superseded"); // torn down by whoever superseded us
+    readScreenRule();
     opts.onRoster();
     opts.onTwin?.(twin());
     return { micOn };
@@ -498,6 +604,9 @@ function makeRoomConn(opts: {
     if (host) host.innerHTML = "";
     const sh = opts.screenEl();
     if (sh) sh.innerHTML = "";
+    screens.clear();
+    pick = null;
+    opts.onScreens?.([], null);
     document.querySelectorAll(`audio[data-lk-conn="${connId}"]`).forEach((e) => e.remove());
   }
 
@@ -566,12 +675,21 @@ function makeRoomConn(opts: {
   async function setScreen(on: boolean): Promise<boolean> {
     const r = ref.current;
     if (!r) return false;
+    const dropOwn = () => {
+      if (screens.delete(r.localParticipant.identity)) renderScreen();
+    };
     try {
-      await r.localParticipant.setScreenShareEnabled(on);
-      if (!on) clearScreen();
+      // Published under the time it started, so every viewer agrees which
+      // share is the newest.
+      await r.localParticipant.setScreenShareEnabled(
+        on,
+        undefined,
+        on ? { name: screenTrackName() } : undefined,
+      );
+      if (!on) dropOwn();
       return on;
     } catch {
-      clearScreen();
+      dropOwn();
       return false;
     }
   }
@@ -585,6 +703,7 @@ function makeRoomConn(opts: {
     setMic,
     setCam,
     setScreen,
+    showShare,
     addTile,
     removeTile,
     lastError,
@@ -730,6 +849,16 @@ function ClientView({
   const [camOn, setCamOn] = useState(false);
   const [mediaNote, setMediaNote] = useState("");
   const [screenOn, setScreenOn] = useState(false);
+  // The call's screen shares, and whether this person may share (James
+  // 2026-12-12, lib/screenShare.ts). A phone's browser can't share at all.
+  const [shares, setShares] = useState<ScreenShareItem[]>([]);
+  const [shownId, setShownId] = useState<string | null>(null);
+  const [screenRule, setScreenRule] = useState<{ allowed: boolean; policy: ScreenPolicy }>({
+    allowed: true,
+    policy: "all",
+  });
+  const [canShareHere, setCanShareHere] = useState(true);
+  useEffect(() => setCanShareHere(deviceCanShare()), []);
   // The host's Door open: a visitor walks straight in instead of knocking
   // (James 2026-11-12: "Have it like a space people can walk into").
   const [doorOpen, setDoorOpen] = useState(false);
@@ -879,6 +1008,11 @@ function ClientView({
       tilesEl: () => tilesEl.current,
       screenEl: () => screenEl.current,
       selfLabel: () => nameRef.current || "You",
+      onScreens: (list, id) => {
+        setShares(list);
+        setShownId(id);
+      },
+      onScreenRule: setScreenRule,
       onRoster: () => {}, // roster comes from WS presence:state, not LiveKit
       onDropped: () => {
         if (!leaving.current) {
@@ -1580,21 +1714,32 @@ function ClientView({
               <IcVideo on={camOn} />
               {camOn ? "Stop video" : "Start video"}
             </button>
-            <button
-              className="fx-ctl"
-              style={
-                inOffice
-                  ? screenOn
-                    ? { ...S.ctlPaper, ...S.ctlActive }
-                    : S.ctlPaper
-                  : { ...S.ctl, background: screenOn ? "#1E3A5F" : "#122A4A" }
-              }
-              onClick={toggleScreen}
-              title={screenOn ? "Stop sharing your screen" : "Share your screen"}
-            >
-              <IcScreen />
-              {screenOn ? "Stop sharing" : "Share screen"}
-            </button>
+            {screenOn || (canShareHere && screenRule.allowed) ? (
+              <button
+                className="fx-ctl"
+                style={
+                  inOffice
+                    ? screenOn
+                      ? { ...S.ctlPaper, ...S.ctlActive }
+                      : S.ctlPaper
+                    : { ...S.ctl, background: screenOn ? "#1E3A5F" : "#122A4A" }
+                }
+                onClick={toggleScreen}
+                title={screenOn ? "Stop sharing your screen" : "Share your screen"}
+              >
+                <IcScreen />
+                {screenOn ? "Stop sharing" : "Share screen"}
+              </button>
+            ) : (
+              <span
+                className="fx-ctl"
+                style={{ ...(inOffice ? S.ctlPaper : S.ctl), opacity: 0.6, cursor: "help" }}
+                title={canShareHere ? SHARE_NOTE.hostsTitle : SHARE_NOTE.phoneTitle}
+              >
+                <IcScreen />
+                {canShareHere ? SHARE_NOTE.hosts : SHARE_NOTE.phone}
+              </span>
+            )}
             <button
               className="fx-ctl fx-leave"
               style={inOffice ? S.ctlPaper : S.ctl}
@@ -1702,7 +1847,12 @@ function ClientView({
               </div>
             )}
             {inOffice && <PresentedPlanViewer getToken={() => token.current} accent={accent} />}
-            <ScreenStage screenEl={screenEl} />
+            <ScreenStage
+              screenEl={screenEl}
+              shares={shares}
+              shownId={shownId}
+              onShow={conn.showShare}
+            />
             <Faces tilesEl={tilesEl} people={roster} selfId={selfId.current} show={inOffice} />
             {inOffice && <OfficeWall host={false} getToken={() => token.current} send={() => {}} />}
           </main>
@@ -1825,6 +1975,16 @@ function HostView({ jwt, title, accent }: { jwt: string; title: string; accent: 
   const [camOn, setCamOn] = useState(false);
   const [mediaNote, setMediaNote] = useState("");
   const [screenOn, setScreenOn] = useState(false);
+  // The call's screen shares, and whether this person may share (James
+  // 2026-12-12, lib/screenShare.ts). A phone's browser can't share at all.
+  const [shares, setShares] = useState<ScreenShareItem[]>([]);
+  const [shownId, setShownId] = useState<string | null>(null);
+  const [screenRule, setScreenRule] = useState<{ allowed: boolean; policy: ScreenPolicy }>({
+    allowed: true,
+    policy: "all",
+  });
+  const [canShareHere, setCanShareHere] = useState(true);
+  useEffect(() => setCanShareHere(deviceCanShare()), []);
 
   const foyerWS = useRef<WebSocket | null>(null);
   const officeWS = useRef<WebSocket | null>(null);
@@ -1885,6 +2045,11 @@ function HostView({ jwt, title, accent }: { jwt: string; title: string; accent: 
         setTwin(t);
       },
       selfLabel: () => hostName,
+      onScreens: (list, id) => {
+        setShares(list);
+        setShownId(id);
+      },
+      onScreenRule: setScreenRule,
       onRoster: () => {}, // office roster comes from WS presence:state, not LiveKit
       onDropped: () => {
         if (!leaving.current) {
@@ -2458,12 +2623,36 @@ function HostView({ jwt, title, accent }: { jwt: string; title: string; accent: 
                 ? "Stop video"
                 : "Start video"}
           </button>
-          <button
-            style={{ ...S.ctl, background: screenOn ? "#1E3A5F" : "#122A4A" }}
-            onClick={toggleScreen}
-          >
-            {screenOn ? "Stop sharing" : "Share screen"}
-          </button>
+          {screenOn || canShareHere ? (
+            <button
+              style={{ ...S.ctl, background: screenOn ? "#1E3A5F" : "#122A4A" }}
+              onClick={toggleScreen}
+            >
+              {screenOn ? "Stop sharing" : "Share screen"}
+            </button>
+          ) : (
+            <span style={{ ...S.ctl, opacity: 0.6, cursor: "help" }} title={SHARE_NOTE.phoneTitle}>
+              {SHARE_NOTE.phone}
+            </span>
+          )}
+          {canShareHere && (
+            <select
+              aria-label="Who can share a screen"
+              title="Who can share a screen in this call"
+              value={screenRule.policy}
+              onChange={(e) =>
+                sendOffice({
+                  type: "voice:screen",
+                  roomId: officeRoom,
+                  mode: e.target.value === "hosts" ? "hosts" : "all",
+                })
+              }
+              style={{ ...S.ctl, cursor: "pointer" }}
+            >
+              <option value="all">Anyone can share</option>
+              <option value="hosts">Only I can share</option>
+            </select>
+          )}
         </div>
       </header>
       <MediaNote text={mediaNote} onClose={() => setMediaNote("")} />
@@ -2475,7 +2664,16 @@ function HostView({ jwt, title, accent }: { jwt: string; title: string; accent: 
           <div className="fx-hdesk">
             <PlanModule jwt={jwt} accent={accent} />
           </div>
-          <ScreenStage screenEl={screenEl} />
+          <ScreenStage
+            screenEl={screenEl}
+            shares={shares}
+            shownId={shownId}
+            onShow={conn.showShare}
+            canStop={(x) => !x.local && userOfIdentity(x.id) !== hostId}
+            onStop={(id) =>
+              sendOffice({ type: "voice:unshare", roomId: officeRoom, userId: userOfIdentity(id) })
+            }
+          />
           <Faces tilesEl={tilesEl} people={officeRoster} selfId={hostId} show />
           <div className="fx-hdesk">
             <OfficeWall

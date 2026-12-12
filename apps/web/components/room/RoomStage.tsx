@@ -7,6 +7,8 @@ import dynamic from "next/dynamic";
 import { useWeered } from "../WeeredProvider";
 import { useVoice } from "../VoiceContext";
 import MicSettings from "../MicSettings";
+import { HostShareSwitch, ShareButton, ShareSwitcher, useShareRules } from "./ScreenShareBits";
+import { pickShare, shownShare, sortShares, type SharePick } from "../../lib/screenShare";
 import { safeImgSrc } from "../../lib/safeUrl";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
@@ -516,7 +518,7 @@ function useGuardianData(userId: string, moduleType?: string) {
 
 const CLASS_ICONS: Record<string, string> = { Warlock: "☀", Hunter: "🗡", Titan: "🛡" };
 
-function VoiceCard({ tile, moduleType, roomUsers, getVideoElement, spot = false, onSpot }: { tile: any; moduleType?: string; roomUsers?: any[]; getVideoElement?: (sid: string) => HTMLVideoElement | null; spot?: boolean; onSpot?: () => void }) {
+function VoiceCard({ tile, moduleType, roomUsers, getVideoElement, spot = false, onSpot, onStopShare }: { tile: any; moduleType?: string; roomUsers?: any[]; getVideoElement?: (sid: string) => HTMLVideoElement | null; spot?: boolean; onSpot?: () => void; onStopShare?: () => void }) {
   const guardian = useGuardianData(tile.identity, moduleType);
   const mainChar = guardian?.characters?.[0];
   const notInVoice = tile._notInVoice === true;
@@ -607,6 +609,19 @@ function VoiceCard({ tile, moduleType, roomUsers, getVideoElement, spot = false,
           >
             ⤢
           </button>
+          {isScreen && onStopShare && (
+            <button
+              type="button"
+              title="End this person's screen share for everyone"
+              onClick={(e) => {
+                e.stopPropagation();
+                onStopShare();
+              }}
+              style={{ position: "absolute", bottom: 6, right: 6, padding: "3px 8px", border: "1px solid rgba(239,68,68,.45)", background: "rgba(0,0,0,.6)", color: "#fca5a5", fontSize: 10.5, fontWeight: 700, cursor: "pointer", borderRadius: 4 }}
+            >
+              Stop share
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -713,6 +728,29 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
   // One camera made big across the stage (James 2026-12-10: "is there a way to
   // expand the camera views"); click it again to put it back.
   const [spot, setSpot] = useState<string | null>(null);
+  // A new screen share is made big for everyone, the newest first (James
+  // 2026-12-12, lib/screenShare.ts); when it ends, the next share still
+  // running takes its place. Clicking any card still changes it for you.
+  const shares = sortShares(
+    voice.tiles
+      .filter((t) => t.hasScreenShare && t.screenTrackSid)
+      .map((t) => ({ id: t.identity, at: t.screenAt || 0, sid: t.sid })),
+  );
+  const newestShare = shares[0] ? `${shares[0].sid}@${shares[0].at}` : "";
+  const autoSpot = useRef<string | null>(null);
+  useEffect(() => {
+    const top = shares[0];
+    if (top) {
+      autoSpot.current = top.sid;
+      setSpot(top.sid);
+    } else if (autoSpot.current) {
+      const was = autoSpot.current;
+      autoSpot.current = null;
+      setSpot((s) => (s === was ? null : s));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newestShare]);
+  const rules = useShareRules(roomId);
 
   const [, forceUpdate] = useState(0);
   useEffect(() => {
@@ -760,7 +798,7 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prompted, roomId]);
 
-  const { connState, errorMsg, muted, tiles, cameraOn, screenShareOn, getVideoElement } = voice;
+  const { connState, errorMsg, muted, tiles, cameraOn, getVideoElement } = voice;
   const live = connState === "connected";
 
   return (
@@ -792,9 +830,14 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
               </button>
               )}
               {allow?.screen !== false && (
-              <button onClick={startScreen} style={{ padding: "5px 12px", borderRadius: 8, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: screenShareOn ? "rgba(239,68,68,.15)" : "var(--weered-room-surface-3)", color: screenShareOn ? "#fca5a5" : "rgba(255,255,255,.8)" }}>
-                {screenShareOn ? "🖥 Stop Share" : "🖥 Share Screen"}
-              </button>
+                <>
+                  <HostShareSwitch roomId={roomId} />
+                  <ShareButton
+                    onClick={startScreen}
+                    style={{ padding: "5px 12px", borderRadius: 8, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: "var(--weered-room-surface-3)", color: "rgba(255,255,255,.8)" }}
+                    onStyle={{ background: "rgba(239,68,68,.15)", color: "#fca5a5" }}
+                  />
+                </>
               )}
             </>
           )}
@@ -815,7 +858,7 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
             sid: `room-${u.id}`, identity: u.id, name: u.name,
             isSpeaking: false, isMuted: true, isLocal: false,
             hasVideo: false, hasScreenShare: false,
-            videoTrackSid: null, screenTrackSid: null,
+            videoTrackSid: null, screenTrackSid: null, screenAt: 0,
             _notInVoice: true,
           }));
         const allTiles = [...tiles, ...nonVoiceUsers];
@@ -834,6 +877,11 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
                 getVideoElement={getVideoElement}
                 spot={spot === t.sid}
                 onSpot={() => setSpot((s) => (s === t.sid ? null : t.sid))}
+                onStopShare={
+                  rules.isHost && t.hasScreenShare && !t.isLocal && !rules.isHostId(t.identity)
+                    ? () => rules.stopShare(t.identity)
+                    : undefined
+                }
               />
             ))}
           </div>
@@ -970,8 +1018,10 @@ function VideoStage({ roomId, onClose, style }: { roomId: string; onClose?: () =
 
 function ScreenStage({ roomId, onClose, style }: { roomId: string; onClose?: () => void; style?: React.CSSProperties }) {
   const voice = useVoice();
-  const { connState, activeRoomId: _activeRoomId, tiles, muted, screenShareOn, toggleMute, toggleScreenShare, connect, disconnect, getVideoElement } = voice;
+  const { connState, activeRoomId: _activeRoomId, tiles, muted, screenShareOn, screenAllowed, screenSupported, toggleMute, toggleScreenShare, connect, disconnect, getVideoElement } = voice;
   const screenRef = useRef<HTMLDivElement>(null);
+  // This viewer's own pick among several shares; a newer share replaces it.
+  const [pick, setPick] = useState<SharePick>(null);
 
   const handleShareScreen = useCallback(async () => {
     if (connState === "idle" || connState === "error") {
@@ -980,7 +1030,12 @@ function ScreenStage({ roomId, onClose, style }: { roomId: string; onClose?: () 
     toggleScreenShare();
   }, [connState, roomId, connect, toggleScreenShare]);
 
-  const presenter = tiles.find(t => t.hasScreenShare);
+  // The newest share is what everyone sees (lib/screenShare.ts), not the
+  // first in this page's list: that differed from viewer to viewer.
+  const shares = tiles
+    .filter((t) => t.hasScreenShare && t.screenTrackSid)
+    .map((t) => ({ id: t.identity, at: t.screenAt || 0, tile: t }));
+  const presenter = shownShare(shares, pick)?.tile;
   const screenSid = presenter?.screenTrackSid;
 
   useEffect(() => {
@@ -1030,9 +1085,13 @@ function ScreenStage({ roomId, onClose, style }: { roomId: string; onClose?: () 
         <div style={{ flex: 1 }} />
         {connState === "connected" && <button onClick={toggleMute} style={ctrlBtn}>{muted ? "🔇 Unmute" : "🎙 Mute"}</button>}
         {connState === "connected" && <MicSettings />}
-        <button onClick={handleShareScreen} style={{ ...ctrlBtn, ...(screenShareOn ? { background: "rgba(239,68,68,.15)", borderColor: "rgba(239,68,68,.3)", color: "rgba(252,165,165,.9)" } : { background: "rgba(34,197,94,.12)", borderColor: "rgba(34,197,94,.25)", color: "rgba(134,239,172,.9)" }) }}>
-          {screenShareOn ? "🖥 Stop Sharing" : "🖥 Share Screen"}
-        </button>
+        <HostShareSwitch roomId={roomId} />
+        <ShareButton
+          onClick={handleShareScreen}
+          label={["🖥 Share Screen", "🖥 Stop Sharing"]}
+          style={{ ...ctrlBtn, background: "rgba(34,197,94,.12)", borderColor: "rgba(34,197,94,.25)", color: "rgba(134,239,172,.9)" }}
+          onStyle={{ background: "rgba(239,68,68,.15)", borderColor: "rgba(239,68,68,.3)", color: "rgba(252,165,165,.9)" }}
+        />
         {connState === "connected" && (
           <button onClick={() => { disconnect(); onClose?.(); }} style={{ ...ctrlBtn, color: "rgba(239,68,68,.7)" }}>Leave</button>
         )}
@@ -1054,7 +1113,7 @@ function ScreenStage({ roomId, onClose, style }: { roomId: string; onClose?: () 
             <div style={{ fontSize: 13 }}>
               {connState === "connecting" ? "Connecting..." : screenShareOn ? "You are sharing your screen" : "No one is sharing their screen"}
             </div>
-            {!screenShareOn && connState === "connected" && (
+            {!screenShareOn && connState === "connected" && screenSupported && screenAllowed && (
               <button onClick={toggleScreenShare} style={{ ...ctrlBtn, marginTop: 12, padding: "8px 20px" }}>
                 Share Your Screen
               </button>
@@ -1064,10 +1123,12 @@ function ScreenStage({ roomId, onClose, style }: { roomId: string; onClose?: () 
       )}
 
       {presenter && (
-        <div style={{ padding: "4px 16px 8px", fontSize: 10, fontWeight: 700, color: "rgba(255,255,255,.5)" }}>
-          {presenter.isMuted && <span style={{ opacity: 0.4, marginRight: 4 }}>🔇</span>}
-          {presenter.name}{presenter.isLocal ? " (you)" : ""}
-        </div>
+        <ShareSwitcher
+          roomId={roomId}
+          shown={presenter}
+          shares={sortShares(shares).map((s) => s.tile)}
+          onShow={(id) => setPick(pickShare(shares, id))}
+        />
       )}
     </div>
   );
