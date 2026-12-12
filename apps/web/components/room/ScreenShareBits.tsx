@@ -150,6 +150,7 @@ export function ShareSwitcher({
         position: "absolute",
         left: 8,
         bottom: 8,
+        // Kept left: the room's chat can float over the stage's right side.
         right: 8,
         zIndex: 2,
         display: "flex",
@@ -165,6 +166,20 @@ export function ShareSwitcher({
         {shown.name}
         {shown.isLocal ? " (you)" : ""}
       </span>
+      {canStop && (
+        <button
+          style={{
+            ...chip,
+            pointerEvents: "auto",
+            borderColor: "rgba(239,68,68,.45)",
+            color: "#fca5a5",
+          }}
+          onClick={() => rules.stopShare(shown.identity)}
+          title="End this person's screen share for everyone"
+        >
+          Stop their share
+        </button>
+      )}
       {others.map((s) => (
         <button
           key={s.identity}
@@ -175,21 +190,6 @@ export function ShareSwitcher({
           Show {s.isLocal ? "yours" : s.name}
         </button>
       ))}
-      {canStop && (
-        <button
-          style={{
-            ...chip,
-            pointerEvents: "auto",
-            marginLeft: "auto",
-            borderColor: "rgba(239,68,68,.45)",
-            color: "#fca5a5",
-          }}
-          onClick={() => rules.stopShare(shown.identity)}
-          title="End this person's screen share for everyone"
-        >
-          Stop their share
-        </button>
-      )}
     </div>
   );
 }

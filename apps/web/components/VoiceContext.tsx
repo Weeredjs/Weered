@@ -398,6 +398,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           }
           rebuildTiles(room);
         });
+        // A share or camera taken down: its publication is off the list only by
+        // now (unsubscribing comes first, while it is still listed), so a
+        // stopped screen share used to stay on the stage until someone spoke.
+        room.on(RoomEvent.TrackUnpublished, () => rebuildTiles(room));
         room.on(RoomEvent.ParticipantConnected, () => rebuildTiles(room));
         room.on(RoomEvent.ParticipantDisconnected, () => rebuildTiles(room));
         room.on(RoomEvent.ActiveSpeakersChanged, () => rebuildTiles(room));
