@@ -24,19 +24,28 @@ function serviceClient(): RoomServiceClient | null {
   return client;
 }
 
-/** The Weered user behind a call identity (a host's second device is `<id>~<device>`). */
-const userOf = (identity: string) => String(identity || "").split("~")[0];
+/** The Weered user behind a call identity (each device of theirs is `<id>~<device>`). */
+export const userOf = (identity: string) => String(identity || "").split("~")[0];
 
-/** Remove one participant (identity = Weered user id) from one LiveKit room. */
-export async function removeFromVoice(roomName: string, identity: string): Promise<void> {
+/**
+ * Take a Weered user out of one LiveKit room, on every device they joined from
+ * (James 2026-12-12: a phone and a PC on one account are each in the call).
+ */
+export async function removeFromVoice(roomName: string, userId: string): Promise<void> {
   const c = serviceClient();
-  if (!c || !roomName || !identity) return;
+  if (!c || !roomName || !userId) return;
+  let ids = [userId];
   try {
-    await c.removeParticipant(roomName, identity);
+    const people = await c.listParticipants(roomName);
+    ids = people.map((p) => p.identity).filter((i) => userOf(i) === userId);
   } catch (e) {
-    // "participant not found" is the common case: they were never in the call.
+    // No such call is the common case: the plain id is tried, to be sure.
     swallow(e);
   }
+  await Promise.all(
+    // "participant not found" is the common case: they were never in the call.
+    ids.map((id) => c.removeParticipant(roomName, id).catch(swallow)),
+  );
 }
 
 /**

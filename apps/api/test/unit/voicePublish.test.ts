@@ -9,11 +9,18 @@ const mutes: any[] = [];
 let people: any[] = [];
 let rooms: any[] = [];
 let metaWrites: any[] = [];
+const removed: string[] = [];
+let listFails = false;
 vi.mock("livekit-server-sdk", () => ({
   TrackSource: TS,
   RoomServiceClient: class {
     async listParticipants() {
+      if (listFails) throw new Error("requested room does not exist");
       return people;
+    }
+    async removeParticipant(_room: string, identity: string) {
+      removed.push(identity);
+      return {};
     }
     async listRooms(names: string[]) {
       return rooms.filter((r) => names.includes(r.name));
@@ -44,6 +51,8 @@ beforeEach(() => {
   calls.length = 0;
   mutes.length = 0;
   metaWrites = [];
+  removed.length = 0;
+  listFails = false;
   rooms = [{ name: "r1", metadata: "" }];
   people = [
     { identity: "host", permission: { canPublish: true } },
@@ -149,5 +158,33 @@ describe("the call's screen rule", () => {
     expect(mayShareScreen({ canPublishSources: [] })).toBe(true);
     expect(mayShareScreen({ canPublishSources: [1, 2, 3] as any })).toBe(true);
     expect(mayShareScreen({ canPublishSources: [1, 2] as any })).toBe(false);
+  });
+});
+
+describe("removeFromVoice", () => {
+  it("takes the person out on every device, and nobody whose id only starts the same", async () => {
+    people = [
+      { identity: "ann" },
+      { identity: "ann~phone1" },
+      { identity: "anna" },
+      { identity: "bob" },
+    ];
+    const { removeFromVoice } = await import("../../src/lib/livekitAdmin");
+    await removeFromVoice("r1", "ann");
+    expect(removed.sort()).toEqual(["ann", "ann~phone1"]);
+  });
+
+  it("a phone alone in the call is still removed", async () => {
+    people = [{ identity: "ann~phone1" }, { identity: "bob" }];
+    const { removeFromVoice } = await import("../../src/lib/livekitAdmin");
+    await removeFromVoice("r1", "ann");
+    expect(removed).toEqual(["ann~phone1"]);
+  });
+
+  it("with no call to list, the plain id is tried", async () => {
+    listFails = true;
+    const { removeFromVoice } = await import("../../src/lib/livekitAdmin");
+    await removeFromVoice("r1", "ann");
+    expect(removed).toEqual(["ann"]);
   });
 });

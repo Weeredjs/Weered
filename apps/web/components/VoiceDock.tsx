@@ -116,6 +116,7 @@ export default function VoiceDock({ roomMeta }: { roomMeta?: Record<string, { na
     setVolume,
     ptt,
     talking,
+    soundElsewhere,
   } = useVoice();
   // Whose volume slider is open (click a person in the list).
   const [adjusting, setAdjusting] = useState<string | null>(null);
@@ -166,6 +167,7 @@ export default function VoiceDock({ roomMeta }: { roomMeta?: Record<string, { na
         .weered-voicedock .wvd-volrow input { flex: 1; accent-color: #8b5cf6; }
         .weered-voicedock .wvd-ptt { font-size: 11px; padding: 6px 12px; color: rgba(226,232,240,.6); border-top: 1px solid rgba(255,255,255,.06); }
         .weered-voicedock .wvd-ptt.on { color: #86efac; }
+        .weered-voicedock .wvd-away { font-size: 11px; line-height: 1.35; padding: 6px 12px; color: #fde68a; border-top: 1px solid rgba(255,255,255,.06); }
         .weered-voicedock .wvd-controls { display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-top: 1px solid rgba(255,255,255,.06); background: rgba(255,255,255,.02); }
         .weered-voicedock .wvd-btn {
           width: 34px; height: 30px; border: 0; border-radius: 8px; background: transparent;
@@ -251,7 +253,13 @@ export default function VoiceDock({ roomMeta }: { roomMeta?: Record<string, { na
         )}
       </div>
 
-      {ptt.on && live && (
+      {soundElsewhere && live && (
+        <div className="wvd-away" aria-live="polite">
+          Your sound is on your other device. Unmute here to use this one.
+        </div>
+      )}
+
+      {ptt.on && live && !soundElsewhere && (
         <div className={`wvd-ptt${talking ? " on" : ""}`} aria-live="polite">
           {muted
             ? `Muted. Unmute to use ${ptt.label}.`
