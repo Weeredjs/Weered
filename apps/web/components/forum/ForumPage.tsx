@@ -67,12 +67,17 @@ export default function ForumPage({
   lobbyId,
   lobbyName,
   matchSection,
+  inPlace,
 }: {
   lobbyId?: string;
   lobbyName?: string;
   /** A room's name: open the community's section of the same name, if it has
    *  one (r/weered review 2026-12-10, "Connect Feeds to Rooms"). */
   matchSection?: string;
+  /** A thread opens inside this panel and the address stays as it is: on a
+   *  Reply All floor `?view=feed` would take the page off the floor itself
+   *  (James 2026-12-13: the floor's forum module made a full forum). */
+  inPlace?: boolean;
 } = {}) {
   const embedded = !!lobbyId;
   const router = useRouter();
@@ -81,8 +86,11 @@ export default function ForumPage({
   // reskin disappears, so reading a notice dumps a member out of the community
   // they were standing in. `?post=` keeps them here and keeps the URL
   // shareable, and browser back still works because it is a real navigation.
-  const openPostId = useSearchParams()?.get("post") || null;
+  const urlPostId = useSearchParams()?.get("post") || null;
+  const [herePostId, setHerePostId] = useState<string | null>(null);
+  const openPostId = inPlace ? herePostId : urlPostId;
   const openPost = (id: string) => {
+    if (inPlace) return setHerePostId(id);
     if (!embedded) return router.push(`/forum/${id}`);
     const sp = new URLSearchParams(window.location.search);
     sp.set("view", "feed");
@@ -90,6 +98,7 @@ export default function ForumPage({
     router.push(`${window.location.pathname}?${sp.toString()}`);
   };
   const closePost = () => {
+    if (inPlace) return setHerePostId(null);
     const sp = new URLSearchParams(window.location.search);
     sp.delete("post");
     router.push(`${window.location.pathname}?${sp.toString()}`);
@@ -143,10 +152,16 @@ export default function ForumPage({
       // Bug Reports threads. Picking another section afterwards is the reader's.
       if (matchSection && !autoPicked.current) {
         autoPicked.current = true;
-        const key = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        const key = (v: string) =>
+          v
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, " ")
+            .trim();
         const want = key(matchSection);
         const hit =
-          list.find((x: any) => key(String(x.name || "")) === want || key(String(x.slug || "")) === want) ||
+          list.find(
+            (x: any) => key(String(x.name || "")) === want || key(String(x.slug || "")) === want,
+          ) ||
           list.find((x: any) => {
             const n = key(String(x.name || ""));
             return n.length >= 4 && (want.includes(n) || n.includes(want));
@@ -169,10 +184,10 @@ export default function ForumPage({
   }, [sort, category, sectionId, lobbyId, lobbyFilter]);
 
   useEffect(() => {
-    void (loadSections());
+    void loadSections();
   }, [loadSections]);
   useEffect(() => {
-    if (!searchActive) void (load());
+    if (!searchActive) void load();
   }, [load, searchActive]);
 
   async function runSearch(q: string) {
@@ -234,8 +249,8 @@ export default function ForumPage({
       setPostCat("DISCUSSION");
       setPostSection("");
       setTagsInput("");
-      void (load());
-      void (loadSections());
+      void load();
+      void loadSections();
     }
     setSubmitting(false);
   }
@@ -275,7 +290,8 @@ export default function ForumPage({
         overflow: "hidden",
       }}
     >
-      {embedded && (
+      {/* In a floor's module, a forum with no sections skips the empty list. */}
+      {embedded && !(inPlace && sections.length === 0) && (
         <SectionSidebar
           sections={sections}
           activeId={sectionId}
@@ -345,7 +361,9 @@ export default function ForumPage({
                 {embedded
                   ? activeSection
                     ? `${activeSection.icon || ""} ${activeSection.name}`.trim()
-                    : lobbyName ? `${lobbyName} forum` : "Forum"
+                    : lobbyName
+                      ? `${lobbyName} forum`
+                      : "Forum"
                   : "Forum"}
               </h1>
               {!embedded && (
@@ -391,7 +409,7 @@ export default function ForumPage({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void (runSearch(searchQ));
+            void runSearch(searchQ);
           }}
           style={{ display: "flex", gap: 6, marginBottom: 12 }}
         >
@@ -477,9 +495,7 @@ export default function ForumPage({
                   cursor: "pointer",
                   fontFamily: "inherit",
                   background:
-                    sort === s.id
-                      ? "var(--weered-accent-bg, rgba(124,58,237,.14))"
-                      : "transparent",
+                    sort === s.id ? "var(--weered-accent-bg, rgba(124,58,237,.14))" : "transparent",
                   border:
                     sort === s.id
                       ? "1px solid var(--weered-accent-1, #7c3aed)"
@@ -622,25 +638,28 @@ export default function ForumPage({
                   </select>
                 ) : (
                   <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                    {Object.entries(CATEGORY_CONFIG).map(([id, cfg]) => (
-                      <button
-                        key={id}
-                        onClick={() => setPostCat(id)}
-                        style={{
-                          padding: "4px 10px",
-                          borderRadius: 6,
-                          border: `1px solid ${postCat === id ? cfg.color + "55" : "rgba(255,255,255,.06)"}`,
-                          background: postCat === id ? cfg.bg : "transparent",
-                          color: postCat === id ? cfg.color : "rgba(255,255,255,.3)",
-                          fontSize: 10,
-                          fontWeight: 700,
-                          cursor: "pointer",
-                          fontFamily: "inherit",
-                        }}
-                      >
-                        {cfg.label}
-                      </button>
-                    ))}
+                    {Object.entries(CATEGORY_CONFIG)
+                      // A firm's floor has no Weered bug reports or feature requests.
+                      .filter(([id]) => !inPlace || id === "DISCUSSION" || id === "ANNOUNCEMENT")
+                      .map(([id, cfg]) => (
+                        <button
+                          key={id}
+                          onClick={() => setPostCat(id)}
+                          style={{
+                            padding: "4px 10px",
+                            borderRadius: 6,
+                            border: `1px solid ${postCat === id ? cfg.color + "55" : "rgba(255,255,255,.06)"}`,
+                            background: postCat === id ? cfg.bg : "transparent",
+                            color: postCat === id ? cfg.color : "rgba(255,255,255,.3)",
+                            fontSize: 10,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            fontFamily: "inherit",
+                          }}
+                        >
+                          {cfg.label}
+                        </button>
+                      ))}
                   </div>
                 )}
               </div>
@@ -796,14 +815,18 @@ export default function ForumPage({
                     onClick={(e) => e.stopPropagation()}
                     onKeyDown={(e) => e.stopPropagation()}
                   >
-                    <button className="weered-vote"
+                    <button
+                      className="weered-vote"
                       onClick={() => handleVote(post.id, post.myVote === 1 ? 0 : 1)}
                       style={{
                         background: "none",
                         border: "none",
                         cursor: "pointer",
                         padding: 2,
-                        color: post.myVote === 1 ? "var(--weered-accent-2, #a78bfa)" : "rgba(255,255,255,.25)",
+                        color:
+                          post.myVote === 1
+                            ? "var(--weered-accent-2, #a78bfa)"
+                            : "rgba(255,255,255,.25)",
                         fontSize: 14,
                         lineHeight: 1,
                       }}
@@ -824,7 +847,8 @@ export default function ForumPage({
                     >
                       {post.score}
                     </span>
-                    <button className="weered-vote"
+                    <button
+                      className="weered-vote"
                       onClick={() => handleVote(post.id, post.myVote === -1 ? 0 : -1)}
                       style={{
                         background: "none",
@@ -1039,7 +1063,7 @@ export default function ForumPage({
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            void (weeredForumReport({ postId: post.id }));
+                            void weeredForumReport({ postId: post.id });
                           }}
                           title="Report"
                           style={{
@@ -1076,7 +1100,7 @@ export default function ForumPage({
             setEditingSection(null);
           }}
           onSaved={() => {
-            void (loadSections());
+            void loadSections();
           }}
           onEdit={(s) => setEditingSection(s)}
         />
