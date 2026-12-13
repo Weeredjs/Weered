@@ -32,7 +32,8 @@ function hasCachedUser(): boolean {
   }
 }
 
-export function LogoMenu() {
+/** `label`: shown beside the W, as a full-width row (a phone's Menu sheet). */
+export function LogoMenu({ label }: { label?: string } = {}) {
   const { me, isAway, setAway, logout } = useWeered() as any;
   const router = useRouter();
   const { openSheet } = useOverlay() as any;
@@ -181,16 +182,21 @@ export function LogoMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={toggleOpen}
-        className={`weered-rail-logo weered-logo-menu-btn${hot ? " is-hot" : ""}`}
-        style={{
-          background: "transparent",
-          border: "none",
-          padding: 0,
-          marginBottom: 0,
-          cursor: "pointer",
-        }}
+        className={`weered-rail-logo weered-logo-menu-btn${label ? " weered-logo-menu-wide" : ""}${hot ? " is-hot" : ""}`}
+        style={
+          label
+            ? undefined
+            : {
+                background: "transparent",
+                border: "none",
+                padding: 0,
+                marginBottom: 0,
+                cursor: "pointer",
+              }
+        }
       >
         <img src="/brand/logo/weered-logo-128.png" alt="Weered" />
+        {label && <span className="weered-logo-menu-wide-label">{label}</span>}
         {hot && (
           <span className="weered-logo-menu-badge">{unreadCount > 99 ? "99+" : unreadCount}</span>
         )}

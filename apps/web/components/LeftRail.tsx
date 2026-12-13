@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useOverlay } from "./overlays/OverlayProvider";
 import { useWeered, useRoomUsers } from "./WeeredProvider";
 import UserCorner from "./UserCorner";
+import { LogoMenu } from "./LogoMenu";
 import { useUserHover } from "./UserHoverCard";
 import PresenceRow from "./PresenceRow";
 import { useOfficeSkin } from "./useOfficeSkin";
@@ -688,6 +689,12 @@ export default function LeftRail() {
     <div className="weered-left-inner">
       <style>{railCss}</style>
       {pro ? <MemberCard /> : office ? <AdvisorCredentialCard /> : <UserCorner />}
+      {/* The W menu lives in the right rail, hidden below 1100px: on a phone,
+          Settings, Notifications, feedback and Log out had no way in (a
+          member's review, 2026-12-13). Under the card, below that width only. */}
+      <div className="weered-menu-account">
+        <LogoMenu label="Settings, notifications, log out" />
+      </div>
 
       <div
         className="weered-left-section"
