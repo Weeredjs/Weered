@@ -18,6 +18,7 @@ import { isLobbyGuest } from "../lib/guestScope";
 import { hideSpoilers } from "../lib/spoilers";
 import { blockedEitherWay } from "../lib/blocks";
 import { allowEvery } from "../lib/frameThrottle";
+import { OPERATOR_MODEL } from "../lib/operatorPrompt";
 
 // Chat WS handlers extracted from the index.ts main message handler:
 // chat:pin/unpin/typing/send/edit/delete. Void async handler (dispatcher
@@ -473,7 +474,7 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
             const ai = await getAI();
             if (!ai) return;
             const response = await ai.messages.create({
-              model: "claude-haiku-4-5-20251001",
+              model: OPERATOR_MODEL,
               max_tokens: 300,
               system: buildOperatorSystemPrompt(room.lobbyId || ""),
               messages: [{ role: "user", content: question }],

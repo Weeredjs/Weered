@@ -1,7 +1,7 @@
 import { log } from "./logger";
 import { prisma } from "./prisma";
 import { getAI } from "./ai";
-import { buildOperatorSystemPrompt } from "./operatorPrompt";
+import { OPERATOR_MODEL, buildOperatorSystemPrompt } from "./operatorPrompt";
 import { takeAiBudget } from "./aiBudget";
 import { dmDeliver, getOperatorUserId } from "./notifications";
 import { BoundedMap } from "./boundedMap";
@@ -94,11 +94,9 @@ export async function answerOperatorDm(
     const messages = toTurns(rows.reverse(), operatorId);
     if (!messages.length) return;
     const response = await ai.messages.create({
-      model: "claude-haiku-4-5-20251001",
+      model: OPERATOR_MODEL,
       max_tokens: 300,
-      system:
-        buildOperatorSystemPrompt("") +
-        "\n\nYou are replying in a private direct message, not a room chat. Keep it short.",
+      system: buildOperatorSystemPrompt("", "dm"),
       messages,
     });
     const reply = String(response?.content?.[0]?.text || "").trim();
