@@ -397,11 +397,13 @@ export default function SettingsSheet({ initialTab }: { initialTab?: string } = 
       <style>{`
         @media (max-width: 640px) {
           .weered-settings-shell { flex-direction: column !important; }
+          /* All six tabs in view, two to a row: one row ran off the side
+             and had to be scrolled to find the rest (Kaisa 2026-12-13). */
           .weered-settings-nav {
-            flex-direction: row !important; width: 100% !important;
-            overflow-x: auto; gap: 4px !important; padding-bottom: 4px;
+            display: grid !important; grid-template-columns: 1fr 1fr;
+            width: 100% !important; gap: 4px !important;
           }
-          .weered-settings-nav button { white-space: nowrap; }
+          .weered-settings-nav button { white-space: nowrap; min-width: 0; }
         }
       `}</style>
     </div>

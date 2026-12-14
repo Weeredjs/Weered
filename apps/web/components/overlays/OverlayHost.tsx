@@ -56,6 +56,14 @@ export default function OverlayHost() {
     return () => window.removeEventListener("keydown", onKey);
   }, [top, closeSheet]);
 
+  // A phone's tab bar stays in view over a sheet (43-phone.css) and closes
+  // it before doing what its button says (ShellGate MobileNav).
+  useEffect(() => {
+    const onClear = () => clearSheets();
+    window.addEventListener("weered:sheets:clear", onClear);
+    return () => window.removeEventListener("weered:sheets:clear", onClear);
+  }, [clearSheets]);
+
   if (!top) return null;
 
   return (

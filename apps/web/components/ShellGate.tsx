@@ -235,7 +235,17 @@ function OverlayPanel({
         tabIndex={0}
         role="button"
       />
-      <div ref={panelRef} className={`weered-overlay-panel weered-overlay-panel-${side}`}>
+      {/* A link tapped in the sheet closes it, so its page shows (Kaisa
+          2026-12-13: Town Square, Home, Forum and Locator changed the page
+          behind the Menu and left it open). It runs after the link's own
+          click, so the link still does its thing. */}
+      <div
+        ref={panelRef}
+        className={`weered-overlay-panel weered-overlay-panel-${side}`}
+        onClick={(e) => {
+          if ((e.target as Element | null)?.closest?.("a[href]")) onClose();
+        }}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -318,12 +328,23 @@ function MobileNav({
   setOverlay: React.Dispatch<React.SetStateAction<"left" | "right" | null>>;
 }) {
   const router = useRouter();
+  // The bar stays in view over Messages, Communities and sheets like Settings
+  // (43-phone.css), so each button first clears whichever is open: it does what
+  // it says, not something under the open window.
+  const clear = (keepDms = false) => {
+    window.dispatchEvent(new CustomEvent("weered:sheets:clear"));
+    window.dispatchEvent(new CustomEvent("weered:lobby:browse:close"));
+    if (!keepDms) window.dispatchEvent(new CustomEvent("weered:dock:close"));
+  };
   return (
     <nav className="weered-mobile-nav">
       <button
         type="button"
         className={`weered-mobile-nav-btn ${overlay === "left" ? "weered-mobile-nav-btn-active" : ""}`}
-        onClick={() => setOverlay((o) => (o === "left" ? null : "left"))}
+        onClick={() => {
+          clear();
+          setOverlay((o) => (o === "left" ? null : "left"));
+        }}
       >
         {ICO_NAV}
         <span>Menu</span>
@@ -332,6 +353,7 @@ function MobileNav({
         type="button"
         className="weered-mobile-nav-btn"
         onClick={() => {
+          clear();
           setOverlay(null);
           router.push("/home");
         }}
@@ -342,7 +364,10 @@ function MobileNav({
       <button
         type="button"
         className={`weered-mobile-nav-btn ${overlay === "right" ? "weered-mobile-nav-btn-active" : ""}`}
-        onClick={() => setOverlay((o) => (o === "right" ? null : "right"))}
+        onClick={() => {
+          clear();
+          setOverlay((o) => (o === "right" ? null : "right"));
+        }}
       >
         {MOB_ICO_PANEL}
         <span>Panel</span>
@@ -351,6 +376,7 @@ function MobileNav({
         type="button"
         className="weered-mobile-nav-btn"
         onClick={() => {
+          clear(true);
           setOverlay(null);
           window.dispatchEvent(new CustomEvent("weered:dock:toggle"));
         }}
@@ -433,6 +459,8 @@ export default function ShellGate({
   }, [pathname, bare]);
 
   const [overlay, setOverlay] = useState<"left" | "right" | null>(null);
+  // And a new page closes it whatever opened the page (a button, not a link).
+  useEffect(() => setOverlay(null), [pathname]);
   const [rightCollapsed, setRightCollapsed] = useState(true);
   // Design your Weered lays out both sidebars, so the panel stays open while
   // designing (the viewer's own open/closed choice is left as it was).

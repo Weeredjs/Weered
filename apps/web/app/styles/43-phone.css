@@ -152,3 +152,24 @@
   color: rgba(237, 233, 255, 0.92);
   text-align: left;
 }
+
+/* The tab bar stays in view over Messages, Communities and the sheets
+   (Settings, profiles) (Kaisa 2026-12-13: they covered it, so the way out
+   was hidden). They stop at its top edge; its buttons close them first
+   (ShellGate MobileNav). Only where the bar is on the page: a guest's lobby
+   has none. */
+@media (max-width: 767px) {
+  html:has(.weered-mobile-nav) .weered-dock-drawer,
+  html:has(.weered-mobile-nav) .weered-dock-drawer-backdrop,
+  html:has(.weered-mobile-nav) .weered-dt-overlay,
+  html:has(.weered-mobile-nav) .weered-sheet-root {
+    bottom: 56px !important;
+  }
+  /* A sheet is the whole screen's width: at 92% it sat off to the right
+     with a strip of page down its left side. */
+  .weered-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-left: none !important;
+  }
+}

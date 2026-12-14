@@ -125,6 +125,7 @@ export default function DockDrawer() {
   return (
     <>
       <div
+        className="weered-dock-drawer-backdrop"
         onClick={() => setOpen(false)}
         onKeyDown={onActivate(() => setOpen(false))}
         tabIndex={0}
@@ -142,6 +143,7 @@ export default function DockDrawer() {
 
       <div
         ref={panelRef}
+        className="weered-dock-drawer"
         style={
           isMobile
             ? {

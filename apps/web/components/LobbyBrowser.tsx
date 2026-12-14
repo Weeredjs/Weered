@@ -437,8 +437,18 @@ export default function LobbyBrowser() {
       requestAnimationFrame(() => setVisible(true));
       void load();
     };
+    // A phone's tab bar closes it before doing what its button says.
+    const onShut = () => {
+      setVisible(false);
+      setOpen(false);
+      setQ("");
+    };
     window.addEventListener("weered:lobby:browse", onBrowse);
-    return () => window.removeEventListener("weered:lobby:browse", onBrowse);
+    window.addEventListener("weered:lobby:browse:close", onShut);
+    return () => {
+      window.removeEventListener("weered:lobby:browse", onBrowse);
+      window.removeEventListener("weered:lobby:browse:close", onShut);
+    };
   }, [load]);
 
   useEffect(() => {
@@ -499,6 +509,7 @@ export default function LobbyBrowser() {
 
   const overlay = (
     <div
+      className="weered-dt-overlay"
       style={{
         position: "fixed",
         inset: 0,
