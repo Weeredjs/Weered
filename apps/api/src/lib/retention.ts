@@ -49,18 +49,20 @@ function bookings(now: number): JobResult {
 }
 
 async function callRequests(now: number): Promise<JobResult> {
-  const c = readCalls();
-  const ids = Object.keys(c.floors);
+  // The database first, the list after: someone may ask while it answers, and
+  // theirs mustn't be written over.
   const gone = new Set(
-    ids.length
-      ? (
-          await prisma.lobby.findMany({
-            where: { id: { in: ids }, deletedAt: { lt: new Date(now - 30 * DAY) } },
-            select: { id: true },
-          })
-        ).map((l) => l.id)
-      : [],
+    (
+      await prisma.lobby.findMany({
+        where: {
+          id: { in: Object.keys(readCalls().floors) },
+          deletedAt: { lt: new Date(now - 30 * DAY) },
+        },
+        select: { id: true },
+      })
+    ).map((l) => l.id),
   );
+  const c = readCalls();
   let found = 0;
   for (const [id, f] of Object.entries(c.floors)) {
     const keep = gone.has(id) ? [] : f.asks.filter((a) => Date.parse(a.at) >= now - 365 * DAY);

@@ -140,7 +140,9 @@ services/livekit/*.bak*
 apps/web/public/maps/*
 !apps/web/public/maps/.gitkeep
 floor-calendars.json
+floor-calls.json
 floor-calendars.json.*.tmp
+floor-calls.json.*.tmp
 floor-affiliations.json
 floor-affiliations.json.*.tmp
 floor-onboarding.json
