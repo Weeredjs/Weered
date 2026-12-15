@@ -44,6 +44,7 @@ import UnreadIndicator from "./UnreadIndicator";
 import InstallPrompt from "./InstallPrompt";
 import KeyboardShortcuts from "./KeyboardShortcuts";
 import CookieConsent from "./CookieConsent";
+import { NET_PAGE } from "@/lib/netPages";
 import BugReportButton from "./BugReportButton";
 import { OFFICE_SKIN_CSS } from "./officeSkinCss";
 import { isOfficeRoomPath } from "@/lib/officeRooms";
@@ -66,9 +67,7 @@ const OFFICE_LOGO_STYLE = (
 // (see the effect below) so it wins the cascade over component <style> blocks.
 
 /** Reply All's own public pages: /net/... where rendered, their short address
- *  on Reply All's hosts in the browser (web middleware NET_PAGE). */
-const NET_PATH =
-  /^\/(about|features|pricing|contact|terms|privacy|guidelines|firm|help\/floor|tools|tools\/(?:paycheque|hsa|quote|appeal)|verify-email|reset-password)?\/?$/;
+ *  on Reply All's hosts in the browser (lib/netPages.ts), and its front page. */
 function isNetPage(pathname: string | null): boolean {
   if (!pathname) return false;
   if (pathname.startsWith("/net/")) return true;
@@ -82,7 +81,7 @@ function isNetPage(pathname: string | null): boolean {
     return false;
   // "/" is the landing page on replyall.group only (the office host's is the foyer).
   if (pathname === "/" || pathname === "") return /replyall\.group$/i.test(location.hostname);
-  return NET_PATH.test(pathname);
+  return NET_PAGE.test(pathname);
 }
 
 export default function RootFrame({ children }: { children: React.ReactNode }) {

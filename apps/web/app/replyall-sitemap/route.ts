@@ -1,5 +1,7 @@
 // replyall.group/sitemap.xml (the web middleware rewrites it here, 2026-12-05):
 // Reply All's own public pages, never a floor (members only, link-only).
+import { NET_TOOLS } from "@/lib/netPages";
+
 export const dynamic = "force-dynamic";
 
 const PAGES: Array<[string, string]> = [
@@ -7,10 +9,7 @@ const PAGES: Array<[string, string]> = [
   ["/about", "0.8"],
   ["/features", "0.8"],
   ["/tools", "0.7"],
-  ["/tools/paycheque", "0.6"],
-  ["/tools/hsa", "0.6"],
-  ["/tools/quote", "0.6"],
-  ["/tools/appeal", "0.6"],
+  ...NET_TOOLS.map((t): [string, string] => [`/tools/${t}`, "0.6"]),
   ["/firm", "0.6"],
   ["/pricing", "0.6"],
   ["/help/floor", "0.5"],

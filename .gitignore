@@ -143,6 +143,9 @@ floor-calendars.json
 floor-calls.json
 floor-calendars.json.*.tmp
 floor-calls.json.*.tmp
+# Copies of any of these made by hand on the server before a change.
+/*.json.bak*
+/*.json.before-*
 floor-affiliations.json
 floor-affiliations.json.*.tmp
 floor-onboarding.json

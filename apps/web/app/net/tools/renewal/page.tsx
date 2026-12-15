@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import NetShell from "../../NetShell";
-import RenewalRoom from "./RenewalRoom";
+import RenewalTools from "@/components/office/RenewalTools";
 
 export const metadata: Metadata = {
   title: { absolute: "Renewal math · Reply All" },
@@ -23,7 +23,9 @@ export default function Renewal() {
         Type in the renewal&apos;s figures. Each line is worked out as you go, then the whole plan,
         then what it means in dollars. The figures it opens with are an example.
       </p>
-      <RenewalRoom />
+      <div style={{ maxWidth: 620 }}>
+        <RenewalTools />
+      </div>
     </NetShell>
   );
 }

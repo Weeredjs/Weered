@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { NET_PAGE, NET_TOOLS } from "../lib/netPages";
+
+// Reply All's public pages are served from one list. A tool built and left off
+// it was a 404 the first time, and lost its look the second (2026-12-15).
+const NET = join(__dirname, "../app/net");
+
+describe("Reply All's public pages", () => {
+  it("lists every tool that's built, and nothing that isn't", () => {
+    const built = readdirSync(join(NET, "tools"), { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(join(NET, "tools", d.name, "page.tsx")))
+      .map((d) => d.name);
+    expect([...NET_TOOLS].sort()).toEqual(built.sort());
+  });
+
+  it("serves every page in app/net but the front one, which is at /", () => {
+    const pages = readdirSync(NET, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(join(NET, d.name, "page.tsx")))
+      .map((d) => d.name)
+      .filter((n) => n !== "home");
+    for (const p of pages) expect(NET_PAGE.test(`/${p}`), p).toBe(true);
+    expect(NET_PAGE.exec("/tools/renewal/")?.[1]).toBe("tools/renewal");
+    for (const p of ["/", "/lobby/commons", "/tools/other", "/aboutus", "/x/about"])
+      expect(NET_PAGE.test(p), p).toBe(false);
+  });
+});
