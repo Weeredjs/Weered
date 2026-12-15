@@ -129,7 +129,7 @@ export default function FathomAsk({ onClose }: { onClose: () => void }) {
 
 const CSS = `
 .ofc-gp-veil{position:fixed;inset:0;z-index:9100;background:rgba(4,12,24,.62);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:60px 14px 16px}
-.ofc-fa{position:relative;width:min(480px,100%);box-sizing:border-box;padding:20px;border-radius:14px;color:#EEF3F9;background:linear-gradient(180deg,#132c4d,#0e2340);border:1px solid rgba(239,159,39,.35);box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 80px);overflow:auto}
+.ofc-fa{position:relative;width:min(480px,100%);box-sizing:border-box;padding:20px;border-radius:14px;color:#EEF3F9;background:linear-gradient(180deg,#132c4d,#0e2340);border:1px solid rgba(239,159,39,.35);box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:8px;max-height:100%;overflow:auto}
 .ofc-fa-x{position:absolute;top:10px;right:12px;background:none;border:none;color:rgba(170,186,206,.9);font-size:20px;cursor:pointer}
 .ofc-fa-head{display:flex;align-items:center;gap:10px}
 .ofc-fa-head img{border-radius:6px}

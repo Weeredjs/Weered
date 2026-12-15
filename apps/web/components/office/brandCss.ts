@@ -7,6 +7,13 @@ export const OFFICE_BRAND_CSS = String.raw`
 
 /* ============ REPLY ALL ============ */
 html[data-pro-host] .weered-ubar-brand{display:block;height:24px;width:auto;margin:0 0 5px -3px}
+@media (max-width:600px){
+html[data-pro-host] .weered-ubar{gap:8px;padding:12px 12px 10px}
+html[data-pro-host] .weered-ubar-greet{flex:1 1 0;min-width:0}
+html[data-pro-host] .weered-ubar-hey{display:none}
+html[data-pro-host] .weered-ubar-brand{width:110px;max-width:100%;margin:0;object-fit:contain;object-position:left center}
+html[data-pro-host] .weered-ubar-actions{gap:6px}
+}
 html[data-pro-host]:not(#o-a):not(#o-b) .weered-rail-logo img{content:url("/brand/replyall/icon.svg")!important;object-fit:contain}
 
 /* Home (the Commons) is the network's front room: no Design, Admin, Invite or
@@ -44,7 +51,7 @@ html[data-pro-host] .ofc-seg-btn{padding:5px 9px;font-size:11.5px;font-weight:60
 html[data-pro-host] .ofc-seg-btn.is-on{color:#fff;border-color:color-mix(in srgb,var(--o-c6a15b) 75%,transparent);background:color-mix(in srgb,var(--o-c6a15b) 22%,transparent)}
 /* Reply All's room setup (components/office/RoomSetup.tsx). */
 .ofc-setup-veil{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(3,8,18,.72);backdrop-filter:blur(6px)}
-.ofc-setup{width:min(640px,100%);max-height:calc(100vh - 32px);overflow:auto;display:flex;flex-direction:column;padding:20px 22px;border-radius:16px;
+.ofc-setup{width:min(640px,100%);max-height:100%;box-sizing:border-box;overflow:auto;display:flex;flex-direction:column;padding:20px 22px;border-radius:16px;
   background:var(--o-0c2140,#0c2140);border:1px solid var(--o-1e3a5f,#1e3a5f);box-shadow:0 30px 80px rgba(0,0,0,.5);color:#EEF3F9}
 .ofc-setup-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px}
 .ofc-setup-head h2{margin:2px 0 0;font-size:20px;font-weight:700}

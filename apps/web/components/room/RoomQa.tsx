@@ -5,6 +5,7 @@
 // chat, so a question isn't lost under the talk. The host turns it on; until
 // then nobody else sees it. Held in the room's memory only, never stored.
 import { useEffect, useRef, useState } from "react";
+import { useKeepOnScreen } from "@/lib/keepOnScreen";
 
 type Item = {
   id: string;
@@ -32,6 +33,8 @@ export default function RoomQa({ roomId, host }: { roomId: string; host: boolean
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const box = useRef<HTMLDivElement | null>(null);
+  const panel = useRef<HTMLDivElement | null>(null);
+  useKeepOnScreen(panel, open);
 
   useEffect(() => {
     const same = (rid: string) =>
@@ -92,6 +95,7 @@ export default function RoomQa({ roomId, host }: { roomId: string; host: boolean
       </button>
       {open && (
         <div
+          ref={panel}
           role="dialog"
           aria-label="Questions"
           className="weered-qa-panel"
@@ -101,7 +105,8 @@ export default function RoomQa({ roomId, host }: { roomId: string; host: boolean
             left: 0,
             zIndex: 60,
             width: 340,
-            maxHeight: 440,
+            maxWidth: "calc(100vw - 16px)",
+            maxHeight: "min(440px, calc(100dvh - 190px))",
             display: "flex",
             flexDirection: "column",
             gap: 8,

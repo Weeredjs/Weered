@@ -60,4 +60,30 @@ describe("Dial In", () => {
     view.unmount();
     expect(dialedInHere("acme")).toBe(false);
   });
+
+  // Expand, then Collapse, left this drawer open over the lobby's own chat: the
+  // same chat twice (reported 2026-12-14).
+  it("goes back to the page's own chat when that's on the screen", () => {
+    const dialIn = () =>
+      act(() => {
+        window.dispatchEvent(new CustomEvent("weered:chat:dialin", { detail: { roomId: "acme" } }));
+      });
+    const press = () =>
+      act(() => {
+        document.querySelector<HTMLElement>(".weered-chat-fullscreen-cta")!.click();
+      });
+    const drawer = () => !!document.querySelector(".lobby-chat-drawer");
+    const view = render(<LobbyChatDrawer roomId="acme" defaultOpen={false} hideTab />);
+    dialIn();
+    expect(full()).toBe(true);
+    press();
+    expect(drawer()).toBe(false);
+    expect(dialedInHere("acme")).toBe(false);
+    // On another tab the drawer is the chat: Collapse makes it small again.
+    view.rerender(<LobbyChatDrawer roomId="acme" defaultOpen={false} />);
+    dialIn();
+    press();
+    expect(drawer()).toBe(true);
+    expect(full()).toBe(false);
+  });
 });

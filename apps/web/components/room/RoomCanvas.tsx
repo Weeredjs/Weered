@@ -1178,7 +1178,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
             (e.currentTarget as any)._swipe = null;
             (e.currentTarget as any)._swipeDx = 0;
           }}
-          className={chatFullscreen ? "weered-chat-fullscreen" : ""}
+          className={`weered-room-chat${chatFullscreen ? " weered-chat-fullscreen" : ""}`}
           style={(chatFullscreen ? {
               position: "fixed",
               top: "var(--wtb-h, 0px)", right: 0, bottom: 0,

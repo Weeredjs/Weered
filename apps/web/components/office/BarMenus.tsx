@@ -13,6 +13,7 @@ import { OFFICE_LAYOUTS, applyLayout, myLayout } from "@/lib/officeLayout";
 import { CardForm } from "./MemberCard";
 import WindowPicker from "./WindowPicker";
 import { saveOfficeColours } from "@/lib/shellDesign";
+import { useKeepOnScreen } from "@/lib/keepOnScreen";
 
 let colourSave = 0;
 
@@ -32,6 +33,8 @@ export const LOOK_EVENT = "office:look";
 function useMenu() {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement | null>(null);
+  const menu = useRef<HTMLDivElement | null>(null);
+  useKeepOnScreen(menu, open);
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => {
@@ -45,7 +48,7 @@ function useMenu() {
       window.removeEventListener("keydown", key);
     };
   }, [open]);
-  return { open, setOpen, box };
+  return { open, setOpen, box, menu };
 }
 
 const ICO_LOOK = (
@@ -200,7 +203,7 @@ function LayoutPanel() {
  *  appearance options at the top. Look, Layout and Customize"): colours, the
  *  open floor's arrangement where the board is, and a member's own sidebars. */
 export function CustomizeMenu({ member, onSidebars }: { member: boolean; onSidebars: () => void }) {
-  const { open, setOpen, box } = useMenu();
+  const { open, setOpen, box, menu } = useMenu();
   const [tab, setTab] = useState<"look" | "layout">("look");
   const [canLayout, setCanLayout] = useState(false);
   const [canSidebars, setCanSidebars] = useState(false);
@@ -236,7 +239,7 @@ export function CustomizeMenu({ member, onSidebars }: { member: boolean; onSideb
         <span className="office-ubar-word">Customize</span>
       </button>
       {open && (
-        <div className="ofc-menu" role="dialog" aria-label="Customize">
+        <div className="ofc-menu" ref={menu} role="dialog" aria-label="Customize">
           <div className="ofc-menu-title">Make it yours</div>
           {canLayout && (
             <div className="ofc-menu-tabs" role="tablist">
@@ -285,7 +288,7 @@ const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 /** Someone signed in: their name, their card, and the way out
  *  (components/office/MemberCard.tsx has the card). */
 export function MemberChip({ name, avatar }: { name: string; avatar?: string | null }) {
-  const { open, setOpen, box } = useMenu();
+  const { open, setOpen, box, menu } = useMenu();
   const safe = typeof avatar === "string" && /^(https:\/\/|\/(?!\/))/.test(avatar) ? avatar : "";
   const signOut = async () => {
     await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
@@ -311,7 +314,7 @@ export function MemberChip({ name, avatar }: { name: string; avatar?: string | n
         <span className="office-ubar-word">{name}</span>
       </button>
       {open && (
-        <div className="ofc-menu" role="dialog" aria-label="Your card">
+        <div className="ofc-menu" ref={menu} role="dialog" aria-label="Your card">
           <div className="ofc-menu-title">{name}</div>
           <CardForm />
           <button

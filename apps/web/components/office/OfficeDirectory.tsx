@@ -146,8 +146,14 @@ export default function OfficeDirectory() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    // The phone's tab bar stays in view under it: its buttons close it first.
+    const onNav = () => setOpen(false);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("weered:sheets:clear", onNav);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("weered:sheets:clear", onNav);
+    };
   }, [open]);
 
   if (!open) return null;
@@ -169,6 +175,7 @@ export default function OfficeDirectory() {
       role="dialog"
       aria-modal="true"
       aria-label="Building directory"
+      className="ofc-dir-veil"
       onClick={() => setOpen(false)}
       style={{
         position: "fixed",
@@ -187,7 +194,7 @@ export default function OfficeDirectory() {
         style={{
           width: "100%",
           maxWidth: 1120,
-          maxHeight: "calc(100vh - 100px)",
+          maxHeight: "100%",
           overflow: "auto",
           borderRadius: 14,
           background: "linear-gradient(180deg,var(--o-132c4d),var(--o-0e2340))",

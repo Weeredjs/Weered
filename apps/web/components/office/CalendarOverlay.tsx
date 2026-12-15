@@ -3,8 +3,9 @@
 // Your calendar, in a big window over whatever you're doing (James 2026-12-06:
 // "I can't find a way to my calendar at all so let's put a link to an overlay
 // pop out window. Real nice and big. Then a tab in the office"). It's the
-// floor calendar (FloorBook.tsx): the floor you own first, then your firm's,
-// with the others you're on to switch to. Opened by OPEN_CALENDAR from the
+// floor calendar (FloorBook.tsx): the floor you run first, then your firm's,
+// with the others you're on to switch to, under their own names
+// (lib/yourCalendar.ts). Opened by OPEN_CALENDAR from the
 // menu's My office row and the office's Calendar tab.
 
 import React, { Suspense, useEffect, useState } from "react";
@@ -12,11 +13,10 @@ import FloorBook from "./FloorBook";
 import Portal from "./Portal";
 import { useFloors } from "./useOffice";
 import { readUiPrefs } from "@/lib/uiPrefs";
+import { firstCalendar, isYours, sortCalendars, type CalendarFloor } from "@/lib/yourCalendar";
 
 export const OPEN_CALENDAR = "office:calendar";
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
-
-type Mine = { id: string; name: string; owner: boolean };
 
 export function openCalendar(floorId = "") {
   window.dispatchEvent(new CustomEvent(OPEN_CALENDAR, { detail: floorId }));
@@ -25,7 +25,7 @@ export function openCalendar(floorId = "") {
 export default function CalendarOverlay() {
   const [open, setOpen] = useState(false);
   const [want, setWant] = useState("");
-  const [mine, setMine] = useState<Mine[] | null>(null);
+  const [mine, setMine] = useState<CalendarFloor[] | null>(null);
   const [pick, setPick] = useState("");
   const floors = useFloors();
 
@@ -44,7 +44,7 @@ export default function CalendarOverlay() {
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
 
-  // The firms' floors this member is on, the ones they own first.
+  // The firms' floors this member is on, their own first.
   useEffect(() => {
     if (!open || !floors) return;
     let off = false;
@@ -58,20 +58,17 @@ export default function CalendarOverlay() {
             .map((f) => [f.id, f.name]),
         );
         const home = String((readUiPrefs() as any)?.officeHome?.floor || "");
-        const list: Mine[] = (Array.isArray(j?.lobbies) ? j.lobbies : [])
+        const list: CalendarFloor[] = (Array.isArray(j?.lobbies) ? j.lobbies : [])
           .filter((l: any) => firm.has(String(l.id)))
           .map((l: any) => ({
             id: String(l.id),
             name: firm.get(String(l.id)) || String(l.name || l.id),
-            owner: l.role === "OWNER",
+            runs: l.role === "OWNER" || Number(l.roleLevel) >= 4,
+            firm: String(l.id) === home,
           }));
         if (home && firm.has(home) && !list.some((m) => m.id === home))
-          list.push({ id: home, name: firm.get(home)!, owner: false });
-        list.sort(
-          (a, b) =>
-            Number(b.owner) - Number(a.owner) || Number(b.id === home) - Number(a.id === home),
-        );
-        setMine(list);
+          list.push({ id: home, name: firm.get(home)!, runs: false, firm: true });
+        setMine(sortCalendars(list));
       })
       .catch(() => setMine([]));
     return () => {
@@ -80,11 +77,11 @@ export default function CalendarOverlay() {
   }, [open, floors]);
 
   useEffect(() => {
-    if (!mine) return;
-    setPick(want && mine.some((m) => m.id === want) ? want : want || mine[0]?.id || "");
+    if (mine) setPick(firstCalendar(mine, want));
   }, [mine, want]);
 
   if (!open) return null;
+  const shown = mine?.find((m) => m.id === pick);
   return (
     <Portal>
       <div
@@ -97,8 +94,12 @@ export default function CalendarOverlay() {
         <style>{CSS}</style>
         <div className="ofc-cal" onClick={(e) => e.stopPropagation()}>
           <header>
-            <b>Your calendar and booking page</b>
-            {mine && mine.length > 1 && (
+            <b>
+              {shown && !isYours(shown)
+                ? `${shown.name}'s booking page`
+                : "Your calendar and booking page"}
+            </b>
+            {mine && (mine.length > 1 || (mine.length > 0 && !pick)) && (
               <div className="ofc-cal-floors" role="tablist" aria-label="Which floor">
                 {mine.map((m) => (
                   <button
@@ -135,6 +136,9 @@ export default function CalendarOverlay() {
                   <a href="/firm">Open your firm&apos;s floor</a>, or set your firm in the menu and
                   ask its owner to confirm you.
                 </p>
+                {mine.length > 0 && (
+                  <p>To book time with a firm whose floor you&apos;ve joined, pick it above.</p>
+                )}
               </div>
             ) : (
               <Suspense fallback={<p className="ofc-cal-note">Opening…</p>}>
@@ -150,7 +154,7 @@ export default function CalendarOverlay() {
 
 const CSS = `
 .ofc-cal-veil{position:fixed;inset:0;z-index:9150;background:rgba(4,12,24,.66);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:3vh 2vw}
-.ofc-cal{width:min(1100px,96vw);height:min(900px,94vh);display:flex;flex-direction:column;border-radius:16px;overflow:hidden;color:#EEF3F9;background:linear-gradient(180deg,#0e2340,#0a1d35);border:1px solid rgba(239,159,39,.4);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.ofc-cal{width:min(1100px,96vw);height:min(900px,100%);display:flex;flex-direction:column;border-radius:16px;overflow:hidden;color:#EEF3F9;background:linear-gradient(180deg,#0e2340,#0a1d35);border:1px solid rgba(239,159,39,.4);box-shadow:0 30px 80px rgba(0,0,0,.6)}
 .ofc-cal header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
 .ofc-cal header b{font-size:18px}
 .ofc-cal-floors{display:flex;gap:6px;flex-wrap:wrap;margin-left:8px}

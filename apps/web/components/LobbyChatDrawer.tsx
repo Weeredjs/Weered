@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useWeered } from "./WeeredProvider";
 import LobbyChatPanel from "./LobbyChatPanel";
 import { onActivate } from "@/lib/a11y";
@@ -50,12 +51,27 @@ export default function LobbyChatDrawer({
 
   const ctx = useWeered() as any;
 
+  // On a phone the drawer is the whole screen, so it's drawn on the page itself:
+  // inside a lobby's column "fixed" meant fixed to the column, and the message
+  // box sat a screen further down.
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia?.("(max-width: 767px)");
+    if (!mq) return;
+    const read = () => setPhone(mq.matches);
+    read();
+    mq.addEventListener?.("change", read);
+    return () => mq.removeEventListener?.("change", read);
+  }, []);
+
   const toggleFullscreen = () => {
-    setFullscreen((v) => {
-      setDialedIn(effectiveRoomId, !v);
-      return !v;
-    });
-    setOpen(true);
+    const next = !fullscreen;
+    setDialedIn(effectiveRoomId, next);
+    setFullscreen(next);
+    // While the lobby's own chat is on the page (hideTab), that's where Expand
+    // was pressed, and Collapse goes back to it. It left this drawer open over
+    // the page: the same chat twice (reported 2026-12-14).
+    setOpen(next || !hideTab);
     setUnread(0);
   };
 
@@ -66,7 +82,19 @@ export default function LobbyChatDrawer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [fullscreen]);
+  }, [fullscreen, hideTab]);
+
+  // A phone's tab bar stays in view under the chat: its buttons close it first.
+  useEffect(() => {
+    if (!phone) return;
+    const onNav = () => {
+      setDialedIn(effectiveRoomId, false);
+      setFullscreen(false);
+      setOpen(false);
+    };
+    window.addEventListener("weered:sheets:clear", onNav);
+    return () => window.removeEventListener("weered:sheets:clear", onNav);
+  }, [phone, effectiveRoomId]);
 
   const ac = accentColor || "#7C3AED";
   const acDim = `${ac}33`;
@@ -138,6 +166,8 @@ export default function LobbyChatDrawer({
   }
 
   const hasUnread = unread > 0;
+  const onPage = (drawer: React.ReactNode) =>
+    phone ? createPortal(drawer, document.body) : drawer;
 
   return (
     <>
@@ -303,159 +333,170 @@ export default function LobbyChatDrawer({
         </div>
       )}
 
-      {mounted && open && (
-        <div
-          className={`lobby-chat-drawer${fullscreen ? " weered-chat-fullscreen" : ""}`}
-          onTouchStart={(e) => {
-            (e.currentTarget as any)._swipe = { x: e.touches[0].clientX, t: Date.now() };
-          }}
-          onTouchMove={(e) => {
-            const s = (e.currentTarget as any)._swipe;
-            if (!s) return;
-            const dx = e.touches[0].clientX - s.x;
-            if (dx > 0) {
-              (e.currentTarget as any)._swipeDx = dx;
-            }
-          }}
-          onTouchEnd={(e) => {
-            const dx = (e.currentTarget as any)._swipeDx || 0;
-            const dt = Date.now() - ((e.currentTarget as any)._swipe?.t || Date.now());
-            if (dx > 60 || (dx > 20 && dx / Math.max(1, dt) > 0.3)) setOpen(false);
-            (e.currentTarget as any)._swipe = null;
-            (e.currentTarget as any)._swipeDx = 0;
-          }}
-        >
+      {mounted &&
+        open &&
+        onPage(
           <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              zIndex: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              pointerEvents: "none",
-              opacity: 0.14,
-              flexDirection: "column",
-              gap: 6,
+            className={`lobby-chat-drawer${fullscreen ? " weered-chat-fullscreen" : ""}`}
+            onTouchStart={(e) => {
+              (e.currentTarget as any)._swipe = { x: e.touches[0].clientX, t: Date.now() };
+            }}
+            onTouchMove={(e) => {
+              const s = (e.currentTarget as any)._swipe;
+              if (!s) return;
+              const dx = e.touches[0].clientX - s.x;
+              if (dx > 0) {
+                (e.currentTarget as any)._swipeDx = dx;
+              }
+            }}
+            onTouchEnd={(e) => {
+              const dx = (e.currentTarget as any)._swipeDx || 0;
+              const dt = Date.now() - ((e.currentTarget as any)._swipe?.t || Date.now());
+              if (dx > 60 || (dx > 20 && dx / Math.max(1, dt) > 0.3)) setOpen(false);
+              (e.currentTarget as any)._swipe = null;
+              (e.currentTarget as any)._swipeDx = 0;
             }}
           >
-            <svg
-              width="48"
-              height="48"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              style={{ color: ac }}
-            >
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
-            <span
+            <div
               style={{
-                fontFamily: "'DM Mono', monospace",
-                fontSize: 10,
-                letterSpacing: "0.2em",
-                textTransform: "uppercase",
-                color: ac,
+                position: "absolute",
+                inset: 0,
+                zIndex: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                pointerEvents: "none",
+                opacity: 0.14,
+                flexDirection: "column",
+                gap: 6,
               }}
             >
-              swipe to close
-            </span>
-          </div>
-          <div className="lobby-drawer-header" style={{ position: "relative", zIndex: 1, gap: 8 }}>
-            <span className="lobby-drawer-title">
-              {title ?? (effectiveRoomId === "lobby" ? "Town Square" : "Lobby Chat")}
-              {fullscreen ? " · Fullscreen" : ""}
-            </span>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                title={fullscreen ? "Collapse chat (Esc)" : "Go fullscreen — room to breathe"}
-                aria-label={fullscreen ? "Collapse chat" : "Go fullscreen"}
-                className="weered-chat-fullscreen-cta"
+              <svg
+                width="48"
+                height="48"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ color: ac }}
+              >
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+              <span
                 style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "5px 12px 5px 10px",
-                  borderRadius: 7,
-                  border: `1px solid ${fullscreen ? `${ac}b0` : acMid}`,
-                  background: fullscreen
-                    ? `linear-gradient(135deg, ${ac}55, ${ac}30)`
-                    : `linear-gradient(135deg, ${ac}35, ${ac}18)`,
-                  color: fullscreen ? "#fff" : ac,
-                  fontFamily: "inherit",
+                  fontFamily: "'DM Mono', monospace",
                   fontSize: 10,
-                  fontWeight: 800,
-                  letterSpacing: "0.12em",
+                  letterSpacing: "0.2em",
                   textTransform: "uppercase",
-                  cursor: "pointer",
-                  transition: "all .15s",
+                  color: ac,
                 }}
               >
-                {fullscreen ? (
-                  <>
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <polyline points="4 14 10 14 10 20" />
-                      <polyline points="20 10 14 10 14 4" />
-                      <line x1="14" y1="10" x2="21" y2="3" />
-                      <line x1="3" y1="21" x2="10" y2="14" />
-                    </svg>
-                    <span>Collapse</span>
-                  </>
-                ) : (
-                  <>
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <polyline points="15 3 21 3 21 9" />
-                      <polyline points="9 21 3 21 3 15" />
-                      <line x1="21" y1="3" x2="14" y2="10" />
-                      <line x1="3" y1="21" x2="10" y2="14" />
-                    </svg>
-                    <span>Dial In</span>
-                  </>
-                )}
-              </button>
-              {!fullscreen && (
-                <div
-                  className="lobby-drawer-close"
-                  onClick={() => setOpen(false)}
-                  onKeyDown={onActivate(() => setOpen(false))}
-                  tabIndex={0}
-                  role="button"
-                >
-                  ✕
-                </div>
-              )}
+                swipe to close
+              </span>
             </div>
-          </div>
-          <div
-            style={{ flex: 1, minHeight: 0, position: "relative", zIndex: 1, paddingBottom: 32 }}
-          >
-            <LobbyChatPanel roomId={roomId} embedded={true} />
-          </div>
-        </div>
-      )}
+            <div
+              className="lobby-drawer-header"
+              style={{ position: "relative", zIndex: 1, gap: 8 }}
+            >
+              <span className="lobby-drawer-title">
+                {title ?? (effectiveRoomId === "lobby" ? "Town Square" : "Lobby Chat")}
+                {fullscreen ? " · Fullscreen" : ""}
+              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={toggleFullscreen}
+                  title={fullscreen ? "Collapse chat (Esc)" : "Go fullscreen — room to breathe"}
+                  aria-label={fullscreen ? "Collapse chat" : "Go fullscreen"}
+                  className="weered-chat-fullscreen-cta"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "5px 12px 5px 10px",
+                    borderRadius: 7,
+                    border: `1px solid ${fullscreen ? `${ac}b0` : acMid}`,
+                    background: fullscreen
+                      ? `linear-gradient(135deg, ${ac}55, ${ac}30)`
+                      : `linear-gradient(135deg, ${ac}35, ${ac}18)`,
+                    color: fullscreen ? "#fff" : ac,
+                    fontFamily: "inherit",
+                    fontSize: 10,
+                    fontWeight: 800,
+                    letterSpacing: "0.12em",
+                    textTransform: "uppercase",
+                    cursor: "pointer",
+                    transition: "all .15s",
+                  }}
+                >
+                  {fullscreen ? (
+                    <>
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="4 14 10 14 10 20" />
+                        <polyline points="20 10 14 10 14 4" />
+                        <line x1="14" y1="10" x2="21" y2="3" />
+                        <line x1="3" y1="21" x2="10" y2="14" />
+                      </svg>
+                      <span>Collapse</span>
+                    </>
+                  ) : (
+                    <>
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="15 3 21 3 21 9" />
+                        <polyline points="9 21 3 21 3 15" />
+                        <line x1="21" y1="3" x2="14" y2="10" />
+                        <line x1="3" y1="21" x2="10" y2="14" />
+                      </svg>
+                      <span>Dial In</span>
+                    </>
+                  )}
+                </button>
+                {!fullscreen && (
+                  <div
+                    className="lobby-drawer-close"
+                    onClick={() => setOpen(false)}
+                    onKeyDown={onActivate(() => setOpen(false))}
+                    tabIndex={0}
+                    role="button"
+                  >
+                    ✕
+                  </div>
+                )}
+              </div>
+            </div>
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                position: "relative",
+                zIndex: 1,
+                paddingBottom: phone ? 0 : 32,
+              }}
+            >
+              <LobbyChatPanel roomId={roomId} embedded={true} />
+            </div>
+          </div>,
+        )}
     </>
   );
 }

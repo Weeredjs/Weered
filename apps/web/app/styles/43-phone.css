@@ -173,3 +173,44 @@
     border-left: none !important;
   }
 }
+
+/* Nothing behind the tab bar (reported 2026-12-14: Save, Send and Create sat under
+   it on Reply All). A window drawn below the bar's layer stops at its top edge;
+   the bar's buttons close it first (weered:sheets:clear). A window drawn over
+   the bar is as tall as its own backdrop, never 100vh, which on a phone counts
+   what's behind the browser's bars. */
+@media (max-width: 767px) {
+  html:has(.weered-mobile-nav) :is(.weered-chat-fullscreen, .ofc-dir-veil, .ofc-setup-veil) {
+    bottom: 56px !important;
+  }
+  /* And nothing behind an announcement at the top (SystemBroadcast measures it). */
+  html:has(.weered-mobile-nav)
+    :is(.weered-chat-fullscreen, .lobby-chat-drawer, .weered-room-chat, .weered-overlay-panel) {
+    top: var(--weered-strip-h, 0px) !important;
+  }
+  html:has(.weered-mobile-nav) :is(.ofc-decor, .ofc-forum.is-panel, .weered-room-forum) {
+    bottom: 64px !important;
+  }
+  html:has(.weered-mobile-nav) .ofc-decor {
+    top: 64px;
+    right: 12px;
+  }
+  /* What's on a room's stage, between the top and the bar. */
+  html:has(.weered-mobile-nav) :is(.ars-stage, .frl-stage) {
+    top: calc((100dvh - 56px) / 2);
+    height: calc(100dvh - 76px);
+  }
+  /* The top bar's menus scroll inside themselves on a short screen. */
+  .ofc-menu {
+    max-height: calc(100dvh - 140px);
+    overflow-y: auto;
+  }
+  /* Opened on a phone, a chat already has the whole screen. */
+  .weered-chat-fullscreen-cta[aria-label="Go fullscreen"] {
+    display: none !important;
+  }
+  /* The page scrolls down, never across: one row too wide slid all of it. */
+  .weered-center {
+    overflow-x: hidden;
+  }
+}

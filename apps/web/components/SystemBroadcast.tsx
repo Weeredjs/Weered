@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useProHost } from "./office/useOffice";
 
@@ -132,10 +132,35 @@ export default function SystemBroadcast() {
     setMsgs((prev) => prev.filter((m) => (m.id || m.ts) !== (msg.id || msg.ts)));
   }
 
-  if (msgs.length === 0 || frontDoor) return null;
+  // How much of the window's top the strip covers, for what's fixed there: on a
+  // phone it lay over the top of an open chat or the Menu, and the chat's
+  // Collapse was under it (styles/43-phone.css).
+  const strip = useRef<HTMLDivElement | null>(null);
+  const showing = msgs.length > 0 && !frontDoor;
+  useEffect(() => {
+    const el = strip.current;
+    if (!showing || !el) return;
+    const root = document.documentElement;
+    const measure = () =>
+      root.style.setProperty(
+        "--weered-strip-h",
+        `${Math.max(0, Math.round(el.getBoundingClientRect().bottom))}px`,
+      );
+    measure();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    window.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("scroll", measure);
+      root.style.removeProperty("--weered-strip-h");
+    };
+  }, [showing]);
+
+  if (!showing) return null;
 
   return (
-    <div style={{ position: "relative", zIndex: 9999 }}>
+    <div ref={strip} style={{ position: "relative", zIndex: 9999 }}>
       {msgs.map((msg) => {
         const s = LEVEL_STYLES[msg.level] || LEVEL_STYLES.info;
         return (

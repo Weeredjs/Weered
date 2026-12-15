@@ -58,6 +58,11 @@ export default function RoomSetup({
   const [toGroup, setToGroup] = useState(true);
   const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
+  // The phone's tab bar stays in view under this window: its buttons close it first.
+  useEffect(() => {
+    window.addEventListener("weered:sheets:clear", onClose);
+    return () => window.removeEventListener("weered:sheets:clear", onClose);
+  }, [onClose]);
   const [note, setNote] = useState("");
 
   useEffect(() => {

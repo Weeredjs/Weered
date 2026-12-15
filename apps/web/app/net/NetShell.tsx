@@ -5,6 +5,7 @@
 // rewrites them here; anywhere else /net/* goes to replyall.group.
 import Link from "next/link";
 import type { ReactNode } from "react";
+import NetDoor from "./NetDoor";
 
 export const NET_OPERATOR = "Scotia Blue Technology";
 export const NET_PLACE = "Halifax, Nova Scotia";
@@ -32,6 +33,7 @@ export const NET_CSS = `
 .net-menu a:hover,.net-menu a[aria-current="page"]{border-color:#EF9F27;color:#F6C36A}
 .net-cta{background:#EF9F27;color:#14121F!important;border-color:#EF9F27}
 .net-cta:hover{background:#F6B04A}
+.net-back{order:-1}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .net-sheet p a,html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .net-sheet li a{color:#F6C36A!important;text-decoration:underline;text-underline-offset:3px}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .net-cta{background:#EF9F27!important;color:#14121F!important;border-color:#EF9F27!important}
 .net-sheet{width:min(980px,100%);box-sizing:border-box;padding:34px clamp(18px,4vw,44px) 38px;border-radius:14px;
@@ -118,10 +120,7 @@ export default function NetShell({
               {m.label}
             </Link>
           ))}
-          {/* Accounts only (James 2026-12-05): in is through the sign-in door. */}
-          <Link className="net-cta" href="/login?next=%2Flobby%2Fcommons">
-            Sign in or join
-          </Link>
+          <NetDoor />
         </nav>
       </header>
       <main className="net-sheet">{children}</main>

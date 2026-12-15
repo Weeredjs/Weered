@@ -247,7 +247,7 @@ div.ofc-search .ofc-search-field input{flex:1;min-width:0;height:auto!important;
 .ofc-search-tick{color:#EF9F27;font-weight:900}
 .ofc-search-none{padding:12px 10px;font-size:13px;color:rgba(170,186,206,.9)}
 @media (max-width:820px){
-  div.ofc-search{flex:0 0 auto}
+  div.ofc-search{flex:0 0 auto;min-width:0}
   .ofc-search-btn{display:inline-flex}
   .ofc-search-field{display:none}
   div.ofc-search.is-wide{position:fixed;top:10px;left:10px;right:10px;z-index:9300}

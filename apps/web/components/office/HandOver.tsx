@@ -186,7 +186,7 @@ export default function HandOver({
 }
 
 const CSS = `
-.ofc-ho{position:relative;width:min(600px,100%);box-sizing:border-box;padding:20px;border-radius:14px;color:#EEF3F9;background:linear-gradient(180deg,#132c4d,#0e2340);border:1px solid rgba(239,159,39,.3);box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:10px;max-height:calc(100vh - 90px);overflow:auto}
+.ofc-ho{position:relative;width:min(600px,100%);box-sizing:border-box;padding:20px;border-radius:14px;color:#EEF3F9;background:linear-gradient(180deg,#132c4d,#0e2340);border:1px solid rgba(239,159,39,.3);box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:10px;max-height:100%;overflow:auto}
 .ofc-ho h2{margin:0;font-size:22px}
 .ofc-ho p{margin:0;font-size:13.5px;line-height:1.5;color:rgba(214,226,240,.88)}
 .ofc-ho-x{position:absolute;top:10px;right:12px;background:none;border:none;color:rgba(170,186,206,.9);font-size:20px;cursor:pointer}

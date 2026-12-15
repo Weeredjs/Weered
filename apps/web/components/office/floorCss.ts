@@ -251,7 +251,7 @@ html[data-office-skin] .ofc-input.is-pct input{padding:0 26px 0 10px}
 /* ---- a panel opened as a sheet (narrow screens) ---- */
 .ofc-sheet-back{position:fixed;inset:0;z-index:8900;background:color-mix(in srgb,var(--o-040c18) 66%,transparent);backdrop-filter:blur(3px);
   display:flex;align-items:flex-start;justify-content:center;padding:64px 12px 12px}
-.ofc-sheet{width:100%;max-width:560px;max-height:calc(100vh - 80px);overflow:auto;border-radius:14px}
+.ofc-sheet{width:100%;max-width:560px;max-height:100%;overflow:auto;border-radius:14px}
 .ofc-sheet .ofc-desk{flex:none;overflow:visible}
 .ofc-sheet .ofc-head{padding-right:50px;flex-wrap:wrap}
 .ofc-sheet .ofc-building{flex:none;height:460px}

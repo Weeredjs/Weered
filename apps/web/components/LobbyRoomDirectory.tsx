@@ -489,6 +489,21 @@ export default function LobbyRoomDirectory({
     );
   }
 
+  const roomSetup = setupOpen && (
+    <RoomSetup
+      lobbyId={lobbyId}
+      floorName={lobbyName}
+      onClose={() => setSetupOpen(false)}
+      onMade={(id) => {
+        setSetupOpen(false);
+        try {
+          join?.(`room:${id}`);
+        } catch {}
+        router.push(`/room/${encodeURIComponent(id)}`);
+      }}
+    />
+  );
+
   if (rooms.length === 0) {
     return (
       <div
@@ -511,7 +526,7 @@ export default function LobbyRoomDirectory({
           Be the first to start one.
         </div>
         <button
-          onClick={() => setShowCreate(true)}
+          onClick={() => (isProHost() ? setSetupOpen(true) : setShowCreate(true))}
           style={{
             zIndex: 2,
             padding: "8px 22px",
@@ -529,6 +544,7 @@ export default function LobbyRoomDirectory({
         >
           <span>{labels.icon}</span> {labels.btn}
         </button>
+        {roomSetup}
         {showCreate && (
           <div
             style={{
@@ -877,20 +893,7 @@ export default function LobbyRoomDirectory({
           </button>
         </div>
 
-        {setupOpen && (
-          <RoomSetup
-            lobbyId={lobbyId}
-            floorName={lobbyName}
-            onClose={() => setSetupOpen(false)}
-            onMade={(id) => {
-              setSetupOpen(false);
-              try {
-                join?.(`room:${id}`);
-              } catch {}
-              router.push(`/room/${encodeURIComponent(id)}`);
-            }}
-          />
-        )}
+        {roomSetup}
         {showAlerts && (
           <AlertsPanel
             lobbyId={lobbyId}

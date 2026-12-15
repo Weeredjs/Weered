@@ -260,7 +260,7 @@ function Face({ p }: { p: Person }) {
 
 const CSS = `
 .ofc-gp-veil{position:fixed;inset:0;z-index:9100;background:rgba(4,12,24,.62);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:60px 14px 16px}
-.ofc-fp{position:relative;width:min(680px,100%);max-height:calc(100vh - 90px);overflow:auto;box-sizing:border-box;padding:20px 20px 18px;border-radius:14px;color:#EEF3F9;
+.ofc-fp{position:relative;width:min(680px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:20px 20px 18px;border-radius:14px;color:#EEF3F9;
   background:linear-gradient(180deg,#132c4d,#0e2340);border:1px solid rgba(239,159,39,.3);box-shadow:0 24px 60px rgba(0,0,0,.55)}
 .ofc-fp h2{margin:2px 0 8px;font-size:22px}
 .ofc-fp-x{position:absolute;top:10px;right:12px;background:none;border:none;color:rgba(170,186,206,.9);font-size:20px;cursor:pointer}
