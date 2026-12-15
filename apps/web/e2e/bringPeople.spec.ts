@@ -25,6 +25,9 @@ test.describe("bringing people in", () => {
   test.setTimeout(180_000);
 
   async function register(page: Page, username: string) {
+    // For a moment as the page arrives there are two of them, the old and the
+    // new, and asking for its words then fails the test outright (2026-12-15).
+    await expect(page.locator(".wl-btn")).toHaveCount(1, { timeout: 15000 });
     await expect(page.locator(".wl-btn")).toHaveText("Create account");
     await page.getByPlaceholder("your_handle").fill(username);
     await page.getByPlaceholder("you@example.com").fill(`${username}@example.com`);
@@ -201,6 +204,7 @@ test.describe("bringing people in", () => {
     await expect(page).toHaveURL(/\/login\?mode=register&next=%2Flobby%2Fcreate/, {
       timeout: 15000,
     });
+    await expect(page.locator(".wl-btn")).toHaveCount(1, { timeout: 15000 });
     await expect(page.locator(".wl-btn")).toHaveText("Create account");
     expect(askedAboutCreate).toEqual([]);
   });
