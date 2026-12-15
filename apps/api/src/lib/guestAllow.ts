@@ -51,6 +51,15 @@ export const GUEST_ALLOWED_PATHS = new Set([
 const OWN_NOTE = /^\/office\/board\/[A-Za-z0-9_-]{1,64}$/;
 
 /**
+ * On a firm's floor, what a guest may send: a request for a call (routes/
+ * floorCalls.ts, which checks their pass is for that floor), and a booking or
+ * the cancelling of one by its own key (routes/floorCalendar.ts, open to anyone
+ * without a session too). A client on a pass was refused both bookings until
+ * 2026-12-15.
+ */
+const FLOOR_SEND = /^\/floors\/(?:calendar\/cancel|[A-Za-z0-9_-]{1,64}\/(?:calls|calendar\/book))$/;
+
+/**
  * A host pass (the office's advisor link: scripts/host-link.sh, GET
  * /office/host-pass) is as narrow as a guest's. It works on the office's own
  * routes and on the three that let it into a room and out again; every other
@@ -70,5 +79,6 @@ export function hostMayCall(path: string): boolean {
 export function guestMayCall(method: string, path: string, lobbyGuestRead: boolean): boolean {
   if (GUEST_ALLOWED_PATHS.has(path)) return true;
   if (String(method).toUpperCase() === "DELETE" && OWN_NOTE.test(path)) return true;
+  if (String(method).toUpperCase() === "POST" && FLOOR_SEND.test(path)) return true;
   return lobbyGuestRead;
 }

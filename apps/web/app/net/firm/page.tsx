@@ -47,6 +47,7 @@ export default function Firm() {
             <li>Your own address, your logo and your colours</li>
             <li>Rooms with voice, video and screen sharing</li>
             <li>Your people, joined by your email domain or your say-so</li>
+            <li>Sessions for a client&apos;s staff, where anyone can quietly ask you for a call</li>
             <li>Guest passes for clients, and a page where they book time with you</li>
             <li>A forum of your own</li>
           </ul>

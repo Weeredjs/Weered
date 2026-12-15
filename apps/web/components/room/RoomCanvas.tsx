@@ -42,6 +42,7 @@ import FloorForum from "../office/FloorForum";
 import { openCalendar } from "../office/CalendarOverlay";
 import { isMyOfficeRoom } from "@/lib/myOffice";
 import RoomQa from "./RoomQa";
+import RoomCalls from "./RoomCalls";
 import RoomForumDrawer from "./RoomForumDrawer";
 import { isHostOf } from "@/lib/hostOf";
 
@@ -1437,6 +1438,7 @@ function RoomMemberToolbar({
       )}
 
       <RoomQa roomId={roomId} host={isOwner || isMod} />
+      <RoomCalls roomId={roomId} />
 
       {showSpeaker && (
         <span

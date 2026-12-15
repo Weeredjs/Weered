@@ -8,6 +8,7 @@
 //   guest passes        30 days after the pass ends (guest accounts themselves
 //                       go the hour they end: index.ts)
 //   bookings            12 months after the meeting
+//   requests for a call 12 months after they asked, or 30 days after the floor went
 //   questions to Mate   90 days
 //   audit records       12 months (floor, room and site audits)
 //   roster entries      12 months for someone who never joined
@@ -18,6 +19,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync, renameSync } f
 import { prisma } from "./prisma";
 import { log } from "./logger";
 import { readCal, writeCal } from "./floorCalendar";
+import { readCalls, writeCalls } from "./floorCalls";
 import { readRosters, writeRosters, type RosterPerson } from "./floorRoster";
 
 const DAY = 86400_000;
@@ -44,6 +46,29 @@ function bookings(now: number): JobResult {
   }
   if (live() && found) writeCal(cal);
   return { job: "bookings", found, removed: live() ? found : 0 };
+}
+
+async function callRequests(now: number): Promise<JobResult> {
+  const c = readCalls();
+  const ids = Object.keys(c.floors);
+  const gone = new Set(
+    ids.length
+      ? (
+          await prisma.lobby.findMany({
+            where: { id: { in: ids }, deletedAt: { lt: new Date(now - 30 * DAY) } },
+            select: { id: true },
+          })
+        ).map((l) => l.id)
+      : [],
+  );
+  let found = 0;
+  for (const [id, f] of Object.entries(c.floors)) {
+    const keep = gone.has(id) ? [] : f.asks.filter((a) => Date.parse(a.at) >= now - 365 * DAY);
+    found += f.asks.length - keep.length;
+    if (live()) f.asks = keep;
+  }
+  if (live() && found) writeCalls(c);
+  return { job: "requests for a call", found, removed: live() ? found : 0 };
 }
 
 function mateQuestions(now: number): JobResult {
@@ -123,7 +148,15 @@ async function deletedFloors(now: number): Promise<JobResult> {
 /** Run every job once and record the run. */
 export async function runRetention(now = Date.now()): Promise<JobResult[]> {
   const out: JobResult[] = [];
-  for (const job of [guestPasses, bookings, mateQuestions, audits, rosterEntries, deletedFloors]) {
+  for (const job of [
+    guestPasses,
+    bookings,
+    callRequests,
+    mateQuestions,
+    audits,
+    rosterEntries,
+    deletedFloors,
+  ]) {
     try {
       out.push(await job(now));
     } catch (e) {

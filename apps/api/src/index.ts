@@ -116,6 +116,7 @@ import officeRoomRoutes from "./routes/officeRooms";
 import arsenalRoutes from "./routes/arsenal";
 import proProfileRoutes from "./routes/proProfile";
 import floorCalendarRoutes from "./routes/floorCalendar";
+import floorCallsRoutes from "./routes/floorCalls";
 import floorAffiliationRoutes from "./routes/floorAffiliation";
 import officeMateRoutes from "./routes/officeMate";
 import floorClaimRoutes from "./routes/floorClaims";
@@ -1095,6 +1096,7 @@ async function main() {
   // Reply All: a member's professional profile and their latest posts.
   await app.register(proProfileRoutes, { authFromHeader });
   await app.register(floorCalendarRoutes, { authFromHeader });
+  await app.register(floorCallsRoutes, { authFromHeader });
   await app.register(floorAffiliationRoutes, { authFromHeader });
   await app.register(officeMateRoutes, { authFromHeader });
   await app.register(floorClaimRoutes, { authFromHeader });

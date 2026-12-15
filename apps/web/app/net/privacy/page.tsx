@@ -3,7 +3,7 @@ import Link from "next/link";
 import NetShell from "../NetShell";
 
 // The policy James approved (FINAL DRAFT 2026-12-07, published on his word
-// 2026-12-08). Change the words only on his word, and move the date with them.
+// 2026-12-08; requests for a call added on his word 2026-12-15). Change the words only on his word, and move the date with them.
 export const metadata: Metadata = {
   title: { absolute: "Privacy Policy · Reply All" },
   description:
@@ -44,6 +44,11 @@ const COLLECT: [string, string, string][] = [
     "To send invites and reminders to both sides",
   ],
   [
+    "Requests for a call",
+    "When a guest asks a floor to call them: their name, how to reach them, and what it's about",
+    "So the floor's owner can call them",
+  ],
+  [
     "Use",
     "Floors and rooms you open, who's in a room right now",
     "To run presence and your Recent list, and to improve Reply All",
@@ -76,6 +81,7 @@ const KEEP: [string, string][] = [
   ],
   ["Guest-pass names", "30 days after the pass ends"],
   ["Bookings", "12 months"],
+  ["Requests for a call", "12 months"],
   ["Questions to Mate", "90 days"],
   ["Ordinary server and access logs", "90 days"],
   [
@@ -140,7 +146,7 @@ export default function Privacy() {
     <NetShell page="privacy">
       <p className="net-kicker">Privacy Policy</p>
       <h1>Privacy Policy</h1>
-      <p className="net-updated">Last updated: December 8, 2026</p>
+      <p className="net-updated">Last updated: December 15, 2026</p>
 
       <h2>1. Who we are</h2>
       <p>
@@ -165,6 +171,11 @@ export default function Privacy() {
         <strong>Guests.</strong> Someone a floor invites with a guest pass gives only a name, and is
         a guest of that floor until the pass ends. We keep the name and the pass until 30 days after
         it ends.
+      </p>
+      <p>
+        <strong>People who ask for a call.</strong> A guest can ask the floor&apos;s owner to call
+        them. They give a name, how to reach them, and what it&apos;s about. Only that floor&apos;s
+        owner and admins see it, and we keep it for 12 months.
       </p>
       <p>
         <strong>People who book a meeting.</strong> Someone booking on a floor&apos;s booking page
@@ -197,11 +208,11 @@ export default function Privacy() {
       <p>
         A firm&apos;s floor is run by its owner and the admins they choose. They can see who&apos;s
         on their floor and how each person was confirmed, the email domains they&apos;ve set, their
-        floor&apos;s bookings and guest passes, and what&apos;s posted in their floor&apos;s rooms.
-        They can remove people from their floor. If you join with a work address on your firm&apos;s
-        domain, you&apos;re confirmed for that firm and its owner is told. If you&apos;re not one of
-        theirs, they can remove you. Staff at Scotia Blue Technology can see what&apos;s needed to
-        run and support Reply All, limited by role.
+        floor&apos;s bookings, requests for a call and guest passes, and what&apos;s posted in their
+        floor&apos;s rooms. They can remove people from their floor. If you join with a work address
+        on your firm&apos;s domain, you&apos;re confirmed for that firm and its owner is told. If
+        you&apos;re not one of theirs, they can remove you. Staff at Scotia Blue Technology can see
+        what&apos;s needed to run and support Reply All, limited by role.
       </p>
 
       <h2>5. Fathom</h2>

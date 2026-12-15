@@ -27,6 +27,25 @@ describe("what a guest token may call", () => {
       expect(guestMayCall(m, p, false)).toBe(false);
   });
 
+  it("may ask a floor for a call, book a time and cancel it, and nothing else there", () => {
+    for (const p of [
+      "/floors/ravelstone/calls",
+      "/floors/ravelstone/calendar/book",
+      "/floors/calendar/cancel",
+    ])
+      expect(guestMayCall("POST", p, false), p).toBe(true);
+    for (const [m, p] of [
+      ["DELETE", "/floors/ravelstone/calls"],
+      ["POST", "/floors/ravelstone/calls/offer"],
+      ["POST", "/floors/ravelstone/calls/abc"],
+      ["DELETE", "/floors/ravelstone/calls/abc"],
+      ["POST", "/floors/ravelstone/calendar/settings"],
+      ["DELETE", "/floors/ravelstone/calendar/booking/abc"],
+      ["POST", "/floors/a/b/calls"],
+    ] as const)
+      expect(guestMayCall(m, p, false), `${m} ${p}`).toBe(false);
+  });
+
   it("lets a lobby's guest read that lobby (GET), as before", () => {
     expect(guestMayCall("GET", "/lobbies/destiny2", true)).toBe(true);
   });

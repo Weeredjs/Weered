@@ -27,6 +27,8 @@ import OfficeMate from "./OfficeMate";
 import FloorForum from "./FloorForum";
 import HandOver from "./HandOver";
 import FloorPlanCard from "./FloorPlanCard";
+import FloorCallsCard from "./FloorCallsCard";
+import type { Calls } from "./CallList";
 import GetOne from "./GetOne";
 import { isGuestSession } from "@/lib/guestSession";
 
@@ -176,6 +178,25 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   const [team, setTeam] = useState(false);
   const [plan, setPlan] = useState(false);
   const closePlan = useCallback(() => setPlan(false), []);
+  // Who asked this floor for a call (room/RoomCalls.tsx): its owner's and admins'.
+  const [calls, setCalls] = useState<Calls | null>(null);
+  const [callsOpen, setCallsOpen] = useState(false);
+  const closeCalls = useCallback(() => setCallsOpen(false), []);
+  useEffect(() => {
+    if (!cal.host || !firm) return setCalls(null);
+    let live = true;
+    fetch(`${API}/floors/${encodeURIComponent(lobbyId)}/calls`, {
+      credentials: "include",
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => live && setCalls(j?.ok ? j : null))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [cal.host, firm, lobbyId]);
+  const toCall = calls?.calls.filter((c) => !c.doneAt).length || 0;
   // A firm floor's owner: the setup checklist (FloorSetup.tsx).
   const setup = useSetup(lobbyId, cal.owner && firm);
   useEffect(() => {
@@ -367,6 +388,14 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
                 onClick={() => setPeople(true)}
               />
             )}
+            {calls && (
+              <DeskItem
+                icon="call"
+                label={toCall ? `Calls to make (${toCall})` : "Calls to make"}
+                hint="Guests who asked for one"
+                onClick={() => setCallsOpen(true)}
+              />
+            )}
             {cal.owner && firm && !floor.demo && (
               <DeskItem
                 icon="plan"
@@ -408,6 +437,15 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
           </DeskGroup>
           {forum && (
             <FloorForum lobbyId={lobbyId} floorName={floor.name} onClose={() => setForum(false)} />
+          )}
+          {callsOpen && calls && (
+            <FloorCallsCard
+              lobbyId={lobbyId}
+              floorName={floor.name}
+              calls={calls}
+              onChange={setCalls}
+              onClose={closeCalls}
+            />
           )}
           {plan && <FloorPlanCard lobbyId={lobbyId} floorName={floor.name} onClose={closePlan} />}
           {team && (

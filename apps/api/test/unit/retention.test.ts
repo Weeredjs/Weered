@@ -34,6 +34,22 @@ describe("retention", () => {
     process.env.MATE_LOG_FILE = join(dir, "mate.jsonl");
     process.env.FLOOR_CALENDARS_FILE = join(dir, "cal.json");
     process.env.FLOOR_ROSTERS_FILE = join(dir, "rosters.json");
+    process.env.FLOOR_CALLS_FILE = join(dir, "calls.json");
+    const ask = { by: "g", name: "Sam", reach: "902-555-0148", about: ["life"], room: "r" };
+    writeFileSync(
+      process.env.FLOOR_CALLS_FILE,
+      JSON.stringify({
+        floors: {
+          f1: {
+            offers: {},
+            asks: [
+              { ...ask, id: "old", at: "2026-01-10T15:00:00Z" },
+              { ...ask, id: "new", at: "2027-05-10T15:00:00Z" },
+            ],
+          },
+        },
+      }),
+    );
     writeFileSync(
       process.env.MATE_LOG_FILE,
       [
@@ -82,6 +98,7 @@ describe("retention", () => {
       "RETENTION_RUNS_FILE",
       "MATE_LOG_FILE",
       "FLOOR_CALENDARS_FILE",
+      "FLOOR_CALLS_FILE",
       "FLOOR_ROSTERS_FILE",
       "RETENTION_LIVE",
     ])
@@ -105,6 +122,8 @@ describe("retention", () => {
     await runRetention(now);
     expect(removed.sort()).toEqual(["audits", "invites"]);
     expect(readFileSync(process.env.MATE_LOG_FILE!, "utf8")).not.toMatch(/old/);
+    const calls = JSON.parse(readFileSync(process.env.FLOOR_CALLS_FILE!, "utf8"));
+    expect(calls.floors.f1.asks.map((a: any) => a.id)).toEqual(["new"]);
     const cal = JSON.parse(readFileSync(process.env.FLOOR_CALENDARS_FILE!, "utf8"));
     expect(cal.floors.f1.bookings.map((b: any) => b.id)).toEqual(["b"]);
     const r = JSON.parse(readFileSync(process.env.FLOOR_ROSTERS_FILE!, "utf8"));

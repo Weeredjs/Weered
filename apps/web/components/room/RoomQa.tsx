@@ -103,7 +103,8 @@ export default function RoomQa({ roomId, host }: { roomId: string; host: boolean
             position: "absolute",
             top: "calc(100% + 6px)",
             left: 0,
-            zIndex: 60,
+            // Over the room's own buttons beside it (Arsenal is at 70).
+            zIndex: 90,
             width: 340,
             maxWidth: "calc(100vw - 16px)",
             maxHeight: "min(440px, calc(100dvh - 190px))",

@@ -49,7 +49,7 @@ const PARTS: { h: string; p: string; i: Icon }[] = [
   {
     h: "Guest passes",
     i: "pass",
-    p: "Everyone here has an account. A client coming to one meeting gets a pass instead: a link that ends when you say, and that you can take back.",
+    p: "Everyone here has an account. A client coming to one meeting gets a pass instead: a link that ends when you say, and that you can take back. In a session for a client's staff, anyone can ask you for a call, and only the floor's owner and admins see who.",
   },
   {
     h: "Renewal math",
