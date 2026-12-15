@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const STORAGE_KEY = "weered_cookie_consent";
 const CURRENT_VERSION = 1;
@@ -88,118 +88,68 @@ export default function CookieConsent() {
     }, 180);
   }
 
+  // A slim bar, and room under the page for it: as a card it lay over whatever
+  // was there, the sign-in page's own lines among them (2026-12-15). The app's
+  // frame is exactly the window's height, so it keeps its size.
+  const bar = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = bar.current;
+    if (!show || !el || document.querySelector(".weered-shell")) return;
+    const was = document.body.style.paddingBottom;
+    const fit = () => (document.body.style.paddingBottom = `${el.offsetHeight}px`);
+    fit();
+    window.addEventListener("resize", fit);
+    return () => {
+      window.removeEventListener("resize", fit);
+      document.body.style.paddingBottom = was;
+    };
+  }, [show]);
+
   if (!show) return null;
 
   return (
     <div
+      ref={bar}
       role="dialog"
       aria-label="Cookie consent"
+      className="weered-cookie"
       style={{
-        position: "fixed",
-        left: 16,
-        right: 16,
-        bottom: 16,
-        zIndex: 10000,
-        display: "flex",
-        justifyContent: "center",
-        pointerEvents: "none",
+        opacity: mount ? 1 : 0,
+        transform: mount ? "translateY(0)" : "translateY(20px)",
       }}
     >
-      <div
-        style={{
-          pointerEvents: "auto",
-          width: "100%",
-          maxWidth: 560,
-          background: "var(--weered-panel, rgba(20,18,16,0.98))",
-          border: "1px solid var(--weered-border2, rgba(148,163,184,0.28))",
-          borderRadius: 14,
-          padding: "16px 16px 14px",
-          boxShadow:
-            "0 24px 60px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04), 0 0 40px var(--weered-accent-ring, rgba(124,58,237,0.10))",
-          backdropFilter: "blur(16px)",
-          WebkitBackdropFilter: "blur(16px)",
-          opacity: mount ? 1 : 0,
-          transform: mount ? "translateY(0)" : "translateY(20px)",
-          transition:
-            "opacity 0.22s cubic-bezier(0.22,1,0.36,1), transform 0.26s cubic-bezier(0.22,1,0.36,1)",
-          fontFamily: "inherit",
-          color: "var(--weered-text, rgba(243,244,246,0.95))",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-          <span style={{ fontSize: 16 }}>🍪</span>
-          <div style={{ fontSize: 14, fontWeight: 800, letterSpacing: "-0.01em" }}>
-            Cookies & storage
-          </div>
-        </div>
-        <div
-          style={{
-            fontSize: 12,
-            lineHeight: 1.55,
-            color: "var(--weered-muted, rgba(148,163,184,0.78))",
-            marginBottom: 12,
-          }}
-        >
-          This site uses local storage for the essentials — your login session, theme, and settings.
-          Nothing is shared with third parties by default. You can accept functional preferences
-          (theme sync across tabs) and analytics (helps us see what's broken), or just the
-          essentials.{" "}
-          <a
-            href="/privacy"
-            style={{
-              color: "var(--weered-accent-text, rgba(196,181,253,0.95))",
-              textDecoration: "underline",
-              textUnderlineOffset: 3,
-            }}
-          >
-            Privacy policy
-          </a>
-          .
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            onClick={() => accept(false)}
-            disabled={busy}
-            style={{
-              flex: "1 1 160px",
-              padding: "9px 14px",
-              borderRadius: 9,
-              border: "1px solid var(--weered-border, rgba(148,163,184,0.2))",
-              background: "transparent",
-              color: "var(--weered-muted, rgba(148,163,184,0.88))",
-              fontSize: 12,
-              fontWeight: 700,
-              fontFamily: "inherit",
-              cursor: busy ? "default" : "pointer",
-              letterSpacing: "0.02em",
-            }}
-          >
-            Essentials only
-          </button>
-          <button
-            type="button"
-            onClick={() => accept(true)}
-            disabled={busy}
-            style={{
-              flex: "1 1 160px",
-              padding: "9px 14px",
-              borderRadius: 9,
-              border: "1px solid var(--weered-accent-ring, rgba(124,58,237,0.45))",
-              background: "var(--weered-accent-bg, rgba(124,58,237,0.18))",
-              color: "var(--weered-accent-text, rgba(196,181,253,0.95))",
-              fontSize: 12,
-              fontWeight: 800,
-              fontFamily: "inherit",
-              cursor: busy ? "default" : "pointer",
-              letterSpacing: "0.02em",
-              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)",
-            }}
-          >
-            Accept all
-          </button>
-        </div>
+      <style>{CSS}</style>
+      <p>
+        This site keeps your sign-in, theme and settings in your browser. You can also allow synced
+        preferences, and analytics that show us what&apos;s broken. Nothing is shared with third
+        parties by default. <a href="/privacy">Privacy policy</a>
+      </p>
+      <div>
+        <button type="button" onClick={() => accept(false)} disabled={busy}>
+          Essentials only
+        </button>
+        <button type="button" className="is-all" onClick={() => accept(true)} disabled={busy}>
+          Accept all
+        </button>
       </div>
     </div>
   );
 }
+
+const CSS = `
+.weered-cookie{position:fixed;left:0;right:0;bottom:0;z-index:10000;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px 18px;padding:8px 18px;font-family:inherit;
+  color:var(--weered-text,rgba(243,244,246,.95));background:var(--weered-panel,rgba(20,18,16,.98));border-top:1px solid var(--weered-border2,rgba(148,163,184,.28));box-shadow:0 -10px 30px rgba(0,0,0,.35);
+  transition:opacity .22s cubic-bezier(.22,1,.36,1),transform .26s cubic-bezier(.22,1,.36,1)}
+.weered-cookie p{margin:0;max-width:880px;font-size:12px;line-height:1.45;color:var(--weered-muted,rgba(148,163,184,.88))}
+.weered-cookie a{color:var(--weered-accent-text,rgba(196,181,253,.95));text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.weered-cookie > div{display:flex;gap:8px;flex:none}
+.weered-cookie button{min-height:34px;padding:0 14px;border-radius:8px;font-family:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;
+  color:var(--weered-text,rgba(243,244,246,.92));background:transparent;border:1px solid var(--weered-border2,rgba(148,163,184,.32))}
+.weered-cookie button.is-all{color:var(--weered-accent-text,rgba(196,181,253,.95));background:var(--weered-accent-bg,rgba(124,58,237,.18));border-color:var(--weered-accent-ring,rgba(124,58,237,.45))}
+.weered-cookie button:disabled{cursor:default;opacity:.7}
+@media (max-width:700px){
+  .weered-cookie{flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px}
+  .weered-cookie p{font-size:11.5px;line-height:1.4}
+  .weered-cookie button{flex:1}
+}
+`;

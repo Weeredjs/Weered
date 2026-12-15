@@ -10,6 +10,11 @@ export const metadata: Metadata = {
 // Reply All's free tools (2026-12-04). Only what's built is listed here.
 const TOOLS = [
   {
+    href: "/tools/renewal",
+    name: "Renewal math",
+    what: "An increase checked line by line: health and dental from their claims, life and LTD as the carrier states them, the plan weighted by premium, and what it comes to in dollars.",
+  },
+  {
     href: "/tools/quote",
     name: "Census room",
     what: "A new group's census ready to quote: Fathom's template or your own file, the group in figures (coverage, ages, salaries), what to fix, and the census back in Fathom's template.",

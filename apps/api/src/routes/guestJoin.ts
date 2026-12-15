@@ -249,6 +249,8 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
               .map((x) => ({ id: x.id, name: x.name || "Room", here: inRoom(x.id) })),
             // No Fathom on this floor (lib/officeTenants.ts).
             fathom: !fathomOffOn(r.id),
+            // Its trade (lib/industries.ts): the benefits tools show on a benefits floor.
+            trade: industryOf(readTenants().floors.find((x) => x.id === r.id)?.industry).id,
             concierge:
               host?.on && host.name
                 ? { name: host.name, emoji: host.emoji || "", line: host.welcomeLines[0] || "" }

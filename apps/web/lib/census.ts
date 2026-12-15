@@ -434,7 +434,8 @@ export type Summary = {
   flags: string[];
 };
 
-/** The census in figures, enrolled members only except where it says. */
+/** The census in figures: those enrolled in health and dental, and everyone for
+ *  the salaries life and disability are written on. */
 export function summarize(members: Member[]): Summary {
   const enrolled = members.filter((m) => m.coverage !== "waived");
   const coverage = { single: 0, couple: 0, family: 0, waived: 0, unknown: 0 };
@@ -446,7 +447,9 @@ export function summarize(members: Member[]): Summary {
   for (const m of enrolled) prov.set(m.province || "?", (prov.get(m.province || "?") || 0) + 1);
   const cls = new Map<string, number>();
   for (const m of enrolled) if (m.klass) cls.set(m.klass, (cls.get(m.klass) || 0) + 1);
-  const withSalary = enrolled.filter((m) => m.salary != null && m.salary > 0);
+  // Life and disability can't be waived: someone who waived health and dental is
+  // still in the salary volume.
+  const withSalary = members.filter((m) => m.salary != null && m.salary > 0);
   const volume = withSalary.reduce((s, m) => s + (m.salary || 0), 0);
 
   const flags: string[] = [];
@@ -459,12 +462,12 @@ export function summarize(members: Member[]): Summary {
     flags.push(
       `${count(coverage.unknown, "member's", "members'")} coverage couldn't be read (expected Single, Couple, Family or Waived).`,
     );
-  const noSalary = enrolled.length - withSalary.length;
+  const noSalary = members.length - withSalary.length;
   if (noSalary && withSalary.length)
     flags.push(
       `${count(noSalary, "member has", "members have")} no salary: life, AD&D, LTD and STD need it.`,
     );
-  if (!withSalary.length && enrolled.length)
+  if (!withSalary.length && members.length)
     flags.push("No salaries: life, AD&D, LTD and STD can't be sized without them.");
   const hourly = withSalary.filter((m) => (m.salary || 0) < 300).length;
   if (hourly)

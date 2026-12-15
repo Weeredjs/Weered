@@ -32,6 +32,11 @@ const PARTS: { h: string; p: string; i: Icon }[] = [
     p: "Your logo, your colours, your front-desk line and your rooms, at its own address. A setup checklist, a guided tour and Mate, a helper that knows the floor.",
   },
   {
+    h: "Work, on your floor",
+    i: "math",
+    p: "The tools first, above the rooms: renewal math, a renewal appeal to the underwriter, a census made ready to quote, and the gap finder, which sizes what a group could add.",
+  },
+  {
     h: "Your own office",
     i: "office",
     p: "A room that's yours: a status, a door that's open, knock first or do not disturb, and decorated your way, down to the things on your shelf.",
@@ -92,14 +97,15 @@ export default function Features() {
       <div className="ft-hero">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/brand/replyall/shots/floor.webp"
+          src="/brand/replyall/shots/floor-work.webp"
           width={1400}
           height={733}
-          alt="A firm's floor on Reply All: its front desk and setup checklist, its rooms, its forum and its chat."
+          alt="A firm's floor on Reply All: its work tools, its front desk and rooms, its forum and its chat."
         />
       </div>
       <p className="ft-cap">
-        A firm&apos;s own floor: front desk, rooms, forum and chat. Ravelstone Benefits is made up.
+        A firm&apos;s own floor: work tools, front desk, rooms, forum and chat. Ravelstone Benefits
+        is made up.
       </p>
 
       <div className="ft-row">

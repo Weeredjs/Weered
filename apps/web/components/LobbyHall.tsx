@@ -12,6 +12,7 @@ import LobbyRoomDirectory, { type LobbyPresenceUser } from "./LobbyRoomDirectory
 import LobbyChatPanel from "./LobbyChatPanel";
 import FloorForum from "./office/FloorForum";
 import FrontDesk from "./office/FrontDesk";
+import FloorWork from "./office/FloorWork";
 import { Board, BoardDoors } from "./office/Atrium";
 import { useFloors } from "./office/useOffice";
 import { applyLayout, floorBand, myLayout } from "@/lib/officeLayout";
@@ -354,6 +355,10 @@ function OfficeFloorHall({
         className={commons ? "ofc-floor is-commons" : "ofc-floor is-suite"}
       >
         <div className="ofc-col-left">
+          {floor &&
+            !commons &&
+            floor.tier !== "space" &&
+            (floor.trade || "benefits") === "benefits" && <FloorWork floor={floor} />}
           <FrontDesk lobbyId={lobbyId} />
           {commons && <BoardDoors />}
           <LobbyRoomDirectory

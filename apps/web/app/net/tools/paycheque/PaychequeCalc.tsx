@@ -472,6 +472,7 @@ export const PC_CSS = `
 .pc-input input{flex:1;min-width:0;padding:10px 0;font:inherit;font-size:16px;color:#fff;background:none;border:0;outline:none}
 html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .pc-input input{background:none!important;border:0!important;box-shadow:none!important;padding:10px 0!important;border-radius:0!important}
 .pc select{width:100%;box-sizing:border-box;padding:10px;font:inherit;font-size:15px;color:#fff;background:rgba(6,20,42,.85);border:1px solid rgba(255,255,255,.14);border-radius:8px}
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .pc select{background-color:rgba(6,20,42,.85)!important;border:1px solid rgba(255,255,255,.14)!important}
 .pc select option{background:#0C2140;color:#EEF3F9}
 .pc-example{margin:0!important;padding:10px 12px;border-radius:8px;border:1px dashed rgba(239,159,39,.5);font-size:14.5px!important;color:#F6C36A!important}
 .pc-out{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:12px;background:rgba(6,20,42,.72);border:1px solid rgba(239,159,39,.28)}

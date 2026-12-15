@@ -40,7 +40,7 @@ const ORG_LD = {
   url: "https://replyall.group",
   logo: "https://replyall.group/brand/replyall/icon-512.png",
   description:
-    "A live network for Canada's group benefits and insurance professionals: every firm gets its own office, and the Commons is the open floor.",
+    "A live network for Canada's group benefits and insurance professionals: every firm gets its own floor, and the Commons is the open floor.",
   foundingLocation: "Halifax, Nova Scotia",
   parentOrganization: { "@type": "Organization", name: "Scotia Blue Technology" },
 };

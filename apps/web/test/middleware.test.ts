@@ -200,6 +200,10 @@ describe("a request for a server action", () => {
     expect((await visit("https://replyall.group/help/floor")).rewrite).toBe(
       "http://replyall.group/net/help/floor",
     );
+    for (const t of ["renewal", "quote", "appeal", "paycheque", "hsa"])
+      expect((await visit(`https://replyall.group/tools/${t}`)).rewrite).toBe(
+        `http://replyall.group/net/tools/${t}`,
+      );
     expect((await visit("https://office.eastcoastemployeebenefits.com/privacy")).rewrite).toBe(
       "http://office.eastcoastemployeebenefits.com/net/privacy",
     );

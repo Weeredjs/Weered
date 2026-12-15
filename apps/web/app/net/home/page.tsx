@@ -70,7 +70,7 @@ export default function ReplyAllHome() {
         </figure>
         <div className="ra-tiles">
           <div className="ra-tile">
-            <h2>Every firm gets its own office</h2>
+            <h2>Every firm gets its own floor</h2>
             <p>
               With its name, its look, and rooms for the work that happens live: renewal reviews,
               training, case clinics, product briefings and client meetings.
@@ -79,8 +79,7 @@ export default function ReplyAllHome() {
           <div className="ra-tile">
             <h2>The Commons is the open floor</h2>
             <p>
-              The day&apos;s benefits and insurance news, a renewal calculator, and whoever&apos;s
-              around.
+              The day&apos;s benefits and insurance news, renewal math, and whoever&apos;s around.
             </p>
           </div>
           <div className="ra-tile">

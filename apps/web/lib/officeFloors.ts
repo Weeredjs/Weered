@@ -26,6 +26,8 @@ export type OfficeFloor = {
   bannerUrl?: string | null;
   /** false: the floor carries no Fathom. */
   fathom?: boolean;
+  /** Its trade (api lib/industries.ts): "benefits" unless the firm chose another. */
+  trade?: string;
 };
 
 // The office host's fetch shim sends api.weered.ca to its own /api.

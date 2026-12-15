@@ -39,8 +39,9 @@ const PLANS: {
     price: "$100",
     unit: "a month, or $1,000 a year",
     has: [
-      "Your own floor at its own address",
-      "Your branding and your rooms",
+      "The gap finder: what each group could add, sized",
+      "Your work tools on your own floor",
+      "Your own address, branding and rooms",
       "Your people, confirmed by you",
       "Guest passes and a calendar",
       "A forum of your own",
@@ -119,10 +120,10 @@ export default function Pricing() {
         <div className="ft-shot">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/brand/replyall/shots/floor.webp"
+            src="/brand/replyall/shots/floor-work.webp"
             width={1400}
             height={733}
-            alt="A firm's floor on Reply All: its front desk, rooms, forum and chat, in the firm's own colours."
+            alt="A firm's floor on Reply All: its work tools, front desk, rooms, forum and chat, in the firm's own colours."
           />
         </div>
         <div>
@@ -138,8 +139,9 @@ export default function Pricing() {
 
       <h2>How paying works</h2>
       <p>
-        You pay through Stripe at the end of opening your floor, in Canadian dollars. To cancel,
-        write to us and it&apos;s done. Founding firms keep the deal they joined on.
+        You pay through Stripe at the end of opening your floor, in Canadian dollars. You can cancel
+        it yourself, from your floor&apos;s front desk, and it stays open for what you&apos;ve paid.
+        Founding firms keep the deal they joined on.
       </p>
     </NetShell>
   );

@@ -8,6 +8,8 @@
 //   POST /office/floors/open      a code opens the floor now; otherwise a checkout
 //   GET  /office/floors/finish    back from Stripe: the payment is checked with
 //                                 Stripe itself, then the floor opens
+//   GET  /office/floors/:id/plan  its owner: what it costs, and until when
+//   POST /office/floors/:id/plan  its owner: cancel at the end of what's paid, or keep it
 //
 // Every price is sent inside the checkout, so nothing is set up in Stripe's
 // dashboard; nothing is charged unless the firm completes the checkout.
@@ -317,6 +319,62 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
       });
       writeTenants(store);
       return reply.send({ ok: true, url: session.url });
+    },
+  );
+
+  // What a floor costs and the way out of it, its owner's alone (James
+  // 2026-12-15). Cancelling is Stripe's own "at period end": the floor stays
+  // open for what's been paid, and lib/officeFloorBilling.ts closes it after.
+  const NOT_READ = {
+    ok: false,
+    error: "stripe",
+    message: "We couldn't reach the payment service. Nothing has changed. Try again in a minute.",
+  };
+  async function ownedFloor(req: any): Promise<TenantFloor | null> {
+    const u = opts.authFromHeader((req.headers as any).authorization);
+    const id = String((req.params as any)?.id || "").slice(0, 64);
+    if (!u || (u as any).guest || !id) return null;
+    const lobby = await prisma.lobby.findUnique({ where: { id }, select: { ownerId: true } });
+    if (lobby?.ownerId !== u.id) return null;
+    return readTenants().floors.find((x) => x.id === id && x.status === "active") || null;
+  }
+  const planView = (t: TenantFloor, sub: any) => {
+    const end = Number(sub?.current_period_end || sub?.items?.data?.[0]?.current_period_end || 0);
+    const iso = end ? new Date(end * 1000).toISOString() : null;
+    const ending = !!sub?.cancel_at_period_end;
+    return { ok: true, plan: t.plan, renewsAt: ending ? null : iso, endsAt: ending ? iso : null };
+  };
+  const subOf = (t: TenantFloor) => `/subscriptions/${encodeURIComponent(t.subscription || "")}`;
+
+  app.get("/office/floors/:id/plan", async (req, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const t = await ownedFloor(req);
+    if (!t) return reply.code(404).send({ ok: false, error: "not_found" });
+    if (t.plan === "founding" || !t.subscription)
+      return reply.send({ ok: true, plan: "founding", freeUntil: t.freeUntil || null });
+    const sub = await stripe("GET", subOf(t)).catch(() => null);
+    return sub?.id ? reply.send(planView(t, sub)) : reply.code(502).send(NOT_READ);
+  });
+
+  app.post(
+    "/office/floors/:id/plan",
+    { config: { rateLimit: { max: 10, timeWindow: "10 minutes" } } },
+    async (req, reply) => {
+      const t = await ownedFloor(req);
+      if (!t) return reply.code(404).send({ ok: false, error: "not_found" });
+      const cancel = (req.body as any)?.cancel;
+      if (typeof cancel !== "boolean" || t.plan === "founding" || !t.subscription)
+        return reply.code(400).send({
+          ok: false,
+          error: "nothing_to_change",
+          message: "There's nothing to cancel on this floor.",
+        });
+      const sub = await stripe("POST", subOf(t), {
+        cancel_at_period_end: String(cancel),
+      }).catch(() => null);
+      if (!sub?.id || !!sub.cancel_at_period_end !== cancel) return reply.code(502).send(NOT_READ);
+      log.info("[floor]", cancel ? "cancelled" : "kept", t.id);
+      return reply.send(planView(t, sub));
     },
   );
 

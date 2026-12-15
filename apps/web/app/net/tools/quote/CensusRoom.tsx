@@ -20,9 +20,10 @@ import {
   type Field,
 } from "@/lib/census";
 import { readXlsx } from "@/lib/xlsxRead";
+import { START_TERMS, findGaps, type PlanTerms } from "@/lib/gapFinder";
 import { PC_CSS } from "../paycheque/PaychequeCalc";
-
-const FATHOM_URL = "https://fathom.scotiablue.com/";
+import FathomNext from "./FathomNext";
+import { GF_CSS, GapList, PlanTermsForm } from "./GapFinder";
 
 const money = (n: number) =>
   n.toLocaleString("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
@@ -30,11 +31,13 @@ const pct = (n: number, of: number) => (of ? `${Math.round((n / of) * 100)}%` : 
 
 type Loaded = { file: string; rows: string[][]; header: number; cols: Record<Field, number> };
 
-export default function CensusRoom() {
+/** `gaps`: on a firm's floor, with the gap finder (components/office/FloorWork.tsx). */
+export default function CensusRoom({ gaps = false }: { gaps?: boolean }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState("");
   const [effective, setEffective] = useState(nextFirst());
   const [over, setOver] = useState(false);
+  const [terms, setTerms] = useState<PlanTerms>(START_TERMS);
   const input = useRef<HTMLInputElement>(null);
 
   const open = async (f: File | undefined | null) => {
@@ -74,6 +77,10 @@ export default function CensusRoom() {
     [loaded, effective],
   );
   const s = useMemo(() => (read ? summarize(read.members) : null), [read]);
+  const found = useMemo(
+    () => (gaps && read ? findGaps(read.members, terms) : null),
+    [gaps, read, terms],
+  );
   const headerCells = loaded ? loaded.rows[loaded.header] : [];
   const missingCore = loaded
     ? (["dob", "coverage"] as Field[]).filter(
@@ -96,7 +103,7 @@ export default function CensusRoom() {
 
   return (
     <div className="pc cr">
-      <style>{PC_CSS + CR_CSS}</style>
+      <style>{PC_CSS + CR_CSS + (gaps ? GF_CSS : "")}</style>
       <div className="pc-in">
         <fieldset>
           <legend>1 · The census</legend>
@@ -194,6 +201,7 @@ export default function CensusRoom() {
             )}
           </fieldset>
         )}
+        {gaps && loaded && <PlanTermsForm terms={terms} onChange={setTerms} />}
       </div>
 
       <section className="pc-out" aria-live="polite">
@@ -206,7 +214,7 @@ export default function CensusRoom() {
             <p className="pc-line">
               Drop a census on the left. You&apos;ll see the group in figures here: who&apos;s
               enrolled, their ages, coverage and salaries, and anything to fix before it&apos;s
-              quoted.
+              quoted.{gaps ? " Add the plan's terms and it sizes what the group could add." : ""}
             </p>
             <p className="pc-fine">
               The file is read in your browser. Nothing in it, names included, is sent anywhere.
@@ -232,7 +240,9 @@ export default function CensusRoom() {
                 <span>Salary volume</span>
                 <b>{s.salaried ? money(s.salaryVolume) : "–"}</b>
                 <small>
-                  {s.averageSalary ? `${money(s.averageSalary)} on average` : "no salaries"}
+                  {s.averageSalary
+                    ? `${money(s.averageSalary)} on average${s.waived ? ", waivers included" : ""}`
+                    : "no salaries"}
                 </small>
               </div>
               <div>
@@ -307,18 +317,17 @@ export default function CensusRoom() {
               </div>
             )}
 
-            <div className="pc-acts">
-              <button type="button" onClick={downloadClean}>
-                Download in Fathom&apos;s template
-              </button>
-              <a className="cr-btn cr-ghost" href={FATHOM_URL} target="_blank" rel="noopener">
-                Price it in Fathom →
-              </a>
-            </div>
-            <p className="pc-fine">
-              Fathom prices the group, reads its current plan and builds the client deck. Upload the
-              template file there. This page read the census in your browser and sent nothing.
-            </p>
+            {found && <GapList result={found} effective={effective} />}
+            <FathomNext onDownload={downloadClean} />
+            {!gaps && (
+              <p className="pc-fine">
+                On your firm&apos;s floor, the gap finder sizes what the group could add: life and
+                LTD above the plan&apos;s maximums, and the lines it doesn&apos;t have.{" "}
+                <a href="/firm" target="_blank" rel="noopener">
+                  About a floor
+                </a>
+              </p>
+            )}
           </>
         )}
       </section>

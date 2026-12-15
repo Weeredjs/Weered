@@ -5,6 +5,16 @@ export type OfficeNews = { date: string; title: string; line: string; href?: str
 
 export const OFFICE_NEWS: OfficeNews[] = [
   {
+    date: "2026-12-15",
+    title: "Work, first on your firm's floor",
+    line: "Renewal math, the appeal letter, the census room and the calculators open right there, and stay as you left them.",
+  },
+  {
+    date: "2026-12-15",
+    title: "The gap finder",
+    line: "On your firm's floor: drop a census, add the plan's terms, and see what the group could add, counted and sized. The file never leaves your browser.",
+  },
+  {
     date: "2026-12-05",
     title: "Your own office",
     line: "A room of your own that floats with you or pins to your firm's floor. Your status shows wherever your name does.",

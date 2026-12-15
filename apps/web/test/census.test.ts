@@ -117,7 +117,8 @@ describe("the census in figures", () => {
       ].join("\n"),
     );
     const s = summarize(readMembers(rows, 0, matchColumns(rows[0]), "2027-01-01").members);
-    expect(s).toMatchObject({ rows: 5, enrolled: 4, waived: 1, averageAge: 57, salaried: 3 });
+    // Waiving health and dental doesn't waive life or disability: their salary counts.
+    expect(s).toMatchObject({ rows: 5, enrolled: 4, waived: 1, averageAge: 57, salaried: 4 });
     expect(s.coverage).toMatchObject({ single: 2, couple: 1, family: 1, waived: 1 });
     expect(s.bands.find((b) => b.label === "65 and over")?.n).toBe(2);
     const flags = s.flags.join(" | ");

@@ -12,7 +12,7 @@
 // what's new in the building (lib/officeNews.ts).
 
 import { DeskGroup, DeskItem, DESK_MENU_CSS } from "./DeskMenu";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { FloorMark, OPEN_DIRECTORY } from "./OfficeDirectory";
 import { conciergeLine, floorKind, visitorName } from "@/lib/officeFloors";
@@ -26,6 +26,7 @@ import FloorTour, { OPEN_FLOOR_TOUR, tourSeen } from "./FloorTour";
 import OfficeMate from "./OfficeMate";
 import FloorForum from "./FloorForum";
 import HandOver from "./HandOver";
+import FloorPlanCard from "./FloorPlanCard";
 import GetOne from "./GetOne";
 import { isGuestSession } from "@/lib/guestSession";
 
@@ -173,6 +174,8 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   // The owner's people (FirmPeople.tsx); the owner's email opens it (?people=1).
   const [people, setPeople] = useState(false);
   const [team, setTeam] = useState(false);
+  const [plan, setPlan] = useState(false);
+  const closePlan = useCallback(() => setPlan(false), []);
   // A firm floor's owner: the setup checklist (FloorSetup.tsx).
   const setup = useSetup(lobbyId, cal.owner && firm);
   useEffect(() => {
@@ -364,6 +367,14 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
                 onClick={() => setPeople(true)}
               />
             )}
+            {cal.owner && firm && !floor.demo && (
+              <DeskItem
+                icon="plan"
+                label="Your floor's plan"
+                hint="What it costs, and cancelling"
+                onClick={() => setPlan(true)}
+              />
+            )}
           </DeskGroup>
           <DeskGroup title="Around the building">
             <DeskItem
@@ -398,6 +409,7 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
           {forum && (
             <FloorForum lobbyId={lobbyId} floorName={floor.name} onClose={() => setForum(false)} />
           )}
+          {plan && <FloorPlanCard lobbyId={lobbyId} floorName={floor.name} onClose={closePlan} />}
           {team && (
             <InviteTeam
               lobbyId={lobbyId}
