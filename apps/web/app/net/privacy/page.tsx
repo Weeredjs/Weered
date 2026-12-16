@@ -239,10 +239,11 @@ export default function Privacy() {
           <strong>Resend</strong> (on Amazon Web Services): sending our email.
         </li>
         <li>
-          <strong>Anthropic</strong>: the AI model behind Mate, the renewal appeal letter, and
-          Fathom or a floor&apos;s host when you ask one something in chat. It gets what you ask
-          them, and your name if you ask a host, never the rest of your rooms or messages. Anthropic
-          doesn&apos;t use it to train its models.
+          <strong>Anthropic</strong>: the AI model behind Mate, the renewal appeal letter, the
+          &quot;describe it&quot; boxes, and Fathom or a floor&apos;s host when you ask one
+          something in chat. It gets what you type there, your name if you ask a host, and the name
+          and settings of the floor you&apos;re working on, never the rest of your rooms or
+          messages. Anthropic doesn&apos;t use it to train its models.
         </li>
         <li>
           <strong>Google</strong> and <strong>LinkedIn</strong>: sign-in, only if you choose them.
