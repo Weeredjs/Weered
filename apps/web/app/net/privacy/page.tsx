@@ -146,7 +146,7 @@ export default function Privacy() {
     <NetShell page="privacy">
       <p className="net-kicker">Privacy Policy</p>
       <h1>Privacy Policy</h1>
-      <p className="net-updated">Last updated: December 15, 2026</p>
+      <p className="net-updated">Last updated: December 16, 2026</p>
 
       <h2>1. Who we are</h2>
       <p>
@@ -239,9 +239,10 @@ export default function Privacy() {
           <strong>Resend</strong> (on Amazon Web Services): sending our email.
         </li>
         <li>
-          <strong>Anthropic</strong>: the AI model behind Mate. It gets what you type to Mate and
-          the setup guide, never your rooms or messages. Anthropic doesn&apos;t use it to train its
-          models.
+          <strong>Anthropic</strong>: the AI model behind Mate, the renewal appeal letter, and
+          Fathom or a floor&apos;s host when you ask one something in chat. It gets what you ask
+          them, and your name if you ask a host, never the rest of your rooms or messages. Anthropic
+          doesn&apos;t use it to train its models.
         </li>
         <li>
           <strong>Google</strong> and <strong>LinkedIn</strong>: sign-in, only if you choose them.
