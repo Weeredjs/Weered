@@ -43,6 +43,7 @@ const PLANS: {
       "Your work tools on your own floor",
       "Your own address, branding and rooms",
       "Your people, confirmed by you",
+      "A public page clients can find, if you want one",
       "Guest passes and a calendar",
       "A forum of your own",
     ],

@@ -9,6 +9,7 @@
 //                       go the hour they end: index.ts)
 //   bookings            12 months after the meeting
 //   requests for a call 12 months after they asked, or 30 days after the floor went
+//   firms' public pages 30 days after the floor went; a person, once they leave
 //   questions to Mate   90 days
 //   audit records       12 months (floor, room and site audits)
 //   roster entries      12 months for someone who never joined
@@ -20,6 +21,8 @@ import { prisma } from "./prisma";
 import { log } from "./logger";
 import { readCal, writeCal } from "./floorCalendar";
 import { readCalls, writeCalls } from "./floorCalls";
+import { readPages, worksThere, writePages } from "./floorPage";
+import { readAff } from "./floorAffiliation";
 import { readRosters, writeRosters, type RosterPerson } from "./floorRoster";
 
 const DAY = 86400_000;
@@ -71,6 +74,40 @@ async function callRequests(now: number): Promise<JobResult> {
   }
   if (live() && found) writeCalls(c);
   return { job: "requests for a call", found, removed: live() ? found : 0 };
+}
+
+/** A firm's public page goes with its floor; someone who has left the firm
+ *  comes off what's kept, not only off what's shown (lib/floorPage.ts). */
+async function firmPages(now: number): Promise<JobResult> {
+  const ids = Object.keys(readPages().floors);
+  const lobbies = ids.length
+    ? await prisma.lobby.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, ownerId: true, deletedAt: true },
+      })
+    : [];
+  // The database first, the pages after, with nothing awaited before the write.
+  const store = readPages();
+  const aff = readAff();
+  let found = 0;
+  for (const l of lobbies) {
+    const page = store.floors[l.id];
+    if (!page) continue;
+    if (l.deletedAt && l.deletedAt.getTime() < now - 30 * DAY) {
+      found++;
+      if (live()) delete store.floors[l.id];
+      continue;
+    }
+    // A firm list that couldn't be read looks empty: nobody is dropped on its word.
+    if (!aff.floors[l.id]) continue;
+    for (const uid of Object.keys(page.people || {})) {
+      if (worksThere(aff, l.id, uid, l.ownerId)) continue;
+      found++;
+      if (live()) delete page.people[uid];
+    }
+  }
+  if (live() && found) writePages(store);
+  return { job: "firms' public pages", found, removed: live() ? found : 0 };
 }
 
 function mateQuestions(now: number): JobResult {
@@ -154,6 +191,7 @@ export async function runRetention(now = Date.now()): Promise<JobResult[]> {
     guestPasses,
     bookings,
     callRequests,
+    firmPages,
     mateQuestions,
     audits,
     rosterEntries,

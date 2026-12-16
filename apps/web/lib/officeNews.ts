@@ -5,6 +5,11 @@ export type OfficeNews = { date: string; title: string; line: string; href?: str
 
 export const OFFICE_NEWS: OfficeNews[] = [
   {
+    date: "2026-12-16",
+    title: "A public page for your firm",
+    line: "Run a floor? Write one page about the firm that clients can find in a search, with how to reach you and a way to book. It's on the front desk, and off until you turn it on.",
+  },
+  {
     date: "2026-12-15",
     title: "I'd like a call",
     line: "Running a session for a client's staff? Turn on Calls in the room, and anyone there can ask you to call them. Only the floor's owner and admins see who.",

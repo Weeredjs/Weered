@@ -20,6 +20,8 @@ export function GET(req: Request) {
         "Allow: /privacy",
         "Allow: /guidelines",
         "Allow: /firm",
+        // A firm's own public page, when its owner has turned it on.
+        "Allow: /firms/",
         "Allow: /brand/",
         "Allow: /og/",
         // Every page in the sitemap, and the sitemap itself: Google wouldn't

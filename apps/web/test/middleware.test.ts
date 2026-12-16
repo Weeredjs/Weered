@@ -170,6 +170,26 @@ describe("a request for a server action", () => {
     );
   });
 
+  it("opens a firm's public page at its own address, and its floor for someone signed in", async () => {
+    const { middleware } = await import("../middleware");
+    const signedIn = async (url: string) =>
+      (
+        await middleware(
+          new NextRequest(url, { headers: { host: new URL(url).host, cookie: "weered_token=x" } }),
+        )
+      ).headers.get("location");
+    const door = "https://replyall.group/firms/ravelstone?door=1";
+    expect((await visit("https://ravelstone.replyall.group/")).to).toBe(door);
+    expect((await visit(door)).rewrite).toBe("http://replyall.group/net/firms/ravelstone?door=1");
+    expect(await signedIn(door)).toBe("https://replyall.group/lobby/ravelstone");
+    // Asked for by its own name, the page is the page, signed in or not.
+    expect(await signedIn("https://replyall.group/firms/ravelstone")).toBeNull();
+    // Nowhere but on Reply All.
+    expect((await visit("https://weered.ca/net/firms/ravel-stone")).to).toBe(
+      "https://replyall.group/firms/ravel-stone",
+    );
+  });
+
   it("answers Reply All's robots.txt and sitemap with its own, and leaves others' alone", async () => {
     expect((await visit("https://replyall.group/robots.txt")).rewrite).toBe(
       "http://replyall.group/replyall-robots",

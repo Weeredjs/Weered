@@ -9,7 +9,7 @@
 // except <label>.weered.ca: someone's place, a lobby's own weered.ca address
 // or a paying member's name (api lib/weeredHosts.ts).
 import { NextResponse, type NextRequest } from "next/server";
-import { NET_PAGE } from "./lib/netPages";
+import { FIRM_PAGE, NET_PAGE } from "./lib/netPages";
 
 const OWN_HOST =
   /(^|\.)(weered\.ca|eastcoastemployeebenefits\.com|scotiablue\.com|replyall\.group)$|^(localhost|127\.0\.0\.1)$|\.localhost$/i;
@@ -88,7 +88,20 @@ export async function middleware(req: NextRequest) {
     to.protocol = "http:";
     return NextResponse.rewrite(to);
   }
-  const inNet = req.nextUrl.pathname.match(/^\/net\/([a-z]+(?:\/[a-z]+)?)\/?$/);
+  // A firm's public page (app/net/firms/[id]). Someone signed in who came by the
+  // firm's own address (?door=1, below) wants their floor, as before.
+  const firmPage = req.nextUrl.pathname.match(FIRM_PAGE);
+  if (office && firmPage && !host.startsWith("www.")) {
+    if (req.nextUrl.searchParams.has("door") && req.cookies.get("weered_token")?.value)
+      return NextResponse.redirect(new URL(`/lobby/${firmPage[1]}`, `https://${host}`), 307);
+    const to = req.nextUrl.clone();
+    to.pathname = `/net/firms/${firmPage[1]}`;
+    to.protocol = "http:";
+    return NextResponse.rewrite(to);
+  }
+  const inNet = req.nextUrl.pathname.match(
+    /^\/net\/(firms\/[A-Za-z0-9_-]{1,64}|[a-z]+(?:\/[a-z]+)?)\/?$/,
+  );
   if (inNet && !office)
     return NextResponse.redirect(new URL(`/${inNet[1]}`, "https://replyall.group"), 308);
   // Reply All (James 2026-12-01): the network on the office's code under its own
@@ -137,6 +150,13 @@ export async function middleware(req: NextRequest) {
   if (firm) {
     // Its booking page keeps its name: shapebenefits.replyall.group/book.
     const book = /^\/book\/?$/.test(req.nextUrl.pathname) ? "/book" : "";
+    // Its front door is the firm's public page, when it has one on; that page
+    // sends everyone else on to the floor, where they sign in.
+    if (req.nextUrl.pathname === "/")
+      return NextResponse.redirect(
+        new URL(`/firms/${encodeURIComponent(firm[1])}?door=1`, "https://replyall.group"),
+        307,
+      );
     return NextResponse.redirect(
       new URL(
         `/lobby/${encodeURIComponent(firm[1])}${book}${book ? req.nextUrl.search : ""}`,

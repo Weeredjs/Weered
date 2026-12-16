@@ -28,6 +28,7 @@ import FloorForum from "./FloorForum";
 import HandOver from "./HandOver";
 import FloorPlanCard from "./FloorPlanCard";
 import FloorCallsCard from "./FloorCallsCard";
+import FirmPageCard, { useFirmPage } from "./FirmPageCard";
 import type { Calls } from "./CallList";
 import GetOne from "./GetOne";
 import { isGuestSession } from "@/lib/guestSession";
@@ -196,6 +197,12 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
       live = false;
     };
   }, [cal.host, firm, lobbyId]);
+  const [member, setMember] = useState(false);
+  useEffect(() => setMember(!isGuestSession()), []);
+  // The firm's public page: the owner's to write, its people's to be on.
+  const [firmPage, setFirmPage] = useFirmPage(lobbyId, firm && member);
+  const [pageOpen, setPageOpen] = useState(false);
+  const closePage = useCallback(() => setPageOpen(false), []);
   const toCall = calls?.calls.filter((c) => !c.doneAt).length || 0;
   // A firm floor's owner: the setup checklist (FloorSetup.tsx).
   const setup = useSetup(lobbyId, cal.owner && firm);
@@ -211,8 +218,6 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   const [tour, setTour] = useState(false);
   const [mateOpen, setMateOpen] = useState(false);
   const [forum, setForum] = useState(false);
-  const [member, setMember] = useState(false);
-  useEffect(() => setMember(!isGuestSession()), []);
   useEffect(() => {
     if (!setup.steps || !left) return;
     // The tour first, Mate when it's done (the walk 12-06: both, and the
@@ -396,6 +401,22 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
                 onClick={() => setCallsOpen(true)}
               />
             )}
+            {firmPage && (firmPage.owner || firmPage.on) && (
+              <DeskItem
+                icon="page"
+                label={firmPage.owner ? "Your public page" : "The firm's public page"}
+                hint={
+                  firmPage.owner
+                    ? firmPage.on
+                      ? "On: clients can find you"
+                      : "Off: let clients find you"
+                    : firmPage.listing
+                      ? "See it, and be on it"
+                      : "What clients see"
+                }
+                onClick={() => setPageOpen(true)}
+              />
+            )}
             {cal.owner && firm && !floor.demo && (
               <DeskItem
                 icon="plan"
@@ -445,6 +466,15 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
               calls={calls}
               onChange={setCalls}
               onClose={closeCalls}
+            />
+          )}
+          {pageOpen && firmPage && (
+            <FirmPageCard
+              lobbyId={lobbyId}
+              floorName={floor.name}
+              state={firmPage}
+              onChange={setFirmPage}
+              onClose={closePage}
             />
           )}
           {plan && <FloorPlanCard lobbyId={lobbyId} floorName={floor.name} onClose={closePlan} />}

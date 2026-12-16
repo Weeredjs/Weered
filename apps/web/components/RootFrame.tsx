@@ -44,7 +44,7 @@ import UnreadIndicator from "./UnreadIndicator";
 import InstallPrompt from "./InstallPrompt";
 import KeyboardShortcuts from "./KeyboardShortcuts";
 import CookieConsent from "./CookieConsent";
-import { NET_PAGE } from "@/lib/netPages";
+import { FIRM_PAGE, NET_PAGE } from "@/lib/netPages";
 import BugReportButton from "./BugReportButton";
 import { OFFICE_SKIN_CSS } from "./officeSkinCss";
 import { isOfficeRoomPath } from "@/lib/officeRooms";
@@ -71,6 +71,9 @@ const OFFICE_LOGO_STYLE = (
 function isNetPage(pathname: string | null): boolean {
   if (!pathname) return false;
   if (pathname.startsWith("/net/")) return true;
+  // Made on every visit, so the server knows it by this address too, not only
+  // by /net/...; Reply All's is the only site that has one.
+  if (FIRM_PAGE.test(pathname)) return true;
   if (typeof document === "undefined") return false;
   if (!document.documentElement.hasAttribute("data-pro-host")) return false;
   if (

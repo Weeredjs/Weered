@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const removed: string[] = [];
+let firms: any[] = [];
 vi.mock("../../src/lib/prisma", () => ({
   prisma: {
     invite: {
@@ -16,7 +17,7 @@ vi.mock("../../src/lib/prisma", () => ({
       count: async () => 1,
       deleteMany: async () => (removed.push("audits"), { count: 1 }),
     },
-    lobby: { findMany: async () => [] },
+    lobby: { findMany: async (q: any) => (q.select?.ownerId ? firms : []) },
     room: { count: async () => 0, deleteMany: async () => ({ count: 0 }) },
   },
 }));
@@ -35,6 +36,9 @@ describe("retention", () => {
     process.env.FLOOR_CALENDARS_FILE = join(dir, "cal.json");
     process.env.FLOOR_ROSTERS_FILE = join(dir, "rosters.json");
     process.env.FLOOR_CALLS_FILE = join(dir, "calls.json");
+    process.env.FLOOR_PAGES_FILE = join(dir, "pages.json");
+    process.env.FLOOR_AFFILIATIONS_FILE = join(dir, "aff.json");
+    firms = [];
     const ask = { by: "g", name: "Sam", reach: "902-555-0148", about: ["life"], room: "r" };
     writeFileSync(
       process.env.FLOOR_CALLS_FILE,
@@ -129,5 +133,42 @@ describe("retention", () => {
     const r = JSON.parse(readFileSync(process.env.FLOOR_ROSTERS_FILE!, "utf8"));
     expect(r.floors.f1.people.map((p: any) => p.name)).toEqual(["B"]);
     expect(lastRuns()[0]).toMatchObject({ live: true });
+  });
+
+  it("takes down a deleted firm's public page, and whoever has left a firm", async () => {
+    const page = (people: object) => ({ on: true, about: "x", people });
+    const at = "2027-01-01T00:00:00Z";
+    writeFileSync(
+      process.env.FLOOR_PAGES_FILE!,
+      JSON.stringify({
+        floors: {
+          gone: page({ boss: at }),
+          here: page({ boss: at, ana: at, left: at }),
+          unread: page({ ana: at }),
+        },
+      }),
+    );
+    writeFileSync(
+      process.env.FLOOR_AFFILIATIONS_FILE!,
+      JSON.stringify({
+        floors: { here: { domains: [], people: { ana: { status: "approved", at } } } },
+      }),
+    );
+    firms = [
+      { id: "gone", ownerId: "boss", deletedAt: new Date("2027-04-01") },
+      { id: "here", ownerId: "boss", deletedAt: null },
+      { id: "unread", ownerId: "boss", deletedAt: null },
+    ];
+    const job = (r: any[]) => r.find((x) => x.job === "firms' public pages");
+    const kept = () => JSON.parse(readFileSync(process.env.FLOOR_PAGES_FILE!, "utf8")).floors;
+    delete process.env.RETENTION_LIVE;
+    expect(job(await runRetention(now))).toMatchObject({ found: 2, removed: 0 });
+    expect(Object.keys(kept())).toEqual(["gone", "here", "unread"]);
+    process.env.RETENTION_LIVE = "on";
+    expect(job(await runRetention(now))).toMatchObject({ found: 2, removed: 2 });
+    delete process.env.RETENTION_LIVE;
+    expect(Object.keys(kept())).toEqual(["here", "unread"]);
+    expect(Object.keys(kept().here.people)).toEqual(["boss", "ana"]);
+    expect(Object.keys(kept().unread.people)).toEqual(["ana"]);
   });
 });

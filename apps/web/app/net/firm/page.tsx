@@ -49,6 +49,7 @@ export default function Firm() {
             <li>Your people, joined by your email domain or your say-so</li>
             <li>Sessions for a client&apos;s staff, where anyone can quietly ask you for a call</li>
             <li>Guest passes for clients, and a page where they book time with you</li>
+            <li>A public page about the firm that clients can find, off until you turn it on</li>
             <li>A forum of your own</li>
           </ul>
           <p className="net-note">Ravelstone Benefits, in the picture, is made up.</p>

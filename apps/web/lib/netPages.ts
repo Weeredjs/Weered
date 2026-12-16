@@ -21,5 +21,8 @@ const PAGES = [
   "reset-password",
 ];
 
+/** A firm's public page, its floor in the first group (app/net/firms/[id]). */
+export const FIRM_PAGE = /^\/firms\/([A-Za-z0-9_-]{1,64})\/?$/;
+
 /** One of those pages, its name in the first group. */
 export const NET_PAGE = new RegExp(`^/(${PAGES.join("|")})/?$`);

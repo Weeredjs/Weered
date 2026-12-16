@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { NET_PAGE, NET_TOOLS } from "../lib/netPages";
+import { FIRM_PAGE, NET_PAGE, NET_TOOLS } from "../lib/netPages";
 
 // Reply All's public pages are served from one list. A tool built and left off
 // it was a 404 the first time, and lost its look the second (2026-12-15).
@@ -24,5 +24,12 @@ describe("Reply All's public pages", () => {
     expect(NET_PAGE.exec("/tools/renewal/")?.[1]).toBe("tools/renewal");
     for (const p of ["/", "/lobby/commons", "/tools/other", "/aboutus", "/x/about"])
       expect(NET_PAGE.test(p), p).toBe(false);
+  });
+
+  it("keeps a firm's page apart from the page that opens a floor", () => {
+    expect(FIRM_PAGE.exec("/firms/shape-benefits/")?.[1]).toBe("shape-benefits");
+    for (const p of ["/firm", "/firms", "/firms/", "/firms/a/b", "/firms/a.b", "/x/firms/a"])
+      expect(FIRM_PAGE.test(p), p).toBe(false);
+    expect(NET_PAGE.test("/firms/shape-benefits")).toBe(false);
   });
 });

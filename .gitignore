@@ -141,8 +141,10 @@ apps/web/public/maps/*
 !apps/web/public/maps/.gitkeep
 floor-calendars.json
 floor-calls.json
+floor-pages.json
 floor-calendars.json.*.tmp
 floor-calls.json.*.tmp
+floor-pages.json.*.tmp
 # Copies of any of these made by hand on the server before a change.
 /*.json.bak*
 /*.json.before-*
