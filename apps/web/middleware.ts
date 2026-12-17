@@ -57,8 +57,15 @@ export async function middleware(req: NextRequest) {
   const res = await route(req);
   // Files (the icon, robots.txt, the sitemap) aren't pages: the icon is meant
   // to show beside the results.
+  // Nor is /net/...: in production a page rewritten there comes through here a
+  // second time under that path, and was marked noindex itself (2026-12-17).
   const path = req.nextUrl.pathname;
-  if (NETWORK_HOST.test(hostOf(req)) && !path.includes(".") && !searchable(path))
+  if (
+    NETWORK_HOST.test(hostOf(req)) &&
+    !path.includes(".") &&
+    !path.startsWith("/net/") &&
+    !searchable(path)
+  )
     res.headers.set("X-Robots-Tag", "noindex");
   return res;
 }

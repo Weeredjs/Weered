@@ -218,6 +218,9 @@ describe("a request for a server action", () => {
     expect((await visit("https://replyall.group/login")).robots).toBe("noindex");
     for (const p of ["/", "/about", "/tools/hsa", "/firms/ravelstone"])
       expect((await visit(`https://replyall.group${p}`)).robots, p).toBeNull();
+    // The second pass a rewritten page gets in production, under its inner path.
+    for (const p of ["/net/home", "/net/about", "/net/tools/hsa", "/net/firms/ravelstone"])
+      expect((await visit(`http://replyall.group${p}`)).robots, p).toBeNull();
     // Weered keeps them, and says nothing about them.
     expect(await visit("https://weered.ca/forum")).toMatchObject({ next: true, robots: null });
   });
