@@ -4,6 +4,7 @@ import NetShell from "../../NetShell";
 import AppealWriter from "./AppealWriter";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/tools/appeal" },
   title: { absolute: "Renewal appeal · Reply All" },
   description:
     "Draft a broker's appeal of a group benefits renewal to the carrier's underwriter: the increases, the carrier's basis, your grounds. Free for members; nothing kept.",

@@ -14,6 +14,7 @@ import StatusDot from "./office/StatusDot";
 import FavouriteSpots from "./office/FavouriteSpots";
 import { usePersonCard } from "./office/useOffice";
 import { isProHost } from "@/lib/officeFloors";
+import FathomCard, { isFathomName } from "./office/FathomCard";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 const FONT =
@@ -1134,7 +1135,13 @@ export function useUserHover(opts?: {
     if (timerRef.current) clearTimeout(timerRef.current);
   }, []);
 
-  const card = hover ? (
+  const card = !hover ? null : isFathomName(hover.userId) ? (
+    <FathomCard
+      position={hover.pos}
+      onMouseEnter={cancelClose}
+      onMouseLeave={() => scheduleClose(180)}
+    />
+  ) : (
     <UserHoverCard
       userId={hover.userId}
       userName={hover.userName}
@@ -1147,7 +1154,7 @@ export function useUserHover(opts?: {
       onViewProfile={opts?.onViewProfile}
       onMessage={opts?.onMessage}
     />
-  ) : null;
+  );
 
   return { openHover, scheduleClose, cancelClose, card };
 }

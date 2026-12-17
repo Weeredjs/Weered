@@ -77,6 +77,7 @@ export default async function profileRoutes(app: FastifyInstance, opts: Opts) {
           : { OR: [{ usernameKey: userId.toLowerCase() }, { name: userId }] },
         select: {
           id: true,
+          usernameKey: true,
           isGuest: true,
           name: true,
           bio: true,
@@ -133,6 +134,8 @@ export default async function profileRoutes(app: FastifyInstance, opts: Opts) {
       return reply.send({
         id: u.id,
         name: u.name,
+        // The Operator is part of Weered: the page offers no Block on it.
+        ...(u.usernameKey === "operator" ? { system: true } : {}),
         bio: u.bio || "",
         statusText: (u as any).statusText || null,
         statusEmoji: (u as any).statusEmoji || null,

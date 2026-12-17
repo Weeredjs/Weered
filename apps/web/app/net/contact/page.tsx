@@ -3,6 +3,7 @@ import NetShell from "../NetShell";
 import ContactForm from "./ContactForm";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/contact" },
   title: { absolute: "Contact · Reply All" },
   description:
     "Questions, a floor for your firm, press, privacy or something broken: write to Reply All.",

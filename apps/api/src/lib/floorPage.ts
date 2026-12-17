@@ -93,10 +93,6 @@ export function phoneNumber(v: unknown): string | null {
   return digits >= 7 && digits <= 15 && /^[\d\s()+.,x#extEXT-]+$/.test(s) ? s : null;
 }
 
-/** Naming people in public waits on the privacy policy's paragraph about it
- *  (James's word); until then nobody can be added and nobody is shown. */
-export const peopleListed = () => process.env.FLOOR_PAGE_PEOPLE === "on";
-
 export const ABOUT_MIN = 40;
 
 /** Apply what the owner sent, only those fields, or say what's wrong. */
@@ -145,7 +141,7 @@ export function worksThere(a: AffFile, floorId: string, userId: string, ownerId:
   return userId === ownerId || a.floors[floorId]?.people?.[userId]?.status === "approved";
 }
 
-/** Who shows on the page: they added themselves, they still work there, and
+/** Who shows on the page, as the privacy policy says (section 4): they added themselves, they still work there, and
  *  they added themselves since the firm last took them on. Someone removed and
  *  later confirmed again isn't put back on a public page without asking. */
 export function shownPeople(
@@ -154,7 +150,6 @@ export function shownPeople(
   page: FloorPage,
   ownerId: string | null,
 ): string[] {
-  if (!peopleListed()) return [];
   return Object.entries(page.people)
     .filter(([uid, at]) => {
       if (uid === ownerId) return true;

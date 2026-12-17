@@ -5,6 +5,7 @@ import NetShell, { NET_OPERATOR, NET_PLACE } from "../NetShell";
 // The terms James approved (FINAL DRAFT 2026-12-07, published on his word
 // 2026-12-08). Change the words only on his word, and move the date with them.
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/terms" },
   title: { absolute: "Terms of Service · Reply All" },
   description: "The terms for using Reply All.",
 };

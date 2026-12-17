@@ -4,6 +4,7 @@ import NetShell from "../../NetShell";
 import CensusRoom from "./CensusRoom";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/tools/quote" },
   title: { absolute: "Census room · Reply All" },
   description:
     "Get a new group's census ready to quote: Fathom's template or your own file, the group in figures, and what to fix. Free, nothing sent anywhere.",

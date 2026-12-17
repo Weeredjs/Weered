@@ -4,6 +4,7 @@ import NetShell from "../NetShell";
 import Glyph, { type Icon } from "../Glyph";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/pricing" },
   title: { absolute: "Pricing · Reply All" },
   description:
     "Reply All is free to join. A firm's own floor is $100 a month or $1,000 a year; founding firms get their first year free.",

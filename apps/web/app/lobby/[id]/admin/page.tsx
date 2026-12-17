@@ -43,6 +43,25 @@ const OFFICE_LABEL: Record<string, string> = {
   delete: "Close the floor",
 };
 
+const ADMIN_CSS = `
+.lba-cols{flex:1;min-height:0;display:grid;grid-template-columns:200px minmax(0,1fr) 280px}
+.lba-pick{display:none}
+@media (max-width:1023px){.lba-cols{grid-template-columns:180px minmax(0,1fr) 240px}}
+@media (max-width:860px){
+  .lba-cols{display:flex;flex-direction:column}
+  .lba-nav,.lba-title{display:none!important}
+  .lba-main,.lba-chat{flex:1;min-width:0;border-left:0!important}
+  .lba-cols:not(.is-chat) .lba-chat,.lba-cols.is-chat .lba-main{display:none!important}
+  .lba-head{flex-wrap:wrap;gap:8px 12px;padding:10px 14px!important}
+  .lba-body{padding:16px 14px 40px!important}
+  .lba-two{grid-template-columns:minmax(0,1fr)!important}
+  .lba-row{flex-wrap:wrap;gap:2px 12px!important}
+  .lba-pick{display:flex;align-items:center;gap:10px;flex-shrink:0;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
+  .lba-pick span{font-size:13px;opacity:.65}
+  .lba-pick select{flex:1;min-width:0;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:16px;font-weight:700}
+  .lba-pick option{background:#14121f;color:#f3f4f6}
+}`;
+
 export default function LobbyAdminPage() {
   const params = useParams();
   const ctx = useWeered();
@@ -60,6 +79,10 @@ export default function LobbyAdminPage() {
     if (wantTab && NAV_ITEMS.some((n) => n.id === wantTab)) setNav(wantTab as NavId);
   }, [wantTab]);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  // On a phone one pane shows at a time, picked from a list at the top: the
+  // three columns left the middle one no width, so the buttons seemed to do
+  // nothing and the chat ran off the screen (a member's note, 2026-12-16).
+  const [chatPane, setChatPane] = useState(false);
 
   const adminRoomId = `@admin-${lobbyId}`;
 
@@ -160,7 +183,9 @@ export default function LobbyAdminPage() {
         overflow: "hidden",
       }}
     >
+      <style>{ADMIN_CSS}</style>
       <div
+        className="lba-head"
         style={{
           borderBottom: `1px solid ${accent}25`,
           padding: "12px 20px",
@@ -246,10 +271,28 @@ export default function LobbyAdminPage() {
         />
       )}
 
-      <div
-        style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "200px 1fr 280px" }}
-      >
+      <label className="lba-pick">
+        <span>Show</span>
+        <select
+          value={chatPane ? "@chat" : nav}
+          onChange={(e) => {
+            const v = e.target.value;
+            setChatPane(v === "@chat");
+            if (v !== "@chat") setNav(v as NavId);
+          }}
+        >
+          {visibleNav.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.icon} {item.label}
+            </option>
+          ))}
+          <option value="@chat">💬 Team Chat</option>
+        </select>
+      </label>
+
+      <div className={`lba-cols${chatPane ? " is-chat" : ""}`}>
         <div
+          className="lba-nav"
           style={{
             borderRight: "1px solid rgba(255,255,255,.07)",
             padding: "14px 10px",
@@ -318,8 +361,12 @@ export default function LobbyAdminPage() {
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden" }}>
+        <div
+          className="lba-main"
+          style={{ display: "flex", flexDirection: "column", minHeight: 0, overflow: "hidden" }}
+        >
           <div
+            className="lba-title"
             style={{
               padding: "14px 20px 12px",
               borderBottom: "1px solid rgba(255,255,255,.07)",
@@ -331,7 +378,10 @@ export default function LobbyAdminPage() {
               {visibleNav.find((n) => n.id === nav)?.label}
             </div>
           </div>
-          <div style={{ flex: 1, overflowY: "auto", padding: "20px 20px 80px" }}>
+          <div
+            className="lba-body"
+            style={{ flex: 1, overflowY: "auto", padding: "20px 20px 80px" }}
+          >
             {nav === "branding" && <BrandingTab lobby={lobby} onRefresh={load} />}
             {nav === "modules" && <ModulesTab lobby={lobby} onRefresh={load} />}
             {nav === "door" && <FrontDoorTab lobby={lobby} onRefresh={load} />}
@@ -379,6 +429,7 @@ export default function LobbyAdminPage() {
         </div>
 
         <div
+          className="lba-chat"
           style={{
             borderLeft: "1px solid rgba(255,255,255,.07)",
             display: "flex",

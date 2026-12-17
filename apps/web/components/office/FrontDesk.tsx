@@ -410,9 +410,7 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
                     ? firmPage.on
                       ? "On: clients can find you"
                       : "Off: let clients find you"
-                    : firmPage.listing
-                      ? "See it, and be on it"
-                      : "What clients see"
+                    : "See it, and be on it"
                 }
                 onClick={() => setPageOpen(true)}
               />

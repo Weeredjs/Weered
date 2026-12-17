@@ -14,7 +14,6 @@ import {
   editPage,
   mayHavePage,
   pageOf,
-  peopleListed,
   readPages,
   shownPeople,
   worksThere,
@@ -131,7 +130,6 @@ export default async function floorPageRoutes(app: FastifyInstance, opts: Opts) 
       ok: true,
       owner,
       on: page.on,
-      listing: peopleListed(),
       me: shown.includes(u.id),
       ...(owner
         ? {
@@ -170,8 +168,7 @@ export default async function floorPageRoutes(app: FastifyInstance, opts: Opts) 
       const on = (req.body as any)?.on;
       if (!u || !f || typeof on !== "boolean") return reply.code(404).send(missing);
       // Anyone may take themselves off; only someone who works there goes on.
-      if (on && !(peopleListed() && worksThere(readAff(), f.id, u.id, f.ownerId)))
-        return reply.code(404).send(missing);
+      if (on && !worksThere(readAff(), f.id, u.id, f.ownerId)) return reply.code(404).send(missing);
       const store = readPages();
       const page = pageOf(store, f.id);
       if (on) page.people[u.id] = new Date().toISOString();

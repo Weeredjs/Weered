@@ -14,7 +14,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { guestLobbyId } from "@/lib/guestSession";
-import { goToFloor, tierLabel, type OfficeFloor } from "@/lib/officeFloors";
+import {
+  founderDoor,
+  goToFloor,
+  onReplyAll,
+  tierLabel,
+  type OfficeFloor,
+} from "@/lib/officeFloors";
 import { useFloors, useMinute } from "./useOffice";
 
 const W = 300;
@@ -128,6 +134,9 @@ export default function BuildingView({ className = "" }: { className?: string })
     return () => ro.disconnect();
   }, []);
 
+  // His own office on Reply All; the Review Room's door on the ECEB host.
+  const james = floors ? founderDoor() : null;
+  const ra = !!floors && onReplyAll();
   const commons = floors?.find((f) => f.kind === "commons") || null;
   const suites = useMemo(() => (floors || []).filter((f) => f.kind === "suite"), [floors]);
   // The visitor is on their own floor, whatever the last read of it said.
@@ -452,8 +461,19 @@ export default function BuildingView({ className = "" }: { className?: string })
             <circle className="ofc-bld-beacon" cx={mastX} cy={yTop - 23} r="2" fill="#F08A68" />
 
             {/* the advisory office, set back on top */}
-            <a href="/" aria-label="James Stirling's office: the Review Room, at the front door">
-              <title>James Stirling&apos;s office: the Review Room, at the front door</title>
+            <a
+              href={james || undefined}
+              aria-label={
+                ra
+                  ? "James Stirling's office"
+                  : "James Stirling's office: the Review Room, at the front door"
+              }
+            >
+              <title>
+                {ra
+                  ? "James Stirling's office"
+                  : "James Stirling's office: the Review Room, at the front door"}
+              </title>
               <g className="ofc-bld-floor">
                 <rect
                   className="ofc-bld-face"
@@ -501,7 +521,7 @@ export default function BuildingView({ className = "" }: { className?: string })
                   fontWeight={400}
                   fill="rgba(163,180,202,.92)"
                 >
-                  The Review Room
+                  {ra ? "Founder of Reply All" : "The Review Room"}
                 </text>
                 <text
                   x={BX + BW - 44}
@@ -509,14 +529,14 @@ export default function BuildingView({ className = "" }: { className?: string })
                   fill="rgba(163,180,202,.9)"
                   {...caps}
                 >
-                  Advisory
+                  {ra ? "Office" : "Advisory"}
                 </text>
               </g>
             </a>
 
             {/* a storey waiting for the next firm */}
             <a
-              href="/book"
+              href={ra ? "/firm" : "/book"}
               target="_blank"
               rel="noopener"
               aria-label="Ask for a suite for your firm"

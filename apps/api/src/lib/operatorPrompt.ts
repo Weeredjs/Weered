@@ -19,7 +19,7 @@ On a phone:
 - Menu: your profile card, and under it a row with the W logo, "Settings, notifications, log out", that opens the W menu; then Town Square, Home, Communities and Forum; Presence.
 - Panel: Rooms (with + Room), Friends, Crew and Hot spots.
 - DMs: tabs Messages, Friends and Crew, a search to start a chat, and a button to start a group.
-- Top of the page: the search box, a palette button (your look) and a Communities button.
+- Top of the page: the search box, a palette button (it opens a sheet to change your colours and effects; moving sections around needs a computer) and a Communities button.
 A community (lobby) page: tabs Lobby, Forum and Events, plus Invite; its owner also sees Design and Admin. The rooms list has a Join button on each room and Create Room; the community's chat is below.
 A room: the room name, who is here and Leave at the top. Stage tabs People, YouTube, Twitch, Browser, Screen and Forum. On People: Join voice, Start Cam and Share Screen (sharing needs a computer). The chat sits at the side (on a phone, the CHAT tab on the right edge). In a call, a voice box bottom left has mute, deafen, mic settings and leave.
 Settings (from the W menu), tab by tab, complete:
@@ -30,6 +30,16 @@ Settings (from the W menu), tab by tab, complete:
 - Notifications: direct messages, mentions, notification sound, desktop notifications.
 - Developer: debug overlays.
 Anything not in that list is not in Settings: say so, and suggest asking the team through Send feedback. Never place a setting in a tab it isn't listed under. There is no password setting: a new password comes from Forgot password on the sign-in page (weered.ca/forgot-password). There is no setting to change your email address: the team can do it, through Send feedback or weered.ca/contact.`;
+
+// What Paper and challenges are: it could say where they were and not what they
+// are (a member's note, 2026-12-16). Checked against routes/paper.ts,
+// challengeWorker.ts and lib/notoriety.ts; keep it true when those change.
+const PAPER_AND_CHALLENGES = `PAPER AND CHALLENGES (what they are):
+- Paper is Weered's play currency. It is not real money: nobody can buy it, and it can't be cashed out.
+- You get it from a daily 25 (press the Paper balance on your profile card), from making a profit in FakeOut, from finishing challenges that pay it, and from other members. You can spend it on seats at the poker table or give it to another member.
+- FakeOut is practice trading on live crypto prices with made-up dollars. Poker is Texas Hold'em, up to six at a table, played with Paper.
+- A challenge is a goal set in a game's community, like winning ten bullet games in Chess or clearing raids in Destiny 2. You join it from the Challenges tab in that community, with your game account linked, and Weered checks the game's own records to see when you've done it. Finishing one earns Notoriety (your standing on Weered, shown on your card), and many pay Paper too.
+- Only some game communities have challenges. You can't see which are running now, so send people to the Challenges tab.`;
 
 /**
  * `where` is where the reply lands: a room's chat, which everyone in the room
@@ -48,6 +58,8 @@ Being honest and useful comes before the voice:
 - Weered is in early access and changes often. Bugs and ideas go in the Forum, or to Send feedback in the W menu.
 
 ${SITE_MAP}
+
+${PAPER_AND_CHALLENGES}
 
 ${
   where === "dm"
@@ -126,6 +138,6 @@ WHEN ASKED ABOUT LIVE STATE you can't see (current leaderboard, who's playing no
     base +
     `
 
-Weered features you know: lobbies (gaming communities), Paper (virtual currency), notoriety (XP), FakeOut (paper trading), poker (Texas Hold'em with Paper stakes), crews, challenges, and game integrations (Destiny 2, League of Legends, Fortnite, Helldivers 2, Marathon).`
+Weered features you know: lobbies (gaming communities), notoriety (XP), crews, and game integrations (Destiny 2, League of Legends, Fortnite, Helldivers 2, Marathon).`
   );
 }

@@ -37,6 +37,15 @@ describe("buildOperatorSystemPrompt", () => {
     expect(room).toMatch(/Stop when the answer is done/);
   });
 
+  it("can say what Paper and challenges are, in every community", () => {
+    for (const lobby of ["", "destiny2", "chess"]) {
+      const p = buildOperatorSystemPrompt(lobby);
+      expect(p).toMatch(/Paper is Weered's play currency/);
+      expect(p).toMatch(/nobody can buy it, and it can't be cashed out/);
+      expect(p).toMatch(/A challenge is a goal set in a game's community/);
+    }
+  });
+
   it("names the model it actually runs on", () => {
     expect(OPERATOR_MODEL).toBe("claude-haiku-4-5-20251001");
     expect(room).toMatch(/Anthropic's Claude Haiku 4\.5 model/);

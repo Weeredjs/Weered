@@ -3,6 +3,7 @@ import Link from "next/link";
 import NetShell from "../NetShell";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/tools" },
   title: { absolute: "Tools · Reply All" },
   description: "Free tools for people in group benefits and insurance. Nothing you put in is kept.",
 };

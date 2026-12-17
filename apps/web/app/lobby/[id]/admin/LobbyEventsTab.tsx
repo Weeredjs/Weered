@@ -122,7 +122,10 @@ export function LobbyEventsTab({ lobbyId, onRefresh }: { lobbyId: string; onRefr
 
       <div>
         <div style={S.sectionTitle}>Create Event</div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div
+          className="lba-two"
+          style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}
+        >
           <div>
             <div style={S.label}>Title</div>
             <input

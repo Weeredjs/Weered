@@ -16,6 +16,7 @@ import { readTenants } from "../lib/officeTenants";
 import { industryOf } from "../lib/industries";
 import { officeWeather } from "../lib/officeWeather";
 import { floatingOfficeIds } from "../lib/myOffice";
+import { founderOffice } from "../lib/founderOffice";
 import { listedFor } from "../lib/officeRoomAccess";
 
 // A lobby's guest link (James 2026-11-01: "a very nice Microsoft Teams/Zoom"):
@@ -178,7 +179,7 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
   app.get("/office/directory", async (req, reply) => {
     const named = String(((req as any).query || {}).suite || "").slice(0, 64);
     const floors = listedFloors(named);
-    if (!floors.length) return reply.send({ ok: true, floors: [] });
+    if (!floors.length) return reply.send({ ok: true, founder: null, floors: [] });
     const rows = await prisma.lobby.findMany({
       where: { id: { in: floors.map((f) => f.id) }, deletedAt: null },
       select: {
@@ -194,6 +195,7 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
       } as any,
     });
     const byId = new Map(rows.map((r: any) => [r.id, r]));
+    const founder = await founderOffice();
     // Each floor's rooms and who is in them now: the building's lit windows.
     const roomRows = await prisma.room.findMany({
       where: { lobbyId: { in: rows.map((r: any) => r.id) } },
@@ -212,6 +214,8 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
     reply.header("Cache-Control", "no-store");
     return reply.send({
       ok: true,
+      // Where "James Stirling's office" goes on Reply All.
+      founder,
       floors: floors
         .filter((f) => byId.has(f.id))
         .map((f) => {

@@ -26,3 +26,17 @@ export const FIRM_PAGE = /^\/firms\/([A-Za-z0-9_-]{1,64})\/?$/;
 
 /** One of those pages, its name in the first group. */
 export const NET_PAGE = new RegExp(`^/(${PAGES.join("|")})/?$`);
+
+/** Pages reached from an email link: served, and nobody's search result. */
+const FROM_MAIL = /^\/(verify-email|reset-password)\/?$/;
+
+/** A page of Reply All's that search engines may list. Everything else on its
+ *  name is answered "noindex" (middleware.ts). */
+export const searchable = (path: string) =>
+  path === "/" || FIRM_PAGE.test(path) || (NET_PAGE.test(path) && !FROM_MAIL.test(path));
+
+/** Weered's own public pages. The two share one app, so Reply All answered
+ *  these too, and Google listed a few under its name (2026-12-17: an anime
+ *  lobby, the forum, MLB). To someone with no session there they don't exist. */
+export const WEERED_ONLY =
+  /^\/(?:about\/lobby|alternativas|alternatives|apply|ban-court|blog|compare|desktop|explore|forum|gamerlaunch|lfg|map|media-policy|mods|newworld|play|premium|private|requests|safety|store|subscribe|tournaments|why-not-discord|windrose)(?:\/|$)|^\/lobby\/?$/;

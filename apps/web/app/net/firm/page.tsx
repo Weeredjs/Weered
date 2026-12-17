@@ -3,6 +3,7 @@ import NetShell from "../NetShell";
 import FirmBuilder from "./FirmBuilder";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/firm" },
   title: { absolute: "Open your firm's floor · Reply All" },
   description:
     "Your firm's own floor on Reply All, at its own address. $100 a month or $1,000 a year.",

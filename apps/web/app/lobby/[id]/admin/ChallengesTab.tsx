@@ -279,7 +279,10 @@ export function ChallengesTab({ lobbyId }: { lobbyId: string }) {
 
       <div>
         <div style={S.sectionTitle}>Create Challenge</div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div
+          className="lba-two"
+          style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}
+        >
           <div>
             <div style={S.label}>Title</div>
             <input

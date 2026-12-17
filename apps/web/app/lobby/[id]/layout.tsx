@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import LobbySeoSlab from "./LobbySeoSlab";
 import SyncAuthedAttribute from "./SyncAuthedAttribute";
 import RequireAuth from "../../../components/RequireAuth";
+import { KnownLobbyName } from "./lobbyName";
 import { safeJsonLd } from "@/lib/jsonLd";
 import { NETWORK_ORIGIN, networkMetadata, onNetwork } from "@/lib/networkHost";
 
@@ -155,7 +156,9 @@ export default async function LobbyIdLayout(props: {
       {/* Outside the gate: the gate draws a placeholder on the server, and
           this summary is what crawlers that don't run scripts read. */}
       <LobbySeoSlab lobbyId={id} />
-      <RequireAuth>{children}</RequireAuth>
+      <KnownLobbyName id={id} name={name}>
+        <RequireAuth>{children}</RequireAuth>
+      </KnownLobbyName>
     </>
   );
 }

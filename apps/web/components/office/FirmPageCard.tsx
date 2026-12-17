@@ -22,8 +22,6 @@ type Page = {
 export type FirmPageState = {
   owner: boolean;
   on: boolean;
-  /** Whether people can be on the page yet at all. */
-  listing: boolean;
   me: boolean;
   page?: Page;
   people?: number;
@@ -189,7 +187,7 @@ export default function FirmPageCard({
           <h2>{state.owner ? "Your public page" : `${floorName}'s public page`}</h2>
           <p>
             {state.owner
-              ? `One page about the firm that anyone can open, and search engines can list. Nothing on your floor shows on it: no rooms, no chat, ${state.listing ? "nobody's name but those who add themselves" : "nobody's name"}.`
+              ? "One page about the firm that anyone can open, and search engines can list. Nothing on your floor shows on it: no rooms, no chat, nobody's name but those who add themselves."
               : "The firm's own page, open to anyone."}
           </p>
           {state.on ? (
@@ -205,23 +203,21 @@ export default function FirmPageCard({
             <p className="ofc-pg-off">It&apos;s off. Only you can see what&apos;s written here.</p>
           )}
 
-          {state.listing && (
-            <label className="ofc-pg-me">
-              <input
-                type="checkbox"
-                checked={want ?? state.me}
-                disabled={busy}
-                onChange={(e) => void me(e.target.checked)}
-              />
-              <span>
-                <b>Show me on it</b>
-                <small>
-                  Your name, photo, title, designations and LinkedIn link, from your card. Only you
-                  can add yourself, and you can take yourself off here.
-                </small>
-              </span>
-            </label>
-          )}
+          <label className="ofc-pg-me">
+            <input
+              type="checkbox"
+              checked={want ?? state.me}
+              disabled={busy}
+              onChange={(e) => void me(e.target.checked)}
+            />
+            <span>
+              <b>Show me on it</b>
+              <small>
+                Your name, photo, title, designations and LinkedIn link, from your card. Only you
+                can add yourself, and you can take yourself off here.
+              </small>
+            </span>
+          </label>
 
           {state.owner && (
             <form

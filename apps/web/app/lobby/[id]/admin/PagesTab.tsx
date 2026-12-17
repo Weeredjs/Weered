@@ -174,7 +174,10 @@ export function PagesTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh: ()
         }}
       />
 
-      <div style={{ display: "grid", gridTemplateColumns: "200px minmax(0,1fr)", gap: 16 }}>
+      <div
+        className="lba-two"
+        style={{ display: "grid", gridTemplateColumns: "200px minmax(0,1fr)", gap: 16 }}
+      >
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <button
             type="button"

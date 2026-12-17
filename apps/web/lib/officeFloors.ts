@@ -3,6 +3,8 @@
 // visitor walks in with a name, as a guest of that one floor, and walks to
 // another floor the same way. Only the office's own host shows any of this.
 
+import { isGuestSession } from "./guestSession";
+
 export type OfficeFloor = {
   id: string;
   name: string;
@@ -66,6 +68,17 @@ function namedFloor(): string {
   }
 }
 
+let founderRoom = "";
+
+/** Where "James Stirling's office" goes: his own office on Reply All, the
+ *  Review Room's door on the ECEB office's host. Null when there's nowhere to
+ *  send them (he has no office open, or they're here on a guest pass). Known
+ *  once loadFloors() has answered. */
+export function founderDoor(): string | null {
+  if (!onReplyAll()) return "/";
+  return founderRoom && !isGuestSession() ? `/room/${founderRoom}` : null;
+}
+
 export async function loadFloors(): Promise<OfficeFloor[]> {
   try {
     const named = namedFloor();
@@ -74,6 +87,8 @@ export async function loadFloors(): Promise<OfficeFloor[]> {
       { cache: "no-store" },
     );
     const j = await r.json();
+    const room = String(j?.founder?.roomId || "");
+    if (j?.ok) founderRoom = /^my-[0-9a-f]{12}$/.test(room) ? room : "";
     return j?.ok && Array.isArray(j.floors) ? j.floors : [];
   } catch {
     return [];

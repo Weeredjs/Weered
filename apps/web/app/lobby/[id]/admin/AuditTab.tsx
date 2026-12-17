@@ -33,6 +33,7 @@ export function AuditTab({ initialLogs }: { initialLogs: AdminAudit[] }) {
         {filtered.map((l) => (
           <div
             key={l.id}
+            className="lba-row"
             style={{
               display: "flex",
               alignItems: "baseline",

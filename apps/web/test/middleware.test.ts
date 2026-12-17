@@ -26,6 +26,7 @@ async function visit(url: string) {
     to: res.headers.get("location"),
     next: res.headers.get("x-middleware-next") === "1",
     rewrite: res.headers.get("x-middleware-rewrite"),
+    robots: res.headers.get("x-robots-tag"),
   };
 }
 
@@ -165,9 +166,7 @@ describe("a request for a server action", () => {
     );
     expect(signedIn.headers.get("x-middleware-next")).toBe("1");
     // Never the ECEB Review Room's door, which stays on the ECEB host.
-    expect((await visit("https://replyall.group/home")).to).toBe(
-      "https://replyall.group/lobby/commons",
-    );
+    expect((await visit("https://replyall.group/home")).to).toBe("https://replyall.group/");
   });
 
   it("opens a firm's public page at its own address, and its floor for someone signed in", async () => {
@@ -201,6 +200,36 @@ describe("a request for a server action", () => {
       "http://ravelstone.replyall.group/replyall-robots?firm=1",
     );
     expect((await visit("https://weered.ca/robots.txt")).next).toBe(true);
+  });
+
+  it("keeps Weered's own pages off Reply All, and everything private out of search", async () => {
+    // No session: no such page, whatever Google once picked up.
+    for (const p of ["/forum", "/lobby", "/about/lobby/dnd", "/media-policy"])
+      expect(await visit(`https://replyall.group${p}`), p).toMatchObject({
+        rewrite: "http://replyall.group/net/none",
+        robots: "noindex",
+      });
+    expect(await visit("https://replyall.group/home")).toMatchObject({
+      status: 307,
+      to: "https://replyall.group/",
+      robots: "noindex",
+    });
+    expect((await visit("https://replyall.group/lobby/anime")).robots).toBe("noindex");
+    expect((await visit("https://replyall.group/login")).robots).toBe("noindex");
+    for (const p of ["/", "/about", "/tools/hsa", "/firms/ravelstone"])
+      expect((await visit(`https://replyall.group${p}`)).robots, p).toBeNull();
+    // Weered keeps them, and says nothing about them.
+    expect(await visit("https://weered.ca/forum")).toMatchObject({ next: true, robots: null });
+  });
+
+  it("gives Reply All its own icon", async () => {
+    for (const h of ["replyall.group", "ravelstone.replyall.group"])
+      expect((await visit(`https://${h}/favicon.ico`)).rewrite).toBe(
+        `http://${h}/brand/replyall/favicon.ico`,
+      );
+    expect((await visit("https://replyall.group/favicon.ico")).robots).toBeNull();
+    expect((await visit("https://weered.ca/favicon.ico")).next).toBe(true);
+    expect((await visit("https://club.example.com/favicon.ico")).next).toBe(true);
   });
 
   it("serves Reply All's own pages on the office's hosts, and leaves Weered's alone", async () => {

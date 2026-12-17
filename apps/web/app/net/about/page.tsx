@@ -4,6 +4,7 @@ import NetShell, { NET_OPERATOR, NET_PLACE } from "../NetShell";
 import Glyph, { type Icon } from "../Glyph";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/about" },
   title: { absolute: "About · Reply All" },
   description: `Reply All is a place for Canada's group benefits and insurance trade, run by ${NET_OPERATOR} in ${NET_PLACE}.`,
 };

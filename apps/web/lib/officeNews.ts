@@ -5,6 +5,11 @@ export type OfficeNews = { date: string; title: string; line: string; href?: str
 
 export const OFFICE_NEWS: OfficeNews[] = [
   {
+    date: "2026-12-17",
+    title: "Be on your firm's page",
+    line: "When your firm's public page is on, add yourself from the front desk: your name, photo, title and LinkedIn link, from your card. Only you can put yourself there, and you can come off any time.",
+  },
+  {
     date: "2026-12-16",
     title: "A public page for your firm",
     line: "Run a floor? Write one page about the firm that clients can find in a search, with how to reach you and a way to book. It's on the front desk, and off until you turn it on.",

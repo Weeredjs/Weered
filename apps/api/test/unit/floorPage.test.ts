@@ -68,14 +68,12 @@ describe("a firm's public page", () => {
   beforeEach(() => {
     rmSync(process.env.FLOOR_PAGES_FILE!, { force: true });
     people({ ana: confirmed });
-    process.env.FLOOR_PAGE_PEOPLE = "on";
   });
   afterAll(() => {
     rmSync(dir, { recursive: true, force: true });
     for (const k of ["FLOOR_PAGES_FILE", "FLOOR_AFFILIATIONS_FILE", "FLOOR_CALENDARS_FILE"])
       delete process.env[k];
     delete process.env.PRO_PROFILES_FILE;
-    delete process.env.FLOOR_PAGE_PEOPLE;
   });
 
   it("is nobody's to see until the owner writes it and turns it on", async () => {
@@ -98,7 +96,6 @@ describe("a firm's public page", () => {
       ok: true,
       owner: false,
       on: false,
-      listing: true,
       me: false,
     });
   });
@@ -178,14 +175,6 @@ describe("a firm's public page", () => {
     it("an owner's edit can't add anyone", async () => {
       await page(OWNER, { people: { ana: at("2026-12-10") } });
       expect(await names()).toEqual([]);
-    });
-
-    it("are nobody at all until the policy says so", async () => {
-      await me(ANA, true);
-      process.env.FLOOR_PAGE_PEOPLE = "";
-      expect(await names()).toEqual([]);
-      expect((await me(OWNER, true)).statusCode).toBe(404);
-      expect((await me(ANA, false)).statusCode).toBe(200);
     });
   });
 });

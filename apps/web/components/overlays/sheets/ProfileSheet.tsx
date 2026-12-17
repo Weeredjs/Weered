@@ -22,6 +22,7 @@ import { YourColours } from "../YourColours";
 import { frameFx, nameFx } from "../../../lib/looks";
 import { usePersonCard, useProHost } from "../../office/useOffice";
 import ProProfile from "../../office/ProProfile";
+import { FathomSheet, isFathomName } from "../../office/FathomCard";
 
 
 type Profile = {
@@ -36,6 +37,8 @@ type Profile = {
   roomsHosted: number;
   avatarColor?: string;
   avatar?: string;
+  /** The Operator: part of Weered, so there's no Block on it (James 2026-12-17). */
+  system?: boolean;
 };
 
 const TIERS = {
@@ -353,6 +356,11 @@ function FriendButton({ profile, apiBase }: { profile: any; apiBase: string }) {
 }
 
 export default function ProfileSheet({ userId }: { userId: string }) {
+  // On Reply All that id is Fathom, not Weered's Operator.
+  return isFathomName(userId) ? <FathomSheet /> : <PersonSheet userId={userId} />;
+}
+
+function PersonSheet({ userId }: { userId: string }) {
   const w       = useWeered() as any;
   const me      = w?.me;
   const { openSheet } = useOverlay();
@@ -808,9 +816,11 @@ export default function ProfileSheet({ userId }: { userId: string }) {
         actions={!isMe ? (
           <>
             <FriendButton profile={profile} apiBase={apiBase} />
-            <button type="button" className="ofc-pp-btn" onClick={toggleBlock} disabled={blockBusy}>
-              {isBlocked ? "Unblock" : "Block"}
-            </button>
+            {(!profile.system || isBlocked) && (
+              <button type="button" className="ofc-pp-btn" onClick={toggleBlock} disabled={blockBusy}>
+                {isBlocked ? "Unblock" : "Block"}
+              </button>
+            )}
           </>
         ) : null}
         ownTools={isMe ? (
@@ -1129,9 +1139,9 @@ export default function ProfileSheet({ userId }: { userId: string }) {
             <button onClick={openDM} disabled={isBlocked} title={isBlocked ? "Unblock to message" : undefined} style={{ ...actionButton, background: "var(--weered-accent-bg, rgba(167,139,250,.1))", borderColor: "var(--weered-accent-ring, rgba(167,139,250,.25))", color: "var(--weered-accent-text, #c4b5fd)", opacity: isBlocked ? 0.4 : 1, cursor: isBlocked ? "not-allowed" : "pointer" }}>
               <span style={{ fontSize: 14 }}>💬</span> Message
             </button>
-            <button onClick={toggleBlock} disabled={blockBusy} style={{ ...actionButton, background: isBlocked ? "rgba(239,68,68,.15)" : "transparent", borderColor: isBlocked ? "rgba(239,68,68,.45)" : "var(--weered-border, rgba(148,163,184,.22))", color: isBlocked ? "rgba(252,165,165,.95)" : "var(--weered-muted, rgba(148,163,184,.75))" }}>
+            {(!profile.system || isBlocked) && <button onClick={toggleBlock} disabled={blockBusy} style={{ ...actionButton, background: isBlocked ? "rgba(239,68,68,.15)" : "transparent", borderColor: isBlocked ? "rgba(239,68,68,.45)" : "var(--weered-border, rgba(148,163,184,.22))", color: isBlocked ? "rgba(252,165,165,.95)" : "var(--weered-muted, rgba(148,163,184,.75))" }}>
               <span style={{ fontSize: 14 }}>{isBlocked ? "✓" : "🚫"}</span> {isBlocked ? "Unblock" : "Block"}
-            </button>
+            </button>}
           </div>
         </div>
       )}

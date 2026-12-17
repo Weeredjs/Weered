@@ -5,6 +5,7 @@
 // round, and what each person on this floor does, by their name. Kept out of
 // components/LeftRail.tsx, which is at its size limit.
 
+import { founderDoor } from "@/lib/officeFloors";
 import { useFloors, usePeopleCards, useProHost } from "./useOffice";
 
 export type RailLink = {
@@ -27,6 +28,7 @@ export function useBuildingRail(
   );
   // The floors in the directory's order, with who is on each, then the
   // advisory office.
+  const james = floors ? founderDoor() : null;
   const buildingNav: RailLink[] = [
     ...(floors || []).map((f) => ({
       href: `/lobby/${f.id}`,
@@ -36,14 +38,18 @@ export function useBuildingRail(
       onClick: undefined as any,
       key: `floor-${f.id}`,
     })),
-    {
-      href: "/",
-      label: "James Stirling's office",
-      icon: "☰",
-      active: false,
-      onClick: undefined as any,
-      key: "advisory",
-    },
+    ...(james
+      ? [
+          {
+            href: james,
+            label: "James Stirling's office",
+            icon: "☰",
+            active: pathname === james,
+            onClick: undefined as any,
+            key: "advisory",
+          },
+        ]
+      : []),
   ];
   return { pro, buildingNav, cards };
 }

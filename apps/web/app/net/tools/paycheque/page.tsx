@@ -4,6 +4,7 @@ import NetShell from "../../NetShell";
 import PaychequeCalc from "./PaychequeCalc";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/tools/paycheque" },
   title: { absolute: "Paycheque calculator · Reply All" },
   description:
     "What a group benefits plan does to an employee's paycheque: premiums, provincial tax, the deduction each pay and the taxable benefit. Free, no sign-in.",

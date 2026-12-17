@@ -9,7 +9,14 @@
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { guestLobbyId } from "@/lib/guestSession";
-import { goToFloor, loadFloors, tierLabel, type OfficeFloor } from "@/lib/officeFloors";
+import {
+  founderDoor,
+  goToFloor,
+  loadFloors,
+  onReplyAll,
+  tierLabel,
+  type OfficeFloor,
+} from "@/lib/officeFloors";
 import { sizedImage } from "@/lib/sizedImage";
 
 export const OPEN_DIRECTORY = "office:directory";
@@ -158,6 +165,8 @@ export default function OfficeDirectory() {
 
   if (!open) return null;
   const here = guestLobbyId(pathname);
+  const james = founderDoor();
+  const ra = onReplyAll();
 
   const go = async (f: OfficeFloor) => {
     if (busy) return;
@@ -256,8 +265,8 @@ export default function OfficeDirectory() {
                       onGo={() => go(f)}
                     />
                   ))}
-                  {g.key === "firms" && (
-                    <a className="ofc-dir-card is-review" href="/">
+                  {g.key === "firms" && james && (
+                    <a className="ofc-dir-card is-review" href={james}>
                       <span className="ofc-dir-art" aria-hidden>
                         <svg
                           width="64"
@@ -278,9 +287,13 @@ export default function OfficeDirectory() {
                       <span className="ofc-dir-shade" />
                       <span className="ofc-dir-body">
                         <span className="ofc-dir-name">James Stirling&apos;s office</span>
-                        <span className="ofc-dir-desc">The Review Room, at the front door.</span>
+                        <span className="ofc-dir-desc">
+                          {ra
+                            ? "The founder's own office. Walk in if the door's open, or knock."
+                            : "The Review Room, at the front door."}
+                        </span>
                         <span className="ofc-dir-foot">
-                          <span className="ofc-dir-chip">Review Room</span>
+                          <span className="ofc-dir-chip">{ra ? "Office" : "Review Room"}</span>
                           <span className="ofc-dir-go">Go →</span>
                         </span>
                       </span>

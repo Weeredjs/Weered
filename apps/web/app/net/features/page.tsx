@@ -4,6 +4,7 @@ import NetShell from "../NetShell";
 import Glyph, { type Icon } from "../Glyph";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/features" },
   title: { absolute: "Features · Reply All" },
   description:
     "What's in Reply All: the Commons, your firm's own floor, live rooms, your own office, the trade press wire, guest passes, renewal math and more.",

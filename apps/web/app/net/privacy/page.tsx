@@ -5,6 +5,7 @@ import NetShell from "../NetShell";
 // The policy James approved (FINAL DRAFT 2026-12-07, published on his word
 // 2026-12-08; requests for a call added on his word 2026-12-15). Change the words only on his word, and move the date with them.
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/privacy" },
   title: { absolute: "Privacy Policy · Reply All" },
   description:
     "What Reply All collects, why, who helps us run it, how long we keep it, and your choices.",
@@ -146,7 +147,7 @@ export default function Privacy() {
     <NetShell page="privacy">
       <p className="net-kicker">Privacy Policy</p>
       <h1>Privacy Policy</h1>
-      <p className="net-updated">Last updated: December 16, 2026</p>
+      <p className="net-updated">Last updated: December 17, 2026</p>
 
       <h2>1. Who we are</h2>
       <p>
@@ -213,6 +214,13 @@ export default function Privacy() {
         on your firm&apos;s domain, you&apos;re confirmed for that firm and its owner is told. If
         you&apos;re not one of theirs, they can remove you. Staff at Scotia Blue Technology can see
         what&apos;s needed to run and support Reply All, limited by role.
+      </p>
+      <p>
+        <strong>A firm&apos;s public page.</strong> A firm&apos;s owner can turn on a page about the
+        firm that anyone can see and search engines can list. It shows what the owner writes about
+        the firm. You&apos;re on it only if you&apos;re confirmed at that firm and you add yourself.
+        It then shows your name, photo, title, designations and LinkedIn link from your card. You
+        can take yourself off at any time, though search engines can take longer to catch up.
       </p>
 
       <h2>5. Fathom</h2>

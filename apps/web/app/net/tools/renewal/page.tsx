@@ -4,6 +4,7 @@ import NetShell from "../../NetShell";
 import RenewalTools from "@/components/office/RenewalTools";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/tools/renewal" },
   title: { absolute: "Renewal math · Reply All" },
   description:
     "Check a group renewal line by line: health and dental from their claims, the rest as the carrier states them, and the increase in dollars. Free, nothing kept.",

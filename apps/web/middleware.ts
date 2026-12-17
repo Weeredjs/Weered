@@ -9,7 +9,7 @@
 // except <label>.weered.ca: someone's place, a lobby's own weered.ca address
 // or a paying member's name (api lib/weeredHosts.ts).
 import { NextResponse, type NextRequest } from "next/server";
-import { FIRM_PAGE, NET_PAGE } from "./lib/netPages";
+import { FIRM_PAGE, NET_PAGE, WEERED_ONLY, searchable } from "./lib/netPages";
 
 const OWN_HOST =
   /(^|\.)(weered\.ca|eastcoastemployeebenefits\.com|scotiablue\.com|replyall\.group)$|^(localhost|127\.0\.0\.1)$|\.localhost$/i;
@@ -50,17 +50,41 @@ const BOOK_PAGE = /^\/lobby\/[^/]+\/book\/?$/;
 /** A site's robots.txt or sitemap, which Reply All answers with its own. */
 const SEO_FILE = /^\/(robots\.txt|sitemap\.xml)$/;
 
+/** Every page on Reply All's name but its public ones tells search engines to
+ *  leave it out. robots.txt used to keep them from looking at all, so the old
+ *  Weered pages they already listed could never be seen to be gone. */
 export async function middleware(req: NextRequest) {
+  const res = await route(req);
+  // Files (the icon, robots.txt, the sitemap) aren't pages: the icon is meant
+  // to show beside the results.
+  const path = req.nextUrl.pathname;
+  if (NETWORK_HOST.test(hostOf(req)) && !path.includes(".") && !searchable(path))
+    res.headers.set("X-Robots-Tag", "noindex");
+  return res;
+}
+
+const hostOf = (req: NextRequest) =>
+  (req.headers.get("x-forwarded-host") || req.headers.get("host") || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, "");
+
+async function route(req: NextRequest) {
   // This app has no server actions (test/middleware.test.ts keeps it so). A
   // request that names one is a scanner trying the holes Next's server actions
   // have had: about 200 a week were reaching the code that looks one up, and
   // filling the error log (2026-11-12). They're told there's nothing here.
   if (req.headers.has("next-action")) return new NextResponse(null, { status: 404 });
-  const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "")
-    .split(",")[0]
-    .trim()
-    .toLowerCase()
-    .replace(/:\d+$/, "");
+  const host = hostOf(req);
+  // The icon browsers and Google ask for by name: Reply All's was Weered's W.
+  if (req.nextUrl.pathname === "/favicon.ico") {
+    if (!NETWORK_HOST.test(host) && !NETWORK_FIRM.test(host)) return NextResponse.next();
+    const to = req.nextUrl.clone();
+    to.pathname = "/brand/replyall/favicon.ico";
+    to.protocol = "http:";
+    return NextResponse.rewrite(to);
+  }
   // Reply All's own About, Features, Pricing, Contact and policies (2026-12-01),
   // on its name and on the ECEB office's host, which is the same network: the
   // address stays /terms, the page is Reply All's. Elsewhere app/net is nobody's
@@ -123,8 +147,19 @@ export async function middleware(req: NextRequest) {
       to.protocol = "http:";
       return NextResponse.rewrite(to);
     }
+    const signedIn = !!req.cookies.get("weered_token")?.value;
+    if (path === "/home" && !signedIn)
+      return NextResponse.redirect(new URL("/", "https://replyall.group"), 307);
     if (path === "/" || path === "/home")
       return NextResponse.redirect(new URL("/lobby/commons", "https://replyall.group"), 307);
+    // Weered's own public pages aren't Reply All's: no such page here.
+    if (!signedIn && WEERED_ONLY.test(path)) {
+      const to = req.nextUrl.clone();
+      to.pathname = "/net/none";
+      to.search = "";
+      to.protocol = "http:";
+      return NextResponse.rewrite(to);
+    }
     // The Review Room's door is ECEB's, never Reply All's (James 2026-12-06: his
     // phone landed on it at replyall.group/foyer).
     // /foyer/welcome is where Google and LinkedIn sign-in land (api
@@ -250,5 +285,5 @@ function toWeered(req: NextRequest) {
 // Every page path (not assets, files, /api or /ws). Weered's own hosts return
 // at the first check, so this costs them one regex.
 export const config = {
-  matcher: ["/((?!_next/|api/|ws|.*\\..*).*)", "/robots.txt", "/sitemap.xml"],
+  matcher: ["/((?!_next/|api/|ws|.*\\..*).*)", "/robots.txt", "/sitemap.xml", "/favicon.ico"],
 };

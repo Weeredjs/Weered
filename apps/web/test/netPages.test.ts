@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { FIRM_PAGE, NET_PAGE, NET_TOOLS } from "../lib/netPages";
+import { FIRM_PAGE, NET_PAGE, NET_TOOLS, WEERED_ONLY, searchable } from "../lib/netPages";
 
 // Reply All's public pages are served from one list. A tool built and left off
 // it was a 404 the first time, and lost its look the second (2026-12-15).
@@ -24,6 +24,20 @@ describe("Reply All's public pages", () => {
     expect(NET_PAGE.exec("/tools/renewal/")?.[1]).toBe("tools/renewal");
     for (const p of ["/", "/lobby/commons", "/tools/other", "/aboutus", "/x/about"])
       expect(NET_PAGE.test(p), p).toBe(false);
+  });
+
+  it("lets search engines list its public pages and nothing else", () => {
+    for (const p of ["/", "/about", "/tools", "/tools/hsa", "/help/floor", "/firms/ravelstone"])
+      expect(searchable(p), p).toBe(true);
+    for (const p of ["/login", "/lobby/commons", "/room/x1", "/verify-email", "/reset-password"])
+      expect(searchable(p), p).toBe(false);
+  });
+
+  it("knows Weered's own pages from its own, and from a floor or a room", () => {
+    for (const p of ["/forum", "/forum/abc", "/lobby", "/about/lobby/dnd", "/alternatives/discord"])
+      expect(WEERED_ONLY.test(p), p).toBe(true);
+    for (const p of ["/", "/about", "/lobby/commons", "/room/x1", "/login", "/firms/a", "/privacy"])
+      expect(WEERED_ONLY.test(p), p).toBe(false);
   });
 
   it("keeps a firm's page apart from the page that opens a floor", () => {

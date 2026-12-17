@@ -4,6 +4,7 @@ import NetShell from "../../NetShell";
 import HsaCalc from "./HsaCalc";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://replyall.group/tools/hsa" },
   title: { absolute: "HSA calculator · Reply All" },
   description:
     "A health spending account against paying the same care out of pay: the fee, its tax, the province's taxes and what it saves. Free, no sign-in.",

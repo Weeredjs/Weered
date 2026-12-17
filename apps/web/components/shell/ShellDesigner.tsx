@@ -35,6 +35,7 @@ import { LayoutsTab, LookTab, SectionsTab } from "./ShellDesignPanels";
 import ShellInspector from "./ShellInspector";
 import { officeAccent, onOfficeHost, sanitizeOfficeShell } from "../../lib/officeShell";
 import OfficeLookTab from "./OfficeLookTab";
+import PhoneDesign from "./PhoneDesign";
 
 type Tab = "sections" | "layouts" | "look";
 let mounted_ = 0;
@@ -92,12 +93,16 @@ export default function ShellDesigner() {
     };
   }, []);
 
-  // Design mode needs the room for the panel beside the shell.
+  // Arranging sections needs room for the panel beside the shell. A narrower
+  // window gets the part that fits it, the colours and effects, as a sheet
+  // (PhoneDesign.tsx). It used to say "try it on a computer" and close.
+  const [narrow, setNarrow] = useState(false);
   useEffect(() => {
-    if (s.designing && window.innerWidth < NARROW) {
-      stopDesign();
-      weeredToast.info("Design needs a wider window. Try it on a computer.");
-    }
+    if (!s.designing) return;
+    const measure = () => setNarrow(window.innerWidth < NARROW);
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
   }, [s.designing]);
 
   useEffect(() => {
@@ -165,12 +170,36 @@ export default function ShellDesigner() {
         window.dispatchEvent(new Event("weered:rail:open-right"));
       if (JSON.stringify(d.layout.left) !== leftBefore)
         window.dispatchEvent(new Event("weered:rail:open-left"));
+      return true;
     } else if (res === "too_large")
       weeredToast.error(
         "That's more than a layout can hold. Shorten a few blocks (long lists and banners take the most room), then Save.",
       );
     else weeredToast.error("Couldn't save to your account. Check your connection and try again.");
+    return false;
   };
+
+  if (narrow)
+    return (
+      <PhoneDesign
+        accent={accent}
+        ink={office ? "#1a1408" : d.look.theme === "nebula" ? colours.on : "#0b0b0f"}
+        title={office ? "Your office" : "Change your drip"}
+        dirty={dirty}
+        saving={s.saving === "saving"}
+        onSave={() => void save().then((ok) => ok && stopDesign())}
+        onCancel={() => {
+          discardDesign();
+          stopDesign();
+        }}
+      >
+        {office ? (
+          <OfficeLookTab accent={accent} look={d.look} />
+        ) : (
+          <LookTab accent={accent} look={d.look} />
+        )}
+      </PhoneDesign>
+    );
 
   return createPortal(
     <>

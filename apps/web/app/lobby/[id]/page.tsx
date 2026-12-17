@@ -34,8 +34,12 @@ import LobbySplash, {
 } from "../../../components/LobbySplash";
 import LobbyHall from "../../../components/LobbyHall";
 import FloorTicker from "../../../components/office/FloorTicker";
-import FloorDesign from "../../../components/office/FloorDesign";
-import { OPEN_FLOOR_BUILDER, OPEN_FLOOR_DESIGN } from "../../../components/office/FloorDesign";
+import FloorDesign, {
+  OPEN_FLOOR_BUILDER,
+  OPEN_FLOOR_DESIGN,
+} from "../../../components/office/FloorDesign";
+import { useLobbyName } from "./lobbyName";
+import { MODULE_GAME_NAMES } from "./gameNames";
 import { isProHost } from "../../../lib/officeFloors";
 import { isGuestSession } from "../../../lib/guestSession";
 import Downgrade, { DOWNGRADE_LOBBIES } from "../../../components/familiar/Downgrade";
@@ -238,30 +242,6 @@ const VERIFIED_DOMAINS = new Set([
   "spotify.com",
 ]);
 
-const MODULE_GAME_NAMES: Record<string, string> = {
-  BUNGIE: "Destiny 2",
-  TWITCH: "Twitch",
-  MARATHON: "Marathon",
-  RIOT: "League of Legends",
-  FORTNITE: "Fortnite",
-  TRADING: "FakeOut",
-  POKER: "Poker",
-  HEADQUARTERS: "Headquarters",
-  CS2: "Counter-Strike 2",
-  DOTA2: "Dota 2",
-  STUDY: "Study",
-  PUBG: "PUBG: Battlegrounds",
-  DND: "Dungeons & Dragons",
-  POE: "Path of Exile",
-  POE2: "Path of Exile 2",
-  DIVISION2: "The Division 2",
-  ASSETTOCORSA: "Assetto Corsa",
-  WINDROSE: "Windrose",
-  EVE: "EVE Online",
-  HLL: "Hell Let Loose",
-  COWORK: "Co-Work",
-};
-
 // guest: in on the lobby's guest link for the visit (api routes/guestJoin.ts).
 type Membership = { role: string; roleLevel: number; guest?: boolean } | null;
 type JoinRequestStatus = { status: string; createdAt: string; denyReason?: string | null } | null;
@@ -273,6 +253,7 @@ export default function LobbyIdPage() {
 
   const { join, globalRole, me } = useWeered();
   const [lobbyInfo, setLobbyInfo] = useState<LobbyInfo | null>(null);
+  const lobbyName = useLobbyName(lobbyId, lobbyInfo?.name);
   const [membership, setMembership] = useState<Membership>(null);
   const [joinRequest, setJoinRequest] = useState<JoinRequestStatus>(null);
   const [memberChecked, setMemberChecked] = useState(false);
@@ -818,7 +799,7 @@ export default function LobbyIdPage() {
         <InviteModal
           type="LOBBY"
           targetId={lobbyId}
-          targetName={lobbyInfo?.name || lobbyId}
+          targetName={lobbyName}
           onClose={() => setInviting(false)}
         />
       )}
@@ -827,7 +808,7 @@ export default function LobbyIdPage() {
       {memberChecked && lobbyInfo && !isForcedThemeLobby(lobbyId) && !(door && doorOpen) && (
         <LobbyJoinBar
           lobbyId={lobbyId}
-          lobbyName={lobbyInfo.name || lobbyId}
+          lobbyName={lobbyName}
           signedIn={!!me?.id}
           isMember={isMember}
           canJoin={doorMode === "OPEN" && !doorOn}
@@ -838,7 +819,7 @@ export default function LobbyIdPage() {
       {door && doorOpen && memberChecked && !isMember && lobbyInfo && (
         <LobbyDoor
           lobbyId={lobbyId}
-          lobbyName={lobbyInfo.name || lobbyId}
+          lobbyName={lobbyName}
           door={door}
           accent={accent || "#7c3aed"}
           banner={lobbyInfo.bannerUrl}
@@ -952,7 +933,7 @@ export default function LobbyIdPage() {
               <span
                 style={{ fontFamily: displayFont, fontSize: 22, fontWeight: 900, color: "#fff" }}
               >
-                {lobbyInfo?.name || lobbyId}
+                {lobbyName}
               </span>
               {lobbyInfo?.description && (
                 <span
@@ -984,7 +965,7 @@ export default function LobbyIdPage() {
             <div style={{ position: "relative", zIndex: 1 }}>
               <LobbyHeroBar
                 lobbyId={lobbyId}
-                lobbyName={lobbyInfo?.name || lobbyId}
+                lobbyName={lobbyName}
                 description={lobbyInfo?.description}
                 verified={isVerified || lobbyInfo?.verified || false}
                 accentColor={accent}
@@ -1364,7 +1345,7 @@ export default function LobbyIdPage() {
               )}
               <LobbyChatDrawer
                 roomId={lobbyId}
-                title={`${lobbyInfo?.name || lobbyId} · Chat`}
+                title={`${lobbyName} · Chat`}
                 accentColor={accent}
                 defaultOpen={false}
                 hideTab={view === "rooms"}
@@ -1376,7 +1357,7 @@ export default function LobbyIdPage() {
       {design.designing && canDesign && (
         <LobbyBuilder
           lobbyId={lobbyId}
-          lobbyName={lobbyInfo?.name || lobbyId}
+          lobbyName={lobbyName}
           description={lobbyInfo?.description || ""}
           accent={accent || "#7c3aed"}
           design={design}
