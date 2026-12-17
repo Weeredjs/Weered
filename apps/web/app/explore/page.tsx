@@ -12,7 +12,7 @@ const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const SKIP_LOBBIES = new Set(["lobby", "weered.ca", "path-of-exile", "hq"]);
 const isRedditMirror = (id: string) => id.startsWith("r/") || id.startsWith("r%2F");
 
-type LinkItem = { href: string; label: string };
+type LinkItem = { href: string; label: string; notPhone?: boolean };
 
 async function getData(): Promise<{
   lobbies: LinkItem[];
@@ -74,7 +74,7 @@ const KEY_PAGES: LinkItem[] = [
   { href: "/play/path-of-exile", label: "Path of Exile" },
   { href: "/play/fakeout", label: "FakeOut paper trading" },
   { href: "/forum", label: "Forum" },
-  { href: "/map", label: "Live map" },
+  { href: "/map", label: "Live map", notPhone: true },
   { href: "/premium", label: "Premium" },
   { href: "/desktop", label: "Desktop app" },
 ];
@@ -86,7 +86,7 @@ function Section({ title, items }: { title: string; items: LinkItem[] }) {
       <h2 className="ex-h2">{title}</h2>
       <ul className="ex-list">
         {items.map((i) => (
-          <li key={i.href}>
+          <li key={i.href} className={i.notPhone ? "weered-not-phone" : undefined}>
             <a href={i.href}>{i.label}</a>
           </li>
         ))}

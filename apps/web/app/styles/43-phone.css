@@ -214,3 +214,51 @@
     overflow-x: hidden;
   }
 }
+
+/* The Locator is off on phones (James 2026-12-17). The computer's rail has
+   hidden its link since June (80-chrome-min.css); the Menu never did. Links to
+   it elsewhere carry .weered-not-phone, on the same line as lib/phoneScreen.ts;
+   app/map/MapGate.tsx is the page itself. */
+.weered-overlay-panel-left a.weered-left-link[href="/map"] {
+  display: none !important;
+}
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  .weered-not-phone {
+    display: none !important;
+  }
+}
+.weered-map-off {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 20px;
+  text-align: center;
+  color: rgba(226, 232, 240, 0.85);
+}
+.weered-map-off h1 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.weered-map-off p {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.weered-map-off button,
+.weered-map-off a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}

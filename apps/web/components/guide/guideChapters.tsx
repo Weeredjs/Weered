@@ -232,11 +232,14 @@ function Tile({
   name,
   blurb,
   onClick,
+  notPhone,
 }: {
   icon?: string;
   name: string;
   blurb: string;
   onClick?: () => void;
+  /** It isn't on phones, so the guide there leaves it out. */
+  notPhone?: boolean;
 }) {
   const inner = (
     <>
@@ -254,7 +257,7 @@ function Tile({
       {inner}
     </button>
   ) : (
-    <div className="wg-tile">{inner}</div>
+    <div className={notPhone ? "wg-tile weered-not-phone" : "wg-tile"}>{inner}</div>
   );
 }
 
@@ -1046,6 +1049,7 @@ function People({ actions }: { actions: GuideActions }) {
           icon="🗺"
           name="Locator"
           blurb="An opt-in map of where people are active, in rough 5 km cells."
+          notPhone
         />
       </div>
       <Section title="Weered as an app">

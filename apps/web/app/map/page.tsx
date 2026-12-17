@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import MapContent from "./MapContent";
+import MapGate from "./MapGate";
 
 export const metadata: Metadata = {
   title: { absolute: "Locator | Weered" },
@@ -14,5 +14,5 @@ export const metadata: Metadata = {
 };
 
 export default function MapPage() {
-  return <MapContent />;
+  return <MapGate />;
 }
