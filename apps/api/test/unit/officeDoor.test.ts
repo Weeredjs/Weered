@@ -75,6 +75,10 @@ describe("the office door rule", () => {
     expect(myOfficeShouldBeLocked("knock", null)).toBe(true);
     expect(myOfficeShouldBeLocked("dnd", null)).toBe(true);
     expect(myOfficeShouldBeLocked(null, null)).toBe(true);
+    // Private or Confidential in room setup: shut, whatever the door says.
+    expect(myOfficeShouldBeLocked("open", null, "private")).toBe(true);
+    expect(myOfficeShouldBeLocked("open", null, "confidential")).toBe(true);
+    expect(myOfficeShouldBeLocked("open", null, "open")).toBe(false);
   });
 
   it("names the door's room only when it's set (unset = the Review Room)", () => {

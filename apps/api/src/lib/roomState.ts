@@ -7,6 +7,7 @@ import { isOfficeFloor } from "./officeFloors";
 import { FATHOM_PRESENCE, FATHOM_USER } from "./fathomAgent";
 import { doorShouldBeLocked, myOfficeShouldBeLocked, walkInsOn } from "./officeDoor";
 import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "./myOffice";
+import { privacyOf } from "./officeRoomAccess";
 
 /** The room everyone on Weered shares (id "lobby"). Its name reaches presence
  *  lines ("Online in Town Square") and last-seen notes; it was "Home Lobby". */
@@ -1107,7 +1108,11 @@ export async function settleOfficeDoor(room: RoomState): Promise<void> {
   if (isMyOfficeRoom(roomId)) {
     // A member's office: its owner's door, shut behind a visitor (lib/officeDoor.ts).
     const owner = ownerOfOffice(roomId);
-    want = myOfficeShouldBeLocked(owner ? officeOfUser(owner)?.door : null, room as any);
+    want = myOfficeShouldBeLocked(
+      owner ? officeOfUser(owner)?.door : null,
+      room as any,
+      privacyOf(roomId),
+    );
   } else if (isOfficeRoom(roomId) && !roomId.endsWith("-foyer")) {
     want = doorShouldBeLocked(roomId, room as any, walkInsOn());
   } else return;

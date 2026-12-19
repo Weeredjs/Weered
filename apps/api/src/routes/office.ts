@@ -25,6 +25,7 @@ import {
   walkInsOn,
 } from "../lib/officeDoor";
 import { officeOfUser, ownerOfOffice } from "../lib/myOffice";
+import { privacyOf } from "../lib/officeRoomAccess";
 import { setAuthCookie } from "../lib/authCookie";
 import { cleanDisplayName } from "../lib/displayName";
 import { settleOfficeDoor } from "../lib/roomState";
@@ -231,7 +232,11 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
       const live = rooms?.get?.(door);
       if (live && typeof live.locked === "boolean") return !live.locked;
       const owner = ownerOfOffice(door);
-      return !myOfficeShouldBeLocked(owner ? officeOfUser(owner)?.door : null, null);
+      return !myOfficeShouldBeLocked(
+        owner ? officeOfUser(owner)?.door : null,
+        null,
+        privacyOf(door),
+      );
     }
     const room = rooms?.get?.(OFFICE_ROOM);
     if (room && typeof room.locked === "boolean") return !room.locked;

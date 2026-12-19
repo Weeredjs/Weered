@@ -9,6 +9,8 @@ import { swallow } from "../lib/logger";
 import { rooms, broadcast, publishState } from "../lib/roomState";
 import { isOfficeFloor } from "../lib/officeFloors";
 import { PRIVACIES, roomAccess, setRoomAccess, type Privacy } from "../lib/officeRoomAccess";
+import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "../lib/myOffice";
+import { myOfficeShouldBeLocked } from "../lib/officeDoor";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name?: string; guest?: boolean } | null;
@@ -63,7 +65,17 @@ export default async function officeRoomRoutes(app: FastifyInstance, opts: Opts)
         roomId,
         privacy === "open" && !allowed.length ? null : { privacy, ownerId: u.id, allowed, at: 0 },
       );
-      const locked = privacy !== "open";
+      // A member's own office also has its door (lib/officeDoor.ts): making it
+      // Open in room setup doesn't open a door set to Knock first, or one shut
+      // behind a client.
+      const owner = isMyOfficeRoom(roomId) ? ownerOfOffice(roomId) : null;
+      const locked = isMyOfficeRoom(roomId)
+        ? myOfficeShouldBeLocked(
+            owner ? officeOfUser(owner)?.door : null,
+            rooms.get(roomId) as any,
+            privacy,
+          )
+        : privacy !== "open";
       try {
         await prisma.room.update({ where: { id: roomId }, data: { locked } });
       } catch (e) {

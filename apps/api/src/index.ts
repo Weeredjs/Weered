@@ -791,7 +791,7 @@ async function doJoin(ws: Sock, roomId: string) {
     announcePresence(room, { type: "presence:join", roomId, user: userEntry });
     // A visitor seated in the walk-in office: the door closes behind them, so
     // nobody walks into their meeting (lib/officeDoor.ts).
-    if (userEntry.isGuest) await settleOfficeDoor(room); // office rooms only (lib/roomState.ts)
+    await settleOfficeDoor(room); // office rooms only, to their door's rule (lib/roomState.ts)
   }
 
   if (ws.user && !(ws.user as any).guest) {

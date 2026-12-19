@@ -16,7 +16,7 @@ import { isUserOnline } from "../lib/notifications";
 import { rooms, broadcast, publishState, pingFloorsOf } from "../lib/roomState";
 import { commonsLobbyId, isOfficeFloor } from "../lib/officeFloors";
 import { lobbyLevelOf } from "../lib/lobbyAccess";
-import { listedFor } from "../lib/officeRoomAccess";
+import { listedFor, privacyOf } from "../lib/officeRoomAccess";
 import { myOfficeShouldBeLocked } from "../lib/officeDoor";
 import {
   DOORS,
@@ -64,7 +64,7 @@ async function mayPinTo(userId: string, lobbyId: string): Promise<boolean> {
 /** The room follows the office: its floor and its door. Turning the door to
  *  Open with a client inside leaves it shut until they've gone (lib/officeDoor.ts). */
 async function applyToRoom(o: MyOffice) {
-  const locked = myOfficeShouldBeLocked(o.door, rooms.get(o.roomId) as any);
+  const locked = myOfficeShouldBeLocked(o.door, rooms.get(o.roomId) as any, privacyOf(o.roomId));
   try {
     await prisma.room.update({
       where: { id: o.roomId },

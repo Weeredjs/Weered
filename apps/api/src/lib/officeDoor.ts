@@ -44,13 +44,16 @@ export const doorRoom = (): string => String(process.env.OFFICE_DOOR_ROOM || "")
  * A member's own office (lib/myOffice.ts) keeps the Review Room's rule: with
  * its door Open, it's open while no visitor (a guest) is in, and it shuts
  * behind the first one, so nobody walks into a client's meeting. Knock first
- * and Do not disturb are always shut.
+ * and Do not disturb are always shut, and so is an office its owner made
+ * Private or Confidential in room setup (lib/officeRoomAccess.ts privacyOf),
+ * whatever its door says.
  */
 export function myOfficeShouldBeLocked(
   door: string | null | undefined,
   room: { users?: Map<string, any> } | null | undefined,
+  privacy: string = "open",
 ): boolean {
-  return door !== "open" || guestsIn(room) > 0;
+  return privacy !== "open" || door !== "open" || guestsIn(room) > 0;
 }
 
 /** Locked unless this is the walk-in office, walk-ins are on, and nobody's in with the host. */
