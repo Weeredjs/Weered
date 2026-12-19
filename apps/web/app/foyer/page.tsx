@@ -1264,6 +1264,32 @@ function ClientView({
           setPhase("error");
           return;
         }
+        // One office (James 2026-12-19): the door leads to his own office on
+        // Reply All. A name, then his office, where they knock or walk in.
+        if (st?.doorRoom) {
+          const dr = await fetch(`${API}/office/door`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: name.trim() }),
+          });
+          const dj = await dr.json().catch(() => null);
+          if (!dr.ok || !dj?.ok || !dj.roomId) {
+            setErr(
+              dj?.message ||
+                (dr.status === 429
+                  ? "Too many tries from here. Give it a few minutes."
+                  : "Couldn't open the door. Try again in a moment."),
+            );
+            setPhase("error");
+            return;
+          }
+          try {
+            localStorage.setItem("weered_user", JSON.stringify(dj.user));
+            localStorage.setItem("weered_guest_lobby", String(dj.lobbyId || ""));
+          } catch {}
+          window.location.assign(`/room/${encodeURIComponent(String(dj.roomId))}`);
+          return;
+        }
         const wr = await fetch(`${API}/office/walkin`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },

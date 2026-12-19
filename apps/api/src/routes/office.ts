@@ -17,7 +17,16 @@ import {
   writeBoard,
   type Viewer,
 } from "../lib/officeBoard";
-import { doorShouldBeLocked, officeStateFile, walkInsOn } from "../lib/officeDoor";
+import {
+  doorRoom,
+  doorShouldBeLocked,
+  myOfficeShouldBeLocked,
+  officeStateFile,
+  walkInsOn,
+} from "../lib/officeDoor";
+import { officeOfUser, ownerOfOffice } from "../lib/myOffice";
+import { setAuthCookie } from "../lib/authCookie";
+import { cleanDisplayName } from "../lib/displayName";
 import { settleOfficeDoor } from "../lib/roomState";
 import { BoundedMap } from "../lib/boundedMap";
 import { officeFloors } from "../lib/officeFloors";
@@ -34,6 +43,9 @@ type Opts = {
 
 /** The office's address: the one link a client gets. */
 export const OFFICE_ORIGIN = "https://office.eastcoastemployeebenefits.com";
+/** James's office on Reply All, when it's the door (lib/officeDoor.ts doorRoom). */
+export const doorRoomUrl = (roomId: string) =>
+  `https://replyall.group/room/${encodeURIComponent(roomId)}`;
 
 export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
   const { authFromHeader, rooms, isOfficeStaff, JWT_SECRET } = opts;
@@ -71,6 +83,9 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
     const me: any = authFromHeader((req.headers as any).authorization);
     const u = me && !me.host && !me.guest && (await isOfficeStaff(me.id)) ? me : null;
     if (!u) return reply.redirect(`${OFFICE_ORIGIN}/foyer`);
+    // One office (James 2026-12-19): his own office on Reply All, as himself.
+    const door = doorRoom();
+    if (door) return reply.redirect(doorRoomUrl(door));
     const pass = jwt.sign(
       {
         sub: "eceb-host",
@@ -191,6 +206,12 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
   // always set up"), so there's no sign to remember to flip.
   const OFFICE_ROOM = "mtg-eceb-office";
   const hostInOffice = async (): Promise<boolean> => {
+    // One office: James in his own office on Reply All, the door's room.
+    const door = doorRoom();
+    if (door) {
+      const owner = ownerOfOffice(door);
+      if (owner && rooms?.get?.(door)?.users?.has?.(owner)) return true;
+    }
     const room = rooms?.get?.(OFFICE_ROOM);
     if (!room?.users?.size) return false;
     for (const [key, u] of room.users as Map<string, any>) {
@@ -205,6 +226,13 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
   // The door (the host's Door open / Door closed): open, a visitor walks
   // straight in; closed, they knock. Live when the room is loaded, saved otherwise.
   const doorOpen = async (): Promise<boolean> => {
+    const door = doorRoom();
+    if (door) {
+      const live = rooms?.get?.(door);
+      if (live && typeof live.locked === "boolean") return !live.locked;
+      const owner = ownerOfOffice(door);
+      return !myOfficeShouldBeLocked(owner ? officeOfUser(owner)?.door : null, null);
+    }
     const room = rooms?.get?.(OFFICE_ROOM);
     if (room && typeof room.locked === "boolean") return !room.locked;
     // Not loaded: nobody's in it, so it opens exactly as the rule says it
@@ -229,6 +257,9 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
       // The bare sign stays readable as `sign`.
       open: st.open || hostIn,
       sign: st.open,
+      // One office: the room the door leads to (app/foyer goes there), or null
+      // for the Review Room.
+      doorRoom: doorRoom() || null,
       schedule: st.schedule,
       note: st.note,
       auto: st.auto,
@@ -314,6 +345,62 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
       // No push here: this only hands them a pass. Their knock or walk-in
       // rings James's phone (sockets/presence.ts, lib/officeAlert.ts).
       return reply.send({ ok: true, url: `/foyer?invite=${token}&title=Office%20Hours` });
+    },
+  );
+
+  // One office (James 2026-12-19): a client at the ECEB address gives a name
+  // and goes to James's own office on Reply All, as a guest of that one room
+  // (lib/guestScope.ts), for 3 hours as in the Review Room. They knock, or walk
+  // in while the door's open and no other visitor is in, and it shuts behind
+  // them (lib/officeDoor.ts). Open only while the office is receiving.
+  app.post(
+    "/office/door",
+    { config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } },
+    async (req, reply) => {
+      const roomId = doorRoom();
+      if (!roomId) return reply.code(404).send({ ok: false, error: "no_door" });
+      const st = readOfficeState();
+      if (!st.open && !(await hostInOffice()))
+        return reply.code(403).send({ ok: false, error: "closed", schedule: st.schedule });
+      const row = await prisma.room
+        .findUnique({ where: { id: roomId }, select: { lobbyId: true } })
+        .catch(() => null);
+      if (!row?.lobbyId) return reply.code(503).send({ ok: false, error: "door_unavailable" });
+      const name = await cleanDisplayName((req as any).body?.name);
+      if (name === null)
+        return reply.code(400).send({
+          ok: false,
+          error: "name_reserved",
+          message: "That name is kept for Weered. Type your own.",
+        });
+      if (name.length < 2)
+        return reply
+          .code(400)
+          .send({ ok: false, error: "name_required", message: "Type your name." });
+      const ttlSec = 3 * 3600;
+      const user = await prisma.user.create({
+        data: {
+          usernameKey: `guest_${randomBytes(12).toString("hex")}`,
+          name,
+          isGuest: true,
+          guestExpiresAt: new Date(Date.now() + ttlSec * 1000),
+        },
+        select: { id: true, name: true },
+      });
+      const token = jwt.sign(
+        { sub: user.id, name: user.name, guest: true, scope: { lobby: row.lobbyId, room: roomId } },
+        JWT_SECRET,
+        { expiresIn: ttlSec },
+      );
+      setAuthCookie(reply, token);
+      pushWaiting(name);
+      return reply.send({
+        ok: true,
+        roomId,
+        lobbyId: row.lobbyId,
+        expiresIn: ttlSec,
+        user: { id: user.id, name: user.name, isGuest: true },
+      });
     },
   );
 

@@ -4,6 +4,7 @@ import { announcePresence, banExempt } from "../lib/roomState";
 import { isLobbyDeleted } from "../lib/lobbyDelete";
 import { isOfficeRoom } from "../lib/officeRooms";
 import { alertOffice } from "../lib/officeAlert";
+import { doorRoom } from "../lib/officeDoor";
 import { guestMayEnter } from "../lib/guestScope";
 import { isStaffRoomId, mayEnterStaffRoom } from "../lib/staffRooms";
 import bcrypt from "bcryptjs";
@@ -14,6 +15,14 @@ import { doorFor, isInvited } from "../lib/officeRoomAccess";
 
 /** Wrong room-password guesses, by room and account (see the join below). */
 const passwordGuesses = new BoundedMap<string, number[]>(20_000);
+
+/** A visitor here rings James's phone: the Review Room, or his own office when
+ *  it's the ECEB address's door (lib/officeDoor.ts doorRoom). */
+const ringsOffice = (roomId: string) =>
+  (isOfficeRoom(roomId) && !roomId.endsWith("-foyer")) || (!!roomId && roomId === doorRoom());
+/** Tapping the alert opens that office: his own on Reply All for the door's room. */
+const officeLink = (roomId: string) =>
+  roomId === doorRoom() ? { url: `https://replyall.group/room/${encodeURIComponent(roomId)}` } : {};
 
 // Presence WS handlers extracted from the index.ts main message handler:
 // the rooms:list/lobby:rooms/room:list trio + presence:join/idle/leave. Void
@@ -231,7 +240,10 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
       passwordGuesses.delete(guessKey);
     }
 
-    if (room.locked && !(await passes())) {
+    // Someone already seated isn't knocking: the door shut behind them (a
+    // walk-in office, lib/officeDoor.ts), and their page joining again then
+    // rang the host with a knock from someone in the room (2026-12-19).
+    if (room.locked && !room.users.has(uid) && !(await passes())) {
       // A confidential room turns away members who weren't invited; a guest knocks.
       if (doorFor(roomId, uid, !!(ws.user as any)?.guest) === "refuse") {
         send(ws, { type: "room:denied", roomId, reason: "confidential" });
@@ -262,11 +274,13 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
       ws.pendingRoomId = roomId;
       send(ws, { type: "room:knock:queued", roomId });
       if (knocked) return;
-      // A visitor at the office door rings James's phone (lib/officeAlert.ts).
-      if (isOfficeRoom(roomId) && !roomId.endsWith("-foyer") && (ws.user as any).guest)
+      // A visitor at the office door rings James's phone (lib/officeAlert.ts),
+      // the Review Room's or, since 2026-12-19, his own office's on Reply All.
+      if (ringsOffice(roomId) && (ws.user as any).guest)
         void alertOffice("knock", uid, {
           title: `${ws.user.name || "Someone"} is knocking`,
           body: "At your office door. Tap to let them in.",
+          ...officeLink(roomId),
         });
       for (const s of room.sockets) {
         const sid = s.user?.id;
@@ -278,15 +292,11 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
     }
     // A visitor walking straight in (Walk-ins on) rings James too; a page
     // rejoining after a restart doesn't (alertOffice keeps quiet a while).
-    if (
-      isOfficeRoom(roomId) &&
-      !roomId.endsWith("-foyer") &&
-      (ws.user as any).guest &&
-      !room.users.has(uid)
-    )
+    if (ringsOffice(roomId) && (ws.user as any).guest && !room.users.has(uid))
       void alertOffice("walkin", uid, {
         title: `${ws.user.name || "Someone"} walked into your office`,
         body: "The door was open. Tap to go in.",
+        ...officeLink(roomId),
       });
     await doJoin(ws, roomId);
     return;

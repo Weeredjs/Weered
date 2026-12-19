@@ -2,7 +2,15 @@ import { describe, it, expect, afterEach } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
-import { doorShouldBeLocked, guestsIn, walkInsOn, WALKIN_OFFICE } from "../../src/lib/officeDoor";
+import {
+  doorRoom,
+  doorShouldBeLocked,
+  guestsIn,
+  myOfficeShouldBeLocked,
+  walkInsOn,
+  WALKIN_OFFICE,
+} from "../../src/lib/officeDoor";
+import { guestMayEnter } from "../../src/lib/guestScope";
 
 // The walk-in office (2026-11-12): open while the host is free, shut behind
 // the first visitor, open again when they leave. Every other consult room, and
@@ -51,5 +59,48 @@ describe("the office door rule", () => {
     expect(walkInsOn(f)).toBe(true);
     writeFileSync(f, "{oops");
     expect(walkInsOn(f)).toBe(false);
+  });
+
+  it("a member's office keeps the same rule: open shuts behind a visitor", () => {
+    // Open, nobody in but the owner (or other members): open.
+    expect(myOfficeShouldBeLocked("open", null)).toBe(false);
+    expect(
+      myOfficeShouldBeLocked("open", { users: users(["james", false], ["glenn", false]) }),
+    ).toBe(false);
+    // A client in: shut, so nobody walks into the meeting.
+    expect(
+      myOfficeShouldBeLocked("open", { users: users(["james", false], ["guest_pat", true]) }),
+    ).toBe(true);
+    // Knock first, Do not disturb, or unknown: always shut.
+    expect(myOfficeShouldBeLocked("knock", null)).toBe(true);
+    expect(myOfficeShouldBeLocked("dnd", null)).toBe(true);
+    expect(myOfficeShouldBeLocked(null, null)).toBe(true);
+  });
+
+  it("names the door's room only when it's set (unset = the Review Room)", () => {
+    const was = process.env.OFFICE_DOOR_ROOM;
+    try {
+      delete process.env.OFFICE_DOOR_ROOM;
+      expect(doorRoom()).toBe("");
+      process.env.OFFICE_DOOR_ROOM = " my-26ed1eb3d731 ";
+      expect(doorRoom()).toBe("my-26ed1eb3d731");
+    } finally {
+      if (was === undefined) delete process.env.OFFICE_DOOR_ROOM;
+      else process.env.OFFICE_DOOR_ROOM = was;
+    }
+  });
+});
+
+describe("a client at the office's door", () => {
+  // A guest of the floor kept to one room: James's office, nothing else.
+  const client = { scope: { lobby: "scotiablue", room: "my-26ed1eb3d731" } };
+  it("may enter that one office", async () => {
+    expect(await guestMayEnter(client, "my-26ed1eb3d731", "scotiablue")).toBe(true);
+  });
+  it("may not enter the floor's chat, its other rooms, or any other room", async () => {
+    expect(await guestMayEnter(client, "scotiablue", null)).toBe(false);
+    expect(await guestMayEnter(client, "sb-boardroom", "scotiablue")).toBe(false);
+    expect(await guestMayEnter(client, "mtg-eceb-office", null)).toBe(false);
+    expect(await guestMayEnter(client, "", null)).toBe(false);
   });
 });

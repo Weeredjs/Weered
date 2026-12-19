@@ -20,6 +20,9 @@ export async function guestMayEnter(
   roomLobbyId?: string | null,
 ): Promise<boolean> {
   const scope = (user && user.scope) || {};
+  // A client at the office's door (routes/office.ts /office/door): that one
+  // room, nothing else on its floor (James 2026-12-19).
+  if (scope.room) return !!roomId && roomId === String(scope.room);
   if (scope.lobby) {
     const lob = String(scope.lobby);
     if (!roomId || isOfficeRoom(roomId)) return false;
@@ -37,5 +40,6 @@ export async function guestMayEnter(
   return scopeAllows(String(scope.office || ""), roomId);
 }
 
-/** Is this a lobby guest (from a lobby's guest link), as opposed to an office one? */
+/** Is this a lobby guest (from a lobby's guest link, or a client at the office's
+ *  door, who is a guest of its floor kept to one room), as opposed to an office one? */
 export const isLobbyGuest = (decoded: any) => !!(decoded?.guest && decoded?.scope?.lobby);

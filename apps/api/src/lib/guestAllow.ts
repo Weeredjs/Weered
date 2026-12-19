@@ -24,6 +24,9 @@ export const GUEST_ALLOWED_PATHS = new Set([
   // walks to another, as a fresh guest of that floor (routes/guestJoin.ts).
   "/office/directory",
   "/office/enter",
+  // One office (2026-12-19): a visitor back at the ECEB address with a pass
+  // still running gets a fresh one for James's office (routes/office.ts).
+  "/office/door",
   // The wire (2026-11-30): the trade press headlines on the landing floor
   // (lib/officeWire.ts). Public reading, the same for everyone.
   "/office/wire",

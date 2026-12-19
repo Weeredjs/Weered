@@ -5,7 +5,8 @@ import { swallow } from "./logger";
 import { isOfficeRoom } from "./officeRooms";
 import { isOfficeFloor } from "./officeFloors";
 import { FATHOM_PRESENCE, FATHOM_USER } from "./fathomAgent";
-import { doorShouldBeLocked, walkInsOn } from "./officeDoor";
+import { doorShouldBeLocked, myOfficeShouldBeLocked, walkInsOn } from "./officeDoor";
+import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "./myOffice";
 
 /** The room everyone on Weered shares (id "lobby"). Its name reaches presence
  *  lines ("Online in Town Square") and last-seen notes; it was "Home Lobby". */
@@ -1090,8 +1091,9 @@ export function leaveRoom(ws: Sock) {
   ws.roomId = undefined;
 
   room.lastActiveAt = Date.now();
-  // The last visitor out of the walk-in office: its door opens again.
-  if (isOfficeRoom(roomId)) void settleOfficeDoor(room).catch(swallow);
+  // The last visitor out of the walk-in office, or of a member's office with
+  // its door open: the door opens again.
+  void settleOfficeDoor(room).catch(swallow);
 }
 
 /**
@@ -1101,8 +1103,14 @@ export function leaveRoom(ws: Sock) {
  */
 export async function settleOfficeDoor(room: RoomState): Promise<void> {
   const roomId = String((room as any)?.roomId || "");
-  if (!isOfficeRoom(roomId) || roomId.endsWith("-foyer")) return;
-  const want = doorShouldBeLocked(roomId, room as any, walkInsOn());
+  let want: boolean;
+  if (isMyOfficeRoom(roomId)) {
+    // A member's office: its owner's door, shut behind a visitor (lib/officeDoor.ts).
+    const owner = ownerOfOffice(roomId);
+    want = myOfficeShouldBeLocked(owner ? officeOfUser(owner)?.door : null, room as any);
+  } else if (isOfficeRoom(roomId) && !roomId.endsWith("-foyer")) {
+    want = doorShouldBeLocked(roomId, room as any, walkInsOn());
+  } else return;
   if (room.locked === want) return;
   room.locked = want;
   try {

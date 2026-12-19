@@ -32,6 +32,27 @@ export function guestsIn(room: { users?: Map<string, any> } | null | undefined):
   return Array.from(users.values()).filter((u: any) => !!u?.isGuest).length;
 }
 
+/**
+ * One office (James 2026-12-19): the ECEB address leads to James's own office
+ * on Reply All instead of the Review Room. OFFICE_DOOR_ROOM names that room
+ * (his "my-…" office); unset, the Review Room is the door as before, so
+ * clearing it is the way back.
+ */
+export const doorRoom = (): string => String(process.env.OFFICE_DOOR_ROOM || "").trim();
+
+/**
+ * A member's own office (lib/myOffice.ts) keeps the Review Room's rule: with
+ * its door Open, it's open while no visitor (a guest) is in, and it shuts
+ * behind the first one, so nobody walks into a client's meeting. Knock first
+ * and Do not disturb are always shut.
+ */
+export function myOfficeShouldBeLocked(
+  door: string | null | undefined,
+  room: { users?: Map<string, any> } | null | undefined,
+): boolean {
+  return door !== "open" || guestsIn(room) > 0;
+}
+
 /** Locked unless this is the walk-in office, walk-ins are on, and nobody's in with the host. */
 export function doorShouldBeLocked(
   roomId: string,
