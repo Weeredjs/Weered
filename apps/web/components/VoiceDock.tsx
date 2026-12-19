@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useVoice } from "./VoiceContext";
 import MicSettings from "./MicSettings";
+import { useCallStaysHere } from "./useCallStaysHere";
 
 // Discord-style persistent voice dock. Mounted globally (inside VoiceProvider),
 // so it stays visible with live controls — speaker list, talking indicators,
@@ -102,7 +103,13 @@ const LeaveIcon = () => (
   </svg>
 );
 
-export default function VoiceDock({ roomMeta }: { roomMeta?: Record<string, { name?: string }> }) {
+export default function VoiceDock({
+  roomMeta,
+}: {
+  roomMeta?: Record<string, { name?: string; lobbyId?: string | null }>;
+}) {
+  // Leave the room and the call follows the rules there (lib/callStaysHere.ts).
+  useCallStaysHere(roomMeta);
   const {
     connState,
     activeRoomId,

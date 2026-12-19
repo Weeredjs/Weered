@@ -60,7 +60,7 @@ type AuditItem = {
   targetId?: string; targetName?: string; note?: string;
 };
 
-type RoomMeta   = { name: string; locked: boolean; chatDisabled: boolean; slowSec?: number; thumbnail?: string; ownerId: string; mods: string[]; description?: string; iconUrl?: string; bannerUrl?: string; accentColor?: string; disabledModules?: string[]; count?: number; sampled?: boolean };
+type RoomMeta   = { name: string; locked: boolean; chatDisabled: boolean; slowSec?: number; thumbnail?: string; ownerId: string; mods: string[]; description?: string; iconUrl?: string; bannerUrl?: string; accentColor?: string; disabledModules?: string[]; count?: number; sampled?: boolean; lobbyId?: string | null };
 type AdminState = { knocks: Knock[]; banned: string[]; muted: string[]; audit: AuditItem[] };
 type ModuleState = { mode: string; url?: string; channel?: string; setBy?: string; setAt?: number } | null;
 
@@ -550,7 +550,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
             disabledModules: Array.isArray(msg.disabledModules) ? msg.disabledModules.map(String) : [],
             // A big room sends a sample of names; count is everyone (api lib/roomState.ts).
             count: Number.isFinite(msg.count) ? Number(msg.count) : list.length,
-            sampled: Boolean(msg.sampled),
+            sampled: Boolean(msg.sampled), lobbyId: msg.lobbyId ? String(msg.lobbyId) : null, // its community (lib/callStaysHere.ts)
           },
         }));
         setStatusByRoom(prev => ({ ...prev, [rid]: "joined" }));

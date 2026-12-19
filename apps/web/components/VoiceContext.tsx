@@ -70,6 +70,8 @@ interface VoiceContextValue {
   toggleDeafen: () => void;
   toggleCamera: () => void;
   toggleScreenShare: () => void;
+  /** Camera and screen share off, the voice left on (lib/callStaysHere.ts). */
+  stopStreams: () => void;
   setMic: (deviceId: string) => Promise<void>;
   refreshMics: () => Promise<void>;
   getVideoElement: (trackSid: string) => HTMLVideoElement | null;
@@ -97,6 +99,9 @@ const twinsOf = (room: Room) =>
 
 export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const roomRef = useRef<Room | null>(null);
+  /** Counts each connect and hang-up: a connect still on its way when another
+   *  starts, or when you hang up, stands down instead of going live unseen. */
+  const callSeqRef = useRef(0);
   /** This call's cam and screen-share quality, from its voice pass (lib/streamQuality.ts). */
   const qualityRef = useRef(streamSettings("standard"));
   const audioRefs = useRef<Map<string, HTMLAudioElement>>(new Map());
@@ -385,9 +390,12 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     async (roomId: string, opts?: { mic?: boolean }) => {
       const enableMic = opts?.mic !== false;
       if (connState === "connected" && activeRoomId === roomId) return;
+      const seq = ++callSeqRef.current;
+      const stale = () => seq !== callSeqRef.current;
       // Someone is recording this room: they're told, and choose, before any
       // microphone or camera of theirs opens (lib/roomRecorder.ts).
       if (!(await recordingConsent(roomId))) return;
+      if (stale()) return;
       // Quiet for another device in a different call: that's over.
       if (soundAwayRef.current && soundRoomRef.current !== roomId) soundBack(null);
       if (roomRef.current) {
@@ -419,6 +427,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         if (!res.ok) throw new Error(`Token error ${res.status}`);
         const { url, token, quality } = await res.json();
         if (!token) throw new Error("No token returned");
+        if (stale()) return;
         const q = streamSettings(quality);
         qualityRef.current = q;
 
@@ -574,6 +583,12 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           rebuildTiles(room);
         });
         room.on(RoomEvent.Disconnected, () => {
+          // An earlier call, closed because you moved to another room: it ends
+          // after the new one has started and mustn't wipe it. It did, and the
+          // new call went on with this page thinking there was none, so nothing
+          // on the page could end it (2026-12-19).
+          if (roomRef.current !== room) return;
+          roomRef.current = null;
           setConnState("idle");
           setActiveRoomId(null);
           setTiles([]);
@@ -587,6 +602,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         });
 
         await room.connect(url, token);
+        if (stale() || roomRef.current !== room) {
+          void room.disconnect();
+          return;
+        }
         readScreenRule();
         // In the call on another device already: the one just joined takes
         // the sound. Sent twice, as the other may not know this one yet.
@@ -620,9 +639,14 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         } else {
           setMuted(true);
         }
+        if (stale() || roomRef.current !== room) {
+          void room.disconnect();
+          return;
+        }
         setConnState("connected");
         rebuildTiles(room);
       } catch (e: any) {
+        if (stale()) return;
         setConnState("error");
         setErrorMsg(String(e?.message || e));
         setActiveRoomId(null);
@@ -643,6 +667,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const disconnect = useCallback(() => {
+    callSeqRef.current++;
     void roomRef.current?.disconnect();
     roomRef.current = null;
     soundBack(null);
@@ -779,6 +804,24 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     }
   }, [screenShareOn, rebuildTiles]);
 
+  // Walking out of the call's room (lib/callStaysHere.ts): nobody keeps showing
+  // a camera or a screen they can no longer see. Asks the call itself, not the
+  // buttons' state, so a share started any way at all is caught.
+  const stopStreams = useCallback(() => {
+    const room = roomRef.current;
+    if (!room) return;
+    const me = room.localParticipant;
+    const jobs: Promise<unknown>[] = [];
+    if (me.isScreenShareEnabled) jobs.push(me.setScreenShareEnabled(false));
+    if (me.isCameraEnabled) jobs.push(me.setCameraEnabled(false));
+    setScreenShareOn(false);
+    setCameraOn(false);
+    if (jobs.length)
+      void Promise.allSettled(jobs).then(() => {
+        if (roomRef.current === room) rebuildTiles(room);
+      });
+  }, [rebuildTiles]);
+
   const getVideoElement = useCallback((trackSid: string): HTMLVideoElement | null => {
     return videoRefs.current.get(trackSid) || null;
   }, []);
@@ -899,6 +942,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         toggleDeafen,
         toggleCamera,
         toggleScreenShare,
+        stopStreams,
         setMic,
         refreshMics,
         getVideoElement,

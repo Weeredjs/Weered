@@ -7,8 +7,17 @@ import React from "react";
 import { useWeered } from "../WeeredProvider";
 import { useVoice } from "../VoiceContext";
 import { SHARE_NOTE, userOfIdentity, type ScreenPolicy } from "../../lib/screenShare";
+import { callRoomId } from "../../lib/callStaysHere";
 
 const STAFF = ["GOD", "STAFF", "SUPPORT"];
+/** Is this room's call the one you're in? A room shows only its own call: it
+ *  used to show the call you'd brought from elsewhere, and its buttons worked
+ *  that call (James 2026-12-19, his office's share in a new room). */
+export function useInThisCall(roomId?: string): boolean {
+  const { connState, activeRoomId } = useVoice();
+  if (!roomId) return connState !== "idle";
+  return connState !== "idle" && !!activeRoomId && callRoomId(activeRoomId) === callRoomId(roomId);
+}
 
 /** Is this person a host of the room they're in, and the host's two actions. */
 export function useShareRules(roomId: string) {
@@ -59,13 +68,20 @@ export function ShareButton({
   style,
   onStyle,
   label = ["🖥 Share Screen", "🖥 Stop Share"],
+  roomId,
 }: {
   onClick: () => void;
   style: React.CSSProperties;
   onStyle?: React.CSSProperties;
   label?: [string, string];
+  /** The room it's in: a share or a rule from another call doesn't count here. */
+  roomId?: string;
 }) {
-  const { screenShareOn, screenAllowed, screenSupported } = useVoice();
+  const voice = useVoice();
+  const here = useInThisCall(roomId);
+  const screenShareOn = here && voice.screenShareOn;
+  const screenAllowed = !here || voice.screenAllowed;
+  const { screenSupported } = voice;
   if (!screenShareOn && !screenSupported)
     return (
       <span style={noteStyle} title={SHARE_NOTE.phoneTitle}>
@@ -89,7 +105,8 @@ export function ShareButton({
 export function HostShareSwitch({ roomId }: { roomId: string }) {
   const { connState, screenPolicy } = useVoice();
   const rules = useShareRules(roomId);
-  if (!rules.isHost || connState !== "connected") return null;
+  const here = useInThisCall(roomId);
+  if (!rules.isHost || !here || connState !== "connected") return null;
   return (
     <select
       aria-label="Who can share a screen"

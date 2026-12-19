@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import { useWeered } from "../WeeredProvider";
 import { useVoice } from "../VoiceContext";
 import MicSettings from "../MicSettings";
-import { HostShareSwitch, ShareButton, ShareSwitcher, useShareRules } from "./ScreenShareBits";
+import { HostShareSwitch, ShareButton, ShareSwitcher, useInThisCall, useShareRules } from "./ScreenShareBits";
 import { pickShare, shownShare, sortShares, type SharePick } from "../../lib/screenShare";
 import { safeImgSrc } from "../../lib/safeUrl";
 
@@ -724,6 +724,10 @@ function VoiceCard({ tile, moduleType, roomUsers, getVideoElement, spot = false,
 function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { roomId: string; moduleType?: string; roomUsers?: { id: string; name: string; role?: string; globalRole?: string; avatarColor?: string }[]; onClose: () => void; style?: React.CSSProperties; allow?: Props["allow"] }) {
   const voice = useVoice();
   const alreadyInRoom = voice.connState === "connected" && voice.activeRoomId === roomId;
+  // Only this room's call shows here: a call brought from another room is left
+  // to the dock, and this stage's buttons start this room's own.
+  const here = useInThisCall(roomId);
+  const hereTiles = here ? voice.tiles : [];
   const [prompted, _setPrompted] = useState(alreadyInRoom);
   // One camera made big across the stage (James 2026-12-10: "is there a way to
   // expand the camera views"); click it again to put it back.
@@ -732,7 +736,7 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
   // 2026-12-12, lib/screenShare.ts); when it ends, the next share still
   // running takes its place. Clicking any card still changes it for you.
   const shares = sortShares(
-    voice.tiles
+    hereTiles
       .filter((t) => t.hasScreenShare && t.screenTrackSid)
       .map((t) => ({ id: t.identity, at: t.screenAt || 0, sid: t.sid })),
   );
@@ -764,9 +768,9 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
   }, [roomId, voice]);
 
   const disconnect = useCallback(() => {
-    voice.disconnect();
+    if (here) voice.disconnect();
     onClose();
-  }, [voice, onClose]);
+  }, [voice, onClose, here]);
 
   const toggleMute = useCallback(() => {
     voice.toggleMute();
@@ -777,18 +781,18 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
   // show your cam or share your screen without ever opening your mic. connect()
   // awaits the full room connection, so the toggle right after finds the room.
   const startCam = useCallback(async () => {
-    if (voice.connState !== "connected") {
+    if (!here || voice.connState !== "connected") {
       await voice.connect(roomId, { mic: false });
     }
     await voice.toggleCamera();
-  }, [voice, roomId]);
+  }, [voice, roomId, here]);
 
   const startScreen = useCallback(async () => {
-    if (voice.connState !== "connected") {
+    if (!here || voice.connState !== "connected") {
       await voice.connect(roomId, { mic: false });
     }
     await voice.toggleScreenShare();
-  }, [voice, roomId]);
+  }, [voice, roomId, here]);
 
   useEffect(() => {
     if (!prompted) return;
@@ -798,7 +802,10 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prompted, roomId]);
 
-  const { connState, errorMsg, muted, tiles, cameraOn, getVideoElement } = voice;
+  const { errorMsg, muted, getVideoElement } = voice;
+  const connState = here ? voice.connState : "idle";
+  const tiles = hereTiles;
+  const cameraOn = here && voice.cameraOn;
   const live = connState === "connected";
 
   return (
@@ -833,6 +840,7 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
                 <>
                   <HostShareSwitch roomId={roomId} />
                   <ShareButton
+                    roomId={roomId}
                     onClick={startScreen}
                     style={{ padding: "5px 12px", borderRadius: 8, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: "var(--weered-room-surface-3)", color: "rgba(255,255,255,.8)" }}
                     onStyle={{ background: "rgba(239,68,68,.15)", color: "#fca5a5" }}
@@ -971,10 +979,17 @@ function VideoTile({ tile, getVideoElement }: { tile: any; getVideoElement: (sid
 
 function VideoStage({ roomId, onClose, style }: { roomId: string; onClose?: () => void; style?: React.CSSProperties }) {
   const voice = useVoice();
-  const { connState, tiles, muted, cameraOn, toggleMute, toggleCamera, connect, disconnect, getVideoElement } = voice;
+  const { muted, toggleMute, toggleCamera, connect, disconnect, getVideoElement } = voice;
+  // Only this room's call (useInThisCall): a call in another room isn't joined
+  // for you by opening this one's video; "Join video" does that.
+  const here = useInThisCall(roomId);
+  const connState = here ? voice.connState : "idle";
+  const tiles = here ? voice.tiles : [];
+  const cameraOn = here && voice.cameraOn;
+  const elsewhere = !here && voice.connState !== "idle" && voice.connState !== "error";
 
   useEffect(() => {
-    if (connState === "idle" || connState === "error") {
+    if (!elsewhere && (connState === "idle" || connState === "error")) {
       void (connect(roomId, { mic: false }));
     }
   }, [roomId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -989,12 +1004,18 @@ function VideoStage({ roomId, onClose, style }: { roomId: string; onClose?: () =
       }}>
         <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.5 }}>📹 Video</span>
         <div style={{ flex: 1 }} />
-        <button onClick={toggleMute} style={ctrlBtn}>{muted ? "🔇 Unmute" : "🎙 Mute"}</button>
-        <MicSettings />
-        <button onClick={toggleCamera} style={{ ...ctrlBtn, ...(cameraOn ? { background: "rgba(239,68,68,.15)", borderColor: "rgba(239,68,68,.3)", color: "rgba(252,165,165,.9)" } : {}) }}>
-          {cameraOn ? "📷 Stop Cam" : "📷 Start Cam"}
-        </button>
-        <button onClick={() => { disconnect(); onClose?.(); }} style={{ ...ctrlBtn, color: "rgba(239,68,68,.7)" }}>Leave</button>
+        {here ? (
+          <>
+            <button onClick={toggleMute} style={ctrlBtn}>{muted ? "🔇 Unmute" : "🎙 Mute"}</button>
+            <MicSettings />
+            <button onClick={toggleCamera} style={{ ...ctrlBtn, ...(cameraOn ? { background: "rgba(239,68,68,.15)", borderColor: "rgba(239,68,68,.3)", color: "rgba(252,165,165,.9)" } : {}) }}>
+              {cameraOn ? "📷 Stop Cam" : "📷 Start Cam"}
+            </button>
+            <button onClick={() => { disconnect(); onClose?.(); }} style={{ ...ctrlBtn, color: "rgba(239,68,68,.7)" }}>Leave</button>
+          </>
+        ) : (
+          <button onClick={() => void connect(roomId, { mic: false })} style={ctrlBtn}>📹 Join video</button>
+        )}
       </div>
 
       <div style={{
@@ -1018,7 +1039,14 @@ function VideoStage({ roomId, onClose, style }: { roomId: string; onClose?: () =
 
 function ScreenStage({ roomId, onClose, style }: { roomId: string; onClose?: () => void; style?: React.CSSProperties }) {
   const voice = useVoice();
-  const { connState, activeRoomId: _activeRoomId, tiles, muted, screenShareOn, screenAllowed, screenSupported, toggleMute, toggleScreenShare, connect, disconnect, getVideoElement } = voice;
+  const { muted, toggleMute, toggleScreenShare, connect, disconnect, getVideoElement } = voice;
+  // Only this room's call (useInThisCall); sharing here joins this room's.
+  const here = useInThisCall(roomId);
+  const connState = here ? voice.connState : "idle";
+  const tiles = here ? voice.tiles : [];
+  const screenShareOn = here && voice.screenShareOn;
+  const screenAllowed = !here || voice.screenAllowed;
+  const { screenSupported } = voice;
   const screenRef = useRef<HTMLDivElement>(null);
   // This viewer's own pick among several shares; a newer share replaces it.
   const [pick, setPick] = useState<SharePick>(null);
@@ -1087,6 +1115,7 @@ function ScreenStage({ roomId, onClose, style }: { roomId: string; onClose?: () 
         {connState === "connected" && <MicSettings />}
         <HostShareSwitch roomId={roomId} />
         <ShareButton
+          roomId={roomId}
           onClick={handleShareScreen}
           label={["🖥 Share Screen", "🖥 Stop Sharing"]}
           style={{ ...ctrlBtn, background: "rgba(34,197,94,.12)", borderColor: "rgba(34,197,94,.25)", color: "rgba(134,239,172,.9)" }}
