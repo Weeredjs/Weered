@@ -1246,14 +1246,55 @@ function ClientView({
   const join = useCallback(async () => {
     if (joining.current) return;
     let inviteCode = invite || mintedInvite.current;
+    // One office (James 2026-12-19): every way in leads to his own office on
+    // Reply All, a coded link too (the website's badge hands those out). A
+    // coded link once went on to the Review Room, where nobody was, and the
+    // visitor waited there for good (2026-12-20). A name, then his office,
+    // where they knock or walk in; the link still opens it out of hours.
+    setPhase("connecting");
+    setErr("");
+    let st: any = null;
+    try {
+      st = await (await fetch(`${API}/office/status`)).json();
+    } catch {}
+    if (st?.doorRoom) {
+      joining.current = true;
+      try {
+        const dr = await fetch(`${API}/office/door`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name.trim(), invite: invite || undefined }),
+        });
+        const dj = await dr.json().catch(() => null);
+        if (!dr.ok || !dj?.ok || !dj.roomId) {
+          joining.current = false;
+          setErr(
+            dj?.message ||
+              (dr.status === 429
+                ? "Too many tries from here. Give it a few minutes."
+                : "Couldn't open the door. Try again in a moment."),
+          );
+          setPhase("error");
+          return;
+        }
+        try {
+          localStorage.setItem("weered_user", JSON.stringify(dj.user));
+          localStorage.setItem("weered_guest_lobby", String(dj.lobbyId || ""));
+        } catch {}
+        window.location.assign(`/room/${encodeURIComponent(String(dj.roomId))}`);
+      } catch {
+        joining.current = false;
+        setErr("Couldn't reach the office. Try again in a moment.");
+        setPhase("error");
+      }
+      return;
+    }
     if (!inviteCode) {
       // No coded link: treat bare /foyer as a WALK-IN. While the office is open,
       // self-mint the same single-use invite the ECEB-site badge mints — the
       // foyer IS the door. Closed office = a polite hours card, not a dead end.
-      setPhase("connecting");
-      setErr("");
       try {
-        const st = await (await fetch(`${API}/office/status`)).json();
+        if (!st) throw new Error("unreachable");
         // receiving: the hours, or James is in the office right now.
         if (!(st?.receiving ?? st?.open)) {
           setErr(
@@ -1262,32 +1303,6 @@ function ClientView({
               : "The office is receiving by appointment just now.",
           );
           setPhase("error");
-          return;
-        }
-        // One office (James 2026-12-19): the door leads to his own office on
-        // Reply All. A name, then his office, where they knock or walk in.
-        if (st?.doorRoom) {
-          const dr = await fetch(`${API}/office/door`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: name.trim() }),
-          });
-          const dj = await dr.json().catch(() => null);
-          if (!dr.ok || !dj?.ok || !dj.roomId) {
-            setErr(
-              dj?.message ||
-                (dr.status === 429
-                  ? "Too many tries from here. Give it a few minutes."
-                  : "Couldn't open the door. Try again in a moment."),
-            );
-            setPhase("error");
-            return;
-          }
-          try {
-            localStorage.setItem("weered_user", JSON.stringify(dj.user));
-            localStorage.setItem("weered_guest_lobby", String(dj.lobbyId || ""));
-          } catch {}
-          window.location.assign(`/room/${encodeURIComponent(String(dj.roomId))}`);
           return;
         }
         const wr = await fetch(`${API}/office/walkin`, {

@@ -364,24 +364,57 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
     async (req, reply) => {
       const roomId = doorRoom();
       if (!roomId) return reply.code(404).send({ ok: false, error: "no_door" });
-      const st = readOfficeState();
-      if (!st.open && !(await hostInOffice()))
-        return reply.code(403).send({ ok: false, error: "closed", schedule: st.schedule });
+      const body: any = (req as any).body || {};
       const row = await prisma.room
         .findUnique({ where: { id: roomId }, select: { lobbyId: true } })
         .catch(() => null);
       if (!row?.lobbyId) return reply.code(503).send({ ok: false, error: "door_unavailable" });
-      const name = await cleanDisplayName((req as any).body?.name);
-      if (name === null)
+      const name = await cleanDisplayName(body.name);
+      // Never the advisor's own name, as at the Review Room's door (routes/auth.ts).
+      const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (name === null || (name && plain(name) === plain("James Stirling")))
         return reply.code(400).send({
           ok: false,
           error: "name_reserved",
-          message: "That name is kept for Weered. Type your own.",
+          message: "That name is kept. Type your own.",
         });
       if (name.length < 2)
         return reply
           .code(400)
           .send({ ok: false, error: "name_required", message: "Type your name." });
+      // A link the office handed out (the website's badge, a link James sent)
+      // still opens the door when it's outside the hours, as it did at the
+      // Review Room: one use, until it runs out (routes/auth.ts /auth/guest).
+      const code = typeof body.invite === "string" ? body.invite.trim().slice(0, 80) : "";
+      let pass = false;
+      if (code) {
+        const inv = await prisma.invite.findUnique({ where: { token: code } }).catch(() => null);
+        if (
+          inv &&
+          inv.type === "GUEST" &&
+          inv.targetId === "mtg-eceb" &&
+          (await isOfficeStaff(inv.createdBy)) &&
+          !(inv.expiresAt && inv.expiresAt.getTime() < Date.now())
+        ) {
+          const spent = await prisma.invite
+            .updateMany({
+              where: inv.maxUses > 0 ? { token: code, uses: { lt: inv.maxUses } } : { token: code },
+              data: { uses: { increment: 1 } },
+            })
+            .catch(() => ({ count: 0 }));
+          pass = spent.count === 1;
+        }
+      }
+      const st = readOfficeState();
+      if (!pass && !st.open && !(await hostInOffice()))
+        return reply.code(403).send({
+          ok: false,
+          error: "closed",
+          schedule: st.schedule,
+          message: st.schedule
+            ? `The office is receiving by appointment. Walk-in hours: ${st.schedule}.`
+            : "The office is receiving by appointment just now.",
+        });
       const ttlSec = 3 * 3600;
       const user = await prisma.user.create({
         data: {
