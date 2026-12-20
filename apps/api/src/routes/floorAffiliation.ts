@@ -145,13 +145,15 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
     const users = ids.length
       ? await prisma.user.findMany({
           where: { id: { in: ids } },
-          select: { id: true, name: true, avatar: true, proTitle: true },
+          select: { id: true, name: true, avatar: true, proTitle: true, deletedAt: true },
         })
       : [];
     const byId = new Map(users.map((u) => [u.id, u]));
     return {
       domains: f.domains,
+      // A deleted account isn't listed, nor the email it was verified with.
       people: ids
+        .filter((uid) => byId.has(uid) && !byId.get(uid)?.deletedAt)
         .map((uid) => {
           const p = f.people[uid];
           const u = byId.get(uid);

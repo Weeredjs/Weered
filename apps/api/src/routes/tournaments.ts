@@ -5,6 +5,7 @@ import { z } from "zod";
 import { isStaffUser as sharedIsStaffUser } from "../lib/isStaffUser";
 import { isStaffRole } from "../lib/lobbyAuth";
 import { isRealDate, sizeProblem } from "../lib/fieldSize";
+import { lobbyBanGate } from "../lib/lobbyBanGate";
 
 // What a tournament may hold (lib/fieldSize.ts). The longest live title is 34
 // characters and description 406; rules and rewards are under 100 as JSON.
@@ -47,6 +48,11 @@ type Opts = {
 };
 
 export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts) {
+  // Someone banned from a lobby changes nothing in it (lib/lobbyBanGate.ts).
+  app.addHook(
+    "preHandler",
+    lobbyBanGate((h?: string) => opts.authFromHeader(h) as any),
+  );
   const {
     authFromHeader,
     awardNotoriety: _awardNotoriety,

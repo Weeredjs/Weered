@@ -25,9 +25,10 @@ import { isNameReserved } from "../lib/lobbyAuth";
 import { officeFloors, type FloorTier } from "../lib/officeFloors";
 import {
   FLOOR_PRICES,
-  freeCode,
+  giveBackCode,
   heldByCheckout,
   readTenants,
+  takeCode,
   writeTenants,
   type TenantFloor,
 } from "../lib/officeTenants";
@@ -248,30 +249,31 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
 
       // A founding firm's code: the floor opens now, free.
       if (b.code) {
-        const code = freeCode(b.code);
+        const code = takeCode(b.code, u.id, id);
         if (!code)
           return reply.code(400).send({
             ok: false,
             error: "code",
             message: "That code isn't one we have, or it's been used.",
           });
-        await openFloor(
-          {
-            id,
-            name,
-            tier,
-            plan: "founding",
-            ownerId: u.id,
-            code: code.code,
-            industry,
-            referredBy,
-          },
-          ownerName,
-        );
-        const store = readTenants();
-        const c = store.codes.find((x) => x.code === code.code);
-        if (c) Object.assign(c, { usedBy: u.id, floor: id, usedAt: new Date().toISOString() });
-        writeTenants(store);
+        try {
+          await openFloor(
+            {
+              id,
+              name,
+              tier,
+              plan: "founding",
+              ownerId: u.id,
+              code: code.code,
+              industry,
+              referredBy,
+            },
+            ownerName,
+          );
+        } catch (e) {
+          giveBackCode(code.code);
+          throw e;
+        }
         log.info("[floor] founding", id, "by", u.id);
         return reply.send({ ok: true, opened: id });
       }

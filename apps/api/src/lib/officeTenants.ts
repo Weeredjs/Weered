@@ -131,4 +131,32 @@ export function freeCode(code: unknown): FoundingCode | null {
   return readTenants().codes.find((x) => x.code.toUpperCase() === c && !x.usedBy) || null;
 }
 
+/** Take a founding code for a floor before the floor is made. Checking it,
+ *  making the floor and only then marking it let one code open many floors at
+ *  once (hardening 2026-12-20). Synchronous: nothing runs between the check and
+ *  the mark. */
+export function takeCode(code: unknown, userId: string, floor: string): FoundingCode | null {
+  const c = String(code || "")
+    .trim()
+    .toUpperCase();
+  if (!c) return null;
+  const store = readTenants();
+  const hit = store.codes.find((x) => x.code.toUpperCase() === c && !x.usedBy);
+  if (!hit) return null;
+  Object.assign(hit, { usedBy: userId, floor, usedAt: new Date().toISOString() });
+  writeTenants(store);
+  return hit;
+}
+
+/** A taken code back, when its floor couldn't be made. */
+export function giveBackCode(code: string): void {
+  const store = readTenants();
+  const hit: any = store.codes.find((x) => x.code === code);
+  if (!hit) return;
+  delete hit.usedBy;
+  delete hit.floor;
+  delete hit.usedAt;
+  writeTenants(store);
+}
+
 export const FLOOR_PRICES = { month: 10_000, year: 100_000 } as const;

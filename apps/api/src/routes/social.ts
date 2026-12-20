@@ -2,6 +2,7 @@ import { shownLookBg } from "../lib/lookBg";
 import { ReportTargetType, ReportReason } from "@prisma/client";
 import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
+import { roomKeptFromFriends } from "../lib/roomState";
 import { prisma } from "../lib/prisma";
 import { z } from "zod";
 import { BoundedMap } from "../lib/boundedMap";
@@ -14,8 +15,26 @@ type Opts = {
   rooms: Map<string, { name?: string; users: Map<string, any> }>;
 };
 
+/** Whether someone could read a room's messages: they're in it now, they're
+ *  one of its members, or it's an open room anyone may walk into. */
+async function mayReadRoom(roomId: string, userId: string): Promise<boolean> {
+  const live: any = roomsRef?.get(roomId);
+  if (live?.users?.has(userId)) return true;
+  const member = await prisma.roomMember
+    .findUnique({ where: { roomId_userId: { roomId, userId } }, select: { id: true } })
+    .catch(() => null);
+  if (member) return true;
+  if (live) return !roomKeptFromFriends(roomId, live);
+  const row = await prisma.room
+    .findUnique({ where: { id: roomId }, select: { locked: true } })
+    .catch(() => null);
+  return !!row && !row.locked && !roomKeptFromFriends(roomId, { locked: row.locked });
+}
+let roomsRef: Map<string, any> | null = null;
+
 export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
   const { authFromHeader, verifyToken, awardNotoriety, createNotification, rooms } = opts;
+  roomsRef = rooms as any;
 
   app.get("/friends", async (req, reply) => {
     const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
@@ -59,16 +78,20 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
       for (const [rid, rs] of rooms) {
         const entry = rs.users.get((p as any).id);
         if (entry) {
+          // Online, but not where, for a room kept from friends (lib/roomState.ts).
+          const kept = roomKeptFromFriends(rid, rs);
           presenceMap.set((p as any).id, {
-            roomId: rid,
-            roomName: rs.name || rid,
+            roomId: kept ? "" : rid,
+            roomName: kept ? "" : rs.name || rid,
             isAway: Boolean(entry.isAway),
           });
           break;
         }
       }
     }
-    const activeRoomIds = [...new Set([...presenceMap.values()].map((v) => v.roomId))];
+    const activeRoomIds = [...new Set([...presenceMap.values()].map((v) => v.roomId))].filter(
+      Boolean,
+    );
     const lobbySet = activeRoomIds.length
       ? new Set(
           (
@@ -108,8 +131,8 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
         ...shownLookBg(p),
         joinPolicy: undefined,
         online: roomId !== null,
-        roomId: joinOff ? null : roomId,
-        roomName: joinOff ? null : roomName,
+        roomId: joinOff || !roomId ? null : roomId,
+        roomName: joinOff || !roomName ? null : roomName,
         roomIsLobby: roomId && !joinOff ? lobbySet.has(roomId) : false,
         // Where they were last is as private as where they are (hardening 2026-12-11).
         lastSeenLocation: joinOff ? null : p.lastSeenLocation,
@@ -784,14 +807,18 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
       });
       if (recent >= 5) return reply.code(429).send({ ok: false, error: "report_rate_limit" });
 
+      // A message only someone who could see it can report: its words are
+      // copied to the moderators' queue, so any id put a private room's or a
+      // private conversation's words there (hardening 2026-12-20).
       let bodySnapshot: string | null = null;
       if (targetType === "MESSAGE") {
         try {
           const m = await prisma.roomMessage.findUnique({
             where: { id: targetId },
-            select: { body: true },
+            select: { body: true, roomId: true },
           });
-          if (m?.body) bodySnapshot = String(m.body).slice(0, 500);
+          if (m?.body && (await mayReadRoom(m.roomId, u.id)))
+            bodySnapshot = String(m.body).slice(0, 500);
         } catch (e) {
           swallow(e);
         }
@@ -799,9 +826,10 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
           try {
             const dm = await prisma.directMessage.findUnique({
               where: { id: targetId },
-              select: { body: true },
+              select: { body: true, fromId: true, toId: true },
             });
-            if (dm?.body) bodySnapshot = String(dm.body).slice(0, 500);
+            if (dm?.body && (dm.fromId === u.id || dm.toId === u.id))
+              bodySnapshot = String(dm.body).slice(0, 500);
           } catch (e) {
             swallow(e);
           }
@@ -810,9 +838,15 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
           try {
             const cm = await prisma.crewMessage.findUnique({
               where: { id: targetId },
-              select: { body: true },
+              select: { body: true, crewId: true },
             });
-            if (cm?.body) bodySnapshot = String(cm.body).slice(0, 500);
+            const inCrew =
+              !!cm &&
+              !!(await prisma.crewMember.findUnique({
+                where: { crewId_userId: { crewId: cm.crewId, userId: u.id } },
+                select: { userId: true },
+              }));
+            if (cm?.body && inCrew) bodySnapshot = String(cm.body).slice(0, 500);
           } catch (e) {
             swallow(e);
           }

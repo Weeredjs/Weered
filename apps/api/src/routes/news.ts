@@ -1,9 +1,8 @@
 import { htmlToText, decodeEntities } from "../lib/htmlText";
 import { log } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
-import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { prisma } from "../lib/prisma";
-import { assertSafeUrl } from "../lib/ssrfGuard";
+import { assertSafeUrl, fetchSafe } from "../lib/ssrfGuard";
 import { BoundedMap } from "../lib/boundedMap";
 import { elementBlocks, findTags, firstInner, readCapped, tagAttrs } from "../lib/htmlScan";
 import { listLimit } from "../lib/listLimit";
@@ -83,10 +82,13 @@ export default async function newsRoutes(app: FastifyInstance) {
     }
 
     try {
-      const res = await fetchWithTimeout(url, {
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; Weered/1.0; +https://weered.ca)" },
-        redirect: "follow",
-      });
+      // Every hop checked and pinned (lib/ssrfGuard.ts fetchSafe): redirects
+      // were followed with only the first address checked (hardening 2026-12-20).
+      const res = await fetchSafe(
+        url,
+        { headers: { "User-Agent": "Mozilla/5.0 (compatible; Weered/1.0; +https://weered.ca)" } },
+        8000,
+      );
       if (!res.ok) return reply.code(502).send({ ok: false, error: "fetch_failed" });
       // At most 1 MB, and every tag found in one pass (lib/htmlScan.ts). The
       // patterns this replaced rescanned to the end of the page from every

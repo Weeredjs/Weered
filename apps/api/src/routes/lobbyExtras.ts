@@ -11,6 +11,7 @@ import { HOST_OFF, cleanHost, cleanPost, type FeedSpec } from "../lib/build/jobs
 import { cleanCode } from "../lib/build/jobs/code";
 import { clip, clipText, int } from "../lib/build/common";
 import { canEnterPlace, isPlaceId } from "./places";
+import { lobbyBanGate } from "../lib/lobbyBanGate";
 
 // What a lobby's staff build into it (James 2026-10-31, "Do everything"), and
 // the routes that save it. The describe-it jobs (routes/aiDescribe.ts) only
@@ -110,6 +111,11 @@ const view = (a: any) => ({
 });
 
 export default async function lobbyExtrasRoutes(app: FastifyInstance, opts: Opts) {
+  // Someone banned from a lobby changes nothing in it (lib/lobbyBanGate.ts).
+  app.addHook(
+    "preHandler",
+    lobbyBanGate((h?: string) => opts.authFromHeader(h) as any),
+  );
   const { authFromHeader, lobbyAdminAccess, getGlobalRole } = opts;
 
   /** The lobby's staff with this power, or null (the reply is sent). */

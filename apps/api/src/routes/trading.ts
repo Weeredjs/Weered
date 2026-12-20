@@ -86,32 +86,65 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
     return mode === "RANKED" ? 10 : 1;
   }
 
-  app.get("/trading/candles", async (req, reply) => {
-    const q: any = (req as any).query || {};
-    const symbol = String(q.symbol || "BTCUSDT").toUpperCase();
-    const interval = String(q.interval || "1m");
-    const limit = listLimit(q.limit, 200, 1000);
+  // Binance counts every request against this server's one address, so a
+  // symbol must look like one, the interval is one of Binance's, and the same
+  // chart is fetched at most every 15 s (hardening 2026-12-20: anyone could
+  // send random symbols, unencoded, as fast as they liked).
+  const INTERVALS = new Set([
+    "1m",
+    "3m",
+    "5m",
+    "15m",
+    "30m",
+    "1h",
+    "2h",
+    "4h",
+    "6h",
+    "8h",
+    "12h",
+    "1d",
+    "3d",
+    "1w",
+    "1M",
+  ]);
+  const candleCache = new Map<string, { at: number; body: any }>();
+  app.get(
+    "/trading/candles",
+    { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const q: any = (req as any).query || {};
+      const symbol = String(q.symbol || "BTCUSDT").toUpperCase();
+      const interval = String(q.interval || "1m");
+      const limit = listLimit(q.limit, 200, 1000);
+      if (!/^[A-Z0-9]{2,20}$/.test(symbol) || !INTERVALS.has(interval))
+        return reply.code(400).send({ ok: false, error: "bad_symbol" });
+      const key = `${symbol}:${interval}:${limit}`;
+      const hit = candleCache.get(key);
+      if (hit && Date.now() - hit.at < 15_000) return reply.send(hit.body);
 
-    try {
-      const url = `${BINANCE_REST}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
-      const resp = await fetchWithTimeout(url);
-      const data = await resp.json();
-      if (!Array.isArray(data)) return reply.send({ ok: false, error: "binance_error" });
+      try {
+        const url = `${BINANCE_REST}/api/v3/klines?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}&limit=${limit}`;
+        const resp = await fetchWithTimeout(url);
+        const data = await resp.json();
+        if (!Array.isArray(data)) return reply.send({ ok: false, error: "binance_error" });
 
-      const candles = data.map((c: any) => ({
-        time: c[0] / 1000,
-        open: Number.parseFloat(c[1]),
-        high: Number.parseFloat(c[2]),
-        low: Number.parseFloat(c[3]),
-        close: Number.parseFloat(c[4]),
-        volume: Number.parseFloat(c[5]),
-      }));
-      return reply.send({ ok: true, candles });
-    } catch (e) {
-      log.error("[trading/candles]", e);
-      return reply.send({ ok: false, error: "fetch_failed" });
-    }
-  });
+        const candles = data.map((c: any) => ({
+          time: c[0] / 1000,
+          open: Number.parseFloat(c[1]),
+          high: Number.parseFloat(c[2]),
+          low: Number.parseFloat(c[3]),
+          close: Number.parseFloat(c[4]),
+          volume: Number.parseFloat(c[5]),
+        }));
+        if (candleCache.size > 500) candleCache.clear();
+        candleCache.set(key, { at: Date.now(), body: { ok: true, candles } });
+        return reply.send({ ok: true, candles });
+      } catch (e) {
+        log.error("[trading/candles]", e);
+        return reply.send({ ok: false, error: "fetch_failed" });
+      }
+    },
+  );
 
   const TRADING_SYMBOLS: {
     symbol: string;

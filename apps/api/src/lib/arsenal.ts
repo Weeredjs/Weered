@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { broadcast, onPresenceChange, rooms } from "./roomState";
+import { diskLow } from "./diskRoom";
 
 export type Kind = "pdf" | "image" | "sheet" | "csv";
 export type ArsenalFile = {
@@ -27,18 +28,6 @@ export const MAX_FILES = 60;
 /** All of one account's files together (hardening 2026-12-11: 60 x 15 MB was
  *  900 MB a person, with no end). */
 export const MAX_ACCOUNT_BYTES = 250 * 1024 * 1024;
-/** The disk Postgres shares is never filled from here: no new file below this
- *  much free space. */
-const MIN_FREE_BYTES = () => Number(process.env.ARSENAL_MIN_FREE_GB ?? 10) * 1024 ** 3;
-
-function diskLow(dir: string): boolean {
-  try {
-    const st = fs.statfsSync(dir);
-    return st.bavail * st.bsize < MIN_FREE_BYTES();
-  } catch {
-    return false;
-  }
-}
 
 const DIR = () => process.env.ARSENAL_DIR || "/opt/weered/arsenal";
 const INDEX = () => path.join(DIR(), "index.json");

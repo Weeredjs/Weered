@@ -30,7 +30,11 @@ export default function setupTradingSocket(wss: WebSocketServer, opts: Opts) {
     ws._tradingSubs = new Set<string>();
 
     ws.on("message", (raw: any) => {
-      const msg = safeJson(raw);
+      // Only a trading frame is read here; every other frame was parsed a
+      // second time for nothing (hardening 2026-12-20).
+      const text = typeof raw === "string" ? raw : raw?.toString?.("utf8") || "";
+      if (!text.includes('"trading:')) return;
+      const msg = safeJson(text);
       if (!msg) return;
 
       if (msg.type === "trading:subscribe") {

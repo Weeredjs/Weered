@@ -81,3 +81,107 @@ describe("pictures and alerts", () => {
     expect(gate).toBeLessThan(s.indexOf("await handleChat(ws, msg"));
   });
 });
+
+describe("the lows (2026-12-20)", () => {
+  it("a draft event is hidden from anyone who can't see drafts", () => {
+    const s = src("src/routes/events.ts");
+    expect(s).toMatch(/if \(event\.status !== "PUBLISHED"\)/);
+  });
+  it("only the office closes, clears, renames or deletes from its rooms", async () => {
+    const { officeKeeps } = await import("../../src/lib/officeKeeps");
+    process.env.OFFICE_HOST_USER_IDS = "host-1";
+    expect(officeKeeps("mtg-eceb-office", "staff-9", "STAFF")).toBe(true);
+    expect(officeKeeps("mtg-eceb-office", "host-1", "USER")).toBe(false);
+    expect(officeKeeps("mtg-eceb-office", "god-1", "GOD")).toBe(false);
+    expect(officeKeeps("some-room", "staff-9", "STAFF")).toBe(false);
+    expect((src("src/routes/staff.ts").match(/officeKeeps\(/g) || []).length).toBe(5);
+    expect(src("src/index.ts")).toMatch(/isModOrOwner: cGate \? \(\) => false : isModOrOwner/);
+  });
+  it("a founding code is taken before its floor is made", () => {
+    const s = src("src/routes/officeFloorBuy.ts");
+    expect(s).toMatch(/const code = takeCode\(b\.code, u\.id, id\)/);
+    expect(s).toMatch(/giveBackCode\(code\.code\)/);
+  });
+  it("friends aren't told about private or Reply All rooms", async () => {
+    const { roomKeptFromFriends } = await import("../../src/lib/roomState");
+    expect(roomKeptFromFriends("abc", { locked: true })).toBe(true);
+    expect(roomKeptFromFriends("abc", { minLevel: 3 })).toBe(true);
+    expect(roomKeptFromFriends("mtg-eceb-office", {})).toBe(true);
+    expect(roomKeptFromFriends("abc", { locked: false, lobbyId: null })).toBe(false);
+  });
+  it("a deleted account leaves every firm's list", async () => {
+    const { mkdtempSync, writeFileSync, readFileSync: rf } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { forgetPerson } = await import("../../src/lib/floorAffiliation");
+    const file = join(mkdtempSync(join(tmpdir(), "aff-")), "aff.json");
+    writeFileSync(
+      file,
+      JSON.stringify({
+        floors: {
+          f1: {
+            domains: [],
+            people: {
+              u1: { status: "approved", via: "owner", name: "A", email: "a@x.ca", at: "" },
+              u2: { status: "approved", via: "owner", name: "B", at: "" },
+            },
+          },
+        },
+      }),
+    );
+    expect(forgetPerson("u1", file)).toBe(true);
+    const after = JSON.parse(rf(file, "utf8"));
+    expect(after.floors.f1.people.u1).toBeUndefined();
+    expect(after.floors.f1.people.u2).toBeDefined();
+  });
+  it("a message can be reported only by someone who could see it", () => {
+    const s = src("src/routes/social.ts");
+    expect(s).toMatch(/dm\.fromId === u\.id \|\| dm\.toId === u\.id/);
+    expect(s).toMatch(/mayReadRoom\(m\.roomId, u\.id\)/);
+    expect(s).toMatch(/crewId_userId: \{ crewId: cm\.crewId, userId: u\.id \}/);
+  });
+  it("a banned member's change in the lobby is refused", async () => {
+    const { lobbyBanGate } = await import("../../src/lib/lobbyBanGate");
+    const gate = lobbyBanGate(() => ({ id: "u1" }));
+    const sent: any[] = [];
+    const reply = { code: () => ({ send: (b: any) => sent.push(b) }) };
+    await gate({ method: "GET", params: { lobbyId: "L" }, headers: {} }, reply);
+    await gate({ method: "POST", params: {}, body: {}, headers: {} }, reply);
+    expect(sent.length).toBe(0);
+    for (const f of ["lfg", "tournaments", "challenges", "events", "lobbyExtras", "chess"])
+      expect(src(`src/routes/${f}.ts`)).toMatch(/app\.addHook\("preHandler", lobbyBanGate/);
+  });
+  it("a socket's frames are counted before they are read", () => {
+    const s = src("src/index.ts");
+    const i = s.indexOf('if (!withinBudget(ws, "all", 200, 10_000)) {');
+    expect(i).toBeGreaterThan(0);
+    expect(i).toBeLessThan(
+      s.indexOf("const msg = safeJson(raw);", i - 2000) === -1
+        ? Infinity
+        : s.indexOf("const msg = safeJson(raw);"),
+    );
+    expect(src("src/sockets/tradingWs.ts")).toMatch(
+      /if \(!text\.includes\('"trading:'\)\) return;/,
+    );
+  });
+  it("outside-key proxies are limited, checked and cached", () => {
+    expect(src("src/routes/trading.ts")).toMatch(/\^\[A-Z0-9\]\{2,20\}\$/);
+    expect((src("src/routes/league.ts").match(/rateLimit/g) || []).length).toBeGreaterThanOrEqual(
+      3,
+    );
+    expect((src("src/routes/pubg.ts").match(/rateLimit/g) || []).length).toBeGreaterThanOrEqual(3);
+    expect((src("src/routes/startgg.ts").match(/rateLimit/g) || []).length).toBeGreaterThanOrEqual(
+      2,
+    );
+    expect(src("src/routes/news.ts")).toMatch(/fetchSafe\(/);
+  });
+  it("office stores are written whole", () => {
+    for (const f of ["src/routes/office.ts", "src/lib/officeBoard.ts"])
+      expect(src(f)).not.toMatch(/writeFileSync\(/);
+  });
+  it("lobby pictures have a daily count", async () => {
+    const { takeUpload } = await import("../../src/lib/diskRoom");
+    let ok = 0;
+    for (let i = 0; i < 25; i++) if (takeUpload("u-pic", "symbol", 20)) ok++;
+    expect(ok).toBe(20);
+  });
+});

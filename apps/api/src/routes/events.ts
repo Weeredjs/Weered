@@ -6,6 +6,7 @@ import { isSafeLink } from "../lib/brandValues";
 import { isRealDate, sizeProblem } from "../lib/fieldSize";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { listLimit } from "../lib/listLimit";
+import { lobbyBanGate } from "../lib/lobbyBanGate";
 
 // What an event may hold (lib/fieldSize.ts). The longest live title is 39
 // characters and description 206. These routes stored whatever they were sent,
@@ -47,6 +48,11 @@ type Opts = {
 };
 
 export default async function eventsRoutes(app: FastifyInstance, opts: Opts) {
+  // Someone banned from a lobby changes nothing in it (lib/lobbyBanGate.ts).
+  app.addHook(
+    "preHandler",
+    lobbyBanGate((h?: string) => opts.authFromHeader(h) as any),
+  );
   // Site-wide events and the staff tab that made them were cut 2026-11-02
   // (James: they never showed anywhere on the site); lobby events stay.
   const { authFromHeader, getGlobalRole, canAccessStaff, lobbyAdminAccess } = opts;
@@ -226,6 +232,20 @@ export default async function eventsRoutes(app: FastifyInstance, opts: Opts) {
       include: { lobby: { select: { id: true, name: true, logoUrl: true } } },
     });
     if (!event) return reply.code(404).send({ ok: false, error: "event_not_found" });
+    // A draft only for whoever may see drafts in the lobby's list (level 4 or
+    // staff): it was open to anyone with its id (hardening 2026-12-20).
+    if (event.status !== "PUBLISHED") {
+      const u = authFromHeader((req as any).headers?.authorization);
+      const member =
+        u && event.lobbyId
+          ? await prisma.lobbyMember.findUnique({
+              where: { lobbyId_userId: { lobbyId: event.lobbyId, userId: u.id } },
+            })
+          : null;
+      const may =
+        !!u && ((member?.roleLevel ?? 1) >= 4 || canAccessStaff(await getGlobalRole(u.id)));
+      if (!may) return reply.code(404).send({ ok: false, error: "event_not_found" });
+    }
     return reply.send({ ok: true, event });
   });
 }

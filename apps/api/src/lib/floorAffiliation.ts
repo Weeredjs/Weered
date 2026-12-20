@@ -169,3 +169,18 @@ export function fathomAllowed(
   const who = f.people[userId];
   return !!who && who.status === "approved" && who.fathom === true;
 }
+
+/** A deleted account leaves every firm's list: the verified email kept there
+ *  went on being shown to the floor's owner (hardening 2026-12-20). */
+export function forgetPerson(userId: string, file = AFFILIATION_FILE()): boolean {
+  const a = readAff(file);
+  let changed = false;
+  for (const f of Object.values(a.floors)) {
+    if (f?.people && f.people[userId]) {
+      delete f.people[userId];
+      changed = true;
+    }
+  }
+  if (changed) writeAff(a, file);
+  return changed;
+}

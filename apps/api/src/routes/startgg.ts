@@ -421,107 +421,115 @@ export default async function startggRoutes(app: FastifyInstance, opts: Opts) {
   });
 
   // Lobby admins (level 4+, edit_branding): point the lobby at a start.gg reference, or clear it.
-  app.patch("/lobbies/:id/admin/startgg", { schema: { tags: ["startgg"] } }, async (req, reply) => {
-    const ctx = await lobbyAdminAccess(req, reply, 4);
-    if (!ctx) return;
-    if (
-      !hasLobbyPerm(
-        ctx.member?.roleLevel ?? (ctx.overrideRole ? 5 : 1),
-        "edit_branding",
-        ctx.overrideRole,
-      )
-    ) {
-      return reply.code(403).send({ ok: false, error: "no_permission" });
-    }
-    const body: any = (req as any).body || {};
-    const raw = typeof body.ref === "string" ? body.ref.trim() : "";
-    const cfg: any =
-      ctx.lobby.moduleConfig && typeof ctx.lobby.moduleConfig === "object"
-        ? { ...(ctx.lobby.moduleConfig as any) }
-        : {};
+  app.patch(
+    "/lobbies/:id/admin/startgg",
+    { schema: { tags: ["startgg"] }, config: { rateLimit: { max: 6, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const ctx = await lobbyAdminAccess(req, reply, 4);
+      if (!ctx) return;
+      if (
+        !hasLobbyPerm(
+          ctx.member?.roleLevel ?? (ctx.overrideRole ? 5 : 1),
+          "edit_branding",
+          ctx.overrideRole,
+        )
+      ) {
+        return reply.code(403).send({ ok: false, error: "no_permission" });
+      }
+      const body: any = (req as any).body || {};
+      const raw = typeof body.ref === "string" ? body.ref.trim() : "";
+      const cfg: any =
+        ctx.lobby.moduleConfig && typeof ctx.lobby.moduleConfig === "object"
+          ? { ...(ctx.lobby.moduleConfig as any) }
+          : {};
 
-    if (!raw) {
-      delete cfg.startgg;
+      if (!raw) {
+        delete cfg.startgg;
+        await prisma.lobby.update({ where: { id: ctx.lobby.id }, data: { moduleConfig: cfg } });
+        return reply.send({ ok: true, configured: false });
+      }
+
+      const ref = parseStartggRef(raw);
+      if (!ref)
+        return reply.code(400).send({
+          ok: false,
+          error: "bad_ref",
+          message: "Paste a start.gg link: a tournament, an organizer profile, or a league.",
+        });
+
+      const { payload, error } = await getPayload(ref, true);
+      if (!payload) {
+        if (error && error !== "startgg_not_configured") {
+          return reply.code(502).send({
+            ok: false,
+            error: "startgg_unavailable",
+            message: "start.gg did not answer. Try again in a minute.",
+          });
+        }
+        if (error === "startgg_not_configured") {
+          return reply.code(503).send({
+            ok: false,
+            error: "startgg_not_configured",
+            message: "The server has no start.gg token.",
+          });
+        }
+        return reply
+          .code(404)
+          .send({ ok: false, error: "not_found", message: "start.gg has nothing at that link." });
+      }
+
+      cfg.startgg = {
+        ref: keyOf(ref),
+        kind: ref.kind,
+        name: payload.source?.name || null,
+        url: payload.source?.url || null,
+        setAt: new Date().toISOString(),
+        setBy: ctx.user?.id || null,
+      };
       await prisma.lobby.update({ where: { id: ctx.lobby.id }, data: { moduleConfig: cfg } });
-      return reply.send({ ok: true, configured: false });
-    }
-
-    const ref = parseStartggRef(raw);
-    if (!ref)
-      return reply.code(400).send({
-        ok: false,
-        error: "bad_ref",
-        message: "Paste a start.gg link: a tournament, an organizer profile, or a league.",
-      });
-
-    const { payload, error } = await getPayload(ref, true);
-    if (!payload) {
-      if (error && error !== "startgg_not_configured") {
-        return reply.code(502).send({
-          ok: false,
-          error: "startgg_unavailable",
-          message: "start.gg did not answer. Try again in a minute.",
-        });
-      }
-      if (error === "startgg_not_configured") {
-        return reply.code(503).send({
-          ok: false,
-          error: "startgg_not_configured",
-          message: "The server has no start.gg token.",
-        });
-      }
-      return reply
-        .code(404)
-        .send({ ok: false, error: "not_found", message: "start.gg has nothing at that link." });
-    }
-
-    cfg.startgg = {
-      ref: keyOf(ref),
-      kind: ref.kind,
-      name: payload.source?.name || null,
-      url: payload.source?.url || null,
-      setAt: new Date().toISOString(),
-      setBy: ctx.user?.id || null,
-    };
-    await prisma.lobby.update({ where: { id: ctx.lobby.id }, data: { moduleConfig: cfg } });
-    return reply.send({ ok: true, configured: true, ref: keyOf(ref), ...payload });
-  });
+      return reply.send({ ok: true, configured: true, ref: keyOf(ref), ...payload });
+    },
+  );
   // Tier 4: link the signed-in member's start.gg account, or clear it.
-  app.patch("/profile/startgg", { schema: { tags: ["startgg"] } }, async (req, reply) => {
-    const u = opts.authFromHeader((req as any).headers?.authorization);
-    if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
-    const raw = typeof (req as any).body?.slug === "string" ? (req as any).body.slug.trim() : "";
+  app.patch(
+    "/profile/startgg",
+    { schema: { tags: ["startgg"] }, config: { rateLimit: { max: 6, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const u = opts.authFromHeader((req as any).headers?.authorization);
+      if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
+      const raw = typeof (req as any).body?.slug === "string" ? (req as any).body.slug.trim() : "";
 
-    if (!raw) {
-      await prisma.user.update({ where: { id: u.id }, data: { startggSlug: null } as any });
-      return reply.send({ ok: true, startgg: null });
-    }
-    // Accept a profile URL, "user/xxxx", or the bare id.
-    const ref = parseStartggRef(raw.includes("/") ? raw : `user/${raw}`);
-    if (!ref || ref.kind !== "user") {
-      return reply.code(400).send({
-        ok: false,
-        error: "bad_slug",
-        message: "Paste your start.gg profile link, e.g. start.gg/user/a1b2c3d4.",
-      });
-    }
-    let found: { slug: string; tag: string; image: string | null } | null = null;
-    try {
-      found = await resolveStartggUser(ref.slug);
-    } catch (e: any) {
-      const m = String(e?.message || e);
-      if (m === "startgg_not_configured")
-        return reply.code(503).send({ ok: false, error: "startgg_not_configured" });
-      return reply.code(502).send({ ok: false, error: "startgg_unavailable" });
-    }
-    if (!found)
-      return reply
-        .code(404)
-        .send({ ok: false, error: "not_found", message: "No start.gg profile there." });
+      if (!raw) {
+        await prisma.user.update({ where: { id: u.id }, data: { startggSlug: null } as any });
+        return reply.send({ ok: true, startgg: null });
+      }
+      // Accept a profile URL, "user/xxxx", or the bare id.
+      const ref = parseStartggRef(raw.includes("/") ? raw : `user/${raw}`);
+      if (!ref || ref.kind !== "user") {
+        return reply.code(400).send({
+          ok: false,
+          error: "bad_slug",
+          message: "Paste your start.gg profile link, e.g. start.gg/user/a1b2c3d4.",
+        });
+      }
+      let found: { slug: string; tag: string; image: string | null } | null = null;
+      try {
+        found = await resolveStartggUser(ref.slug);
+      } catch (e: any) {
+        const m = String(e?.message || e);
+        if (m === "startgg_not_configured")
+          return reply.code(503).send({ ok: false, error: "startgg_not_configured" });
+        return reply.code(502).send({ ok: false, error: "startgg_unavailable" });
+      }
+      if (!found)
+        return reply
+          .code(404)
+          .send({ ok: false, error: "not_found", message: "No start.gg profile there." });
 
-    await prisma.user.update({ where: { id: u.id }, data: { startggSlug: found.slug } as any });
-    return reply.send({ ok: true, startgg: found });
-  });
+      await prisma.user.update({ where: { id: u.id }, data: { startggSlug: found.slug } as any });
+      return reply.send({ ok: true, startgg: found });
+    },
+  );
 
   // Tier 4: which members of THIS lobby are entered in the next tournament.
   app.get(

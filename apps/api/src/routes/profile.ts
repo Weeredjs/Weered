@@ -2,6 +2,8 @@ import { cleanLookBg, mayHaveLookBg, shownLookBg } from "../lib/lookBg";
 import { handOffLobbies } from "../lib/lobbyDelete";
 import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
+import { roomKeptFromFriends } from "../lib/roomState";
+import { forgetPerson } from "../lib/floorAffiliation";
 import { cleanFrame, cleanNameEffect } from "../lib/looks";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { prisma } from "../lib/prisma";
@@ -178,7 +180,8 @@ export default async function profileRoutes(app: FastifyInstance, opts: Opts) {
           if (policy !== "OFF" && (policy === "EVERYONE" || friendStatus === "friends")) {
             for (const [rid, rs] of rooms) {
               if (rs.users.has(u.id)) {
-                currentRoomId = rid;
+                // Not a room kept from friends (lib/roomState.ts roomKeptFromFriends).
+                if (!roomKeptFromFriends(rid, rs)) currentRoomId = rid;
                 break;
               }
             }
@@ -806,6 +809,12 @@ export default async function profileRoutes(app: FastifyInstance, opts: Opts) {
         forgetAccount(userId);
         // Billing ends with the account (lib/lobbyTierEnd.ts).
         void endAllBillingFor(userId);
+        // Off every firm's list, with the email it kept (lib/floorAffiliation.ts).
+        try {
+          forgetPerson(userId);
+        } catch (e) {
+          swallow(e);
+        }
 
         try {
           for (const sock of getWss().clients) {

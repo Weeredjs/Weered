@@ -5,6 +5,7 @@ import { accountCount } from "../lib/registration";
 import { paidThroughStripe } from "../lib/stripeTier";
 import { mayActOn, mayGiveRole } from "../lib/roleLadder";
 import { isProtectedRoom } from "../lib/roomKinds";
+import { officeKeeps } from "../lib/officeKeeps";
 import { sendToEveryone } from "../lib/notifications";
 import { cutoffNow, forgetAccount } from "../lib/sessionCutoff";
 import { refreshFlood } from "../lib/flood";
@@ -264,6 +265,8 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     const rid = String((req.body as any)?.roomId || "");
     if (!rid) return reply.code(400).send({ ok: false, error: "roomId required" });
     const globalRole = await getGlobalRole(u.id);
+    if (officeKeeps(rid, u.id, globalRole))
+      return reply.code(403).send({ ok: false, error: "office_room" });
     const room = rooms.get(rid);
     if (!room) return reply.code(404).send({ ok: false, error: "room not found" });
     if (!isModOrOwner(room, u.id, globalRole))
@@ -435,6 +438,8 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     const roomId = String((req as any).params?.roomId || "");
     if (!roomId || roomId === "lobby")
       return reply.code(400).send({ ok: false, error: "invalid_room" });
+    if (officeKeeps(roomId, u.id, role))
+      return reply.code(403).send({ ok: false, error: "office_room" });
     // A lobby's own chat, its admin chat and ops chat go with their lobby,
     // never one at a time from here: one click erased a lobby's history.
     if (await isProtectedRoom(roomId))
@@ -469,6 +474,8 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     if (!canAccessStaff(role)) return reply.code(403).send({ ok: false, error: "forbidden" });
 
     const roomId = String((req as any).params?.roomId || "");
+    if (officeKeeps(roomId, u.id, role))
+      return reply.code(403).send({ ok: false, error: "office_room" });
     const body: any = (req as any).body || {};
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 100) : "";
     if (!name) return reply.code(400).send({ ok: false, error: "name required" });
@@ -547,6 +554,8 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     const roomId = String((req as any).params?.roomId || "");
     if (!roomId || roomId === "lobby")
       return reply.code(400).send({ ok: false, error: "cannot_close_lobby" });
+    if (officeKeeps(roomId, u.id, role))
+      return reply.code(403).send({ ok: false, error: "office_room" });
     if (await isProtectedRoom(roomId))
       return reply.code(400).send({ ok: false, error: "protected_room" });
     const room = rooms.get(roomId);
@@ -732,6 +741,8 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
       select: { id: true, roomId: true, userId: true, userName: true, body: true, deletedAt: true },
     });
     if (!m) return reply.code(404).send({ ok: false, error: "not_found" });
+    if (officeKeeps(m.roomId, u.id, role))
+      return reply.code(403).send({ ok: false, error: "office_room" });
     if (m.deletedAt) return reply.send({ ok: true, already: true });
     const deletedAt = Date.now();
     await prisma.roomMessage.update({

@@ -40,8 +40,12 @@ function readStore(): Store {
     const store: Store = j && typeof j.rooms === "object" ? j : { rooms: {} };
     cache = { mtime, store };
     return store;
-  } catch {
-    return { rooms: {} };
+  } catch (e: any) {
+    // No file yet: no room has settings. A file that can't be read keeps the
+    // last settings read, rather than opening every private room (hardening
+    // 2026-12-20).
+    if (e?.code === "ENOENT") return { rooms: {} };
+    return cache?.store || { rooms: {} };
   }
 }
 

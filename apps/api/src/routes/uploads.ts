@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, writeFileSync, unlinkSync } from "fs";
 import { moderateProfileImage } from "../lib/imageModeration";
 import { canFloatPicture } from "../lib/tiers";
 import { safeFileName } from "../lib/safeFileName";
+import { diskLow, takeUpload } from "../lib/diskRoom";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name?: string } | null;
@@ -324,6 +325,12 @@ export default async function uploadsRoutes(app: FastifyInstance, opts: Opts) {
       const buffer = Buffer.from(match[2], "base64");
       if (buffer.length > BANNER_MAX_BYTES)
         return reply.code(400).send({ error: "too_large", message: "Image must be under 4MB." });
+      // Each call keeps a new file for good: a daily count and a free-disk floor.
+      if (diskLow(BANNER_DIR) || !takeUpload(u.id, "lobby-image", 40))
+        return reply.code(429).send({
+          error: "upload_limit",
+          message: "That's enough pictures for today. Try again tomorrow.",
+        });
       const mod = await moderateProfileImage(buffer, { userId: u.id, square: false, maxDim: 1600 });
       if (!mod.ok) return reply.code(mod.code).send({ error: mod.error, message: mod.message });
       try {
@@ -382,6 +389,11 @@ export default async function uploadsRoutes(app: FastifyInstance, opts: Opts) {
       const buffer = Buffer.from(match[2], "base64");
       if (buffer.length > SYMBOL_MAX_BYTES)
         return reply.code(400).send({ error: "too_large", message: "Image must be under 1MB." });
+      if (diskLow(SYMBOL_DIR) || !takeUpload(u.id, "symbol", 20))
+        return reply.code(429).send({
+          error: "upload_limit",
+          message: "That's enough pictures for today. Try again tomorrow.",
+        });
       const mod = await moderateProfileImage(buffer, { userId: u.id, square: true, maxDim: 128 });
       if (!mod.ok) return reply.code(mod.code).send({ error: mod.error, message: mod.message });
       try {

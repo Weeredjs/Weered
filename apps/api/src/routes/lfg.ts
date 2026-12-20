@@ -2,6 +2,7 @@ import { swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
+import { lobbyBanGate } from "../lib/lobbyBanGate";
 
 /**
  * LFG metadata was stored as sent, any shape and any size, and served back in
@@ -31,6 +32,11 @@ type Opts = {
 };
 
 export default async function lfgRoutes(app: FastifyInstance, opts: Opts) {
+  // Someone banned from a lobby changes nothing in it (lib/lobbyBanGate.ts).
+  app.addHook(
+    "preHandler",
+    lobbyBanGate((h?: string) => opts.authFromHeader(h) as any),
+  );
   const {
     authFromHeader,
     getGlobalRole,

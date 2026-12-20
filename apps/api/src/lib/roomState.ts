@@ -1075,7 +1075,8 @@ export function leaveRoom(ws: Sock) {
       // connection, and a visitor who walked out stayed in it.
       if (isOfficeRoom(roomId)) void removeFromVoice(roomId, ws.user.id).catch(swallow);
       const userId = ws.user.id;
-      const location = (room as any).name || roomId;
+      // A room kept from friends' view isn't named as where they were last either.
+      const location = roomKeptFromFriends(roomId, room) ? null : (room as any).name || roomId;
       prisma.user
         .update({
           where: { id: userId },
@@ -1125,4 +1126,20 @@ export async function settleOfficeDoor(room: RoomState): Promise<void> {
   }
   publishState(room);
   broadcast(room, { type: "room:locked", roomId, locked: want });
+}
+
+/** A room friends aren't told someone is in (GET /friends, a profile's "join
+ *  them", where they were last): a locked or level-gated room, a private or
+ *  confidential one, the office's and Reply All's floors. A gaming friend on
+ *  Weered was shown a broker's private meeting by name (hardening 2026-12-20). */
+export function roomKeptFromFriends(roomId: string, room: any): boolean {
+  if (!room) return false;
+  return (
+    !!room.locked ||
+    Number(room.minLevel || 0) > 0 ||
+    privacyOf(roomId) !== "open" ||
+    isOfficeRoom(roomId) ||
+    isMyOfficeRoom(roomId) ||
+    (!!room.lobbyId && isOfficeFloor(room.lobbyId))
+  );
 }

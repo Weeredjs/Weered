@@ -5,6 +5,7 @@ import { z } from "zod";
 import { LobbyRole, GlobalRole } from "@prisma/client";
 import { isRealDate, sizeProblem } from "../lib/fieldSize";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
+import { lobbyBanGate } from "../lib/lobbyBanGate";
 
 // What a challenge may hold (lib/fieldSize.ts). The longest live title is 74
 // characters, description 239, and objectives 750 as JSON.
@@ -31,6 +32,11 @@ type Opts = {
 };
 
 export default async function challengesRoutes(app: FastifyInstance, opts: Opts) {
+  // Someone banned from a lobby changes nothing in it (lib/lobbyBanGate.ts).
+  app.addHook(
+    "preHandler",
+    lobbyBanGate((h?: string) => opts.authFromHeader(h) as any),
+  );
   const { authFromHeader, getGlobalRole, canAccessStaff, getLobbyRole } = opts;
 
   app.get("/challenges", async (req, reply) => {

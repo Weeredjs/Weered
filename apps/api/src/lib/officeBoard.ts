@@ -4,7 +4,8 @@
 // or renewal date must never sit on the wall for the next visitor). Kept in a
 // small JSON file beside the office's hours (routes/office.ts), as the rest of
 // the office's state is.
-import { readFileSync, writeFileSync } from "fs";
+import { readFileSync } from "fs";
+import { writeJsonFile } from "./jsonStore";
 
 export type Note = {
   id: string;
@@ -37,7 +38,7 @@ export function readBoard(file = BOARD_FILE()): Note[] {
 }
 
 export function writeBoard(notes: Note[], file = BOARD_FILE()): void {
-  writeFileSync(file, JSON.stringify(notes.slice(-MAX_NOTES)), { mode: 0o600 });
+  writeJsonFile(file, notes.slice(-MAX_NOTES));
 }
 
 /** Trimmed, no runs of blank lines, at most MAX_BODY characters. */

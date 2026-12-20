@@ -1808,15 +1808,25 @@ async function main() {
 
     ws.on("message", (raw) => {
       (async () => {
-        const msg = safeJson(raw);
-        if (!msg || typeof msg.type !== "string") return;
-
         // A ceiling on everything one socket sends, whatever the kind. Chat,
         // presence, lists and a few relays each had an allowance of their own;
         // every other kind (a room's module, the launch pad, the map, dice,
         // reactions, poker, moderation) had none. The busiest thing a page
         // does, a game's block frames, is eight a second; this allows twenty.
-        if (!withinBudget(ws, "all", 200, 10_000)) return;
+        // Counted before the frame is read, and a socket far past it is closed:
+        // frames over it were still parsed, and nothing was ever cut off
+        // (hardening 2026-12-20).
+        if (!withinBudget(ws, "all", 200, 10_000)) {
+          if (!withinBudget(ws, "over", 400, 10_000))
+            try {
+              ws.close(4029, "too_many_frames");
+            } catch (e) {
+              swallow(e);
+            }
+          return;
+        }
+        const msg = safeJson(raw);
+        if (!msg || typeof msg.type !== "string") return;
         // Signing in costs three lookups, so it gets a small one of its own.
         if (msg.type === "auth:hello" && !withinBudget(ws, "hello", 6, 10_000)) return;
         // No id field longer than any id the site makes (lib/socketFrames.ts).
@@ -2012,10 +2022,18 @@ async function main() {
           return;
         }
         if (msg.type === "room:close") {
+          // In the office's rooms only the office closes one, as with every other
+          // moderation there: a global staff role was enough (hardening 2026-12-20).
+          const cRoom = normalizeRoomId(String(msg.roomId || ws.roomId || ""));
+          const cGate =
+            !!cRoom &&
+            isOfficeRoom(cRoom) &&
+            !(ws.user as any).host &&
+            !(await isOfficeStaff(ws.user.id));
           await handleRoomClose(ws, msg, {
             normalizeRoomId,
             rooms,
-            isModOrOwner,
+            isModOrOwner: cGate ? () => false : isModOrOwner,
             send,
             globalAudit,
           });

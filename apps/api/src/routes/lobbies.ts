@@ -72,6 +72,8 @@ function doorAnswersFor<T extends { door?: unknown }>(
   return level >= 3 ? members : members.map((m) => ({ ...m, door: undefined }));
 }
 
+const creatingLobby = new Set<string>();
+
 export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
   const {
     authFromHeader,
@@ -440,6 +442,14 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
           select: { tier: true },
         });
         const tier = String(dbUser?.tier ?? "INNOCENT");
+        // One create at a time per account: twenty at once all read the old
+        // count and all went through (hardening 2026-12-20).
+        if (creatingLobby.has(u.id))
+          return reply
+            .code(429)
+            .send({ ok: false, error: "busy", message: "One lobby at a time." });
+        creatingLobby.add(u.id);
+        setTimeout(() => creatingLobby.delete(u.id), 15_000);
         // A member's place (routes/places.ts) never counts toward the limit.
         const ownedCount = await prisma.lobby.count({
           // A deleted lobby gives its slot back (lib/lobbyDelete.ts).

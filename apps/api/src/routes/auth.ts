@@ -58,6 +58,17 @@ async function raAccount(req: any, userId: string): Promise<boolean> {
   return u?.signupSource === OFFICE_SOURCE;
 }
 
+const vouchedSignups = new Map<string, number[]>();
+/** One more sign-up without the captcha from this address this hour, or false. */
+function takeVouchedSignup(ip: string): boolean {
+  const now = Date.now();
+  const recent = (vouchedSignups.get(ip) || []).filter((t) => now - t < 3_600_000);
+  if (recent.length >= 3) return false;
+  if (vouchedSignups.size > 20_000) vouchedSignups.clear();
+  vouchedSignups.set(ip, [...recent, now]);
+  return true;
+}
+
 export default async function authRoutes(app: FastifyInstance, opts: Opts) {
   const {
     authFromHeader,
@@ -244,6 +255,10 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       };
       if (!cap.ok && !vouched())
         return reply.code(400).send({ error: "captcha_required", reason: cap.reason });
+      // Without the check, three accounts an hour from one address: the page's
+      // address said Reply All, and a script can say that too (hardening 2026-12-20).
+      if (!cap.ok && !takeVouchedSignup(req.ip))
+        return reply.code(429).send({ error: "captcha_required", reason: "too_many" });
       const blocked = await registrationBlock(getSiteConfig);
       if (blocked) return reply.code(403).send({ error: blocked });
       // A name someone else has: the next free one (lyn_mcgaughey_2).

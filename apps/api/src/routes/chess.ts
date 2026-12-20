@@ -2,6 +2,7 @@ import { swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { prisma } from "../lib/prisma";
+import { lobbyBanGate } from "../lib/lobbyBanGate";
 
 type Opts = {
   authFromHeader: (h?: string) => any;
@@ -11,6 +12,11 @@ const LICHESS_USERNAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{1,28}$/;
 const CHESS_COM_USERNAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{2,24}$/;
 
 export default async function chessRoutes(app: FastifyInstance, opts: Opts) {
+  // Someone banned from a lobby changes nothing in it (lib/lobbyBanGate.ts).
+  app.addHook(
+    "preHandler",
+    lobbyBanGate((h?: string) => opts.authFromHeader(h) as any),
+  );
   const { authFromHeader } = opts;
 
   app.post("/profile/me/lichess", async (req, reply) => {
