@@ -148,7 +148,7 @@ describe("the lows (2026-12-20)", () => {
     await gate({ method: "POST", params: {}, body: {}, headers: {} }, reply);
     expect(sent.length).toBe(0);
     for (const f of ["lfg", "tournaments", "challenges", "events", "lobbyExtras", "chess"])
-      expect(src(`src/routes/${f}.ts`)).toMatch(/app\.addHook\("preHandler", lobbyBanGate/);
+      expect(src(`src/routes/${f}.ts`)).toMatch(/app\.addHook\(\s*"preHandler",\s*lobbyBanGate/);
   });
   it("a socket's frames are counted before they are read", () => {
     const s = src("src/index.ts");

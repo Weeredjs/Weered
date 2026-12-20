@@ -167,12 +167,17 @@ export async function runAutoMod(
         const r = testWithin(pattern, String(cfg.flags || "i"), text, ms);
         allowance.spend(performance.now() - t0);
         if (r.timedOut) {
-          // Marked slow: it can be switched back on only with a new pattern.
-          log.warn(`[automod] rule ${rule.id} turned off: its pattern ran out of time`);
+          // Three times out of time and it is turned off, marked slow: it can be
+          // switched back on only with a new pattern. Once could be a busy moment.
+          const strikes = Number(cfg.strikes || 0) + 1;
+          const off = strikes >= 3;
+          if (off) log.warn(`[automod] rule ${rule.id} turned off: its pattern ran out of time`);
           await prisma.forumAutoModRule
             .update({
               where: { id: rule.id },
-              data: { enabled: false, config: { ...cfg, slow: true } },
+              data: off
+                ? { enabled: false, config: { ...cfg, strikes, slow: true } }
+                : { config: { ...cfg, strikes } },
             })
             .catch(swallow);
           continue;

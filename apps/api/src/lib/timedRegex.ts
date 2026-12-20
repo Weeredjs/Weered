@@ -62,11 +62,15 @@ const PROBES = ["a", "0", " ", "ab", "x.", "\n", "aA1"].map(
  *  (repeats inside repeats, like (a+)+). Such a pattern is refused when it is
  *  saved or switched back on, rather than tried on every post (hardening
  *  2026-12-20: a rule that ran out of time could be switched straight back on). */
-export function patternIsSlow(pattern: string, flags: string, ms = 15): boolean {
+export function patternIsSlow(pattern: string, flags: string, ms = 50): boolean {
   // Long runs of the pattern's own letters too: (x|x)*y slows only on x's.
   const own = [...new Set((pattern.match(/[A-Za-z0-9]/g) || []).slice(0, 40))].slice(0, 8);
   const probes = [...PROBES, ...own.map((c) => c.repeat(3000) + "!\u0000")];
-  for (const p of probes) if (testWithin(pattern, flags, p, ms).timedOut) return true;
+  // A real pattern answers a probe in microseconds; a slow one takes seconds.
+  // Out of time twice running, so a busy moment isn't taken for a slow pattern.
+  for (const p of probes)
+    if (testWithin(pattern, flags, p, ms).timedOut && testWithin(pattern, flags, p, ms).timedOut)
+      return true;
   return false;
 }
 
