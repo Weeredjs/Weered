@@ -46,6 +46,7 @@ import RoomQa from "./RoomQa";
 import RoomCalls from "./RoomCalls";
 import RoomForumDrawer from "./RoomForumDrawer";
 import { isHostOf } from "@/lib/hostOf";
+import WatchTogetherHelp from "./WatchTogetherHelp";
 
 // A short "knock-knock" chime for office walk-ins — synthesized (no asset to
 // ship/cache). Best-effort: silently no-ops if WebAudio is unavailable or the
@@ -1413,15 +1414,7 @@ function RoomMemberToolbar({
         {soloViewing ? "Watching solo" : "Watching together"}
       </button>
 
-      <button
-        type="button"
-        aria-label="What does watching together mean?"
-        title={"Watching together (the default): when someone switches tabs (YouTube, Twitch, People and the rest), everyone in the room switches with them.\n\nWatching solo: you switch tabs on your own, and nobody pulls you along. Voice and chat work as normal."}
-        className="inline-flex items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.02] text-white/40 hover:text-white/70 hover:bg-white/[0.06] transition-colors"
-        style={{ width: 16, height: 16, fontSize: 10, fontWeight: 700, cursor: "help", marginLeft: -2 }}
-      >
-        ?
-      </button>
+      <WatchTogetherHelp />
 
       {lobbyModuleType === "BUNGIE" && <BungieLinkPill size="xs" />}
 

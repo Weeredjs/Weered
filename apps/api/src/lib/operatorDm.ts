@@ -4,6 +4,7 @@ import { getAI } from "./ai";
 import { OPERATOR_MODEL, buildOperatorSystemPrompt } from "./operatorPrompt";
 import { takeAiBudget } from "./aiBudget";
 import { dmDeliver, getOperatorUserId } from "./notifications";
+import { onSite } from "./messageSite";
 import { BoundedMap } from "./boundedMap";
 
 /**
@@ -43,24 +44,27 @@ export function toTurns(
 
 async function deliver(operatorId: string, toUserId: string, body: string): Promise<void> {
   const dm = await prisma.directMessage.create({
-    data: { fromId: operatorId, toId: toUserId, body },
+    data: { fromId: operatorId, toId: toUserId, body, site: "weered" },
     select: { id: true, fromId: true, toId: true, body: true, createdAt: true },
   });
-  dmDeliver(toUserId, {
-    type: "dm:message",
-    message: { ...dm, createdAt: dm.createdAt.toISOString() },
-  });
+  dmDeliver(
+    toUserId,
+    { type: "dm:message", message: { ...dm, createdAt: dm.createdAt.toISOString() } },
+    "weered",
+  );
 }
 
 export async function answerOperatorDm(
   fromId: string,
   toId: string,
   isGuest: boolean,
+  site: string = "weered",
 ): Promise<void> {
   let mine = false;
   try {
     const operatorId = await getOperatorUserId();
-    if (toId !== operatorId || fromId === operatorId || isGuest) return;
+    // The Operator is Weered's: it answers only there (lib/messageSite.ts).
+    if (toId !== operatorId || fromId === operatorId || isGuest || site !== "weered") return;
     if (inFlight.has(fromId)) return;
     // AI first: with AI off, a DM must not spend one of the member's 30.
     const ai = await getAI();
@@ -82,9 +86,14 @@ export async function answerOperatorDm(
     const rows = await prisma.directMessage.findMany({
       where: {
         deletedAt: null,
-        OR: [
-          { fromId, toId: operatorId },
-          { fromId: operatorId, toId: fromId },
+        AND: [
+          {
+            OR: [
+              { fromId, toId: operatorId },
+              { fromId: operatorId, toId: fromId },
+            ],
+          },
+          onSite("weered"),
         ],
       },
       orderBy: { createdAt: "desc" },

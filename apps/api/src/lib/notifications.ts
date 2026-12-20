@@ -4,6 +4,7 @@ import { prisma } from "./prisma";
 import { OPERATOR_FACE, send, type Sock } from "./roomState";
 import { NotificationType } from "@prisma/client";
 import { log, swallow } from "./logger";
+import { reachesSocket } from "./messageSite";
 
 // Notification + push delivery (web-push + Expo) + DM helpers, extracted
 // from index.ts. wss is injected from main() so the online-check and
@@ -20,9 +21,11 @@ if (VAPID_PUBLIC && VAPID_PRIVATE) {
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC, VAPID_PRIVATE);
 }
 
-export function dmDeliver(toUserId: string, payload: object) {
+/** A live frame to every tab the person has open; with `site`, only that
+ *  site's tabs (a Weered conversation never pops up on Reply All). */
+export function dmDeliver(toUserId: string, payload: object, site?: string | null) {
   for (const sock of (_wss as any)?.clients ?? []) {
-    if (sock.user?.id === toUserId) {
+    if (sock.user?.id === toUserId && reachesSocket(site, sock)) {
       send(sock, payload);
     }
   }
@@ -72,18 +75,22 @@ Find a lobby for your game or community under Browse, then hop into one of its r
 
 Stuck? Reply here, or type @operator in any chat. — The Operator`;
     const dm = await prisma.directMessage.create({
-      data: { fromId, toId: toUserId, body },
+      data: { fromId, toId: toUserId, body, site: "weered" },
     });
-    dmDeliver(toUserId, {
-      type: "dm:message",
-      message: {
-        id: dm.id,
-        fromId,
-        toId: toUserId,
-        body: dm.body,
-        createdAt: dm.createdAt.toISOString(),
+    dmDeliver(
+      toUserId,
+      {
+        type: "dm:message",
+        message: {
+          id: dm.id,
+          fromId,
+          toId: toUserId,
+          body: dm.body,
+          createdAt: dm.createdAt.toISOString(),
+        },
       },
-    });
+      "weered",
+    );
   } catch (e) {
     log.error("[seedWelcomeDM]", e);
   }
@@ -180,6 +187,8 @@ export async function createNotification(opts: {
   actorId?: string;
   actorName?: string;
   meta?: any;
+  /** The site it belongs on (a message's bell item); none = both. */
+  site?: string;
 }) {
   try {
     const notif = await prisma.notification.create({
@@ -192,6 +201,7 @@ export async function createNotification(opts: {
         actorId: opts.actorId || null,
         actorName: opts.actorName || null,
         meta: opts.meta || undefined,
+        site: opts.site || null,
       },
     });
     let matched = 0;
@@ -199,7 +209,7 @@ export async function createNotification(opts: {
     for (const sock of (_wss as any)?.clients ?? []) {
       const sid = sock.user?.id;
       if (sid) socketUserIds.push(sid);
-      if (sid === opts.userId) {
+      if (sid === opts.userId && reachesSocket(opts.site, sock)) {
         matched++;
         send(sock as Sock, {
           type: "notification:new",

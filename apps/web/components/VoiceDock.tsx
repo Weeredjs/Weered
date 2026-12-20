@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { usePathname } from "next/navigation";
 import { useVoice } from "./VoiceContext";
 import MicSettings from "./MicSettings";
 import { useCallStaysHere } from "./useCallStaysHere";
@@ -127,6 +128,16 @@ export default function VoiceDock({
   } = useVoice();
   // Whose volume slider is open (click a person in the list).
   const [adjusting, setAdjusting] = useState<string | null>(null);
+  // On the call's own room page a phone already shows its people and controls;
+  // there the box only covered the room's buttons (a tester, 2026-12-20).
+  const path = usePathname() || "";
+  let here = false;
+  try {
+    here =
+      !!activeRoomId &&
+      decodeURIComponent(path.split("/")[2] || "") === activeRoomId &&
+      path.startsWith("/room/");
+  } catch {}
 
   if (connState !== "connected" && connState !== "connecting") return null;
 
@@ -138,7 +149,11 @@ export default function VoiceDock({
     roomMeta?.[activeRoomId || ""]?.name?.trim() || (activeRoomId || "").replaceAll("-", " ");
 
   return (
-    <div className="weered-voicedock" role="region" aria-label="Voice connection">
+    <div
+      className={`weered-voicedock${here ? " wvd-here" : ""}`}
+      role="region"
+      aria-label="Voice connection"
+    >
       <style>{`
         .weered-voicedock {
           position: fixed; left: 12px; bottom: 38px; width: 256px; z-index: 65;
@@ -146,6 +161,12 @@ export default function VoiceDock({
           border-radius: 12px; box-shadow: 0 10px 32px rgba(0,0,0,.5);
           font-family: var(--font-rajdhani), var(--font-barlow), sans-serif;
           overflow: hidden; backdrop-filter: blur(8px);
+        }
+        /* Phones: above the bottom menu, never behind it; and not at all on the
+           call's own room page, which has its own. */
+        @media (max-width: 767px) {
+          .weered-voicedock { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+          .weered-voicedock.wvd-here { display: none; }
         }
         .weered-voicedock .wvd-head {
           display: flex; align-items: center; gap: 7px; padding: 9px 12px;
@@ -183,6 +204,7 @@ export default function VoiceDock({
         }
         .weered-voicedock .wvd-btn:hover { background: rgba(255,255,255,.08); color: #fff; }
         .weered-voicedock .wvd-btn.active { background: rgba(239,68,68,.16); color: #fca5a5; }
+        .weered-voicedock .wvd-btn.leave { width: auto; gap: 6px; padding: 0 10px; font-size: 12px; font-weight: 700; color: #fca5a5; }
         .weered-voicedock .wvd-btn.leave:hover { background: rgba(239,68,68,.85); color: #fff; }
         .weered-voicedock .wvd-spacer { flex: 1; }
         .weered-voicedock .wvd-gear { display: inline-flex; align-items: center; }
@@ -300,10 +322,11 @@ export default function VoiceDock({
         <button
           className="wvd-btn leave"
           onClick={disconnect}
-          title="Disconnect"
-          aria-label="Disconnect"
+          title="Leave the call (you stay in the room)"
+          aria-label="Leave the call"
         >
           <LeaveIcon />
+          Leave call
         </button>
       </div>
     </div>

@@ -853,6 +853,8 @@ model Notification {
   meta      Json?
   read      Boolean          @default(false)
   createdAt DateTime         @default(now())
+  /// The site it belongs on, "weered" or "ra" (Reply All); null shows on both.
+  site      String?
 
   @@index([userId, read, createdAt])
   @@index([userId, createdAt])
@@ -872,6 +874,9 @@ model DirectMessage {
   replyToUserId   String?
   replyToUserName String?
   replyToBody     String?
+  /// The site it was sent on, "weered" or "ra" (Reply All): each lists only its
+  /// own. Null = sent before 2026-12-20, when nothing recorded it; shows on both.
+  site            String?
 
   from User @relation("DMSent", fields: [fromId], references: [id], onDelete: Cascade)
   to   User @relation("DMReceived", fields: [toId], references: [id], onDelete: Cascade)
@@ -892,6 +897,8 @@ model GroupThread {
   // Bumped on every new message so thread list ordering doesn't need to
   // re-aggregate from GroupMessage.
   lastMessageAt DateTime @default(now())
+  /// The site it was started on, "weered" or "ra"; null shows on both.
+  site          String?
 
   createdBy User           @relation("GroupCreator", fields: [createdById], references: [id], onDelete: Cascade)
   members   GroupMember[]

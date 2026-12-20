@@ -5,6 +5,7 @@ import { z } from "zod";
 import { canInvite } from "../lib/invitePower";
 import { readDoor } from "../lib/lobbyDoor";
 import { blockedEitherWay } from "../lib/blocks";
+import { siteOf } from "../lib/messageSite";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -333,7 +334,9 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
         type === "PLATFORM"
           ? `${u.name} invited you to join Weered! ${inviteUrl}`
           : `${u.name} invited you to join a ${type.toLowerCase()}. ${inviteUrl}`;
-      await prisma.directMessage.create({ data: { fromId: u.id, toId: target.id, body: msg } });
+      await prisma.directMessage.create({
+        data: { fromId: u.id, toId: target.id, body: msg, site: siteOf(req) },
+      });
       return reply.send({ ok: true, token: invite.token, url: inviteUrl, sentTo: target.name });
     },
   );

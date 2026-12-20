@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { listLimit } from "../lib/listLimit";
+import { onSite, siteOf } from "../lib/messageSite";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string } | null;
@@ -198,7 +199,9 @@ export default async function notificationsRoutes(app: FastifyInstance, opts: Op
     const limit = listLimit((req as any).query?.limit, 50, 100);
     const cursor = (req as any).query?.cursor || undefined;
 
-    const where: any = { userId: u.id };
+    // This site's bell items and the ones for both (lib/messageSite.ts).
+    const site = onSite(siteOf(req));
+    const where: any = { userId: u.id, ...site };
     if (cursor) where.createdAt = { lt: new Date(cursor) };
 
     const [notifications, unreadCount] = await Promise.all([
@@ -207,7 +210,7 @@ export default async function notificationsRoutes(app: FastifyInstance, opts: Op
         orderBy: { createdAt: "desc" },
         take: limit,
       }),
-      prisma.notification.count({ where: { userId: u.id, read: false } }),
+      prisma.notification.count({ where: { userId: u.id, read: false, ...site } }),
     ]);
 
     return reply.send({
@@ -233,7 +236,7 @@ export default async function notificationsRoutes(app: FastifyInstance, opts: Op
 
       if (body.all) {
         await prisma.notification.updateMany({
-          where: { userId: u.id, read: false },
+          where: { userId: u.id, read: false, ...onSite(siteOf(req)) },
           data: { read: true },
         });
       } else if (Array.isArray(body.ids) && body.ids.length > 0) {
@@ -271,7 +274,9 @@ export default async function notificationsRoutes(app: FastifyInstance, opts: Op
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
 
-    const count = await prisma.notification.count({ where: { userId: u.id, read: false } });
+    const count = await prisma.notification.count({
+      where: { userId: u.id, read: false, ...onSite(siteOf(req)) },
+    });
     return reply.send({ ok: true, count });
   });
 }

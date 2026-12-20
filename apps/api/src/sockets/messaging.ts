@@ -19,6 +19,8 @@ import { hideSpoilers } from "../lib/spoilers";
 import { blockedEitherWay } from "../lib/blocks";
 import { allowEvery } from "../lib/frameThrottle";
 import { OPERATOR_MODEL } from "../lib/operatorPrompt";
+import { onSite, socketSite } from "../lib/messageSite";
+import { getOperatorUserId } from "../lib/notifications";
 
 // Chat WS handlers extracted from the index.ts main message handler:
 // chat:pin/unpin/typing/send/edit/delete. Void async handler (dispatcher
@@ -607,7 +609,7 @@ export async function handleCrewDm(
     checkUrlSpam: (body: string) => { ok: boolean; reason?: string };
     checkChatRateLimit: (userId: string) => { ok: boolean; reason?: string; retryInMs?: number };
     createNotification: (opts: any) => Promise<any>;
-    dmDeliver: (toUserId: string, payload: any) => void;
+    dmDeliver: (toUserId: string, payload: any, site?: string | null) => void;
     isUserOnline: (userId: string) => boolean;
     resolveMentions: (body: string, senderId: string) => Promise<Array<{ id: string }>>;
     resolveUserId: (raw: string) => Promise<string>;
@@ -928,6 +930,12 @@ export async function handleCrewDm(
       send(ws, { type: "dm:rejected", reason: "You can't message yourself." });
       return;
     }
+    // The site this tab is on: the message stays there (lib/messageSite.ts).
+    const site = socketSite(ws);
+    if (site === "ra" && toId === (await getOperatorUserId().catch(() => ""))) {
+      send(ws, { type: "dm:rejected", reason: "The Operator answers on weered.ca." });
+      return;
+    }
     try {
       const blocked = await prisma.userBlock.findFirst({
         where: {
@@ -977,7 +985,7 @@ export async function handleCrewDm(
     }
     try {
       const dm = await prisma.directMessage.create({
-        data: { fromId, toId, body, ...dmReplyData },
+        data: { fromId, toId, body, site, ...dmReplyData },
         select: {
           id: true,
           fromId: true,
@@ -994,7 +1002,7 @@ export async function handleCrewDm(
         type: "dm:message",
         message: { ...dm, createdAt: (dm as any).createdAt.toISOString() },
       };
-      dmDeliver(toId, payload);
+      dmDeliver(toId, payload, site);
       sendPush(toId, {
         title: `DM from ${ws.user?.name || "Someone"}`,
         body: hideSpoilers(body).slice(0, 120),
@@ -1010,9 +1018,10 @@ export async function handleCrewDm(
         actorName: ws.user?.name || undefined,
         actionUrl: "/home",
         meta: { fromId },
+        site,
       }).catch(swallow);
       // A DM to The Operator gets an answer (a no-op for anyone else).
-      void answerOperatorDm(fromId, toId, !!(ws.user as any)?.guest);
+      void answerOperatorDm(fromId, toId, !!(ws.user as any)?.guest, site);
     } catch (e) {
       log.error("[dm:send]", e);
     }
@@ -1025,7 +1034,7 @@ export async function handleCrewDm(
     if (!fromId || !toId) return;
     try {
       await prisma.directMessage.updateMany({
-        where: { fromId, toId, readAt: null },
+        where: { fromId, toId, readAt: null, ...onSite(socketSite(ws)) },
         data: { readAt: new Date() },
       });
       send(ws, { type: "dm:read:ack", fromId });
@@ -1076,8 +1085,8 @@ export async function handleCrewDm(
         body: newBody,
         editedAt: editedAt.toISOString(),
       };
-      dmDeliver(dm.toId, payload);
-      dmDeliver(dm.fromId, payload);
+      dmDeliver(dm.toId, payload, (dm as any).site);
+      dmDeliver(dm.fromId, payload, (dm as any).site);
     } catch (e) {
       log.error("[dm:edit]", e);
     }
@@ -1105,8 +1114,8 @@ export async function handleCrewDm(
         toId: dm.toId,
         deletedAt: deletedAt.toISOString(),
       };
-      dmDeliver(dm.toId, payload);
-      dmDeliver(dm.fromId, payload);
+      dmDeliver(dm.toId, payload, (dm as any).site);
+      dmDeliver(dm.fromId, payload, (dm as any).site);
     } catch (e) {
       log.error("[dm:delete]", e);
     }
@@ -1138,8 +1147,8 @@ export async function handleCrewDm(
         toId: dm.toId,
         reactions: res.reactions,
       };
-      dmDeliver(dm.toId, payload);
-      dmDeliver(dm.fromId, payload);
+      dmDeliver(dm.toId, payload, (dm as any).site);
+      dmDeliver(dm.fromId, payload, (dm as any).site);
     } catch (e) {
       log.error("[dm:react]", e);
     }

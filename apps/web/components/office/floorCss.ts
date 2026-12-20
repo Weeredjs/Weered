@@ -440,6 +440,9 @@ html[data-office-skin] .ofc-menu-item.ofc-menu-sidebars{margin-top:12px}
 .ofc-menu-sidebars b{display:block;font-size:13px;font-weight:600}
 .ofc-menu-sidebars i{display:block;margin-top:2px;font-style:normal;font-size:11px;color:rgba(163,180,202,.8)}
 @media (max-width:640px){.office-ubar-word{display:none}}
+/* With the name hidden, the picture sits in the middle of its button (the
+   padding on the right was the name's). */
+@media (max-width:640px){html[data-office-skin] .ofc-member{padding:3px;justify-content:center}}
 
 /* ---- the board's arrangements (lib/officeLayout.ts) ---- */
 html[data-office-layout="news"] .ofc-area-tools{display:none}

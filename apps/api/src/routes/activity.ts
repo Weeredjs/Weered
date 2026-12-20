@@ -5,6 +5,7 @@ import { parseMeta } from "../lib/embedCheck";
 import { readCapped } from "../lib/htmlScan";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { prisma } from "../lib/prisma";
+import { onSite, siteOf } from "../lib/messageSite";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string } | null;
@@ -21,13 +22,13 @@ export default async function activityRoutes(app: FastifyInstance, opts: Opts) {
 
     const [dms, notifs, notorietyEvents, friendships] = await Promise.all([
       prisma.directMessage.findMany({
-        where: { toId: u.id, createdAt: { gte: since } },
+        where: { toId: u.id, createdAt: { gte: since }, ...onSite(siteOf(req)) },
         select: { id: true, fromId: true, body: true, createdAt: true },
         orderBy: { createdAt: "desc" },
         take: 10,
       }),
       prisma.notification.findMany({
-        where: { userId: u.id, createdAt: { gte: since } },
+        where: { userId: u.id, createdAt: { gte: since }, ...onSite(siteOf(req)) },
         select: {
           id: true,
           type: true,

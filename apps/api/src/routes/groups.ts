@@ -6,11 +6,12 @@ import { hideSpoilers } from "../lib/spoilers";
 import { checkChatRateLimit, checkUrlSpam } from "../lib/chatHelpers";
 import { z } from "zod";
 import { shortStringList } from "../lib/zodSafe";
+import { onSite, siteOf } from "../lib/messageSite";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
   resolveUserId: (raw: string) => Promise<string>;
-  dmDeliver: (peerId: string, payload: any) => void;
+  dmDeliver: (peerId: string, payload: any, site?: string | null) => void;
   isUserOnline: (userId: string) => boolean;
   sendPush: (
     userId: string,
@@ -39,15 +40,17 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
   async function requireMember(threadId: string, userId: string) {
     const m = await prisma.groupMember.findUnique({
       where: { threadId_userId: { threadId, userId } },
+      include: { thread: { select: { site: true } } },
     });
     if (!m || m.leftAt) return null;
     return m;
   }
 
-  function deliverToMembers(memberIds: string[], payload: any) {
+  /** Live frames go to the members' tabs on the thread's own site. */
+  function deliverToMembers(memberIds: string[], payload: any, site?: string | null) {
     for (const id of memberIds) {
       try {
-        dmDeliver(id, payload);
+        dmDeliver(id, payload, site);
       } catch (e) {
         swallow(e);
       }
@@ -59,7 +62,8 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
     if (!viewer) return reply.code(401).send({ error: "Unauthorized" });
     try {
       const memberships = await prisma.groupMember.findMany({
-        where: { userId: viewer.id, leftAt: null },
+        // Only this site's threads (lib/messageSite.ts).
+        where: { userId: viewer.id, leftAt: null, thread: onSite(siteOf(req)) },
         include: {
           thread: {
             include: {
@@ -188,6 +192,7 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
           data: {
             name: name || null,
             createdById: viewer.id,
+            site: siteOf(req),
             members: {
               create: [
                 { userId: viewer.id, role: "OWNER" },
@@ -223,7 +228,7 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
             })),
           },
         };
-        deliverToMembers(allMemberIds, payload);
+        deliverToMembers(allMemberIds, payload, (thread as any).site);
 
         return reply.send({ ok: true, thread: payload.thread });
       } catch (e) {
@@ -361,7 +366,7 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
             senderName: viewer.name,
           },
         };
-        deliverToMembers(memberIds, payload);
+        deliverToMembers(memberIds, payload, m.thread?.site);
 
         const blockedHere = await blockedWith(viewer.id, memberIds);
         const offlinePushes = memberIds
@@ -453,13 +458,17 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
           select: { id: true, threadId: true, body: true, editedAt: true },
         });
         const memberIds = await activeMemberIds(id);
-        deliverToMembers(memberIds, {
-          type: "group:edited",
-          threadId: id,
-          msgId,
-          body: updated.body,
-          editedAt: updated.editedAt?.toISOString(),
-        });
+        deliverToMembers(
+          memberIds,
+          {
+            type: "group:edited",
+            threadId: id,
+            msgId,
+            body: updated.body,
+            editedAt: updated.editedAt?.toISOString(),
+          },
+          m.thread?.site,
+        );
         return reply.send({ ok: true });
       } catch (e) {
         log.error("[groups/messages PATCH]", e);
@@ -498,12 +507,16 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
           data: { deletedAt: now, body: "" },
         });
         const memberIds = await activeMemberIds(id);
-        deliverToMembers(memberIds, {
-          type: "group:deleted",
-          threadId: id,
-          msgId,
-          deletedAt: now.toISOString(),
-        });
+        deliverToMembers(
+          memberIds,
+          {
+            type: "group:deleted",
+            threadId: id,
+            msgId,
+            deletedAt: now.toISOString(),
+          },
+          m.thread?.site,
+        );
         return reply.send({ ok: true });
       } catch (e) {
         log.error("[groups/messages DELETE]", e);
@@ -557,7 +570,11 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
           select: { id: true, name: true },
         });
         const memberIds = await activeMemberIds(id);
-        deliverToMembers(memberIds, { type: "group:renamed", threadId: id, name: updated.name });
+        deliverToMembers(
+          memberIds,
+          { type: "group:renamed", threadId: id, name: updated.name },
+          m.thread?.site,
+        );
         return reply.send({ ok: true, name: updated.name });
       } catch (e) {
         log.error("[groups PATCH]", e);
@@ -620,11 +637,15 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
         }
 
         const memberIds = await activeMemberIds(id);
-        deliverToMembers(memberIds, {
-          type: "group:members:added",
-          threadId: id,
-          added: [...adds, ...reactivations],
-        });
+        deliverToMembers(
+          memberIds,
+          {
+            type: "group:members:added",
+            threadId: id,
+            added: [...adds, ...reactivations],
+          },
+          m.thread?.site,
+        );
         return reply.send({ ok: true, added: [...adds, ...reactivations] });
       } catch (e) {
         log.error("[groups/members POST]", e);
@@ -658,11 +679,15 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
           data: { leftAt: new Date() },
         });
         const memberIds = await activeMemberIds(id);
-        deliverToMembers([...memberIds, userId], {
-          type: "group:members:removed",
-          threadId: id,
-          userId,
-        });
+        deliverToMembers(
+          [...memberIds, userId],
+          {
+            type: "group:members:removed",
+            threadId: id,
+            userId,
+          },
+          me.thread?.site,
+        );
         return reply.send({ ok: true });
       } catch (e) {
         log.error("[groups/members DELETE]", e);

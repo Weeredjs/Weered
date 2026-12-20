@@ -196,6 +196,7 @@ import {
 } from "./lib/flood";
 import { startPressureWatch } from "./lib/pressure";
 import { admitSocket } from "./lib/socketGate";
+import { siteOf } from "./lib/messageSite";
 import { isLobbyDeleted, startLobbyPurgeSweep } from "./lib/lobbyDelete";
 import lobbyDeleteRoutes from "./routes/lobbyDelete";
 import campaignsRoutes from "./routes/campaigns";
@@ -1793,6 +1794,8 @@ async function main() {
     // One address can't hold the server open with thousands of sockets, and a
     // socket that never signs in is let go (flood readiness 2026-11-02).
     if (!admitSocket(ws, req)) return;
+    // Which site the tab is on: its messages stay there (lib/messageSite.ts).
+    (ws as any).site = siteOf(req);
     const signInBy = setTimeout(() => {
       if (!ws.user)
         try {

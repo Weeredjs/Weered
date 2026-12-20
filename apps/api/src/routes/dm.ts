@@ -5,12 +5,14 @@ import { z } from "zod";
 import { checkChatRateLimit, checkUrlSpam } from "../lib/chatHelpers";
 import { answerOperatorDm } from "../lib/operatorDm";
 import { hideSpoilers } from "../lib/spoilers";
+import { onSite, siteOf } from "../lib/messageSite";
+import { getOperatorUserId } from "../lib/notifications";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
   resolveUserId: (raw: string) => Promise<string>;
   fetchReactionsForTargets: (targetType: string, ids: string[]) => Promise<Record<string, any[]>>;
-  dmDeliver: (peerId: string, payload: any) => void;
+  dmDeliver: (peerId: string, payload: any, site?: string | null) => void;
   isUserOnline: (userId: string) => boolean;
   sendPush: (
     userId: string,
@@ -34,9 +36,10 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
     // The latest 2,000 are plenty for a conversation list; it used to read
     // every message ever exchanged (red team 2026-11-01, finding 27).
     // Old notes to self (sending one is refused now) stay out of the list.
+    // Only this site's conversations (lib/messageSite.ts).
     const msgs = await prisma.directMessage.findMany({
       where: {
-        OR: [{ fromId: viewer.id }, { toId: viewer.id }],
+        AND: [{ OR: [{ fromId: viewer.id }, { toId: viewer.id }] }, onSite(siteOf(req))],
         NOT: { fromId: viewer.id, toId: viewer.id },
       },
       orderBy: { createdAt: "desc" },
@@ -74,7 +77,12 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
     try {
       const unread = await prisma.directMessage.groupBy({
         by: ["fromId"],
-        where: { toId: viewer.id, readAt: null, NOT: { fromId: viewer.id } },
+        where: {
+          toId: viewer.id,
+          readAt: null,
+          NOT: { fromId: viewer.id },
+          ...onSite(siteOf(req)),
+        },
         _count: { id: true },
       });
       const counts: Record<string, number> = {};
@@ -91,7 +99,10 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
     if (!u) return reply.code(401).send({ ok: false });
 
     const recentDms = await prisma.directMessage.findMany({
-      where: { OR: [{ fromId: u.id }, { toId: u.id }], NOT: { fromId: u.id, toId: u.id } },
+      where: {
+        AND: [{ OR: [{ fromId: u.id }, { toId: u.id }] }, onSite(siteOf(req))],
+        NOT: { fromId: u.id, toId: u.id },
+      },
       orderBy: { createdAt: "desc" },
       take: 50,
       select: { id: true, fromId: true, toId: true, body: true, createdAt: true, readAt: true },
@@ -138,12 +149,18 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
     const { peerId: rawPeerId } = req.params as any;
     if (!rawPeerId) return reply.code(400).send({ error: "Missing peerId" });
     const peerId = await resolveUserId(rawPeerId);
+    const site = siteOf(req);
     try {
       const latest = await prisma.directMessage.findMany({
         where: {
-          OR: [
-            { fromId: viewer.id, toId: peerId },
-            { fromId: peerId, toId: viewer.id },
+          AND: [
+            {
+              OR: [
+                { fromId: viewer.id, toId: peerId },
+                { fromId: peerId, toId: viewer.id },
+              ],
+            },
+            onSite(site),
           ],
         },
         orderBy: { createdAt: "desc" },
@@ -165,7 +182,7 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
       });
       const messages = latest.reverse();
       await prisma.directMessage.updateMany({
-        where: { fromId: peerId, toId: viewer.id, readAt: null },
+        where: { fromId: peerId, toId: viewer.id, readAt: null, ...onSite(site) },
         data: { readAt: new Date() },
       });
       const reactionsByMsg = await fetchReactionsForTargets(
@@ -207,6 +224,10 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
       if (!text) return reply.code(400).send({ error: "Empty message" });
       if (peerId === viewer.id)
         return reply.code(400).send({ error: "You can't message yourself." });
+      const site = siteOf(req);
+      // The Operator is Weered's and knows nothing of Reply All.
+      if (site === "ra" && peerId === (await getOperatorUserId().catch(() => "")))
+        return reply.code(400).send({ error: "The Operator answers on weered.ca." });
       // The same gates as the socket path (dm:send). This route skipped all
       // three, so a blocked user could still DM through it (review 2026-10-06).
       const urlCheck = checkUrlSpam(text);
@@ -262,7 +283,7 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
 
       try {
         const dm = await prisma.directMessage.create({
-          data: { fromId: viewer.id, toId: peerId, body: text, ...replyData },
+          data: { fromId: viewer.id, toId: peerId, body: text, site, ...replyData },
           select: {
             id: true,
             fromId: true,
@@ -279,7 +300,7 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
           type: "dm:message",
           message: { ...dm, createdAt: (dm as any).createdAt.toISOString() },
         };
-        dmDeliver(peerId, payload);
+        dmDeliver(peerId, payload, site);
         if (!isUserOnline(peerId)) {
           sendPush(peerId, {
             title: `DM from ${viewer.name}`,
@@ -290,7 +311,7 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
         }
         // A DM to The Operator gets an answer here too (the mobile app and the
         // web fallback send through this route).
-        void answerOperatorDm(viewer.id, peerId, !!(viewer as any).guest);
+        void answerOperatorDm(viewer.id, peerId, !!(viewer as any).guest, site);
         return reply.send({
           ok: true,
           message: { ...dm, createdAt: (dm as any).createdAt.toISOString() },
@@ -313,7 +334,7 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
       const { peerId } = req.params as any;
       try {
         await prisma.directMessage.updateMany({
-          where: { fromId: peerId, toId: viewer.id, readAt: null },
+          where: { fromId: peerId, toId: viewer.id, readAt: null, ...onSite(siteOf(req)) },
           data: { readAt: new Date() },
         });
         return reply.send({ ok: true });
