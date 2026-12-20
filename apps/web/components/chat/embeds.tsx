@@ -11,13 +11,22 @@ const WEERED_CREW_RE = /(?:https?:\/\/[^\s/]+)?\/crew\/([^\s/?#]+)/i;
 const NEXUS_MOD_RE = /(?:https?:\/\/)?(?:www\.)?nexusmods\.com\/(windrose)\/mods\/(\d+)/i;
 
 export type WeeredEmbedKind = "bounty" | "hunter" | "crew" | "nexus";
+// A link anyone typed: a stray "%" made decodeURIComponent throw during render,
+// and the room page fell over for everyone in it (hardening 2026-12-20).
+const decoded = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
 export function detectWeeredEmbed(url: string): { kind: WeeredEmbedKind; id: string } | null {
   let m = url.match(WEERED_BOUNTY_RE);
-  if (m) return { kind: "bounty", id: decodeURIComponent(m[1]) };
+  if (m) return { kind: "bounty", id: decoded(m[1]) };
   m = url.match(WEERED_HUNTER_RE);
-  if (m) return { kind: "hunter", id: decodeURIComponent(m[1]) };
+  if (m) return { kind: "hunter", id: decoded(m[1]) };
   m = url.match(WEERED_CREW_RE);
-  if (m) return { kind: "crew", id: decodeURIComponent(m[1]) };
+  if (m) return { kind: "crew", id: decoded(m[1]) };
   m = url.match(NEXUS_MOD_RE);
   if (m) return { kind: "nexus", id: m[2] };
   return null;

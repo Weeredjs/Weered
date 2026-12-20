@@ -221,7 +221,37 @@ export function OutsidePicture({ src }: { src: string }) {
   );
 }
 
-export function ChatBody({
+/** One message that fails to draw shows as plain text, rather than taking the
+ *  whole page down for everyone who has it on screen (hardening 2026-12-20: a
+ *  link with a stray "%" did, on every reload, as the message stayed stored). */
+class MessageGuard extends React.Component<
+  { text: string; children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {}
+  render() {
+    return this.state.failed ? (
+      <span style={{ whiteSpace: "pre-wrap" }}>{this.props.text}</span>
+    ) : (
+      this.props.children
+    );
+  }
+}
+
+export function ChatBody(props: { text: string; onMentionClick?: (handle: string) => void }) {
+  if (!props.text) return null;
+  return (
+    <MessageGuard text={props.text}>
+      <ChatBodyDrawn {...props} />
+    </MessageGuard>
+  );
+}
+
+function ChatBodyDrawn({
   text,
   onMentionClick,
 }: {

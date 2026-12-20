@@ -47,7 +47,7 @@ function matchesChessFilters(g: ChessGameRow, f: ChessFilters | undefined): bool
     // limit (lib/timedRegex.ts). One that isn't a pattern, or runs out of
     // time, is read as plain words.
     const name = String(g.openingName || "");
-    const r = testWithin(String(f.opening).slice(0, 200), "i", name);
+    const r = testWithin(String(f.opening).slice(0, 200), "i", name, 10);
     if (r.invalid || r.timedOut) {
       if (!name.toLowerCase().includes(String(f.opening).toLowerCase())) return false;
     } else if (!r.matched) return false;

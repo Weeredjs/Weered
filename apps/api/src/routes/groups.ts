@@ -16,6 +16,7 @@ type Opts = {
   sendPush: (
     userId: string,
     payload: { title: string; body: string; url?: string; tag?: string },
+    site?: string | null,
   ) => Promise<void>;
   resolveMentions?: (text: string, actorId: string) => Promise<{ id: string; name: string }[]>;
   createNotification?: (opts: any) => Promise<void>;
@@ -372,12 +373,16 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
         const offlinePushes = memberIds
           .filter((uid) => uid !== viewer.id && !isUserOnline(uid) && !blockedHere.has(uid))
           .map((uid) =>
-            sendPush(uid, {
-              title: `Group from ${viewer.name}`,
-              body: text.slice(0, 120),
-              url: "/home",
-              tag: `group:${id}`,
-            }).catch(swallow),
+            sendPush(
+              uid,
+              {
+                title: `Group from ${viewer.name}`,
+                body: text.slice(0, 120),
+                url: "/home",
+                tag: `group:${id}`,
+              },
+              m.thread?.site,
+            ).catch(swallow),
           );
         Promise.all(offlinePushes).catch(swallow);
 
@@ -399,6 +404,7 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
                   actorName: viewer.name,
                   actionUrl: "/home",
                   meta: { groupId: id },
+                  site: m.thread?.site || undefined,
                 }).catch(swallow);
               }
             } catch (e) {

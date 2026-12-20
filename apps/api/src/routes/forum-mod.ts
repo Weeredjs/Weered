@@ -1,7 +1,7 @@
 import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
-import { MEMBER_FLAGS, testWithin } from "../lib/timedRegex";
+import { MEMBER_FLAGS, patternIsSlow, regexAllowance, testWithin } from "../lib/timedRegex";
 import {
   LobbyRole,
   ForumReportReason,
@@ -147,6 +147,9 @@ export async function runAutoMod(
     return user;
   }
 
+  // Every pattern on this post shares 60 ms, 20 ms each at most: fifty rules
+  // that each ran out of time held the thread five seconds a post.
+  const allowance = regexAllowance(60, 20);
   for (const rule of rules) {
     const cfg = rule.config || {};
     let trigger = false;
@@ -158,11 +161,19 @@ export async function runAutoMod(
         // A lobby's own moderators wrote this pattern. It runs with a time
         // limit (lib/timedRegex.ts); one that runs out of time is turned off,
         // so it is tried once and never again.
-        const r = testWithin(pattern, String(cfg.flags || "i"), text);
+        const ms = allowance.next();
+        if (!ms) continue;
+        const t0 = performance.now();
+        const r = testWithin(pattern, String(cfg.flags || "i"), text, ms);
+        allowance.spend(performance.now() - t0);
         if (r.timedOut) {
+          // Marked slow: it can be switched back on only with a new pattern.
           log.warn(`[automod] rule ${rule.id} turned off: its pattern ran out of time`);
           await prisma.forumAutoModRule
-            .update({ where: { id: rule.id }, data: { enabled: false } })
+            .update({
+              where: { id: rule.id },
+              data: { enabled: false, config: { ...cfg, slow: true } },
+            })
             .catch(swallow);
           continue;
         }
@@ -611,66 +622,87 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
     return reply.send({ ok: true, rules });
   });
 
-  app.post("/forum/automod", async (req, reply) => {
-    const u = authFromHeader((req as any).headers?.authorization);
-    if (!u) return reply.code(401).send({ error: "unauthorized" });
-    const { lobbyId, name, kind, config, action, enabled } = (req as any).body || {};
-    if (!lobbyId || typeof lobbyId !== "string")
-      return reply.code(400).send({ error: "lobbyId_required" });
-    if (!name || typeof name !== "string") return reply.code(400).send({ error: "name_required" });
-    if (!AUTOMOD_KINDS.includes(String(kind)))
-      return reply.code(400).send({ error: "invalid_kind" });
-    if (!AUTOMOD_ACTIONS.includes(String(action)))
-      return reply.code(400).send({ error: "invalid_action" });
-    const isOwner = await isLobbyOwnerOrStaff(u.id, lobbyId, opts);
-    if (!isOwner) return reply.code(403).send({ error: "forbidden" });
-    const cfg = validateAutoModConfig(kind, config);
-    if (cfg.error) return reply.code(400).send({ error: cfg.error, message: cfg.message });
-    const have = await prisma.forumAutoModRule.count({ where: { lobbyId } });
-    if (have >= AUTOMOD_MAX_RULES)
-      return reply.code(400).send({
-        error: "too_many_rules",
-        message: `A lobby can have ${AUTOMOD_MAX_RULES} auto-moderation rules. Remove one to add another.`,
-      });
-    const rule = await prisma.forumAutoModRule.create({
-      data: {
-        lobbyId,
-        name: String(name).slice(0, 100),
-        kind: kind as ForumAutoModKind,
-        config: cfg.value,
-        action: action as ForumAutoModAction,
-        enabled: enabled !== false,
-        createdById: u.id,
-      },
-    });
-    return reply.send({ ok: true, rule });
-  });
-
-  app.patch("/forum/automod/:id", async (req, reply) => {
-    const u = authFromHeader((req as any).headers?.authorization);
-    if (!u) return reply.code(401).send({ error: "unauthorized" });
-    const id = String((req as any).params?.id || "");
-    const existing = await prisma.forumAutoModRule.findUnique({ where: { id } });
-    if (!existing) return reply.code(404).send({ error: "not_found" });
-    const isOwner = await isLobbyOwnerOrStaff(u.id, existing.lobbyId, opts);
-    if (!isOwner) return reply.code(403).send({ error: "forbidden" });
-    const body = (req as any).body || {};
-    const data: any = {};
-    if (typeof body.name === "string") data.name = body.name.slice(0, 100);
-    if (typeof body.enabled === "boolean") data.enabled = body.enabled;
-    if (body.action && AUTOMOD_ACTIONS.includes(body.action)) data.action = body.action;
-    if (body.kind && AUTOMOD_KINDS.includes(body.kind)) data.kind = body.kind;
-    if (body.config !== undefined) {
-      const cfg = validateAutoModConfig(data.kind || existing.kind, body.config);
+  app.post(
+    "/forum/automod",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const u = authFromHeader((req as any).headers?.authorization);
+      if (!u) return reply.code(401).send({ error: "unauthorized" });
+      const { lobbyId, name, kind, config, action, enabled } = (req as any).body || {};
+      if (!lobbyId || typeof lobbyId !== "string")
+        return reply.code(400).send({ error: "lobbyId_required" });
+      if (!name || typeof name !== "string")
+        return reply.code(400).send({ error: "name_required" });
+      if (!AUTOMOD_KINDS.includes(String(kind)))
+        return reply.code(400).send({ error: "invalid_kind" });
+      if (!AUTOMOD_ACTIONS.includes(String(action)))
+        return reply.code(400).send({ error: "invalid_action" });
+      const isOwner = await isLobbyOwnerOrStaff(u.id, lobbyId, opts);
+      if (!isOwner) return reply.code(403).send({ error: "forbidden" });
+      const cfg = validateAutoModConfig(kind, config);
       if (cfg.error) return reply.code(400).send({ error: cfg.error, message: cfg.message });
-      data.config = cfg.value;
-    } else if (data.kind && data.kind !== existing.kind) {
-      // A rule of another kind needs that kind's settings with it.
-      return reply.code(400).send({ error: "config_required" });
-    }
-    const rule = await prisma.forumAutoModRule.update({ where: { id }, data });
-    return reply.send({ ok: true, rule });
-  });
+      const have = await prisma.forumAutoModRule.count({ where: { lobbyId } });
+      if (have >= AUTOMOD_MAX_RULES)
+        return reply.code(400).send({
+          error: "too_many_rules",
+          message: `A lobby can have ${AUTOMOD_MAX_RULES} auto-moderation rules. Remove one to add another.`,
+        });
+      const rule = await prisma.forumAutoModRule.create({
+        data: {
+          lobbyId,
+          name: String(name).slice(0, 100),
+          kind: kind as ForumAutoModKind,
+          config: cfg.value,
+          action: action as ForumAutoModAction,
+          enabled: enabled !== false,
+          createdById: u.id,
+        },
+      });
+      return reply.send({ ok: true, rule });
+    },
+  );
+
+  app.patch(
+    "/forum/automod/:id",
+    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const u = authFromHeader((req as any).headers?.authorization);
+      if (!u) return reply.code(401).send({ error: "unauthorized" });
+      const id = String((req as any).params?.id || "");
+      const existing = await prisma.forumAutoModRule.findUnique({ where: { id } });
+      if (!existing) return reply.code(404).send({ error: "not_found" });
+      const isOwner = await isLobbyOwnerOrStaff(u.id, existing.lobbyId, opts);
+      if (!isOwner) return reply.code(403).send({ error: "forbidden" });
+      const body = (req as any).body || {};
+      const data: any = {};
+      if (typeof body.name === "string") data.name = body.name.slice(0, 100);
+      if (typeof body.enabled === "boolean") data.enabled = body.enabled;
+      if (body.action && AUTOMOD_ACTIONS.includes(body.action)) data.action = body.action;
+      if (body.kind && AUTOMOD_KINDS.includes(body.kind)) data.kind = body.kind;
+      if (body.config !== undefined) {
+        const cfg = validateAutoModConfig(data.kind || existing.kind, body.config);
+        if (cfg.error) return reply.code(400).send({ error: cfg.error, message: cfg.message });
+        data.config = cfg.value;
+      } else if (data.kind && data.kind !== existing.kind) {
+        // A rule of another kind needs that kind's settings with it.
+        return reply.code(400).send({ error: "config_required" });
+      } else if (data.enabled === true && existing.kind === ForumAutoModKind.REGEX_FILTER) {
+        // Switching a pattern back on: one that ran out of time on a post stays
+        // off until its pattern changes, and any other is checked again.
+        const old: any = existing.config || {};
+        if (old.slow)
+          return reply.code(400).send({
+            error: "slow_pattern",
+            message:
+              "This rule was turned off because its pattern took too long. Change the pattern to turn it back on.",
+          });
+        const cfg = validateAutoModConfig(existing.kind, old);
+        if (cfg.error) return reply.code(400).send({ error: cfg.error, message: cfg.message });
+      }
+      const rule = await prisma.forumAutoModRule.update({ where: { id }, data });
+      return reply.send({ ok: true, rule });
+    },
+  );
 
   app.delete("/forum/automod/:id", async (req, reply) => {
     const u = authFromHeader((req as any).headers?.authorization);
@@ -728,6 +760,12 @@ function validateAutoModConfig(
     } catch {
       return { error: "invalid_regex" };
     }
+    if (patternIsSlow(pattern, flags))
+      return {
+        error: "slow_pattern",
+        message:
+          "That pattern can take too long on some text. Simplify it: avoid a repeat inside a repeat, like (a+)+.",
+      };
     return { value: { pattern, flags } };
   }
   if (kind === "WORD_BLOCK") {

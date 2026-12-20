@@ -2,6 +2,7 @@ import { isStaffRole } from "../lib/lobbyAuth";
 import { log, swallow } from "../lib/logger";
 import { publicModuleConfig } from "../lib/publicModuleConfig";
 import { logLobbyAudit } from "../lib/lobbyAudit";
+import { claimOwnerless } from "../lib/lobbyClaim";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { FREE_LOBBIES, releaseEarnedListings } from "../lib/listingHold";
@@ -168,26 +169,11 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
-      // Staff only (audit 2026-09-27). Any signed-in user could claim any lobby
-      // with no owner (43 of 53 in production) and get level 5 plus a verified
-      // badge: room creation, guest invites, CRCON linking and gated rooms. The
-      // Magic lobby "mtg" was the way into the ECEB consult rooms. No client
-      // calls this; handing a community to its leader is a staff action.
-      if (!canAccessStaff(await getGlobalRole(u.id)))
+      // Staff, not support; an ownerless lobby only (lib/lobbyClaim.ts).
+      if (!isStaffRole(await getGlobalRole(u.id)))
         return reply.code(403).send({ ok: false, error: "staff_only" });
-      const lobbyId = String((req as any).params?.lobbyId || "");
-      const lobby = await prisma.lobby.findUnique({ where: { id: lobbyId } });
-      if (!lobby) return reply.code(404).send({ ok: false, error: "lobby_not_found" });
-      await prisma.lobby.update({
-        where: { id: lobbyId },
-        data: { ownerId: u.id, verified: true },
-      });
-      await prisma.lobbyMember.upsert({
-        where: { lobbyId_userId: { lobbyId, userId: u.id } },
-        update: { role: LobbyRole.OWNER, roleLevel: 5 },
-        create: { lobbyId, userId: u.id, name: u.name, role: LobbyRole.OWNER, roleLevel: 5 },
-      });
-      return reply.send({ ok: true, lobbyId, claimed: true });
+      const r = await claimOwnerless(String((req as any).params?.lobbyId || ""), u);
+      return reply.code(r.code).send(r.body);
     },
   );
 

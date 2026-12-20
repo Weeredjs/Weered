@@ -139,13 +139,21 @@ const HOST_TTL_MS = 60_000;
 async function lobbyForHost(host: string): Promise<string | null> {
   const hit = hostCache.get(host);
   if (hit && Date.now() - hit.at < HOST_TTL_MS) return hit.lobbyId;
-  // Live domains only: a pending one has proved nothing yet.
+  // Live domains only: a pending one has proved nothing yet. And only while
+  // the owner's plan covers one, as with <id>.weered.ca: a domain stayed up for
+  // good after a cancel, a refund or a chargeback (hardening 2026-12-20).
   const row = await prisma.lobby.findFirst({
     where: { customDomain: host, domainStatus: "live" },
-    select: { id: true },
+    select: { id: true, ownerId: true },
   });
-  hostCache.set(host, { lobbyId: row?.id ?? null, at: Date.now() });
-  return row?.id ?? null;
+  const owner = row?.ownerId
+    ? await prisma.user
+        .findUnique({ where: { id: row.ownerId }, select: { tier: true, globalRole: true } })
+        .catch(() => null)
+    : null;
+  const id = row && (canOwnDomain(owner?.tier) || isStaffRole(owner?.globalRole)) ? row.id : null;
+  hostCache.set(host, { lobbyId: id, at: Date.now() });
+  return id;
 }
 
 export default async function lobbyDesignRoutes(app: FastifyInstance, opts: Opts) {

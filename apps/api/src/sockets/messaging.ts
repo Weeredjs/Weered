@@ -614,7 +614,7 @@ export async function handleCrewDm(
     resolveMentions: (body: string, senderId: string) => Promise<Array<{ id: string }>>;
     resolveUserId: (raw: string) => Promise<string>;
     send: (ws: any, msg: any) => void;
-    sendPush: (userId: string, data: any) => Promise<any>;
+    sendPush: (userId: string, data: any, site?: string | null) => Promise<any>;
     toggleReactionOnTarget: (
       targetType: any,
       targetId: string,
@@ -1003,12 +1003,16 @@ export async function handleCrewDm(
         message: { ...dm, createdAt: (dm as any).createdAt.toISOString() },
       };
       dmDeliver(toId, payload, site);
-      sendPush(toId, {
-        title: `DM from ${ws.user?.name || "Someone"}`,
-        body: hideSpoilers(body).slice(0, 120),
-        url: "/home",
-        tag: `dm:${fromId}`,
-      }).catch(swallow);
+      sendPush(
+        toId,
+        {
+          title: `DM from ${ws.user?.name || "Someone"}`,
+          body: hideSpoilers(body).slice(0, 120),
+          url: "/home",
+          tag: `dm:${fromId}`,
+        },
+        site,
+      ).catch(swallow);
       createNotification({
         userId: toId,
         type: "DM_RECEIVED",

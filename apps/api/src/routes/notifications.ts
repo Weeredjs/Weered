@@ -77,8 +77,15 @@ export default async function notificationsRoutes(app: FastifyInstance, opts: Op
           .catch(() => {});
       await prisma.pushSubscription.upsert({
         where: { endpoint },
-        create: { userId: viewer.id, endpoint, p256dh: keys.p256dh, auth: keys.auth },
-        update: { userId: viewer.id, p256dh: keys.p256dh, auth: keys.auth },
+        // The site it was turned on at: its alerts are that site's (lib/messageSite.ts).
+        create: {
+          userId: viewer.id,
+          endpoint,
+          p256dh: keys.p256dh,
+          auth: keys.auth,
+          site: siteOf(req),
+        },
+        update: { userId: viewer.id, p256dh: keys.p256dh, auth: keys.auth, site: siteOf(req) },
       });
       return reply.send({ ok: true });
     },

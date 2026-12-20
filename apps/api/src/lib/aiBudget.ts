@@ -23,6 +23,16 @@ export const AI_DAILY = {
   build: 60,
 } as const;
 
+/** Calls a day for everyone together, per bucket: far above a busy day. */
+export const AI_SITE_DAILY: Record<keyof typeof AI_DAILY, number> = {
+  search: 1500,
+  quiz: 800,
+  operator: 3000,
+  fathom: 2000,
+  appeal: 300,
+  build: 1500,
+};
+
 /** Spend one call from the user's allowance for `bucket`; false when it is gone. */
 export function takeAiBudget(
   userId: string,
@@ -31,11 +41,24 @@ export function takeAiBudget(
 ): boolean {
   if (!userId) return false;
   const day = new Date().toISOString().slice(0, 10);
+  // The whole site's allowance for the day too: every guest is a new account,
+  // so per-person counts alone never stopped a stream of them (hardening
+  // 2026-12-20).
+  const siteKey = `site:${bucket}`;
+  const site = used.get(siteKey);
+  const siteN = site && site.day === day ? site.n : 0;
+  if (siteN >= AI_SITE_DAILY[bucket]) return false;
   const key = `${bucket}:${userId}`;
   const cur = used.get(key);
   const n = cur && cur.day === day ? cur.n : 0;
   if (n >= limit) return false;
-  if (used.size > 50_000) used.clear();
+  if (!cur && used.size > 50_000) {
+    // Full: drop earlier days' counts. Emptying it all, as before, handed
+    // everyone a fresh allowance whenever enough accounts filled it.
+    for (const [k, v] of used) if (v.day !== day) used.delete(k);
+    if (used.size > 50_000) return false;
+  }
   used.set(key, { day, n: n + 1 });
+  used.set(siteKey, { day, n: siteN + 1 });
   return true;
 }

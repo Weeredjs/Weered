@@ -36,10 +36,35 @@ function entries(buf: Uint8Array): Entry[] {
   return out;
 }
 
+// A file that names a cell far down or far across, or a part that unpacks to
+// gigabytes, froze every tab it was shown in (hardening 2026-12-20). Past
+// these, the reader stops: no real census or sheet comes near them.
+export const XLSX_MAX_ROWS = 50_000;
+export const XLSX_MAX_COLS = 300;
+const XLSX_MAX_PART = 64 * 1024 * 1024;
+
 async function inflate(data: Uint8Array): Promise<Uint8Array> {
   const ds = new DecompressionStream("deflate-raw");
-  const stream = new Blob([data as BlobPart]).stream().pipeThrough(ds);
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const reader = new Blob([data as BlobPart]).stream().pipeThrough(ds).getReader();
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > XLSX_MAX_PART) {
+      await reader.cancel().catch(() => {});
+      throw new Error("sheet too large");
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
 }
 
 async function readEntry(buf: Uint8Array, e: Entry): Promise<string> {
@@ -48,6 +73,7 @@ async function readEntry(buf: Uint8Array, e: Entry): Promise<string> {
   if (dv.getUint32(h, true) !== 0x04034b50) throw new Error("bad zip entry");
   const start = h + 30 + dv.getUint16(h + 26, true) + dv.getUint16(h + 28, true);
   const raw = buf.subarray(start, start + e.size);
+  if (e.method === 0 && raw.length > XLSX_MAX_PART) throw new Error("sheet too large");
   const bytes = e.method === 0 ? raw : await inflate(raw);
   return new TextDecoder().decode(bytes);
 }
@@ -98,9 +124,11 @@ export function sheetRows(xml: string, strings: string[]): string[][] {
         if (raw != null) v = t === "s" ? (strings[Number(raw)] ?? "") : unescapeXml(raw);
       }
       const ci = ref ? colIndex(ref) : row.length;
+      if (ci >= XLSX_MAX_COLS) continue;
       while (row.length < ci) row.push("");
       row[ci] = v;
     }
+    if (rIdx >= XLSX_MAX_ROWS) break;
     while (rows.length < rIdx) rows.push([]);
     rows[rIdx] = row;
   }

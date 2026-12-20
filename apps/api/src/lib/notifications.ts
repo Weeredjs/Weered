@@ -99,9 +99,15 @@ Stuck? Reply here, or type @operator in any chat. — The Operator`;
 export async function sendWebPush(
   userId: string,
   data: { title: string; body: string; url?: string; tag?: string },
+  site?: string | null,
 ) {
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) return;
-  const subs = await prisma.pushSubscription.findMany({ where: { userId } });
+  // About one site's messages: only the alerts turned on at that site (and
+  // older ones, which say no site), so a Weered message never pops up under
+  // Reply All's name (hardening 2026-12-20).
+  const subs = await prisma.pushSubscription.findMany({
+    where: site ? { userId, OR: [{ site: null }, { site }] } : { userId },
+  });
   for (const sub of subs) {
     try {
       await webpush.sendNotification(
@@ -158,8 +164,13 @@ export async function sendExpoPush(
 export async function sendPush(
   userId: string,
   data: { title: string; body: string; url?: string; tag?: string },
+  site?: string | null,
 ) {
-  await Promise.all([sendWebPush(userId, data), sendExpoPush(userId, data)]);
+  // The phone app is Weered's: Reply All's alerts don't go to it.
+  await Promise.all([
+    sendWebPush(userId, data, site),
+    site === "ra" ? Promise.resolve() : sendExpoPush(userId, data),
+  ]);
 }
 
 /**
@@ -232,12 +243,16 @@ export async function createNotification(opts: {
       log.log("[notification] target not found among:", JSON.stringify(socketUserIds.slice(0, 10)));
     }
     if (!isUserOnline(opts.userId)) {
-      sendPush(opts.userId, {
-        title: opts.title,
-        body: opts.body || "",
-        url: opts.actionUrl || "/home",
-        tag: `notif:${opts.type}:${notif.id}`,
-      }).catch(swallow);
+      sendPush(
+        opts.userId,
+        {
+          title: opts.title,
+          body: opts.body || "",
+          url: opts.actionUrl || "/home",
+          tag: `notif:${opts.type}:${notif.id}`,
+        },
+        opts.site,
+      ).catch(swallow);
     }
   } catch (e) {
     log.error("[notification] create failed", e);

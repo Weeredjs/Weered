@@ -1922,6 +1922,18 @@ async function main() {
           return;
         }
 
+        // Banned from the community: no chat, voice, Q&A, recording or closing
+        // in its rooms, though they owned or moderated one. These frames went to
+        // their handlers before the ban check further down (hardening 2026-12-20).
+        if (
+          typeof msg.type === "string" &&
+          (/^(chat|voice|qa|rec):/.test(msg.type) || msg.type === "room:close") &&
+          !isElevatedGlobal(ws.user.globalRole || "USER")
+        ) {
+          const bId = normalizeRoomId(String(msg.roomId || ws.roomId || ""));
+          const bRoom = bId ? rooms.get(bId) || (await loadExistingRoom(bId)) : null;
+          if (bRoom?.lobbyId && (await isLobbyBanned(bRoom.lobbyId, ws.user.id))) return;
+        }
         if (typeof msg.type === "string" && msg.type.startsWith("chat:")) {
           await handleChat(ws, msg, {
             normalizeRoomId,

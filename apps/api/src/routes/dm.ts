@@ -17,6 +17,7 @@ type Opts = {
   sendPush: (
     userId: string,
     payload: { title: string; body: string; url?: string; tag?: string },
+    site?: string | null,
   ) => Promise<void>;
 };
 
@@ -302,12 +303,16 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
         };
         dmDeliver(peerId, payload, site);
         if (!isUserOnline(peerId)) {
-          sendPush(peerId, {
-            title: `DM from ${viewer.name}`,
-            body: text.slice(0, 120),
-            url: "/home",
-            tag: `dm:${viewer.id}`,
-          }).catch(swallow);
+          sendPush(
+            peerId,
+            {
+              title: `DM from ${viewer.name}`,
+              body: text.slice(0, 120),
+              url: "/home",
+              tag: `dm:${viewer.id}`,
+            },
+            site,
+          ).catch(swallow);
         }
         // A DM to The Operator gets an answer here too (the mobile app and the
         // web fallback send through this route).

@@ -8,6 +8,7 @@
 //   POST   /arsenal/screen                { roomId, fileId | null }  put one of mine up, or take it down
 import type { FastifyInstance } from "fastify";
 import { log } from "../lib/logger";
+import { screenUpload } from "../lib/imageModeration";
 import { rooms, isModOrOwner } from "../lib/roomState";
 import { isOfficeFloor } from "../lib/officeFloors";
 import {
@@ -21,6 +22,7 @@ import {
   screenFrame,
   screenOf,
   setScreen,
+  sniff,
 } from "../lib/arsenal";
 
 type Opts = {
@@ -57,9 +59,21 @@ export default async function arsenalRoutes(app: FastifyInstance, opts: Opts) {
       if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
       const b = ((req as any).body || {}) as Record<string, unknown>;
       const raw = String(b.data || "").replace(/^data:[^;,]*;base64,/, "");
-      const buf = Buffer.from(raw, "base64");
+      let buf: Buffer = Buffer.from(raw, "base64");
       if (!buf.length) return reply.code(400).send({ ok: false, error: "empty" });
-      const r = saveFile(u.id, String(b.name || ""), buf);
+      let name = String(b.name || "");
+      // A picture goes the way every member's picture goes (lib/imageModeration
+      // screenUpload): the media ban, the removed-picture list, the screen, and
+      // made again as webp, so no location or camera tags ride along. It was
+      // kept as sent and shown to the room (hardening 2026-12-20).
+      if (sniff(buf, name)?.kind === "image") {
+        const m = await screenUpload(buf, { userId: u.id, maxDim: 2400, quality: 86 });
+        if (!m.ok)
+          return reply.code(m.code).send({ ok: false, error: m.error, message: m.message });
+        buf = m.webp;
+        name = name.replace(/\.[A-Za-z0-9]{1,5}$/, "") + ".webp";
+      }
+      const r = saveFile(u.id, name, buf);
       if (typeof r === "string") {
         const message =
           r === "too_big"

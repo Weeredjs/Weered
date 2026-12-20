@@ -2,6 +2,7 @@ import { log } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { takeAiBudget } from "../lib/aiBudget";
+import { isLobbyGuest } from "../lib/guestScope";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string } | null;
@@ -26,7 +27,10 @@ export default async function aiRoutes(app: FastifyInstance, opts: Opts) {
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
-      if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
+      // Members only: a guest (an office visitor, a lobby's guest link) is a new
+      // account each time, so each came with a fresh allowance (hardening 2026-12-20).
+      if (!u || (u as any).guest || isLobbyGuest(u))
+        return reply.code(401).send({ ok: false, error: "unauthorized" });
       const ai = await getAI();
       if (!ai) return reply.send({ ok: true, results: [], answer: null });
 
@@ -129,7 +133,7 @@ RESPOND ONLY WITH VALID JSON. No markdown, no explanation.`,
     { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
-      if (!u) return reply.code(401).send({ ok: false });
+      if (!u || (u as any).guest || isLobbyGuest(u)) return reply.code(401).send({ ok: false });
 
       const ai = await getAI();
       if (!ai) return reply.send({ ok: false, error: "AI not available" });

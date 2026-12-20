@@ -1475,6 +1475,8 @@ model PushSubscription {
   p256dh    String
   auth      String
   createdAt DateTime @default(now())
+  /// The site it was turned on at, "weered" or "ra"; null (older) gets both.
+  site      String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
