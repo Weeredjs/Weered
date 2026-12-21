@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useVoice } from "./VoiceContext";
 import MicSettings from "./MicSettings";
 import { useCallStaysHere } from "./useCallStaysHere";
+import { AWAY_NOTE } from "./CallNote";
 
 // Discord-style persistent voice dock. Mounted globally (inside VoiceProvider),
 // so it stays visible with live controls — speaker list, talking indicators,
@@ -284,7 +285,7 @@ export default function VoiceDock({
 
       {soundElsewhere && live && (
         <div className="wvd-away" aria-live="polite">
-          Your sound is on your other device. Unmute here to use this one.
+          {AWAY_NOTE}
         </div>
       )}
 

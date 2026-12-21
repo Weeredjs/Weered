@@ -31,6 +31,8 @@ import {
   writeVolume,
   type Ptt,
 } from "../lib/voicePrefs";
+import { mediaHelp } from "../lib/mediaHelp";
+import CallNote from "./CallNote";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -67,6 +69,9 @@ interface VoiceContextValue {
   screenSupported: boolean;
   /** You're in the call on another device too, and that one has the sound. */
   soundElsewhere: boolean;
+  /** Why this device's mic or camera didn't start, for the person (lib/mediaHelp.ts). */
+  deviceNote: string;
+  clearDeviceNote: () => void;
   errorMsg: string;
   mics: { deviceId: string; label: string }[];
   micId: string | null;
@@ -156,6 +161,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const [screenSupported, setScreenSupported] = useState(true);
   useEffect(() => setScreenSupported(deviceCanShare()), []);
   const [errorMsg, setErrorMsg] = useState("");
+  // A mic or camera that wouldn't start said so only in the console: a client's
+  // camera never came on in a 12-21 meeting and their page gave no reason.
+  const [deviceNote, setDeviceNote] = useState("");
+  const noteFor = (kind: "mic" | "cam", e: any) =>
+    setDeviceNote(mediaHelp(kind, String(e?.name || ""), String(e?.message || "")));
   const [mics, setMics] = useState<{ deviceId: string; label: string }[]>([]);
   const [micId, setMicId] = useState<string | null>(null);
   const [inputLevel, setInputLevel] = useState(0);
@@ -654,6 +664,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
             if (voiceFxRef.current !== "off") void applyVoiceFx(room, voiceFxRef.current);
           } catch (e: any) {
             console.warn("Mic unavailable:", e?.message);
+            noteFor("mic", e);
             mutedRef.current = true;
             setMuted(true);
           }
@@ -719,6 +730,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     setConnState("idle");
     setActiveRoomId(null);
     setErrorMsg("");
+    setDeviceNote("");
     setCameraOn(false);
     setScreenShareOn(false);
   }, [stopLevelMeter, soundBack]);
@@ -755,7 +767,14 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       .then(() => {
         if (open) micOpenRef.current = true;
       })
-      .catch(() => {});
+      .catch((e: any) => {
+        if (!open) return;
+        // The mic wouldn't open: say why, and show muted, which is the truth.
+        noteFor("mic", e);
+        mutedRef.current = true;
+        setMuted(true);
+        stopLevelMeter();
+      });
     setMuted(next);
     rebuildTiles(room);
     if (next) stopLevelMeter();
@@ -826,9 +845,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       const next = !cameraOn;
       await room.localParticipant.setCameraEnabled(next);
       setCameraOn(next);
+      if (next) setDeviceNote("");
       rebuildTiles(room);
     } catch (e: any) {
       console.warn("Camera error:", e?.message);
+      noteFor("cam", e);
     }
   }, [cameraOn, rebuildTiles]);
 
@@ -977,6 +998,8 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         screenPolicy,
         screenSupported,
         soundElsewhere,
+        deviceNote,
+        clearDeviceNote: () => setDeviceNote(""),
         errorMsg,
         mics,
         micId,
@@ -1002,6 +1025,12 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      <CallNote
+        note={connState === "connected" ? deviceNote : ""}
+        onClose={() => setDeviceNote("")}
+        away={soundElsewhere && connState === "connected"}
+        activeRoomId={activeRoomId}
+      />
     </VoiceContext.Provider>
   );
 }

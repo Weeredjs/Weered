@@ -12,6 +12,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useVoice } from "../VoiceContext";
 import { callRoomId } from "@/lib/callStaysHere";
+import { mediaHelp } from "@/lib/mediaHelp";
 
 const KEY = "weered:prejoin";
 type Pick = { mic: boolean; cam: boolean };
@@ -69,9 +70,7 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
       })
       .catch((e) => {
         setCamNote(
-          e?.name === "NotAllowedError"
-            ? "The browser blocked the camera. Allow it by the address bar, or join without it."
-            : "No camera found on this device. You can join without it.",
+          `${mediaHelp("cam", String(e?.name || ""), String(e?.message || ""))} You can join without it.`,
         );
         setPick((p) => ({ ...p, cam: false }));
       });

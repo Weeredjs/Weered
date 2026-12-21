@@ -34,6 +34,7 @@ import {
 } from "@/lib/screenShare";
 import { FloorMark } from "@/components/office/OfficeDirectory";
 import { goToFloor, loadFloors, type OfficeFloor } from "@/lib/officeFloors";
+import { mediaHelp } from "@/lib/mediaHelp";
 
 const YT_FRAMES = new Set([
   "youtube:state",
@@ -125,28 +126,6 @@ let _connSeq = 0;
 // if two Rooms transiently coexist (StrictMode remount, host+preview, etc.).
 // TrackUnsubscribed may not fire per-track on a hard disconnect, hence the tag.
 // ============================================================================
-/** What to tell someone whose mic or camera didn't start, from the browser's
- *  reason. On 11-18 the host's phone joined a client meeting and sent nothing,
- *  with no word on the page about why (James 2026-11-21: "Ok sound good"). */
-function mediaHelp(kind: "mic" | "cam", reason: string): string {
-  const what = kind === "mic" ? "microphone" : "camera";
-  if (
-    reason === "NotAllowedError" ||
-    reason === "SecurityError" ||
-    reason === "PermissionDeniedError"
-  )
-    return `Your ${what} is blocked in this browser. Tap the lock or \u24D8 beside the address, then Permissions, allow the ${what}, and reload the page.`;
-  if (
-    reason === "NotFoundError" ||
-    reason === "OverconstrainedError" ||
-    reason === "DevicesNotFoundError"
-  )
-    return `No ${what} found on this device.${kind === "mic" ? " Plug one in, or use your phone for camera and mic." : ""}`;
-  if (reason === "NotReadableError" || reason === "TrackStartError" || reason === "AbortError")
-    return `Your ${what} is busy in another app (Teams, Zoom or a call). Close it there, then try again.`;
-  return `Your ${what} didn't start. Check this site's permissions in the browser, then reload the page.`;
-}
-
 function MediaNote({ text, onClose }: { text: string; onClose: () => void }) {
   if (!text) return null;
   return (
