@@ -2,6 +2,7 @@ import { swallow } from "../lib/logger";
 import { withinBudget } from "../lib/roomGate";
 import { isOfficeFloor } from "../lib/officeFloors";
 import { isOfficeRoom } from "../lib/officeRooms";
+import { roleHere } from "../lib/floorStaff";
 
 // A host recording a meeting on their own computer (James 2026-12-10, Reply
 // All). The recording itself never comes here: the host's browser makes it
@@ -61,7 +62,9 @@ export function onReplyAll(room: any): boolean {
 /** May this person start a recording in this room? */
 export function mayRecord(room: any, user: any, isModOrOwner: Opts["isModOrOwner"]): boolean {
   if (!user?.id || !onReplyAll(room)) return false;
-  const staff = STAFF.includes(String(user.globalRole || ""));
+  // Every room here is on Reply All: a staff role counts only for the
+  // accounts lib/floorStaff.ts names.
+  const staff = STAFF.includes(roleHere(user.globalRole, user.id, room?.lobbyId, room?.roomId));
   if (!staff && !recordingOpen()) return false;
   return staff || isModOrOwner(room, user.id, user.globalRole);
 }

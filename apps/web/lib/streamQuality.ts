@@ -10,7 +10,7 @@ import {
   type VideoResolution,
 } from "livekit-client";
 
-export type StreamQuality = "standard" | "hd" | "max";
+export type StreamQuality = "standard" | "hd" | "max" | "meeting";
 
 type Settings = {
   camera: VideoResolution;
@@ -40,6 +40,16 @@ export const STREAM_SETTINGS: Record<StreamQuality, Settings> = {
     screen: res(ScreenSharePresets.h1080fps30),
     screenEncoding: ScreenSharePresets.h1080fps30.encoding,
   },
+  // Reply All's floors and offices (api routes/voice.ts): a client meeting is
+  // faces and slides. 1080p cameras made a phone stutter, and a 60 fps, 8 Mbps
+  // screen outran a client's connection, so he got the half-size copy
+  // (2026-12-21). A full-size screen at 15 fps, about 2.5 Mbps, stays sharp.
+  meeting: {
+    camera: res(VideoPresets.h720),
+    cameraEncoding: VideoPresets.h720.encoding,
+    screen: res(ScreenSharePresets.h1080fps15),
+    screenEncoding: ScreenSharePresets.h1080fps15.encoding,
+  },
   max: {
     camera: res(VideoPresets.h1080),
     cameraEncoding: VideoPresets.h1080.encoding,
@@ -49,5 +59,5 @@ export const STREAM_SETTINGS: Record<StreamQuality, Settings> = {
 };
 
 export function streamSettings(q: unknown): Settings {
-  return STREAM_SETTINGS[q === "hd" || q === "max" ? q : "standard"];
+  return STREAM_SETTINGS[q === "hd" || q === "max" || q === "meeting" ? q : "standard"];
 }

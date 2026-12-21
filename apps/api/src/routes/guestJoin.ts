@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma";
 import { setAuthCookie } from "../lib/authCookie";
 import { isOfficeRoom } from "../lib/officeRooms";
 import { isStaffRole } from "../lib/lobbyAuth";
+import { roleHere } from "../lib/floorStaff";
 import { cleanDisplayName } from "../lib/displayName";
 import { commonsLobbyId, listedFloors, officeFloors } from "../lib/officeFloors";
 import { fathomOffOn } from "../lib/officeTenants";
@@ -133,7 +134,10 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
         where: { id: invite.createdBy },
         select: { globalRole: true },
       });
-      if (lobby.ownerId !== invite.createdBy && !isStaffRole(maker?.globalRole))
+      if (
+        lobby.ownerId !== invite.createdBy &&
+        !isStaffRole(roleHere(maker?.globalRole, invite.createdBy, lobby.id))
+      )
         return reply
           .code(403)
           .send({ ok: false, error: "invite_revoked", message: "This link no longer works." });

@@ -3,6 +3,7 @@
 import React from "react";
 import { openConsentBanner } from "../../CookieConsent";
 import PresenceSection from "./PresenceSection";
+import SignOutEverywhere from "./SignOutEverywhere";
 import { onActivate } from "@/lib/a11y";
 import { useRouter } from "next/navigation";
 
@@ -352,6 +353,7 @@ export default function SettingsSheet({ initialTab }: { initialTab?: string } = 
               </Section>
 
               <BlockedUsersSection />
+              <SignOutEverywhere />
               <DangerZoneSection />
             </>
           )}

@@ -661,6 +661,30 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
     return reply.send({ ok: true });
   });
 
+  // Sign out of every device (hardening 2026-12-20; James 2026-12-21). Sign
+  // out above only clears this browser's cookie, and an account that signs in
+  // with Google, LinkedIn or Discord has no password to reset, so its owner
+  // had no way to end a stolen session. The account's cut-off moves to now:
+  // every session made before it is refused (HTTP at once, sockets within the
+  // minute). Its push subscriptions go too, so a lost phone stops showing
+  // messages; each device subscribes again when it's signed back in.
+  app.post(
+    "/auth/logout-everywhere",
+    { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const u = authFromHeader((req.headers as any).authorization) as any;
+      if (!u || u.guest || u.host)
+        return reply.code(401).send({ ok: false, error: "unauthorized" });
+      await prisma.user.update({ where: { id: u.id }, data: { tokensValidAfter: cutoffNow() } });
+      forgetAccount(u.id);
+      await prisma.pushSubscription.deleteMany({ where: { userId: u.id } }).catch(swallow);
+      await prisma.expoPushToken.deleteMany({ where: { userId: u.id } }).catch(swallow);
+      log.info("[auth] signed out of every device", u.id);
+      clearAuthCookie(reply);
+      return reply.send({ ok: true });
+    },
+  );
+
   app.get("/auth/google", async (req, reply) => {
     const { redirect } = (req as any).query as { redirect?: string };
     const client = new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL);

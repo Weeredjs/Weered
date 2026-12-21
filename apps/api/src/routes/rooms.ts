@@ -1,4 +1,5 @@
 import { isStaffRole } from "../lib/lobbyAuth";
+import { roleHere } from "../lib/floorStaff";
 import { log, swallow } from "../lib/logger";
 import { isPlaceId } from "./places";
 import type { FastifyInstance } from "fastify";
@@ -134,7 +135,7 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
       if (!name) return reply.code(400).send({ ok: false, error: "name_required" });
       if (!lobbyId) return reply.code(400).send({ ok: false, error: "lobbyId_required" });
 
-      const actorRole = await getGlobalRole(u.id);
+      const actorRole = roleHere(await getGlobalRole(u.id), u.id, lobbyId);
       const isStaff = isStaffRole(actorRole);
 
       if (!isStaff) {
@@ -233,7 +234,7 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
 
       let isEvent = Boolean(body.isEvent);
       if (isEvent) {
-        const actorRole = u ? await getGlobalRole(u.id) : "USER";
+        const actorRole = u ? roleHere(await getGlobalRole(u.id), u.id, lobby.id) : "USER";
         const isStaff = isStaffRole(actorRole);
         const isLobbyOwner = !!u && !!lobby.ownerId && lobby.ownerId === u.id;
         if (!isStaff && !isLobbyOwner) isEvent = false;

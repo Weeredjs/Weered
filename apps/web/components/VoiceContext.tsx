@@ -14,7 +14,14 @@ import {
   userOfIdentity,
   type ScreenPolicy,
 } from "../lib/screenShare";
-import { SOUND_TOPIC, callDeviceId, foldDevices, isTwin } from "../lib/callDevices";
+import {
+  SOUND_TOPIC,
+  callDeviceId,
+  foldDevices,
+  isTwin,
+  soundOnJoin,
+  soundOnTwinLeft,
+} from "../lib/callDevices";
 import {
   DEFAULT_PTT,
   isTypingTarget,
@@ -313,6 +320,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   /** When this device last took the sound, and the room it went quiet in. */
   const lastClaimRef = useRef(0);
   const soundRoomRef = useRef<string | null>(null);
+  /** The other device this one went quiet for ("" when unknown). */
+  const soundHolderRef = useRef("");
+  /** This device's mic opened in this call: only then may it take the sound. */
+  const micOpenRef = useRef(false);
 
   /** Take the sound from this person's other devices: they go quiet. */
   const claimSound = useCallback((room: Room) => {
@@ -358,6 +369,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       if (!soundAwayRef.current) return;
       soundAwayRef.current = false;
       soundRoomRef.current = null;
+      soundHolderRef.current = "";
       setSoundElsewhere(false);
       deafenedRef.current = false;
       setDeafened(false);
@@ -380,6 +392,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       if (!soundAwayRef.current) return;
       soundAwayRef.current = false;
       soundRoomRef.current = null;
+      soundHolderRef.current = "";
       setSoundElsewhere(false);
       claimSound(room);
     },
@@ -509,10 +522,20 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         room.on(RoomEvent.TrackUnpublished, () => rebuildTiles(room));
         room.on(RoomEvent.ParticipantConnected, () => rebuildTiles(room));
         room.on(RoomEvent.ParticipantDisconnected, (p) => {
-          // The device that had the sound left: it comes back to this one.
+          // The device that had the sound left: it comes back here, and a
+          // device with a mic tells any others still in (lib/callDevices.ts).
           const me = room.localParticipant.identity;
-          if (isTwin(me, p.identity) && !twinsOf(room).some((t) => t.identity !== p.identity))
-            soundBack(room);
+          if (isTwin(me, p.identity)) {
+            const next = soundOnTwinLeft({
+              away: soundAwayRef.current,
+              holder: soundHolderRef.current,
+              left: p.identity,
+              others: twinsOf(room).filter((t) => t.identity !== p.identity).length,
+              micOpen: micOpenRef.current,
+            });
+            if (next !== "stay") soundBack(room);
+            if (next === "claim") claimSound(room);
+          }
           rebuildTiles(room);
         });
         // Another device of theirs took the sound. Two claims at once: the
@@ -535,6 +558,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           )
             return;
           soundRoomRef.current = roomId;
+          soundHolderRef.current = participant.identity;
           goQuiet(room);
         });
         room.on(RoomEvent.ActiveSpeakersChanged, () => rebuildTiles(room));
@@ -607,15 +631,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         readScreenRule();
-        // In the call on another device already: the one just joined takes
-        // the sound. Sent twice, as the other may not know this one yet.
-        for (const ms of [600, 2500])
-          setTimeout(() => {
-            if (roomRef.current === room && !deafenedRef.current) claimSound(room);
-          }, ms);
+        micOpenRef.current = false;
         if (enableMic) {
           try {
             await room.localParticipant.setMicrophoneEnabled(true);
+            micOpenRef.current = true;
             // Push to talk: the mic is ready (and permitted) but closed until
             // the key is held.
             if (!pttAllows()) await room.localParticipant.setMicrophoneEnabled(false);
@@ -634,14 +654,33 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
             if (voiceFxRef.current !== "off") void applyVoiceFx(room, voiceFxRef.current);
           } catch (e: any) {
             console.warn("Mic unavailable:", e?.message);
+            mutedRef.current = true;
             setMuted(true);
           }
         } else {
+          mutedRef.current = true;
           setMuted(true);
         }
         if (stale() || roomRef.current !== room) {
           void room.disconnect();
           return;
+        }
+        // In the call on another device already: with a mic, this one takes
+        // the sound (sent twice, as the other may not know this one yet);
+        // without one, it goes quiet for the device that has it.
+        const join = soundOnJoin(
+          micOpenRef.current,
+          twinsOf(room).map((p) => p.identity),
+        );
+        if (join.claim)
+          for (const ms of [0, 2000])
+            setTimeout(() => {
+              if (roomRef.current === room && !deafenedRef.current) claimSound(room);
+            }, ms);
+        else if (join.quiet) {
+          soundRoomRef.current = roomId;
+          soundHolderRef.current = join.holder;
+          goQuiet(room);
         }
         setConnState("connected");
         rebuildTiles(room);
@@ -710,7 +749,13 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     // Unmuting here, while another device of theirs has the sound, moves it here.
     if (!next) takeSound(room);
     mutedRef.current = next;
-    void room.localParticipant.setMicrophoneEnabled(!next && pttAllows());
+    const open = !next && pttAllows();
+    void room.localParticipant
+      .setMicrophoneEnabled(open)
+      .then(() => {
+        if (open) micOpenRef.current = true;
+      })
+      .catch(() => {});
     setMuted(next);
     rebuildTiles(room);
     if (next) stopLevelMeter();

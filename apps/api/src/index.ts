@@ -266,6 +266,7 @@ import {
   type AuthedUser,
   type RoomState,
 } from "./lib/roomState";
+import { roleHere } from "./lib/floorStaff";
 import {
   dmDeliver,
   isUserOnline,
@@ -690,7 +691,14 @@ async function doJoin(ws: Sock, roomId: string) {
     if (
       until &&
       until > Date.now() &&
-      !isElevatedGlobal(String((ws.user as any)?.globalRole || ""))
+      !isElevatedGlobal(
+        roleHere(
+          String((ws.user as any)?.globalRole || ""),
+          ws.user?.id,
+          room.lobbyId,
+          room.roomId,
+        ),
+      )
     ) {
       send(ws, {
         type: "room:denied",
@@ -1144,7 +1152,9 @@ async function main() {
       reply.code(404).send({ ok: false, error: "lobby_not_found" });
       return null;
     }
-    const gr = await getGlobalRole(u.id);
+    // On a Reply All floor, a Weered staff role counts only for the accounts
+    // lib/floorStaff.ts names; anyone else has what the floor made them.
+    const gr = roleHere(await getGlobalRole(u.id), u.id, lobbyId) as any;
     // Weered's staff run any lobby as its owner would; SUPPORT doesn't. It used
     // to, so a support account held every lobby's design, domain, roles, bans
     // and revenue share (red team 2026-11-01, finding 9).
@@ -1935,14 +1945,22 @@ async function main() {
         // Banned from the community: no chat, voice, Q&A, recording or closing
         // in its rooms, though they owned or moderated one. These frames went to
         // their handlers before the ban check further down (hardening 2026-12-20).
+        // Weered's staff are spared it, but on a Reply All floor only the
+        // accounts lib/floorStaff.ts names (2026-12-21).
         if (
           typeof msg.type === "string" &&
-          (/^(chat|voice|qa|rec):/.test(msg.type) || msg.type === "room:close") &&
-          !isElevatedGlobal(ws.user.globalRole || "USER")
+          (/^(chat|voice|qa|rec):/.test(msg.type) || msg.type === "room:close")
         ) {
           const bId = normalizeRoomId(String(msg.roomId || ws.roomId || ""));
           const bRoom = bId ? rooms.get(bId) || (await loadExistingRoom(bId)) : null;
-          if (bRoom?.lobbyId && (await isLobbyBanned(bRoom.lobbyId, ws.user.id))) return;
+          if (
+            bRoom?.lobbyId &&
+            !isElevatedGlobal(
+              roleHere(ws.user.globalRole || "USER", ws.user.id, bRoom.lobbyId, bRoom.roomId),
+            ) &&
+            (await isLobbyBanned(bRoom.lobbyId, ws.user.id))
+          )
+            return;
         }
         if (typeof msg.type === "string" && msg.type.startsWith("chat:")) {
           await handleChat(ws, msg, {
@@ -2078,7 +2096,7 @@ async function main() {
           !isCrewOrDm &&
           room?.lobbyId &&
           msg.type !== "presence:join" &&
-          !isElevatedGlobal(actorGlobalRole) &&
+          !isElevatedGlobal(roleHere(actorGlobalRole, actorId, room.lobbyId, room.roomId)) &&
           (await isLobbyBanned(room.lobbyId, actorId))
         )
           return;
@@ -2095,7 +2113,8 @@ async function main() {
         // The room's owner, its lobby's owner, or Weered's staff.
         const actorIsOwner =
           roomId && !officeGate
-            ? roleOf(room, actorId) === "owner" || isElevatedGlobal(actorGlobalRole)
+            ? roleOf(room, actorId) === "owner" ||
+              isElevatedGlobal(roleHere(actorGlobalRole, actorId, room?.lobbyId, roomId))
             : false;
 
         if (isCrewOrDm) {
@@ -2669,7 +2688,8 @@ async function main() {
         select: { ownerId: true },
       });
       if (lobby?.ownerId === userId) return true;
-      if (canAccessStaff(await getGlobalRole(userId))) return true;
+      if (canAccessStaff(roleHere(await getGlobalRole(userId), userId, lobbyId) as any))
+        return true;
       const m = await prisma.lobbyMember.findUnique({
         where: { lobbyId_userId: { lobbyId, userId } },
         select: { roleLevel: true },

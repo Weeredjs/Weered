@@ -4,6 +4,7 @@ import { LobbyRole } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { log, swallow } from "../lib/logger";
 import { isStaffRole } from "../lib/lobbyAuth";
+import { roleHere } from "../lib/floorStaff";
 import { sendMail } from "../lib/email";
 import { tierAtLeast } from "../lib/tiers";
 import { paidThroughStripe } from "../lib/stripeTier";
@@ -83,9 +84,10 @@ export default async function handoverRoutes(
   app.post("/staff/lobbies/:id/handover", async (req, reply) => {
     const u = authFromHeader((req.headers as any).authorization);
     if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
-    if (!isStaffRole(await getGlobalRole(u.id)))
-      return reply.code(403).send({ ok: false, error: "staff_only" });
     const id = String((req.params as any).id || "");
+    // A firm's floor is handed over only by lib/floorStaff.ts's accounts.
+    if (!isStaffRole(roleHere(await getGlobalRole(u.id), u.id, id)))
+      return reply.code(403).send({ ok: false, error: "staff_only" });
     const lobby = await prisma.lobby.findUnique({
       where: { id },
       select: { id: true, name: true, deletedAt: true, pinned: true },

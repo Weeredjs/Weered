@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { swallow } from "../lib/logger";
 import { isStaffRole } from "../lib/lobbyAuth";
+import { roleHere } from "../lib/floorStaff";
 import { deleteLobby, HOLD_DAYS, restoreLobby } from "../lib/lobbyDelete";
 
 // Deleting a lobby (lib/lobbyDelete.ts, James 2026-11-02).
@@ -74,7 +75,9 @@ export default async function lobbyDeleteRoutes(
       return null;
     }
     // Staff, not Support: Support moderates but doesn't delete (James 2026-11-01).
-    if (!isStaffRole(await getGlobalRole(u.id))) {
+    // A firm's floor: only lib/floorStaff.ts's accounts (James 2026-12-21).
+    const lid = String(req.params?.id || req.params?.lobbyId || "");
+    if (!isStaffRole(roleHere(await getGlobalRole(u.id), u.id, lid))) {
       reply.code(403).send({ ok: false, error: "forbidden" });
       return null;
     }

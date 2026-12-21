@@ -94,7 +94,7 @@ describe("the lows (2026-12-20)", () => {
     expect(officeKeeps("mtg-eceb-office", "host-1", "USER")).toBe(false);
     expect(officeKeeps("mtg-eceb-office", "god-1", "GOD")).toBe(false);
     expect(officeKeeps("some-room", "staff-9", "STAFF")).toBe(false);
-    expect((src("src/routes/staff.ts").match(/officeKeeps\(/g) || []).length).toBe(5);
+    expect((src("src/routes/staff.ts").match(/floorKeeps\(/g) || []).length).toBe(5);
     expect(src("src/index.ts")).toMatch(/isModOrOwner: cGate \? \(\) => false : isModOrOwner/);
   });
   it("a founding code is taken before its floor is made", () => {

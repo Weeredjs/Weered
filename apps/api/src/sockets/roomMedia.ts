@@ -1,5 +1,6 @@
 import { parseBarLaunch } from "../lib/barLaunch";
 import { mayAct, withinBudget } from "../lib/roomGate";
+import { roleHere } from "../lib/floorStaff";
 
 // Room-media WS handlers extracted from the index.ts main message handler.
 // launch:* (the synchronized "launch" mini-game). Void handler: the dispatcher
@@ -23,7 +24,9 @@ export function handleLaunch(ws: any, msg: any, opts: Opts): void {
   if (!room) return;
   if (!room.users.has(ws.user.id)) return;
   const launch = ensureLaunch(room);
-  const userIsOwner = isOwner(room, ws.user.id) || isElevatedGlobal(ws.user.globalRole);
+  const userIsOwner =
+    isOwner(room, ws.user.id) ||
+    isElevatedGlobal(roleHere(ws.user.globalRole, ws.user.id, room.lobbyId, room.roomId));
 
   if (msg.type === "launch:set") {
     if (!userIsOwner) return;

@@ -4,6 +4,7 @@ import { displayName, resolveUserProfiles, namesOf } from "./userNames";
 import { swallow } from "./logger";
 import { isOfficeRoom } from "./officeRooms";
 import { isOfficeFloor } from "./officeFloors";
+import { roleHere } from "./floorStaff";
 import { FATHOM_PRESENCE, FATHOM_USER } from "./fathomAgent";
 import { doorShouldBeLocked, myOfficeShouldBeLocked, walkInsOn } from "./officeDoor";
 import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "./myOffice";
@@ -801,7 +802,7 @@ export function lobbyLevelIn(room: RoomState, userId?: string): number {
  *  in their own lobby's rooms (found 2026-10-31). */
 export function isModOrOwner(room: RoomState, userId?: string, globalRole?: string) {
   return (
-    isElevatedGlobal(globalRole) ||
+    isElevatedGlobal(roleHere(globalRole, userId, room.lobbyId, room.roomId)) ||
     isOwner(room, userId) ||
     isMod(room, userId) ||
     lobbyLevelIn(room, userId) >= 3
@@ -816,7 +817,13 @@ export function roleOf(room: RoomState, userId: string): Role {
  *  owner, then its moderators, then everyone else. A moderator acts only on
  *  people below them. */
 export function rankIn(room: RoomState, userId: string, globalRole?: string): number {
-  const g = String(globalRole || (room.users.get(userId) as any)?.globalRole || "").toUpperCase();
+  // On a Reply All floor, a Weered staff role counts only for lib/floorStaff.ts's accounts.
+  const g = roleHere(
+    String(globalRole || (room.users.get(userId) as any)?.globalRole || ""),
+    userId,
+    room.lobbyId,
+    room.roomId,
+  ).toUpperCase();
   if (g === "GOD") return 6;
   if (g === "ADMIN" || g === "STAFF") return 5;
   const role = roleOf(room, userId);

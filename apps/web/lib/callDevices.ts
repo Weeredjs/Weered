@@ -90,3 +90,38 @@ export function foldDevices<T extends DeviceTile>(tiles: T[]): T[] {
   }
   return out;
 }
+
+/**
+ * Joining a call this account is already in on another device: does this one
+ * take the sound? Only a device whose mic opened. A PC with no mic used to
+ * take it from the phone that had one, and the call lost the host's voice
+ * (2026-12-21). Without a mic, this device goes quiet for the one already in;
+ * `holder` names it when there's only one to know.
+ */
+export function soundOnJoin(
+  micOpen: boolean,
+  twins: string[],
+): { claim: boolean; quiet: boolean; holder: string } {
+  if (!twins.length) return { claim: false, quiet: false, holder: "" };
+  if (micOpen) return { claim: true, quiet: false, holder: "" };
+  return { claim: false, quiet: true, holder: twins.length === 1 ? twins[0] : "" };
+}
+
+/**
+ * Another device of theirs left the call. "back": this one has the sound
+ * again. "claim": it has it and tells the devices still in (two at once: the
+ * later claim wins). "stay": nothing changes. With three devices, the one
+ * holding the sound leaving used to leave the other two quiet (2026-12-21).
+ */
+export function soundOnTwinLeft(o: {
+  away: boolean;
+  holder: string;
+  left: string;
+  others: number;
+  micOpen: boolean;
+}): "stay" | "back" | "claim" {
+  if (!o.away) return "stay";
+  if (o.others === 0) return "back";
+  if (o.holder && o.left === o.holder && o.micOpen) return "claim";
+  return "stay";
+}

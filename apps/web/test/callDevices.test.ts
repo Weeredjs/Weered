@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { callDeviceId, foldDevices, isTwin, type DeviceTile } from "../lib/callDevices";
+import {
+  callDeviceId,
+  foldDevices,
+  isTwin,
+  soundOnJoin,
+  soundOnTwinLeft,
+  type DeviceTile,
+} from "../lib/callDevices";
 
 // One account on a phone and a PC in the same call (James 2026-12-12).
 
@@ -104,5 +111,43 @@ describe("foldDevices", () => {
     const one = tile("bob~x1", { hasVideo: true, videoTrackSid: "TR_b" });
     expect(foldDevices([one])).toEqual([{ ...one, identity: "bob" }]);
     expect(foldDevices([tile("carl")])[0].identity).toBe("carl");
+  });
+});
+
+// Which device carries the sound (2026-12-21: James's PC, with no mic, took it
+// from his phone, and a client meeting lost his voice).
+describe("soundOnJoin", () => {
+  it("alone in the call: nothing to settle", () => {
+    expect(soundOnJoin(true, [])).toEqual({ claim: false, quiet: false, holder: "" });
+    expect(soundOnJoin(false, [])).toEqual({ claim: false, quiet: false, holder: "" });
+  });
+  it("a device whose mic opened takes the sound", () => {
+    expect(soundOnJoin(true, ["u~phone"]).claim).toBe(true);
+  });
+  it("a device with no mic goes quiet for the one already in", () => {
+    expect(soundOnJoin(false, ["u~phone"])).toEqual({
+      claim: false,
+      quiet: true,
+      holder: "u~phone",
+    });
+    expect(soundOnJoin(false, ["u~a", "u~b"])).toEqual({ claim: false, quiet: true, holder: "" });
+  });
+});
+
+describe("soundOnTwinLeft", () => {
+  const base = { away: true, holder: "u~phone", left: "u~phone", others: 0, micOpen: false };
+  it("a device with the sound keeps it", () => {
+    expect(soundOnTwinLeft({ ...base, away: false })).toBe("stay");
+  });
+  it("the last other device left: the sound comes back, mic or not", () => {
+    expect(soundOnTwinLeft(base)).toBe("back");
+  });
+  it("the holder left and two remain: one with a mic takes it and says so", () => {
+    expect(soundOnTwinLeft({ ...base, others: 1, micOpen: true })).toBe("claim");
+    expect(soundOnTwinLeft({ ...base, others: 1, micOpen: false })).toBe("stay");
+  });
+  it("a device that didn't hold the sound left: nothing changes", () => {
+    expect(soundOnTwinLeft({ ...base, left: "u~laptop", others: 1, micOpen: true })).toBe("stay");
+    expect(soundOnTwinLeft({ ...base, holder: "", others: 1, micOpen: true })).toBe("stay");
   });
 });

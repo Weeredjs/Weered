@@ -6,6 +6,7 @@ import { canInvite } from "../lib/invitePower";
 import { readDoor } from "../lib/lobbyDoor";
 import { blockedEitherWay } from "../lib/blocks";
 import { siteOf } from "../lib/messageSite";
+import { roleHere } from "../lib/floorStaff";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -352,7 +353,13 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
       const token = String((req as any).params?.token || "");
       const invite = await prisma.invite.findUnique({ where: { token } });
       if (!invite) return reply.code(404).send({ ok: false, error: "not_found" });
-      const role = await getGlobalRole(u.id);
+      // A floor's links: only lib/floorStaff.ts's accounts revoke as staff.
+      const role = roleHere(
+        await getGlobalRole(u.id),
+        u.id,
+        invite.type === "LOBBY" ? invite.targetId : null,
+        invite.type === "ROOM" ? invite.targetId : null,
+      );
       if (invite.createdBy !== u.id && !canAssignRoles(role))
         return reply.code(403).send({ ok: false, error: "forbidden" });
       await prisma.invite.delete({ where: { token } });

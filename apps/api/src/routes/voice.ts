@@ -5,6 +5,8 @@ import { prisma } from "../lib/prisma";
 import { canEnterGatedRoom } from "../lib/lobbyAccess";
 import { isPlaceId } from "./places";
 import { isOfficeRoom } from "../lib/officeRooms";
+import { onReplyAll } from "../sockets/roomRecording";
+import { roleHere } from "../lib/floorStaff";
 import { guestMayEnter } from "../lib/guestScope";
 import { streamQuality } from "../lib/tiers";
 import { isStaffRole } from "../lib/lobbyAuth";
@@ -149,7 +151,13 @@ export default async function voiceRoutes(app: FastifyInstance, opts: Opts) {
           if (ban) return reply.code(403).send({ ok: false, error: "lobby_banned" });
         }
         const until = room.kickedUntil?.get(u.id);
-        if (until && until > Date.now() && !["GOD", "STAFF", "SUPPORT", "ADMIN"].includes(g))
+        if (
+          until &&
+          until > Date.now() &&
+          !["GOD", "STAFF", "SUPPORT", "ADMIN"].includes(
+            roleHere(g, u.id, room.lobbyId, room.roomId).toUpperCase(),
+          )
+        )
           return reply.code(403).send({ ok: false, error: "kicked" });
       }
       const isOwnerOrMod = isModOrOwner(room, u.id, globalRole ?? undefined);
@@ -207,7 +215,11 @@ export default async function voiceRoutes(app: FastifyInstance, opts: Opts) {
       const token = await at.toJwt();
       if (!(u as any).guest) awardNotoriety(u.id, "VOICE_JOINED").catch(swallow);
       // Cams and screen share at the quality the lobby owner's plan pays for
-      // (lib/tiers.ts streamQuality); the app sets its capture to match.
+      // (lib/tiers.ts streamQuality); the app sets its capture to match. A
+      // Reply All floor or office meets: faces and slides, at a rate a
+      // client's connection keeps up with (web lib/streamQuality.ts).
+      if (onReplyAll(room))
+        return reply.send({ ok: true, url: lk.url, token, canPublish, quality: "meeting" });
       const owner = await prisma.lobby
         .findUnique({
           where: { id: room.lobbyId || room.roomId },

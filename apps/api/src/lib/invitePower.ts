@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { canAssignRoles, getGlobalRole } from "./lobbyAuth";
+import { roleHere } from "./floorStaff";
 import { lobbyLevelOf } from "./lobbyAccess";
 import { gateOf, isPlaceId } from "../routes/places";
 
@@ -24,7 +25,14 @@ export async function canInvite(
 ): Promise<boolean> {
   if (type === "PLATFORM") return true;
   if (!targetId) return false;
-  if (canAssignRoles(await getGlobalRole(userId))) return true;
+  // On a Reply All floor, only lib/floorStaff.ts's accounts invite as staff.
+  const g = roleHere(
+    await getGlobalRole(userId),
+    userId,
+    type === "LOBBY" ? targetId : null,
+    type === "LOBBY" ? null : targetId,
+  );
+  if (canAssignRoles(g as any)) return true;
 
   if (type === "LOBBY") {
     const lobby = await prisma.lobby.findUnique({
