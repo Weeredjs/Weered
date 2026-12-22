@@ -22,16 +22,17 @@ fi
 echo "== [2/2] File-size tripwire (>1500 lines, excl. baseline) =="
 BASELINE="$ROOT/scripts/oversized-baseline.txt"
 offenders=0
-while IFS= read -r -d '' f; do
+# One wc over the whole list, and node_modules never entered: a wc per file, and a
+# find that walked node_modules only to drop it, took minutes on Windows.
+while read -r lines f; do
+  [ "$f" = "total" ] && continue
+  [ "$lines" -gt 1500 ] || continue
   rel="${f#$ROOT/}"
   grep -qxF "$rel" "$BASELINE" 2>/dev/null && continue   # grandfathered
-  lines=$(wc -l < "$f")
-  if [ "$lines" -gt 1500 ]; then
-    echo "   FAIL — $rel = $lines lines. Split it (or, if unavoidable, add to scripts/oversized-baseline.txt with a reason)."
-    offenders=1
-  fi
-done < <(find "$ROOT/apps" -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.css' \) \
-           -not -path '*/node_modules/*' -not -path '*/.next/*' -not -path '*/dist/*' -print0)
+  echo "   FAIL — $rel = $lines lines. Split it (or, if unavoidable, add to scripts/oversized-baseline.txt with a reason)."
+  offenders=1
+done < <(find "$ROOT/apps" \( -name node_modules -o -name .next -o -name dist \) -prune -o \
+           -type f \( -name '*.ts' -o -name '*.tsx' -o -name '*.css' \) -print0 | xargs -0 wc -l)
 if [ "$offenders" -eq 0 ]; then echo "   OK — no new oversized files"; else fail=1; fi
 
 echo

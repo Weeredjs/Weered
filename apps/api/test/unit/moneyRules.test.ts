@@ -46,6 +46,11 @@ describe("voice passes", () => {
   const src = readFileSync(join(SRC, "routes", "voice.ts"), "utf8");
   it("live ten minutes, and the office's call needs a seat", () => {
     expect(src).toMatch(/ttl:\s*"10m"/);
-    expect(src).toMatch(/isOfficeRoom\(lookup\) && !isOwnerOrMod && !room\.users\?\.has\(u\.id\)/);
+    // Seated: in the room, or back in a moment after a dropped connection
+    // (lib/officeSeats.ts). Members' own offices follow the same rule.
+    expect(src).toMatch(/const seated = room\.users\?\.has\(u\.id\) \|\| hasSeat\(lookup, u\.id\)/);
+    expect(src).toMatch(
+      /\(isOfficeRoom\(lookup\) \|\| isMyOfficeRoom\(lookup\)\) && !isOwnerOrMod && !seated/,
+    );
   });
 });
