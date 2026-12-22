@@ -259,7 +259,7 @@ function InviteToCrewButton({
       api(`/crews/${crewId}/invite/${targetUserId}`, { method: "POST" }),
     onSuccess: () => {
       setOpen(false);
-      Alert.alert("Invited", `${targetName} added to crew.`);
+      Alert.alert("Invited", `${targetName} can join from their notifications.`);
     },
     onError: (e: any) => Alert.alert("Couldn't invite", e?.message || "Unknown error"),
   });

@@ -6,7 +6,7 @@ import { mayAct } from "../lib/roomGate";
 import { takeAiBudget } from "../lib/aiBudget";
 import { answerOperatorDm } from "../lib/operatorDm";
 import { answerMention } from "../lib/lobbyHost";
-import { isOfficeFloor } from "../lib/officeFloors";
+import { everOfficeFloor, isOfficeFloor } from "../lib/officeFloors";
 import {
   FATHOM_MODEL,
   FATHOM_USER,
@@ -20,6 +20,8 @@ import { blockedEitherWay } from "../lib/blocks";
 import { allowEvery } from "../lib/frameThrottle";
 import { OPERATOR_MODEL } from "../lib/operatorPrompt";
 import { onSite, socketSite } from "../lib/messageSite";
+import { lobbyRefuses } from "../lib/chatPolicy";
+import { unsay, unsayInRoom } from "../lib/unsay";
 import { getOperatorUserId } from "../lib/notifications";
 
 // Chat WS handlers extracted from the index.ts main message handler:
@@ -35,16 +37,6 @@ import { getOperatorUserId } from "../lib/notifications";
 // at 2000; room chat allows more, and says so instead of silently truncating.
 export const CHAT_BODY_MAX = 4000;
 
-/** Does a message carry a link: a URL, a www. address, or a bare site name
- *  like discord.gg/x (the new-account link wait, Lobby.newAccountLinkHours). */
-export function hasLink(body: string): boolean {
-  return (
-    /https?:\/\/|\bwww\.[a-z0-9-]/i.test(body) ||
-    /\b[a-z0-9-]{2,63}\.(com|net|org|gg|io|ly|tv|me|co|xyz|ca|uk|us|app|dev|link|site|shop|store|club|info|biz|to|sh)(\/|\b)/i.test(
-      body,
-    )
-  );
-}
 const CHAT_TOO_LONG = `Message too long: ${CHAT_BODY_MAX} characters at most.`;
 
 type Opts = {
@@ -180,94 +172,10 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
       send(ws, { type: "chat:rejected", roomId, reason: rate.reason, retryInMs: rate.retryInMs });
       return;
     }
-    if (room.lobbyId) {
-      const cache = room.modPolicy as
-        | {
-            blockedWords: string[];
-            blockedDomains: string[];
-            newAccountChatHours: number;
-            newAccountLinkHours: number;
-            expiresAt: number;
-          }
-        | undefined;
-      let policy = cache && cache.expiresAt > Date.now() ? cache : null;
-      if (!policy) {
-        try {
-          const l: any = await prisma.lobby.findUnique({
-            where: { id: room.lobbyId },
-            select: {
-              blockedWords: true,
-              blockedDomains: true,
-              newAccountChatHours: true,
-              newAccountLinkHours: true,
-            } as any,
-          });
-          policy = {
-            blockedWords: Array.isArray(l?.blockedWords) ? l.blockedWords : [],
-            blockedDomains: Array.isArray(l?.blockedDomains) ? l.blockedDomains : [],
-            newAccountChatHours: Number(l?.newAccountChatHours || 0),
-            newAccountLinkHours: Number(l?.newAccountLinkHours || 0),
-            expiresAt: Date.now() + 60_000,
-          };
-          room.modPolicy = policy;
-        } catch {
-          policy = {
-            blockedWords: [],
-            blockedDomains: [],
-            newAccountChatHours: 0,
-            newAccountLinkHours: 0,
-            expiresAt: Date.now() + 60_000,
-          };
-        }
-      }
-      const linkWait = Number(policy.newAccountLinkHours || 0) > 0 && hasLink(body);
-      if (policy.newAccountChatHours > 0 || linkWait) {
-        try {
-          const u = await prisma.user.findUnique({
-            where: { id: ws.user.id },
-            select: { createdAt: true },
-          });
-          const age = u ? Date.now() - u.createdAt.getTime() : Infinity;
-          if (age < policy.newAccountChatHours * 3600 * 1000) {
-            send(ws, {
-              type: "chat:rejected",
-              roomId,
-              reason: "account_too_new",
-              message: `New accounts must wait ${policy.newAccountChatHours}h before chatting in this lobby.`,
-            });
-            return;
-          }
-          if (linkWait && age < policy.newAccountLinkHours * 3600 * 1000) {
-            send(ws, {
-              type: "chat:rejected",
-              roomId,
-              reason: "account_too_new_links",
-              message: `New accounts can post links here after ${policy.newAccountLinkHours}h.`,
-            });
-            return;
-          }
-        } catch (e) {
-          swallow(e);
-        }
-      }
-      if (policy.blockedWords.length > 0) {
-        const lower = body.toLowerCase();
-        const hit = policy.blockedWords.find((w) => w && lower.includes(String(w).toLowerCase()));
-        if (hit) {
-          send(ws, { type: "chat:rejected", roomId, reason: "blocked_word" });
-          return;
-        }
-      }
-      if (policy.blockedDomains.length > 0) {
-        const urls = body.match(/https?:\/\/[^\s)]+/gi) || [];
-        const bad = urls.find((u) =>
-          policy.blockedDomains.some((d) => d && u.toLowerCase().includes(String(d).toLowerCase())),
-        );
-        if (bad) {
-          send(ws, { type: "chat:rejected", roomId, reason: "blocked_domain" });
-          return;
-        }
-      }
+    const refusal = await lobbyRefuses(room, ws.user.id, body);
+    if (refusal) {
+      send(ws, { type: "chat:rejected", roomId, ...refusal });
+      return;
     }
     let replyTo: any;
     const replyToId = typeof msg.replyToId === "string" ? msg.replyToId : "";
@@ -360,6 +268,10 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
             actorId: ws.user!.id,
             actorName: ws.user!.name,
             actionUrl: roomPath,
+            meta: { msgId: m.id },
+            // Said on one site, told on that one: a line from a firm's room was
+            // showing in the gaming site's bell and on its phone app.
+            site: everOfficeFloor(room.lobbyId) ? "ra" : socketSite(ws),
           }).catch(swallow);
         }
       } catch (e) {
@@ -554,6 +466,16 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
       });
       return;
     }
+    // And the same rules as a new message: an edit was a way round them.
+    const spam = checkUrlSpam(newBody);
+    const refusal = spam.ok
+      ? await lobbyRefuses(room, ws.user.id, newBody)
+      : { reason: String(spam.reason) };
+    if (refusal) {
+      send(ws, { type: "chat:rejected", roomId: rId, ...refusal });
+      return;
+    }
+    if (target.deletedAt) return; // while that was being looked up
     target.body = newBody;
     const editedAt = Date.now();
     target.editedAt = editedAt;
@@ -592,6 +514,7 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
         })
         .catch(swallow);
     }
+    void unsayInRoom(room, target).catch(swallow);
     broadcast(room, { type: "chat:deleted", roomId: rId, msgId, deletedAt });
     return;
   }
@@ -610,7 +533,7 @@ export async function handleCrewDm(
     checkChatRateLimit: (userId: string) => { ok: boolean; reason?: string; retryInMs?: number };
     createNotification: (opts: any) => Promise<any>;
     dmDeliver: (toUserId: string, payload: any, site?: string | null) => void;
-    isUserOnline: (userId: string) => boolean;
+    isUserOnline: (userId: string, site?: string | null) => boolean;
     resolveMentions: (body: string, senderId: string) => Promise<Array<{ id: string }>>;
     resolveUserId: (raw: string) => Promise<string>;
     send: (ws: any, msg: any) => void;
@@ -719,13 +642,17 @@ export async function handleCrewDm(
 
       for (const m of members) {
         if (m.userId === fromId) continue;
-        if (!isUserOnline(m.userId)) {
-          sendPush(m.userId, {
-            title: `Crew message from ${ws.user?.name}`,
-            body: hideSpoilers(body).slice(0, 120),
-            url: "/home",
-            tag: `crew:${crewId}`,
-          }).catch(swallow);
+        if (!isUserOnline(m.userId, "weered")) {
+          sendPush(
+            m.userId,
+            {
+              title: `Crew message from ${ws.user?.name}`,
+              body: hideSpoilers(body).slice(0, 120),
+              url: "/home",
+              tag: `crew:${crewId}`,
+            },
+            "weered", // crews are Weered's
+          ).catch(swallow);
         }
       }
 
@@ -750,7 +677,8 @@ export async function handleCrewDm(
               actorId: fromId,
               actorName: ws.user?.name || undefined,
               actionUrl: "/home",
-              meta: { crewId },
+              meta: { crewId, msgId: message.id },
+              site: "weered",
             }).catch(swallow);
           }
         } catch (e) {
@@ -823,6 +751,7 @@ export async function handleCrewDm(
       if (row.userId !== meId && !isMod) return;
       const deletedAt = new Date();
       await prisma.crewMessage.update({ where: { id: msgId }, data: { body: "", deletedAt } });
+      await unsay("crewMessage", msgId, row.userId);
       const members = await prisma.crewMember.findMany({
         where: { crewId: row.crewId },
         select: { userId: true },
@@ -1021,8 +950,9 @@ export async function handleCrewDm(
         actorId: fromId,
         actorName: ws.user?.name || undefined,
         actionUrl: "/home",
-        meta: { fromId },
+        meta: { fromId, msgId: (dm as any).id },
         site,
+        push: false, // sent above, under the sender's own tag
       }).catch(swallow);
       // A DM to The Operator gets an answer (a no-op for anyone else).
       void answerOperatorDm(fromId, toId, !!(ws.user as any)?.guest, site);
@@ -1111,6 +1041,7 @@ export async function handleCrewDm(
         where: { id: msgId },
         data: { body: "", deletedAt },
       });
+      await unsay("directMessage", msgId, dm.fromId);
       const payload = {
         type: "dm:deleted",
         msgId,

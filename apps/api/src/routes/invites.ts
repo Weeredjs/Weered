@@ -10,7 +10,7 @@ import { roleHere } from "../lib/floorStaff";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
-  awardNotoriety: (userId: string, action: string) => Promise<number | null>;
+  awardNotoriety: (userId: string, action: string, refId?: string) => Promise<number | null>;
   getGlobalRole: (userId: string) => Promise<string | null>;
   canAssignRoles: (role: string | null) => boolean;
   WEB_URL: string;
@@ -239,14 +239,13 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
           .catch(swallow);
         redirect = `/lobby/${encodeURIComponent(invite.targetId)}`;
       } else if (invite.type === "CREW" && invite.targetId) {
-        await prisma.crewMember
-          .upsert({
-            where: { crewId_userId: { crewId: invite.targetId, userId: u.id } },
-            create: { crewId: invite.targetId, userId: u.id, name: u.name, role: "MEMBER" },
-            update: {},
+        // Paid once, for really joining (a second go at it is "already in").
+        const joined = await prisma.crewMember
+          .create({
+            data: { crewId: invite.targetId, userId: u.id, name: u.name, role: "MEMBER" },
           })
-          .catch(swallow);
-        awardNotoriety(u.id, "CREW_JOINED").catch(swallow);
+          .catch(() => null);
+        if (joined) awardNotoriety(u.id, "CREW_JOINED", invite.targetId).catch(swallow);
         redirect = "/lobby";
       }
       await prisma.invite.update({ where: { token }, data: { uses: { increment: 1 } } });

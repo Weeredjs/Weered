@@ -175,8 +175,12 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
       if (b.look !== undefined) next.look = cleanLook(b.look);
       if (b.pin !== undefined) {
         const pin = String(b.pin || "");
-        if (!pin) next.pinned = false;
-        else if (await mayPinTo(u.id, pin)) {
+        // Off the floor for real: it kept the old floor's id, so that floor's
+        // bans and its closing still reached it.
+        if (!pin) {
+          next.pinned = false;
+          next.lobbyId = commonsLobbyId() || cur.lobbyId;
+        } else if (await mayPinTo(u.id, pin)) {
           next.lobbyId = pin;
           next.pinned = true;
         } else

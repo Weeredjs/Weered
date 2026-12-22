@@ -136,6 +136,14 @@ export function proOf(userId: string): ProProfile {
   return { ...e, ...p, company: { ...e.company, ...(p.company || {}) } };
 }
 
+/** Their account is gone. */
+export function dropPro(userId: string): void {
+  const s = readStore();
+  if (!s.people[userId]) return;
+  const { [userId]: _gone, ...people } = s.people;
+  writeStore({ people });
+}
+
 export class ProProfileError extends Error {}
 
 /** Apply the fields the member sent (only those) and keep the result. */

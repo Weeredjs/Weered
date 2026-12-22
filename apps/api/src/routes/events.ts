@@ -8,6 +8,8 @@ import { isRealDate, sizeProblem } from "../lib/fieldSize";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { listLimit } from "../lib/listLimit";
 import { lobbyBanGate } from "../lib/lobbyBanGate";
+import { swallow } from "../lib/logger";
+import { eventChanged } from "./floorCalendar";
 
 // What an event may hold (lib/fieldSize.ts). The longest live title is 39
 // characters and description 206. These routes stored whatever they were sent,
@@ -175,6 +177,7 @@ export default async function eventsRoutes(app: FastifyInstance, opts: Opts) {
     if (body.timezone != null) data.timezone = String(body.timezone);
     if (body.status != null) data.status = String(body.status).toUpperCase();
     const event = await prisma.event.update({ where: { id: eventId }, data });
+    void eventChanged(existing, event).catch(swallow);
     await prisma.lobbyAudit.create({
       data: {
         id: randomUUID(),
@@ -198,6 +201,7 @@ export default async function eventsRoutes(app: FastifyInstance, opts: Opts) {
     });
     if (!event) return reply.code(404).send({ ok: false, error: "event_not_found" });
     await prisma.event.delete({ where: { id: eventId } });
+    void eventChanged(event, null).catch(swallow);
     await prisma.lobbyAudit.create({
       data: {
         id: randomUUID(),

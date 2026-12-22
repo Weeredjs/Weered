@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { listLimit } from "../lib/listLimit";
+import { peopleOfThisSite } from "../lib/officeMember";
 
 // Notoriety read endpoints (extracted from index.ts). Pure reads; no shared
 // mutable state. getNotorietyRank + NOTORIETY_RANKS are shared with other
@@ -52,7 +53,7 @@ export default async function notorietyRoutes(app: FastifyInstance, opts: Opts) 
   app.get("/notoriety/leaderboard", async (req, reply) => {
     const limit = listLimit((req as any).query?.limit, 25, 50);
     const leaders = await prisma.user.findMany({
-      where: { isGuest: false, banned: false, deletedAt: null },
+      where: { isGuest: false, banned: false, deletedAt: null, AND: peopleOfThisSite(req) },
       orderBy: { notoriety: "desc" },
       take: limit,
       select: {

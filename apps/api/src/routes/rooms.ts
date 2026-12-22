@@ -1,3 +1,4 @@
+import { bearerToken } from "../lib/sessionToken";
 import { isStaffRole } from "../lib/lobbyAuth";
 import { roleHere } from "../lib/floorStaff";
 import { log, swallow } from "../lib/logger";
@@ -378,8 +379,7 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
       schema: { tags: ["rooms"], params: z.object({ roomId: z.string().min(1) }) },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
       const roomId = String((req.params as any).roomId || "");
       const r: any = await prisma.room.findUnique({ where: { id: roomId } });

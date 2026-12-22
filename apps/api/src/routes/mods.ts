@@ -1,3 +1,4 @@
+import { bearerToken } from "../lib/sessionToken";
 import { swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
@@ -65,8 +66,7 @@ export default async function modsRoutes(app: FastifyInstance, opts: Opts) {
     }
     if (!mod || mod.excluded) return reply.code(404).send({ error: "not_found" });
 
-    const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-    const u = verifyToken(token);
+    const u = verifyToken(bearerToken(req.headers.authorization));
     let crewCount = 0;
     let crewInstallers: Array<{ userId: string; name: string }> = [];
     if (u?.id) {
@@ -141,8 +141,7 @@ export default async function modsRoutes(app: FastifyInstance, opts: Opts) {
   });
 
   app.post("/mods/:id/install", async (req, reply) => {
-    const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-    const u = verifyToken(token);
+    const u = verifyToken(bearerToken(req.headers.authorization));
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
     const id = String((req.params as any).id || "");
     const b: any = (req as any).body || {};
@@ -158,8 +157,7 @@ export default async function modsRoutes(app: FastifyInstance, opts: Opts) {
   });
 
   app.post("/mods/:id/uninstall", async (req, reply) => {
-    const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-    const u = verifyToken(token);
+    const u = verifyToken(bearerToken(req.headers.authorization));
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
     const id = String((req.params as any).id || "");
     try {
@@ -171,8 +169,7 @@ export default async function modsRoutes(app: FastifyInstance, opts: Opts) {
   });
 
   app.post("/crews/:crewId/mods", async (req, reply) => {
-    const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-    const u = verifyToken(token);
+    const u = verifyToken(bearerToken(req.headers.authorization));
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
     const crewId = String((req.params as any).crewId || "");
     const b: any = (req as any).body || {};
@@ -202,8 +199,7 @@ export default async function modsRoutes(app: FastifyInstance, opts: Opts) {
   });
 
   app.delete("/crews/:crewId/mods/:modId", async (req, reply) => {
-    const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-    const u = verifyToken(token);
+    const u = verifyToken(bearerToken(req.headers.authorization));
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
     const { crewId, modId } = (req.params as any) || {};
     const membership = await prisma.crewMember.findUnique({

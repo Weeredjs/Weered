@@ -43,8 +43,6 @@ type Settings = {
   enterToSend: boolean;
   confirmDestructive: boolean;
 
-  showOnline: boolean;
-  allowDMs: boolean;
 
   notifyDMs: boolean;
   notifyMentions: boolean;
@@ -68,8 +66,6 @@ const DEFAULTS: Settings = {
   enterToSend: true,
   confirmDestructive: true,
 
-  showOnline: true,
-  allowDMs: true,
 
   notifyDMs: true,
   notifyMentions: true,
@@ -336,13 +332,10 @@ export default function SettingsSheet({ initialTab }: { initialTab?: string } = 
 
           {tab === "privacy" && (
             <>
-              <Section title="Privacy" onReset={() => patch({ showOnline: DEFAULTS.showOnline, allowDMs: DEFAULTS.allowDMs })}>
-                <Row label="Show online status" hint="Broadcast presence in communities and crews.">
-                  <Toggle checked={s.showOnline} onChange={(v) => patch({ showOnline: v })} />
-                </Row>
-                <Row label="Allow DMs" hint="Let anyone send you a direct message.">
-                  <Toggle checked={s.allowDMs} onChange={(v) => patch({ allowDMs: v })} />
-                </Row>
+              {/* "Show online status" and "Allow DMs" were here and did nothing:
+                  nothing ever read them (hardening 2026-12-22). A switch for
+                  either belongs on the account, like the two below. */}
+              <Section title="Privacy">
                 <JoinPolicyRow />
                 <JoinPolicyRow field="invitePolicy" label="Who can invite you" hint="Controls who can send you room invites from their friends list." />
                 <Row label="Cookies & storage" hint="Revisit what this site stores on your device.">

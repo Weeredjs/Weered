@@ -47,6 +47,12 @@ function bookings(now: number): JobResult {
     found += (f.bookings || []).length - keep.length;
     if (live()) f.bookings = keep;
   }
+  // An event's list of who came, a year after the last of them signed up.
+  for (const [id, list] of Object.entries(cal.rsvps || {})) {
+    if (!list.length || list.some((r) => Date.parse(r.at) >= now - 365 * DAY)) continue;
+    found += list.length;
+    if (live()) delete cal.rsvps[id];
+  }
   if (live() && found) writeCal(cal);
   return { job: "bookings", found, removed: live() ? found : 0 };
 }

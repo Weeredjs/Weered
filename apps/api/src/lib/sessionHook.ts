@@ -24,6 +24,9 @@ export async function sessionHook(req: any, reply: any) {
   }
   if (!req.headers.authorization) {
     const c = readCookieToken(req);
-    if (c) req.headers.authorization = "Bearer " + c;
+    if (c) {
+      req.headers.authorization = "Bearer " + c;
+      req.fromCookie = true; // lib/sessionFence.ts: what the browser holds, not a key sent
+    }
   }
 }

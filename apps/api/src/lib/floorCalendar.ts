@@ -4,7 +4,7 @@
 // with its own hours and zone, its owner's private feed for Outlook or Google,
 // and its events take RSVPs. Invites and reminders go from Reply All's
 // calendar address (routes/floorCalendar.ts). One JSON file, no schema change.
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { writeJsonFile } from "./jsonStore";
 import {
@@ -87,6 +87,21 @@ export function writeCal(c: CalFile, file = FLOOR_CAL_FILE()): void {
   writeJsonFile(file, c, 2);
 }
 
+/** Someone deleted their account: they're coming to nothing, and get no
+ *  reminder of it. */
+export function forgetRsvps(userId: string, file = FLOOR_CAL_FILE()): boolean {
+  const c = readCal(file);
+  let changed = false;
+  for (const [eventId, list] of Object.entries(c.rsvps)) {
+    const left = list.filter((r) => r.userId !== userId);
+    if (left.length === list.length) continue;
+    c.rsvps[eventId] = left;
+    changed = true;
+  }
+  if (changed) writeCal(c, file);
+  return changed;
+}
+
 export const newKey = () => randomBytes(18).toString("base64url");
 
 /** A floor's calendar, made fresh (closed) the first time it's asked for. */
@@ -156,6 +171,37 @@ export function timeIn(iso: string, tz?: string): string {
     minute: "2-digit",
   }).format(new Date(iso));
   return `${time} ${zoneName(zone)}`;
+}
+
+/** "today" or "tomorrow", by the floor's own clock. The day-before note goes
+ *  out late after a stop, and used to say "tomorrow" on the day itself. */
+export function dayWord(iso: string, tz?: string, now = Date.now()): "today" | "tomorrow" {
+  const zone = tz && ZONES[tz] ? tz : TZ;
+  const day = (t: number) =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: zone, dateStyle: "short" }).format(t);
+  return day(Date.parse(iso)) === day(now) ? "today" : "tomorrow";
+}
+export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** One person's private address for a floor's calendar: their id, and a seal
+ *  only this floor's key makes. The feed asks each time whether they still run
+ *  the floor; one shared address went on showing clients' names to whoever had
+ *  left (hardening 2026-12-22). */
+export function feedFor(feedKey: string, userId: string): string {
+  const seal = createHmac("sha256", feedKey).update(`feed:${userId}`).digest("base64url");
+  return `${userId}.${seal.slice(0, 32)}`;
+}
+/** Whose address it is, and which floor's; null when it's nobody's. */
+export function readFeed(c: CalFile, key: string): { floorId: string; userId: string } | null {
+  const [userId, seal] = key.split(".");
+  if (!userId || seal?.length !== 32) return null;
+  for (const [floorId, cal] of Object.entries(c.floors)) {
+    if (!cal.settings?.feedKey) continue;
+    const want = Buffer.from(feedFor(cal.settings.feedKey, userId));
+    const got = Buffer.from(key);
+    if (want.length === got.length && timingSafeEqual(want, got)) return { floorId, userId };
+  }
+  return null;
 }
 
 /** At most this many people on one event's list. */

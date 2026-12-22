@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
-import { isOfficeFloor } from "../lib/officeFloors";
+import { everOfficeFloor } from "../lib/officeFloors";
+import { roomKeptFromFriends } from "../lib/roomState";
 
 export function registerMeHome(
   app: FastifyInstance,
@@ -24,7 +25,7 @@ export function registerMeHome(
     });
     const ids = ms
       .map((m: any) => String(m.lobbyId))
-      .filter((id) => id && id !== "lobby" && !isOfficeFloor(id));
+      .filter((id) => id && id !== "lobby" && !everOfficeFloor(id));
     if (!ids.length) return reply.send(none);
     const lobbies = await prisma.lobby.findMany({
       where: { id: { in: ids }, deletedAt: null },
@@ -49,6 +50,9 @@ export function registerMeHome(
     for (const r of rooms.values() as Iterable<any>) {
       const lobbyId = String(r?.lobbyId || "");
       if (!byId.has(lobbyId)) continue;
+      // Named with who's in it, so only a room they could see into: not one
+      // behind a rank, a password or a lock.
+      if (roomKeptFromFriends(String(r.roomId), r)) continue;
       const people = [...(r.users?.values?.() || [])].filter(
         (p: any) => p?.id && p.id !== "operator",
       );

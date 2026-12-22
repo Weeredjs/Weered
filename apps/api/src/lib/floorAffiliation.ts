@@ -24,7 +24,12 @@ export type Affiliate = {
   at: string;
   fathom?: boolean;
 };
-export type FloorPeople = { domains: string[]; people: Record<string, Affiliate> };
+export type FloorPeople = {
+  domains: string[];
+  people: Record<string, Affiliate>;
+  /** Who the owner took off, or who left: their address doesn't walk them back in. */
+  out?: Record<string, "removed" | "left">;
+};
 export type AffFile = { floors: Record<string, FloorPeople> };
 
 export function readAff(file = AFFILIATION_FILE()): AffFile {
@@ -50,32 +55,35 @@ export function floorPeople(a: AffFile, id: string): FloorPeople {
   return f;
 }
 
-/** Webmail and the like: never a firm's domain. */
-const PUBLIC_MAIL = new Set([
-  "gmail.com",
-  "googlemail.com",
-  "outlook.com",
-  "hotmail.com",
-  "live.com",
-  "msn.com",
-  "yahoo.com",
-  "yahoo.ca",
-  "icloud.com",
-  "me.com",
-  "mac.com",
-  "aol.com",
-  "proton.me",
-  "protonmail.com",
-  "gmx.com",
-  "shaw.ca",
-  "telus.net",
-  "rogers.com",
-  "sympatico.ca",
-  "bell.net",
-  "eastlink.ca",
-  "videotron.ca",
-  "cogeco.ca",
-]);
+/** Webmail and home internet: never a firm's domain, nor is anything under one
+ *  (ns.sympatico.ca). The families below cover every country's ending
+ *  (hotmail.ca, yahoo.co.uk). */
+const PUBLIC_MAIL = new Set(
+  `gmail.com googlemail.com me.com mac.com icloud.com aol.com aim.com proton.me protonmail.com
+  protonmail.ch pm.me gmx.com gmx.net gmx.de web.de mail.com email.com usa.com fastmail.com
+  fastmail.fm hey.com hushmail.com tutanota.com tuta.com tuta.io zoho.com zohomail.com mail.ru
+  yandex.com yandex.ru qq.com 163.com 126.com naver.com inbox.com lycos.com duck.com
+  privaterelay.appleid.com shaw.ca shawcable.net telus.net rogers.com rogers.blackberry.net
+  sympatico.ca bell.net bellaliant.net bellaliant.ca aliant.net nbnet.nb.ca nfld.net nf.net
+  nl.rogers.com eastlink.ca accesscable.net accesswave.ca auracom.com ns.sympatico.ca pei.sympatico.ca
+  videotron.ca videotron.net cogeco.ca cogeco.net sasktel.net mts.net mymts.net xplornet.com
+  xplornet.ca teksavvy.com primus.ca look.ca execulink.com distributel.net fido.ca virginmobile.ca
+  koodomobile.com freedommobile.ca northwestel.net tbaytel.net wightman.ca golden.net vianet.ca
+  comcast.net verizon.net att.net sbcglobal.net bellsouth.net cox.net charter.net spectrum.net
+  earthlink.net optonline.net juno.com btinternet.com sky.com virginmedia.com ntlworld.com`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+const MAIL_FAMILY =
+  /(^|\.)(hotmail|outlook|live|msn|yahoo|ymail|rocketmail|gmx)(\.[a-z]{2,3}){1,2}$/;
+/** Endings a whole province or country shares: firm.ns.ca is a firm, ns.ca isn't. */
+const SHARED_ENDING =
+  /^((ab|bc|mb|nb|nf|nl|ns|nt|nu|on|pe|qc|sk|yt|gc)\.ca|(co|org|ac|gov|net|ltd|plc|me)\.uk|(com|net|org|edu|gov|co)\.[a-z]{2})$/;
+export function sharedDomain(d: string): boolean {
+  if (SHARED_ENDING.test(d) || MAIL_FAMILY.test(d)) return true;
+  const parts = d.split(".");
+  return parts.some((_, i) => PUBLIC_MAIL.has(parts.slice(i).join(".")));
+}
 
 const DOMAIN = /^(?=.{3,190}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
 
@@ -96,7 +104,7 @@ export function cleanDomains(raw: unknown): { domains: string[]; refused: string
       .replace(/^www\./, "")
       .replace(/\/.*$/, "");
     if (!d) continue;
-    if (!DOMAIN.test(d) || PUBLIC_MAIL.has(d)) {
+    if (!DOMAIN.test(d) || sharedDomain(d)) {
       refused.push(d);
       continue;
     }
@@ -112,7 +120,8 @@ export function onDomain(email: string | null | undefined, domains: string[]): b
       .toLowerCase()
       .split("@")[1] || "";
   if (!at) return false;
-  return domains.some((d) => at === d || at.endsWith(`.${d}`));
+  // A shared one saved before the list was longer counts for nobody.
+  return domains.some((d) => (at === d || at.endsWith(`.${d}`)) && !sharedDomain(d));
 }
 
 /** The floor a person is with (approved) or has asked (requested), if any. */
@@ -130,6 +139,16 @@ export function affiliationOf(
   return asked;
 }
 
+/** Off a firm's list, and kept off: the site looks for a firm by e-mail domain
+ *  on every page, and used to put a removed employee straight back
+ *  (hardening 2026-12-22). */
+export function takeOff(f: FloorPeople, userId: string, how: "removed" | "left"): boolean {
+  if (!f.people?.[userId]) return false;
+  delete f.people[userId];
+  (f.out ||= {})[userId] = how;
+  return true;
+}
+
 /** Ask a floor (or join it, on a matching verified domain); withdraws any other. */
 export function askFloor(
   a: AffFile,
@@ -141,7 +160,10 @@ export function askFloor(
   const f = floorPeople(a, floorId);
   const have = f.people[user.id];
   if (have?.status === "approved") return have;
-  const match = onDomain(user.verifiedEmail, f.domains);
+  // Taken off by the owner: asking again is for the owner to answer, whatever
+  // address they still have. Someone who left can walk back in.
+  const match = f.out?.[user.id] !== "removed" && onDomain(user.verifiedEmail, f.domains);
+  if (match) delete f.out?.[user.id];
   const next: Affiliate = {
     status: match ? "approved" : "requested",
     via: match ? "domain" : "owner",
@@ -164,7 +186,7 @@ export function fathomAllowed(
 ): boolean {
   if (isOwner) return true;
   const f = a.floors[floorId];
-  if (!f || !Object.keys(f.people || {}).length) return true;
+  if (!f || !(Object.keys(f.people || {}).length || Object.keys(f.out || {}).length)) return true;
   const who = f.people[userId];
   return !!who && who.status === "approved" && who.fathom === true;
 }
@@ -175,8 +197,9 @@ export function forgetPerson(userId: string, file = AFFILIATION_FILE()): boolean
   const a = readAff(file);
   let changed = false;
   for (const f of Object.values(a.floors)) {
-    if (f?.people && f.people[userId]) {
-      delete f.people[userId];
+    if (f?.people?.[userId] || f?.out?.[userId]) {
+      delete f.people?.[userId];
+      delete f.out?.[userId];
       changed = true;
     }
   }

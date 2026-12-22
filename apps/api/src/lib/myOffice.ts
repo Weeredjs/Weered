@@ -146,6 +146,20 @@ export function saveOffice(userId: string, o: MyOffice) {
   writeStore(s);
 }
 
+/** Their account is gone: the office, and the rooms they kept to hand. */
+export function dropOffice(userId: string): void {
+  const s = readStore();
+  if (s.offices[userId]) {
+    delete s.offices[userId];
+    writeStore(s);
+  }
+  const p = readSpots();
+  if (p.spots[userId]) {
+    delete p.spots[userId];
+    writeJsonFile(SPOTS_FILE(), p);
+  }
+}
+
 export function allOffices(): MyOffice[] {
   return Object.values(readStore().offices);
 }

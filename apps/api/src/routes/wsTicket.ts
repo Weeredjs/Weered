@@ -52,6 +52,9 @@ export default function wsTicketRoute(app: FastifyInstance, opts: Opts) {
     } else if ((u as any).host) {
       claims.host = true;
       claims.scope = (u as any).scope ?? null;
+      // Who issued the pass and when it ends, for the socket it opens.
+      if ((u as any).by) claims.by = (u as any).by;
+      if ((u as any).passExp) claims.passExp = (u as any).passExp;
     }
     return reply.send({
       ok: true,

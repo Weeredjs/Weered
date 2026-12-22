@@ -1,16 +1,18 @@
+import { bearerToken } from "../lib/sessionToken";
 import { shownLookBg } from "../lib/lookBg";
 import { ReportTargetType, ReportReason } from "@prisma/client";
 import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { roomKeptFromFriends } from "../lib/roomState";
 import { prisma } from "../lib/prisma";
+import { blockedEitherWay } from "../lib/blocks";
 import { z } from "zod";
 import { BoundedMap } from "../lib/boundedMap";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
   verifyToken: (token: string) => { id: string; name: string } | null;
-  awardNotoriety: (userId: string, action: string) => Promise<number | null>;
+  awardNotoriety: (userId: string, action: string, refId?: string) => Promise<number | null>;
   createNotification: (opts: any) => Promise<any>;
   rooms: Map<string, { name?: string; users: Map<string, any> }>;
 };
@@ -37,8 +39,7 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
   roomsRef = rooms as any;
 
   app.get("/friends", async (req, reply) => {
-    const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-    const u = verifyToken(token);
+    const u = verifyToken(bearerToken(req.headers.authorization));
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
     const db = prisma as any;
     const links = await db.friendRequest.findMany({
@@ -153,8 +154,7 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
   });
 
   app.get("/friends/requests", async (req, reply) => {
-    const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-    const u = verifyToken(token);
+    const u = verifyToken(bearerToken(req.headers.authorization));
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
     const db = prisma as any;
     const reqs = await db.friendRequest.findMany({
@@ -187,14 +187,28 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
       },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const toId = String((req.params as any).userId || "").trim();
       if (!toId || toId === u.id) return reply.code(400).send({ error: "Invalid target" });
       const target = await prisma.user.findUnique({ where: { id: toId }, select: { id: true } });
       if (!target) return reply.code(404).send({ error: "User not found" });
+      if (await blockedEitherWay(u.id, toId))
+        return reply.code(403).send({ error: "You can't send this person a request." });
       const db = prisma as any;
+      // One request, one alert. Asking again while it waits, or soon after a no,
+      // changes nothing: each repeat used to ring them again (hardening 2026-12-22).
+      const before = await db.friendRequest.findUnique({
+        where: { fromId_toId: { fromId: u.id, toId } },
+      });
+      const saidNo =
+        before?.status === "DECLINED" &&
+        Date.now() - new Date(before.updatedAt).getTime() < 30 * 86_400_000;
+      if (before && (before.status !== "DECLINED" || saidNo))
+        return reply.send({
+          ok: true,
+          request: { ...before, status: saidNo ? "PENDING" : before.status },
+        });
       const fr = await db.friendRequest.upsert({
         where: { fromId_toId: { fromId: u.id, toId } },
         update: { status: "PENDING", updatedAt: new Date() },
@@ -222,21 +236,26 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
       },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const id = String((req.params as any).requestId || "").trim();
       const db = prisma as any;
       const fr = await db.friendRequest.findUnique({ where: { id } });
       if (!fr || fr.toId !== u.id) return reply.code(403).send({ error: "Not your request" });
-      await db.friendRequest.update({ where: { id }, data: { status: "ACCEPTED" } });
+      // Only one still waiting: accepting the same one again paid both people
+      // reputation each time.
+      const took = await db.friendRequest.updateMany({
+        where: { id, status: "PENDING" },
+        data: { status: "ACCEPTED" },
+      });
+      if (took.count !== 1) return reply.send({ ok: true });
       await db.friendRequest.upsert({
         where: { fromId_toId: { fromId: u.id, toId: fr.fromId } },
         update: { status: "ACCEPTED" },
         create: { fromId: u.id, toId: fr.fromId, status: "ACCEPTED" },
       });
-      awardNotoriety(u.id, "FRIEND_ADDED").catch(swallow);
-      awardNotoriety(fr.fromId, "FRIEND_ADDED").catch(swallow);
+      awardNotoriety(u.id, "FRIEND_ADDED", fr.fromId).catch(swallow);
+      awardNotoriety(fr.fromId, "FRIEND_ADDED", u.id).catch(swallow);
       createNotification({
         userId: fr.fromId,
         type: "FRIEND_ACCEPTED",
@@ -259,8 +278,7 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
       },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const id = String((req.params as any).requestId || "").trim();
       const db = prisma as any;
@@ -306,6 +324,8 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
         select: { id: true, invitePolicy: true } as any,
       });
       if (!target) return reply.code(404).send({ ok: false, error: "not_found" });
+      if (await blockedEitherWay(u.id, targetId))
+        return reply.code(403).send({ ok: false, error: "invites_off" });
       const policy = String(target.invitePolicy || "FRIENDS");
       if (policy === "OFF") return reply.code(403).send({ ok: false, error: "invites_off" });
       if (policy === "FRIENDS") {
@@ -356,8 +376,7 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
       },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const peerId = String((req.params as any).userId || "").trim();
       const db = prisma as any;
@@ -724,6 +743,16 @@ export default async function socialRoutes(app: FastifyInstance, opts: Opts) {
           where: { blockerId_blockedId: { blockerId: u.id, blockedId: targetId } },
           update: { reason },
           create: { blockerId: u.id, blockedId: targetId, reason },
+        });
+        // And no longer friends: a blocked friend went on seeing when they were
+        // online, and where (hardening 2026-12-22).
+        await prisma.friendRequest.deleteMany({
+          where: {
+            OR: [
+              { fromId: u.id, toId: targetId },
+              { fromId: targetId, toId: u.id },
+            ],
+          },
         });
         return reply.send({ ok: true });
       } catch (_e) {

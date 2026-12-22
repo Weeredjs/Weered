@@ -1,3 +1,5 @@
+import { bearerToken } from "./sessionToken";
+
 // How much one account, or one address, may send the API in ten minutes.
 //
 // A request body may be a megabyte (sixteen for a picture) and one address may
@@ -142,9 +144,7 @@ export function registerWriteBudget(
   limits: Allowances = WRITE_BUDGETS,
 ) {
   const keysFor = (req: any, bytes: number) => {
-    const bearer = String(req.headers?.authorization || "")
-      .replace("Bearer ", "")
-      .trim();
+    const bearer = bearerToken(req.headers?.authorization);
     return budgetKeys(String(req.ip || ""), bearer ? userIdOf(bearer) : null, bytes, limits);
   };
   const refuse = (reply: any, wait: number) =>

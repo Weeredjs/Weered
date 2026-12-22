@@ -13,6 +13,7 @@ import { leaveStaffRooms } from "../lib/lobbyEviction";
 import { closeLiveRoom, putOutEverywhere } from "../lib/putOut";
 import { sendToEveryone } from "../lib/notifications";
 import { cutoffNow, forgetAccount } from "../lib/sessionCutoff";
+import { dropAlerts } from "../lib/endSessions";
 import { refreshFlood } from "../lib/flood";
 import { GlobalRole, ReportStatus, SubTier } from "@prisma/client";
 
@@ -370,6 +371,7 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
       },
     });
     forgetAccount(targetId);
+    await dropAlerts(targetId);
     // They can't sign in to cancel, so nothing of theirs renews (hardening 2026-12-22).
     void endAllBillingFor(targetId);
 

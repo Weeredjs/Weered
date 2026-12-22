@@ -45,6 +45,14 @@ export const GUEST_ALLOWED_PATHS = new Set([
   // the route re-checks that they're in that room.
   "/fathom/room",
   "/fathom/room/view",
+  // Signing in or up the ordinary way, with a visitor's pass still running:
+  // none of these act as the guest (hardening 2026-12-22: refused, so a client
+  // who had walked in once couldn't sign in until the pass ran out).
+  "/auth/login",
+  "/auth/register",
+  "/auth/verify-email",
+  "/auth/forgot-password",
+  "/auth/reset-password",
   // Where Google sends the office's members back (and Weered's own, on its own
   // host, where no guest of the office ever is).
   "/auth/google/callback",

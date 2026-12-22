@@ -1,3 +1,4 @@
+import { bearerToken } from "../lib/sessionToken";
 import { isStaffRole } from "../lib/lobbyAuth";
 import { log, swallow } from "../lib/logger";
 import { publicModuleConfig } from "../lib/publicModuleConfig";
@@ -407,8 +408,7 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
       },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const role = await getGlobalRole(u.id);
       const isStaff = isStaffRole(role);
@@ -630,8 +630,7 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
   registerMeHome(app, { authFromHeader, rooms });
 
   app.get("/lobbies/:lobbyId/presence/:userId/game-card", async (req, reply) => {
-    const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-    const u = verifyToken(token);
+    const u = verifyToken(bearerToken(req.headers.authorization));
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
 
     const { lobbyId, userId: targetUserId } = req.params as any;

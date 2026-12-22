@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { cutoffNow, forgetAccount } from "./sessionCutoff";
+import { dropAlerts } from "./endSessions";
 
 /**
  * Which account a sign-in with Google or Discord belongs to (red team
@@ -49,7 +50,10 @@ export async function accountForIdentity(
       ...(proven ? {} : { tokensValidAfter: cutoffNow() }),
     },
   });
-  if (!proven) forgetAccount(holder.id);
+  if (!proven) {
+    forgetAccount(holder.id);
+    await dropAlerts(holder.id, db); // whoever held it before (lib/endSessions.ts)
+  }
   if (local && !proven) {
     await db.localAuth.update({
       where: { id: local.id },

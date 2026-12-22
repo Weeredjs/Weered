@@ -13,7 +13,7 @@ type Opts = {
   resolveUserId: (raw: string) => Promise<string>;
   fetchReactionsForTargets: (targetType: string, ids: string[]) => Promise<Record<string, any[]>>;
   dmDeliver: (peerId: string, payload: any, site?: string | null) => void;
-  isUserOnline: (userId: string) => boolean;
+  isUserOnline: (userId: string, site?: string | null) => boolean;
   sendPush: (
     userId: string,
     payload: { title: string; body: string; url?: string; tag?: string },
@@ -302,7 +302,7 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
           message: { ...dm, createdAt: (dm as any).createdAt.toISOString() },
         };
         dmDeliver(peerId, payload, site);
-        if (!isUserOnline(peerId)) {
+        if (!isUserOnline(peerId, site)) {
           sendPush(
             peerId,
             {

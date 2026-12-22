@@ -14,6 +14,7 @@ import {
   ForumAutoModAction,
 } from "@prisma/client";
 import { listLimit } from "../lib/listLimit";
+import { createNotification } from "../lib/notifications";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -40,6 +41,9 @@ const AUTOMOD_MAX_RULES = 50;
 const AUTOMOD_MAX_LIST = 200;
 const AUTOMOD_MAX_WORD = 60;
 
+/** Who a rule's report comes from: AUTOMOD_USER_ID, else one of the site's
+ *  staff. (It asked for two roles that don't exist, the query was refused, and
+ *  no rule set to "Report" had ever filed one: hardening 2026-12-22.) */
 let _automodReporterId: string | null = null;
 async function getAutomodReporterId(): Promise<string> {
   if (_automodReporterId) return _automodReporterId;
@@ -52,17 +56,13 @@ async function getAutomodReporterId(): Promise<string> {
     }
   }
   const staff = await prisma.user.findFirst({
-    where: { globalRole: { in: ["FOUNDER", "ADMIN", "STAFF", "MOD"] as any } },
+    where: { globalRole: { in: ["GOD", "ADMIN", "STAFF"] }, deletedAt: null, banned: false },
+    orderBy: { createdAt: "asc" },
     select: { id: true },
   });
   if (staff) {
     _automodReporterId = staff.id;
     return staff.id;
-  }
-  const any = await prisma.user.findFirst({ select: { id: true } });
-  if (any) {
-    _automodReporterId = any.id;
-    return any.id;
   }
   throw new Error("no_user_for_automod_reporter");
 }
@@ -153,6 +153,7 @@ export async function runAutoMod(
   // Every pattern on this post shares 60 ms, 20 ms each at most: fifty rules
   // that each ran out of time held the thread five seconds a post.
   const allowance = regexAllowance(60, 20);
+  let unread: any = null;
   for (const rule of rules) {
     const cfg = rule.config || {};
     let trigger = false;
@@ -165,24 +166,20 @@ export async function runAutoMod(
         // limit (lib/timedRegex.ts); one that runs out of time is turned off,
         // so it is tried once and never again.
         const ms = allowance.next();
-        if (!ms) continue;
+        if (!ms) {
+          unread = unread || rule;
+          continue;
+        }
         const t0 = performance.now();
         const r = testWithin(pattern, String(cfg.flags || "i"), text, ms);
         allowance.spend(performance.now() - t0);
         if (r.timedOut) {
-          // Three times out of time and it is turned off, marked slow: it can be
-          // switched back on only with a new pattern. Once could be a busy moment.
-          const strikes = Number(cfg.strikes || 0) + 1;
-          const off = strikes >= 3;
-          if (off) log.warn(`[automod] rule ${rule.id} turned off: its pattern ran out of time`);
-          await prisma.forumAutoModRule
-            .update({
-              where: { id: rule.id },
-              data: off
-                ? { enabled: false, config: { ...cfg, strikes, slow: true } }
-                : { config: { ...cfg, strikes } },
-            })
-            .catch(swallow);
+          // Not read, so not waved through either: a moderator gets to look.
+          unread = unread || rule;
+          // On a text of ordinary length it is the pattern that is slow, and
+          // three times turns its rule off. A very long one says nothing of the
+          // pattern: anyone could switch a rule off by pasting three of them.
+          if (text.length <= 3000) await strikeRule(rule.id, pattern).catch(swallow);
           continue;
         }
         if (r.matched) {
@@ -258,7 +255,46 @@ export async function runAutoMod(
       };
     }
   }
+  if (unread)
+    return {
+      blocked: false,
+      action: ForumAutoModAction.REQUIRE_REVIEW,
+      ruleId: unread.id,
+      ruleName: unread.name,
+      reason: "the pattern ran out of time on this one, so it wasn't checked",
+    };
   return { blocked: false };
+}
+
+/** A pattern ran out of time on an ordinary post. The third time turns its rule
+ *  off, marked slow (only a new pattern switches it back on), and the lobby's
+ *  owner is told. Read again first: the rule may have been changed since. */
+async function strikeRule(id: string, pattern: string) {
+  const rule = await prisma.forumAutoModRule.findUnique({ where: { id } });
+  const cfg: any = rule?.config || {};
+  if (!rule?.enabled || String(cfg.pattern || "") !== pattern) return;
+  const strikes = Number(cfg.strikes || 0) + 1;
+  const off = strikes >= 3;
+  await prisma.forumAutoModRule.update({
+    where: { id },
+    data: off
+      ? { enabled: false, config: { ...cfg, strikes, slow: true } }
+      : { config: { ...cfg, strikes } },
+  });
+  if (!off) return;
+  log.warn(`[automod] rule ${id} turned off: its pattern ran out of time`);
+  const lobby = await prisma.lobby.findUnique({
+    where: { id: rule.lobbyId },
+    select: { ownerId: true, name: true },
+  });
+  if (!lobby?.ownerId) return;
+  await createNotification({
+    userId: lobby.ownerId,
+    type: "SYSTEM" as any,
+    title: `A forum rule in ${lobby.name} was turned off`,
+    body: `"${rule.name}" took too long to check a post three times. Give it a simpler pattern to switch it back on.`,
+    actionUrl: `/lobby/${rule.lobbyId}/admin/automod`,
+  });
 }
 
 export async function autoModTick() {
@@ -827,7 +863,7 @@ export async function applyAutoModSideEffects(
   ruleName?: string;
   reason?: string;
   action?: ForumAutoModAction;
-  sideEffect?: { removedAt?: Date; removedById?: string; removeReason?: string; tagsPatch?: any };
+  sideEffect?: { removedAt?: Date; removedById?: string; removeReason?: string };
 }> {
   const result = await runAutoMod(lobbyId, content);
   if (!result.action) return { blocked: false };
@@ -855,22 +891,6 @@ export async function applyAutoModSideEffects(
       },
     };
   }
-  if (result.action === ForumAutoModAction.REQUIRE_REVIEW) {
-    return {
-      blocked: false,
-      ruleId: result.ruleId,
-      ruleName: result.ruleName,
-      reason: result.reason,
-      action: result.action,
-      sideEffect: {
-        tagsPatch: {
-          requiresReview: true,
-          automodRuleId: result.ruleId,
-          automodReason: result.reason,
-        },
-      },
-    };
-  }
   return {
     blocked: false,
     ruleId: result.ruleId,
@@ -879,6 +899,12 @@ export async function applyAutoModSideEffects(
     action: result.action,
   };
 }
+
+/** Whether a rule's answer goes to the moderators' queue: "Report" and
+ *  "Require review" both do. (The second used to swap the post's tags for a
+ *  note no page read, its reason out in public.) */
+export const goesToQueue = (action?: ForumAutoModAction) =>
+  action === ForumAutoModAction.REPORT || action === ForumAutoModAction.REQUIRE_REVIEW;
 
 export async function fileAutoModReport(
   target: { kind: "POST" | "COMMENT"; id: string },

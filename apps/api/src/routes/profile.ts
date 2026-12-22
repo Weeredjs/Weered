@@ -3,12 +3,12 @@ import { handOffLobbies } from "../lib/lobbyDelete";
 import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { roomKeptFromFriends } from "../lib/roomState";
-import { forgetPerson } from "../lib/floorAffiliation";
+import { eraseAccount } from "../lib/eraseAccount";
 import { cleanFrame, cleanNameEffect } from "../lib/looks";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { prisma } from "../lib/prisma";
 import { ownImageOk } from "../lib/ownImages";
-import { cutoffNow, forgetAccount } from "../lib/sessionCutoff";
+import { clearAuthCookie } from "../lib/authCookie";
 import { endAllBillingFor } from "../lib/lobbyTierEnd";
 import { Prisma } from "@prisma/client";
 
@@ -750,72 +750,10 @@ export default async function profileRoutes(app: FastifyInstance, opts: Opts) {
       const userId = viewer.id;
 
       try {
-        const anonSuffix = userId.slice(-8).toLowerCase();
-        const anonName = `deleted_${anonSuffix}`;
-
-        await prisma.$transaction(async (tx) => {
-          await tx.user.update({
-            where: { id: userId },
-            data: {
-              name: anonName,
-              usernameKey: anonName,
-              description: "",
-              bio: null,
-              email: null,
-              googleId: null,
-              avatar: null,
-              avatarColor: null,
-              locationOptIn: false,
-              latitude: null,
-              longitude: null,
-              locationH3: null,
-              locationUpdatedAt: null,
-              // Linked handles, status and banner are served by GET /profile/:id,
-              // so a deleted account kept its Steam, Twitch and Xbox identities
-              // public (audit 2026-09-27).
-              steamId: null,
-              twitchLogin: null,
-              xboxGamertag: null,
-              psnAccountId: null,
-              barUsername: null,
-              statusText: null,
-              statusEmoji: null,
-              bannerUrl: null,
-              lastSeenLocation: null,
-              // The professional card and the sign-ins linked to it, which the
-              // office's public card and people lists served (hardening 2026-12-11).
-              proTitle: null,
-              proFirm: null,
-              proLink: null,
-              linkedinId: null,
-              discordId: null,
-              overlayToken: null,
-              deletedAt: new Date(),
-              tokensValidAfter: cutoffNow(),
-            },
-          });
-
-          // The old display name is copied into these rows; replace it too.
-          await tx.lobbyMember.updateMany({ where: { userId }, data: { name: anonName } });
-          await tx.crewMember.updateMany({ where: { userId }, data: { name: anonName } });
-          await tx.vaSlotClaim.updateMany({ where: { userId }, data: { userName: anonName } });
-
-          await tx.localAuth.deleteMany({ where: { userId } });
-
-          await tx.pushSubscription.deleteMany({ where: { userId } });
-
-          await tx.userGameAccount.deleteMany({ where: { userId } });
-        });
-        forgetAccount(userId);
+        // What goes with it: lib/eraseAccount.ts.
+        const anonName = await eraseAccount(userId);
         // Billing ends with the account (lib/lobbyTierEnd.ts).
         void endAllBillingFor(userId);
-        // Off every firm's list, with the email it kept (lib/floorAffiliation.ts).
-        try {
-          forgetPerson(userId);
-        } catch (e) {
-          swallow(e);
-        }
-
         try {
           for (const sock of getWss().clients) {
             if (sock.user?.id === userId) {
@@ -835,6 +773,8 @@ export default async function profileRoutes(app: FastifyInstance, opts: Opts) {
         // their place, is deleted (held 30 days). lib/lobbyDelete.ts.
         await handOffLobbies(userId, anonName).catch(swallow);
 
+        // This browser is nobody's again: it can sign up afresh.
+        clearAuthCookie(reply);
         return reply.send({ ok: true });
       } catch (e: any) {
         log.error("[account delete]", e);

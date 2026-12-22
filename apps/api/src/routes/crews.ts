@@ -1,3 +1,4 @@
+import { bearerToken } from "../lib/sessionToken";
 import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
@@ -5,7 +6,8 @@ import { resolveUserNames, displayName } from "../lib/userNames";
 import { cleanCrewTag, isUniqueClash, looksLikeTag } from "../lib/crewTag";
 import { crewImageOk } from "../lib/ownImages";
 import { blockedEitherWay } from "../lib/blocks";
-import { isOfficeRoom } from "../lib/officeRooms";
+import { roomKeptFromFriends } from "../lib/roomState";
+import { handOffCrew } from "../lib/crewOwner";
 import { z } from "zod";
 import { listLimit } from "../lib/listLimit";
 
@@ -26,7 +28,7 @@ function imageUrl(v: string): string | null {
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
   verifyToken: (token: string) => { id: string; name: string } | null;
-  awardNotoriety: (userId: string, action: string) => Promise<number | null>;
+  awardNotoriety: (userId: string, action: string, refId?: string) => Promise<number | null>;
   createNotification: (opts: any) => Promise<any>;
   rooms: Map<string, { name?: string; users: Map<string, any> }>;
   fetchReactionsForTargets: (targetType: string, ids: string[]) => Promise<Record<string, any[]>>;
@@ -83,8 +85,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
   });
 
   app.get("/crews/mine", async (req, reply) => {
-    const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-    const u = verifyToken(token);
+    const u = verifyToken(bearerToken(req.headers.authorization));
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
     const db = prisma as any;
     const memberships = await db.crewMember.findMany({
@@ -99,7 +100,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
         const userAvatars = memberIds.length
           ? await prisma.user.findMany({
               where: { id: { in: memberIds } },
-              select: { id: true, avatar: true, avatarColor: true } as any,
+              select: { id: true, avatar: true, avatarColor: true, joinPolicy: true } as any,
             })
           : [];
         const avatarMap = new Map(userAvatars.map((u: any) => [u.id, u]));
@@ -115,28 +116,25 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
         const pres: Pres[] = (m.crew.members || []).map((cm: any) => {
           let roomId: string | null = null;
           let roomName: string | null = null;
+          let online = false;
+          // Where a crewmate is: what a friend would be told (GET /friends), and
+          // nothing if they've said nobody may follow them in.
+          const joinOff =
+            String((avatarMap.get(cm.userId) as any)?.joinPolicy || "FRIENDS") === "OFF";
           for (const [rid, rs] of rooms) {
-            if (rs.users.has(cm.userId)) {
-              // Where a crewmate is, only when it's a room anyone could walk
-              // into: never the office, a locked, password or rank-gated room
-              // (fan-out audit, 2026-11-13).
-              const open =
-                !isOfficeRoom(rid) &&
-                !(rs as any).locked &&
-                !(rs as any).passwordHash &&
-                !(Number((rs as any).minLevel) > 0);
-              if (open) {
-                roomId = rid;
-                roomName = rs.name || rid;
-              }
-              break;
+            if (!rs.users.has(cm.userId)) continue;
+            online = true;
+            if (!joinOff && !roomKeptFromFriends(rid, rs)) {
+              roomId = rid;
+              roomName = rs.name || rid;
             }
+            break;
           }
           return {
             userId: cm.userId,
             name: cm.name,
             role: cm.role,
-            online: roomId !== null,
+            online,
             roomId,
             roomName,
           };
@@ -175,8 +173,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       schema: { tags: ["crews"], body: z.object({ name: z.string().min(1) }).passthrough() },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const { name, tag, description } = req.body as any;
       if (!name?.trim()) return reply.code(400).send({ error: "Name required" });
@@ -230,8 +227,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const { crewId, userId } = req.params as any;
       const db = prisma as any;
@@ -248,27 +244,51 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       // Nobody is put in the crew of someone they blocked, or who blocked them
       // (fan-out audit, 2026-11-13).
       if (await blockedEitherWay(u.id, userId)) return reply.code(403).send({ error: "blocked" });
-      await db.crewMember.upsert({
+      const already = await db.crewMember.findUnique({
         where: { crewId_userId: { crewId, userId } },
-        update: {},
-        create: { crewId, userId, name: target.name, role: "MEMBER" },
       });
-      awardNotoriety(userId, "CREW_JOINED").catch(swallow);
+      if (already) return reply.send({ ok: true, already: true });
       const crew = await db.crew.findUnique({
         where: { id: crewId },
         select: { name: true, tag: true },
       });
+      // An invitation, theirs to take up. It put them in the crew on the spot,
+      // as often as an officer liked, and a crew sees where its members are
+      // (hardening 2026-12-22). The invite page (routes/invites.ts) lets them in.
+      const note = `For ${target.name}`.slice(0, 200);
+      const waiting = await prisma.invite.findFirst({
+        where: {
+          type: "CREW",
+          targetId: crewId,
+          note,
+          uses: 0,
+          expiresAt: { gt: new Date() },
+        },
+        select: { id: true },
+      });
+      if (waiting) return reply.send({ ok: true, invited: true });
+      const invite = await prisma.invite.create({
+        data: {
+          type: "CREW",
+          targetId: crewId,
+          createdBy: u.id,
+          note,
+          maxUses: 1,
+          expiresAt: new Date(Date.now() + 14 * 86_400_000),
+        },
+      });
       createNotification({
         userId,
         type: "CREW_INVITE",
-        title: `You were added to ${crew?.name || "a crew"}`,
-        body: `${u.name} invited you`,
+        title: `${u.name} invited you to ${crew?.name || "a crew"}`,
+        body: "Tap to have a look and join.",
         actorId: u.id,
         actorName: u.name,
-        actionUrl: "/home",
+        actionUrl: `/invite/${invite.token}`,
         meta: { crewId },
+        site: "weered",
       }).catch(swallow);
-      return reply.send({ ok: true });
+      return reply.send({ ok: true, invited: true });
     },
   );
 
@@ -278,8 +298,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       schema: { tags: ["crews"], params: z.object({ crewId: z.string().min(1) }) },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const { crewId } = req.params as any;
       const note = String((req.body as any)?.note || "").slice(0, 280);
@@ -293,6 +312,13 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
         where: { crewId_userId: { crewId, userId: u.id } },
       });
       if (existingMember) return reply.code(409).send({ error: "Already a member" });
+      if (await blockedEitherWay(u.id, crew.ownerId))
+        return reply.code(403).send({ error: "This crew isn't taking requests from you." });
+      // Asking again while it waits changes the note, and rings nobody twice.
+      const waiting = await db.crewJoinRequest.findUnique({
+        where: { crewId_userId: { crewId, userId: u.id } },
+        select: { status: true },
+      });
       await db.crewJoinRequest.upsert({
         where: { crewId_userId: { crewId, userId: u.id } },
         update: {
@@ -309,7 +335,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
         where: { crewId, role: { in: ["LEADER", "OFFICER"] } },
         select: { userId: true },
       });
-      for (const s of staff) {
+      for (const s of waiting?.status === "PENDING" ? [] : staff) {
         createNotification({
           userId: s.userId,
           type: "CREW_INVITE",
@@ -326,8 +352,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
   );
 
   app.get("/crews/:crewId/requests", async (req, reply) => {
-    const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-    const u = verifyToken(token);
+    const u = verifyToken(bearerToken(req.headers.authorization));
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
     const { crewId } = req.params as any;
     const db = prisma as any;
@@ -357,8 +382,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const { crewId, userId, decision } = req.params as any;
       if (decision !== "approve" && decision !== "decline")
@@ -380,12 +404,15 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
           where: { id: userId },
           select: { id: true, name: true },
         });
-        await db.crewMember.upsert({
-          where: { crewId_userId: { crewId, userId } },
-          update: {},
-          create: { crewId, userId, name: target?.name || reqRow.userName, role: "MEMBER" },
-        });
-        awardNotoriety(userId, "CREW_JOINED").catch(swallow);
+        const joined = await db.crewMember
+          .create({
+            data: { crewId, userId, name: target?.name || reqRow.userName, role: "MEMBER" },
+          })
+          .catch((e: any) => {
+            if (isUniqueClash(e)) return null; // in already, by an invite
+            throw e;
+          });
+        if (joined) awardNotoriety(userId, "CREW_JOINED", crewId).catch(swallow);
         createNotification({
           userId,
           type: "CREW_INVITE",
@@ -429,8 +456,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const { crewId, userId } = req.params as any;
       const newRole = String((req.body as any)?.role || "").toUpperCase();
@@ -486,8 +512,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const { crewId, userId } = req.params as any;
       const db = prisma as any;
@@ -499,6 +524,13 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       const isSelf = userId === u.id;
       const isLeader = myMembership?.role === "LEADER" || crew.ownerId === u.id;
       if (!isSelf && !isLeader) return reply.code(403).send({ error: "Forbidden" });
+      // The owner goes only of their own accord, and the crew goes to the next
+      // in line (lib/crewOwner.ts).
+      if (userId === crew.ownerId) {
+        if (!isSelf) return reply.code(403).send({ error: "That's the crew's owner." });
+        const then = await handOffCrew(crewId, userId);
+        return reply.send({ ok: true, crew: then });
+      }
       await db.crewMember.deleteMany({ where: { crewId, userId } });
       return reply.send({ ok: true });
     },
@@ -510,8 +542,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       schema: { tags: ["crews"], params: z.object({ crewId: z.string().min(1) }) },
     },
     async (req, reply) => {
-      const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
-      const u = verifyToken(token);
+      const u = verifyToken(bearerToken(req.headers.authorization));
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
       const { crewId } = req.params as any;
       const db = prisma as any;

@@ -7,12 +7,13 @@ import { checkChatRateLimit, checkUrlSpam } from "../lib/chatHelpers";
 import { z } from "zod";
 import { shortStringList } from "../lib/zodSafe";
 import { onSite, siteOf } from "../lib/messageSite";
+import { unsay } from "../lib/unsay";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
   resolveUserId: (raw: string) => Promise<string>;
   dmDeliver: (peerId: string, payload: any, site?: string | null) => void;
-  isUserOnline: (userId: string) => boolean;
+  isUserOnline: (userId: string, site?: string | null) => boolean;
   sendPush: (
     userId: string,
     payload: { title: string; body: string; url?: string; tag?: string },
@@ -371,7 +372,10 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
 
         const blockedHere = await blockedWith(viewer.id, memberIds);
         const offlinePushes = memberIds
-          .filter((uid) => uid !== viewer.id && !isUserOnline(uid) && !blockedHere.has(uid))
+          .filter(
+            (uid) =>
+              uid !== viewer.id && !isUserOnline(uid, m.thread?.site) && !blockedHere.has(uid),
+          )
           .map((uid) =>
             sendPush(
               uid,
@@ -458,6 +462,11 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
         if (Date.now() - new Date(existing.createdAt).getTime() > 15 * 60 * 1000) {
           return reply.code(400).send({ error: "Too old to edit" });
         }
+        // An edit is a message to everyone here, so it's held to the same.
+        const spam = checkUrlSpam(text);
+        if (!spam.ok) return reply.code(400).send({ error: spam.reason });
+        const rate = checkChatRateLimit(viewer.id);
+        if (!rate.ok) return reply.code(429).send({ error: rate.reason });
         const updated = await prisma.groupMessage.update({
           where: { id: msgId },
           data: { body: text, editedAt: new Date() },
@@ -512,6 +521,7 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
           where: { id: msgId },
           data: { deletedAt: now, body: "" },
         });
+        await unsay("groupMessage", msgId, existing.senderId);
         const memberIds = await activeMemberIds(id);
         deliverToMembers(
           memberIds,

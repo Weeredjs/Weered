@@ -12,20 +12,19 @@ import { prisma } from "../lib/prisma";
 import { canManageLobby } from "../lib/lobbyAccess";
 import { z } from "zod";
 import { GlobalRole, LobbyRole } from "@prisma/client";
-import { applyAutoModSideEffects, fileAutoModReport } from "./forum-mod";
+import { applyAutoModSideEffects, fileAutoModReport, goesToQueue } from "./forum-mod";
+import { siteOf } from "../lib/messageSite";
 import { listedBody } from "../lib/forumPreview";
 import { safeFileName } from "../lib/safeFileName";
-import { officeFloors } from "../lib/officeFloors";
+import { firmFloorIds } from "../lib/officeFloors";
+import { isLobbyDeleted } from "../lib/lobbyDelete";
 import { listLimit } from "../lib/listLimit";
 import { isLobbyBanned } from "../lib/lobbyBanCache";
+import { refusedHere } from "../lib/lobbyBanGate";
 
-/** A firm's own floor on Reply All (not the Commons, not a shared space): its
- *  forum is its members' (James 2026-12-06 put it on the floor and in its
- *  rooms), so it's read signed in, and never in a list across lobbies. */
-const firmFloorIds = () =>
-  officeFloors()
-    .filter((f) => f.kind === "suite" && f.tier !== "space")
-    .map((f) => f.id);
+// A firm's own floor on Reply All (firmFloorIds): its forum is its members'
+// (James 2026-12-06 put it on the floor and in its rooms), so it's read signed
+// in, and never in a list across lobbies.
 const signedMember = (u: any) => !!u && !u.guest && !u.isGuest;
 
 const FORUM_UPLOAD_DIR = join(process.cwd(), "uploads", "forum");
@@ -119,8 +118,20 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     const firms = firmFloorIds();
     if (lobbyId && firms.includes(lobbyId) && !signedMember(u))
       return reply.code(401).send({ ok: false, error: "sign_in" });
+    if (lobbyId && isLobbyDeleted(lobbyId))
+      return reply.code(404).send({ ok: false, error: "not_found" });
     if (lobbyId) where.lobbyId = lobbyId;
-    else if (firms.length) where.AND = [{ OR: [{ lobbyId: null }, { lobbyId: { notIn: firms } }] }];
+    // Across communities: never a firm's floor, one that only its link finds,
+    // or one that was deleted (the header search already kept to that).
+    else
+      where.AND = [
+        {
+          OR: [
+            { lobbyId: null },
+            { lobbyId: { notIn: firms }, lobby: { unlisted: false, deletedAt: null } },
+          ],
+        },
+      ];
     if (sectionId) where.sectionId = sectionId;
     if (cat && ["BUG_REPORT", "FEATURE_REQUEST", "DISCUSSION", "ANNOUNCEMENT"].includes(cat)) {
       where.category = cat;
@@ -259,7 +270,20 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ error: "Unauthorized" });
-      const { title, body, category, lobbyId, sectionId, tags } = (req as any).body || {};
+      const { title, body, category, sectionId, tags, ...sent } = (req as any).body || {};
+      // A post sent with only its section is on that section's board: its
+      // bans, its rules, its owner.
+      const lobbyId =
+        String(sent.lobbyId || "").trim() ||
+        (sectionId
+          ? (
+              await prisma.forumSection.findUnique({
+                where: { id: String(sectionId) },
+                select: { lobbyId: true },
+              })
+            )?.lobbyId
+          : "");
+      if (isLobbyDeleted(lobbyId)) return reply.code(404).send({ error: "Lobby not found" });
       if (!title?.trim() || !body?.trim())
         return reply.code(400).send({ error: "Title and body required" });
       // Banned from the community: not on its board either (hardening 2026-12-11).
@@ -345,11 +369,8 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
         data.removedById = automod.sideEffect.removedById;
         data.removeReason = automod.sideEffect.removeReason;
       }
-      if (automod.sideEffect?.tagsPatch) {
-        data.tags = automod.sideEffect.tagsPatch;
-      }
       const post = await prisma.forumPost.create({ data });
-      if (automod.action === "REPORT") {
+      if (goesToQueue(automod.action)) {
         fileAutoModReport({ kind: "POST", id: post.id }, automod.ruleName, automod.reason).catch(
           () => {},
         );
@@ -359,6 +380,10 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       } catch (e) {
         swallow(e);
       }
+      // Taken down by a rule as it was posted: its author sees it, and nobody
+      // is told of it. The alerts carried its text to the people it was kept from.
+      if (post.removedAt) return reply.send({ ok: true, post });
+      const site = siteOf(req);
       // An announcement in a lobby reaches every member, on the phone if
       // they are not looking at the screen — the one thing a community
       // running on Discord assumes a post can do. Capped fan-out, off the
@@ -397,6 +422,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
                     actorName: user?.name || u.name,
                     actionUrl: `/forum/${post.id}`,
                     meta: { kind: "lobby_announcement", lobbyId: validLobbyId, postId: post.id },
+                    site,
                   }),
                 ),
             );
@@ -417,6 +443,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
               actorId: u.id,
               actorName: user?.name || u.name,
               actionUrl: `/forum/${post.id}`,
+              site,
             }).catch(swallow);
           }
         } catch (e) {
@@ -432,7 +459,8 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     const u = authFromHeader((req as any).headers?.authorization);
 
     const post = await prisma.forumPost.findUnique({ where: { id: postId } });
-    if (!post) return reply.code(404).send({ error: "Post not found" });
+    if (!post || isLobbyDeleted(post.lobbyId))
+      return reply.code(404).send({ error: "Post not found" });
     if (post.lobbyId && !signedMember(u) && firmFloorIds().includes(post.lobbyId))
       return reply.code(404).send({ error: "Post not found" });
 
@@ -558,6 +586,12 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       const postId = String((req as any).params?.postId || "");
       const value = Number((req as any).body?.value || 0);
       if (![1, -1, 0].includes(value)) return reply.code(400).send({ error: "Invalid vote" });
+      const on = await prisma.forumPost.findUnique({
+        where: { id: postId },
+        select: { lobbyId: true },
+      });
+      if (!on) return reply.code(404).send({ error: "Post not found" });
+      if (await refusedHere(reply, on.lobbyId, u.id)) return reply;
 
       const existing = await prisma.forumVote.findFirst({ where: { userId: u.id, postId } });
       const oldValue = existing?.value || 0;
@@ -658,7 +692,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       } catch (e) {
         swallow(e); // already subscribed
       }
-      if (automod.action === "REPORT") {
+      if (goesToQueue(automod.action)) {
         fileAutoModReport(
           { kind: "COMMENT", id: comment.id },
           automod.ruleName,
@@ -666,7 +700,10 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
         ).catch(swallow);
       }
 
+      const site = siteOf(req);
+      // Nobody is told of one a rule took down as it was posted.
       void (async () => {
+        if (comment.removedAt) return;
         try {
           const notifiedIds = new Set<string>();
           const replierName = user?.name || u.name;
@@ -699,6 +736,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
               actorName: replierName,
               actionUrl,
               meta,
+              site,
             }).catch(swallow);
           }
 
@@ -719,6 +757,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
               actorName: replierName,
               actionUrl,
               meta,
+              site,
             }).catch(swallow);
           }
 
@@ -734,6 +773,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
               actorId: u.id,
               actorName: replierName,
               actionUrl,
+              site,
             }).catch(swallow);
           }
         } catch (e) {
@@ -766,6 +806,12 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       const commentId = String((req as any).params?.commentId || "");
       const value = Number((req as any).body?.value || 0);
       if (![1, -1, 0].includes(value)) return reply.code(400).send({ error: "Invalid vote" });
+      const on = await prisma.forumComment.findUnique({
+        where: { id: commentId },
+        select: { post: { select: { lobbyId: true } } },
+      });
+      if (!on) return reply.code(404).send({ error: "Comment not found" });
+      if (await refusedHere(reply, on.post.lobbyId, u.id)) return reply;
 
       const existing = await prisma.forumVote.findFirst({ where: { userId: u.id, commentId } });
       const oldValue = existing?.value || 0;

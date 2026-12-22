@@ -305,11 +305,12 @@ export default async function officeFloorBuyRoutes(app: FastifyInstance, opts: O
     const u = opts.authFromHeader((req.headers as any).authorization);
     const id = String((req.params as any)?.id || "").slice(0, 64);
     if (!u || (u as any).guest || !id) return null;
+    const t = readTenants().floors.find((x) => x.id === id && x.status === status && !x.closedAt);
+    if (!t) return null;
     const lobby = await prisma.lobby.findUnique({ where: { id }, select: { ownerId: true } });
-    if (lobby?.ownerId !== u.id) return null;
-    return (
-      readTenants().floors.find((x) => x.id === id && x.status === status && !x.closedAt) || null
-    );
+    // Its owner; or whoever's card it's on, when the floor has changed hands:
+    // they went on paying with no way to stop it.
+    return lobby?.ownerId === u.id || (t.subscription && t.ownerId === u.id) ? t : null;
   }
   const planView = (t: TenantFloor, sub: any) => {
     const end = Number(sub?.current_period_end || sub?.items?.data?.[0]?.current_period_end || 0);

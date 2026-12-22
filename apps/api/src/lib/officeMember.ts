@@ -8,6 +8,8 @@
 // If the office is one day its own product, this file and routes/officeAuth.ts
 // are the seam: nothing here reaches into Weered's sign-in.
 
+import { hostOfRequest } from "./siteHost";
+
 /** The office's own hosts (web middleware.ts has the same two). */
 // Reply All (replyall.group) is the same office, under the network's own name.
 const OFFICE_HOST = /^((office|meet)\.eastcoastemployeebenefits\.com|(www\.)?replyall\.group)$/i;
@@ -38,6 +40,17 @@ export function isOfficeRequest(req: { headers: Record<string, unknown> }): bool
 
 /** How an account made at the office is marked. */
 export const OFFICE_SOURCE = "office";
+
+/** Which people a list that names strangers may show on the site the request
+ *  came to. Someone who joined at the office is found from the office, not
+ *  from Weered: the people search said so and the header search and the
+ *  leaderboard did not (hardening 2026-12-22). No source at all counts as "not
+ *  the office", said outright: "not equal" alone leaves out every such account. */
+export function peopleOfThisSite(req: any): any[] {
+  return isOfficeHost(hostOfRequest(req))
+    ? []
+    : [{ OR: [{ signupSource: null }, { signupSource: { not: OFFICE_SOURCE } }] }];
+}
 
 /** A handle for a new member, from their name: letters, digits and
  *  underscores, with a short tail so two people of one name never collide and

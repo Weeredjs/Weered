@@ -1,3 +1,4 @@
+import { bearerToken } from "../lib/sessionToken";
 import type { FastifyInstance } from "fastify";
 import { randomBytes } from "node:crypto";
 import { prisma } from "../lib/prisma";
@@ -16,7 +17,7 @@ function newOverlayToken(): string {
 }
 
 function authedUserId(req: any, verifyToken: Opts["verifyToken"]): string | null {
-  const token = String((req.headers.authorization || "").replace("Bearer ", "").trim());
+  const token = bearerToken(req.headers.authorization);
   if (!token) return null;
   const u = verifyToken(token);
   return u?.id || null;

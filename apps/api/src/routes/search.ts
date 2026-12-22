@@ -1,14 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { findLobbiesAndRooms } from "./lobbySearch";
-import { officeFloors } from "../lib/officeFloors";
-
-/** A firm's own floor on Reply All: its board is never in a search across
- *  communities (routes/forum.ts, hardening 2026-12-11). */
-const firmFloorIds = () =>
-  officeFloors()
-    .filter((f) => f.kind === "suite" && f.tier !== "space")
-    .map((f) => f.id);
+import { firmFloorIds } from "../lib/officeFloors";
+import { peopleOfThisSite } from "../lib/officeMember";
 
 // The search in the bar at the top of every page (James 2026-11-06: "Just
 // search that taps into everything"): lobbies and rooms under the header
@@ -66,6 +60,7 @@ export default async function searchRoutes(app: FastifyInstance, opts: Opts) {
             banned: false,
             isGuest: false,
             deletedAt: null,
+            AND: peopleOfThisSite(req),
           },
           select: {
             id: true,
@@ -95,7 +90,8 @@ export default async function searchRoutes(app: FastifyInstance, opts: Opts) {
           },
           take: 15,
         }),
-        // A post in an unlisted or deleted lobby stays out, as its rooms do.
+        // A post in an unlisted or deleted lobby stays out, as its rooms do,
+        // and one on a firm's own floor (lib/officeFloors.ts).
         prisma.$queryRaw<any[]>`
           SELECT p.id, p.title, p."lobbyId", p."commentCount", l.name AS "lobbyName"
           FROM "ForumPost" p

@@ -31,10 +31,14 @@ import {
   addRsvp,
   applyFloorSettings,
   asStore,
+  capital,
+  dayWord,
   dueReminders,
+  feedFor,
   floorCal,
   newKey,
   readCal,
+  readFeed,
   timeIn,
   whenIn,
   writeCal,
@@ -307,10 +311,10 @@ async function mailBookingReminder(
   const soon = kind === "soon";
   const subject = soon
     ? `Starting in 15 minutes: ${cal.hostName}`
-    : `Tomorrow at ${timeIn(b.start, tz)}: ${cal.hostName}`;
+    : `${capital(dayWord(b.start, tz))} at ${timeIn(b.start, tz)}: ${cal.hostName}`;
   const line = soon
     ? `Your time with <b>${esc(cal.hostName)}</b> starts at <b>${esc(timeIn(b.start, tz))}</b>. Come up to the floor.`
-    : `A reminder: you meet <b>${esc(cal.hostName)}</b> tomorrow at <b>${esc(timeIn(b.start, tz))}</b>.`;
+    : `A reminder: you meet <b>${esc(cal.hostName)}</b> ${dayWord(b.start, tz)} at <b>${esc(timeIn(b.start, tz))}</b>.`;
   await mail({
     to: b.email,
     floor: f.name,
@@ -383,23 +387,96 @@ async function mailRsvp(f: Floor, e: Ev, r: Rsvp, tz?: string) {
 async function mailEventReminder(f: Floor, e: Ev, r: Rsvp, kind: "day" | "soon", tz?: string) {
   const at = timeIn(e.startsAt.toISOString(), tz);
   const soon = kind === "soon";
+  const day = dayWord(e.startsAt.toISOString(), tz);
   await mail({
     to: r.email,
     floor: f.name,
-    subject: soon ? `Starting at ${at}: ${e.title}` : `Tomorrow at ${at}: ${e.title}`,
+    subject: soon ? `Starting at ${at}: ${e.title}` : `${capital(day)} at ${at}: ${e.title}`,
     html: letter(
       f.name,
       [
         `Hi ${esc(first(r.name))},`,
         soon
           ? `<b>${esc(e.title)}</b> starts at <b>${esc(at)}</b>. Come up to the floor.`
-          : `A reminder: <b>${esc(e.title)}</b> is tomorrow at <b>${esc(at)}</b>.`,
+          : `A reminder: <b>${esc(e.title)}</b> is ${day} at <b>${esc(at)}</b>.`,
         button(comeIn(f.id, r.pass), `Go to ${f.name}`),
       ],
       `Can't make it? <a href="${esc(`${eventsUrl(f.id)}&unrsvp=${r.key}`)}" style="color:#5b6b80">Take me off the list</a>.`,
     ),
-    text: `Hi ${first(r.name)},\n\n${e.title} ${soon ? "starts" : "is tomorrow"} at ${at}.\n\nThe floor: ${comeIn(f.id, r.pass)}`,
+    text: `Hi ${first(r.name)},\n\n${e.title} ${soon ? "starts" : `is ${day}`} at ${at}.\n\nThe floor: ${comeIn(f.id, r.pass)}`,
   });
+}
+
+/** The floor moved an event, or called it off: whoever said they'd come hears
+ *  it, and their guest link follows the new time. Nobody was told, and the link
+ *  died an hour after the old one (hardening 2026-12-22). */
+export async function eventChanged(
+  before: Ev & { status: string },
+  after: (Ev & { status: string }) | null,
+): Promise<void> {
+  if (before.status !== "PUBLISHED" || !before.lobbyId) return;
+  const f = await floorOf(before.lobbyId);
+  if (!f) return;
+  const c = readCal();
+  const list = c.rsvps[before.id] || [];
+  const tz = c.floors[f.id]?.settings?.tz;
+  const on = after?.status === "PUBLISHED";
+  const moved = !!after && after.startsAt.getTime() !== before.startsAt.getTime();
+  const longer = !!after && evEnd(after).getTime() !== evEnd(before).getTime();
+  if (on && !moved && !longer) return;
+  const passes = list.map((r) => r.pass).filter((p): p is string => !!p);
+  if (on) {
+    if (moved) for (const r of list) r.reminded1dAt = r.reminded15At = undefined;
+    if (moved && list.length) writeCal(c);
+    if (passes.length)
+      await prisma.invite.updateMany({
+        where: { token: { in: passes } },
+        data: { expiresAt: new Date(evEnd(after!).getTime() + 3600_000) },
+      });
+    if (!moved || after!.startsAt.getTime() < Date.now()) return;
+  } else {
+    if (list.length || c.invited[before.id]) {
+      delete c.rsvps[before.id];
+      delete c.invited[before.id];
+      writeCal(c);
+    }
+    if (passes.length) await prisma.invite.deleteMany({ where: { token: { in: passes } } });
+    if (evEnd(before).getTime() < Date.now()) return;
+  }
+  const was = whenIn(before.startsAt.toISOString(), tz);
+  const now = on ? whenIn(after!.startsAt.toISOString(), tz) : "";
+  const title = on ? after!.title : before.title;
+  for (const r of list) {
+    const off = `${eventsUrl(f.id)}&unrsvp=${r.key}`;
+    await mail({
+      to: r.email,
+      floor: f.name,
+      subject: on ? `New time: ${title}` : `Cancelled: ${title}`,
+      html: letter(
+        f.name,
+        on
+          ? [
+              `Hi ${esc(first(r.name))},`,
+              `<b>${esc(title)}</b> has moved. It was ${esc(was)}; it's now <b>${esc(now)}</b>.`,
+              `The new invite is attached for your calendar. Your link still works.`,
+              button(comeIn(f.id, r.pass), `Go to ${f.name}`),
+            ]
+          : [
+              `Hi ${esc(first(r.name))},`,
+              `<b>${esc(title)}</b>, ${esc(was)}, has been cancelled.`,
+              `Please delete the old invite from your calendar.`,
+            ],
+        on
+          ? `Can't make it now? <a href="${esc(off)}" style="color:#5b6b80">Take me off the list</a>.`
+          : `Sent by Reply All for ${esc(f.name)}.`,
+      ),
+      text: on
+        ? `Hi ${first(r.name)},\n\n${title} has moved. It was ${was}; it's now ${now}.\n\nThe new invite is attached for your calendar. Your link still works: ${comeIn(f.id, r.pass)}\n\nCan't make it now? ${off}`
+        : `Hi ${first(r.name)},\n\n${title}, ${was}, has been cancelled.\n\nPlease delete the old invite from your calendar.`,
+      ...(on ? { ics: icsCalendar([eventIcs(after!, f.name)], f.name, "PUBLISH") } : {}),
+    });
+    await new Promise((go) => setTimeout(go, 250)); // gentle on the mail service
+  }
 }
 
 async function mailInvite(f: Floor, e: Ev, to: { name: string; email: string }, tz?: string) {
@@ -436,16 +513,18 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
   /** The signed-in person runs this floor: its owner or an admin. */
   async function isHost(req: any, f: Floor): Promise<boolean> {
     const u = userOf(req);
-    if (!u) return false;
-    if (f.ownerId === u.id) return true;
+    return !!u && runsFloor(f, u.id);
+  }
+  async function runsFloor(f: Floor, userId: string): Promise<boolean> {
+    if (f.ownerId === userId) return true;
     const m = await prisma.lobbyMember.findUnique({
-      where: { lobbyId_userId: { lobbyId: f.id, userId: u.id } },
+      where: { lobbyId_userId: { lobbyId: f.id, userId } },
       select: { roleLevel: true },
     });
     return (m?.roleLevel ?? 0) >= 4;
   }
 
-  const hostView = (f: Floor, cal: FloorCal) => {
+  const hostView = (req: any, f: Floor, cal: FloorCal) => {
     const now = Date.now();
     return {
       bookings: cal.bookings
@@ -454,7 +533,7 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
         .map(({ key: _k, ...b }) => b),
       settings: { ...cal.settings, feedKey: undefined },
       hostEmail: cal.hostEmail,
-      feed: `${ORIGIN}/api/floors/calendar/feed/${cal.settings.feedKey}.ics`,
+      feed: `${ORIGIN}/api/floors/calendar/feed/${feedFor(cal.settings.feedKey, userOf(req)!.id)}.ics`,
     };
   };
 
@@ -479,7 +558,7 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
       host,
       // The owner makes the floor's guest links (routes/invites.ts GUEST).
       owner: !!f.ownerId && userOf(req)?.id === f.ownerId,
-      ...(host ? hostView(f, cal) : {}),
+      ...(host ? hostView(req, f, cal) : {}),
     });
   });
 
@@ -540,7 +619,12 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
     const c = readCal();
     const cal = applyFloorSettings(floorCal(c, f.id, f.name), req.body);
     writeCal(c);
-    return reply.send({ ok: true, open: cal.open, hostName: cal.hostName, ...hostView(f, cal) });
+    return reply.send({
+      ok: true,
+      open: cal.open,
+      hostName: cal.hostName,
+      ...hostView(req, f, cal),
+    });
   });
 
   app.delete("/floors/:id/calendar/booking/:bid", async (req, reply) => {
@@ -583,15 +667,15 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
   );
 
   // The host's feed: Outlook (Add calendar → From internet) or Google (Other
-  // calendars → From URL). The key in the address is the only lock.
+  // calendars → From URL). The address is one person's, and works while they
+  // run the floor.
   app.get("/floors/calendar/feed/:key", async (req, reply) => {
     const key = String((req.params as any).key || "").replace(/\.ics$/, "");
     if (key.length < 20) return reply.code(404).send("Not found");
     const c = readCal();
-    const hit = Object.entries(c.floors).find(([, cal]) => cal.settings?.feedKey === key);
-    if (!hit) return reply.code(404).send("Not found");
-    const f = await floorOf(hit[0]);
-    if (!f) return reply.code(404).send("Not found");
+    const hit = readFeed(c, key);
+    const f = hit && (await floorOf(hit.floorId));
+    if (!f || !(await runsFloor(f, hit.userId))) return reply.code(404).send("Not found");
     const cal = floorCal(c, f.id, f.name);
     const since = Date.now() - 60 * 86400_000;
     const bookings = cal.bookings

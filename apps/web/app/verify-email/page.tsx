@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import FreshLink from "@/components/auth/FreshLink";
 
 function VerifyEmailInner() {
   const router = useRouter();
@@ -230,12 +231,12 @@ function VerifyEmailInner() {
             <div
               style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }}
             >
-              <a href="/login" className="ve-btn">
+              <FreshLink buttonClass="ve-btn" />
+              <a href="/login" className="ve-ghost">
                 back_to_login()
               </a>
-              <span style={{ fontSize: 11, color: "rgba(255,255,255,0.2)" }}>or</span>
-              <span style={{ fontSize: 11, color: "rgba(148,163,184,0.4)" }}>
-                need a new link?{" "}
+              <span style={{ fontSize: 11, color: "rgba(148,163,184,0.7)" }}>
+                still stuck?{" "}
                 <a
                   href="/contact"
                   style={{

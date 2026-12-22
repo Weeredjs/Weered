@@ -117,10 +117,10 @@ describe("crews - create / invite / join-request", () => {
       headers: { authorization: `Bearer ${testToken(owner)}` },
     });
     expect(inv.statusCode).toBe(200);
-    const m = await (prisma as any).crewMember.findUnique({
-      where: { crewId_userId: { crewId, userId: target } },
-    });
-    expect(m.role).toBe("MEMBER");
+    // Asked, not put in: an invitation used to make them a member on the spot.
+    const where = { crewId_userId: { crewId, userId: target } };
+    expect(await prisma.crewMember.findUnique({ where })).toBeNull();
+    await prisma.crewMember.create({ data: { crewId, userId: target, name: "", role: "MEMBER" } });
 
     // target (a MEMBER) tries to invite someone else -> 403
     const other = await newUser("oth");

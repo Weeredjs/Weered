@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import FreshLink from "@/components/auth/FreshLink";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -75,12 +76,12 @@ export default function VerifyBox() {
       <h1>That link didn&apos;t work.</h1>
       <p className="net-lead">{why}</p>
       <p>
-        Sign in and you can ask for a fresh link, or <a href="/contact">write to us</a> and a person
-        will sort it out.
+        Ask for a fresh one, or <a href="/contact">write to us</a> and a person will sort it out.
       </p>
-      <a className="net-cta" href="/login?next=%2Flobby%2Fcommons">
-        Sign in
-      </a>
+      <FreshLink buttonClass="net-cta" />
+      <p>
+        <a href="/login?next=%2Flobby%2Fcommons">Sign in</a>
+      </p>
     </>
   );
 }

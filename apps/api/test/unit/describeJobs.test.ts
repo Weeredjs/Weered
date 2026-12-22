@@ -13,7 +13,7 @@ import { keepGivenLinks, pageJob } from "../../src/lib/build/jobs/pages";
 import { nextRunOf, parseFeed, zonedToUtc } from "../../src/lib/lobbyAutomations";
 import { cleanFeed } from "../../src/routes/lobbyExtras";
 import { DESCRIBE_JOBS } from "../../src/lib/build/jobs";
-import { hasLink } from "../../src/sockets/messaging";
+import { hasLink } from "../../src/lib/chatPolicy";
 import { CODE_MAX } from "../../src/lib/build/jobs/code";
 
 // Describe-it (routes/aiDescribe.ts): every job's answer is a proposal a person

@@ -3,7 +3,7 @@ import { prisma } from "./prisma";
 import { displayName, resolveUserProfiles, namesOf } from "./userNames";
 import { swallow } from "./logger";
 import { isOfficeRoom } from "./officeRooms";
-import { isOfficeFloor } from "./officeFloors";
+import { everOfficeFloor, isOfficeFloor } from "./officeFloors";
 import { roleHere } from "./floorStaff";
 import { FATHOM_PRESENCE, FATHOM_USER } from "./fathomAgent";
 import { doorShouldBeLocked, myOfficeShouldBeLocked, walkInsOn } from "./officeDoor";
@@ -1194,10 +1194,11 @@ export function roomKeptFromFriends(roomId: string, room: any): boolean {
   if (!room) return false;
   return (
     !!room.locked ||
+    !!room.passwordHash ||
     Number(room.minLevel || 0) > 0 ||
     privacyOf(roomId) !== "open" ||
     isOfficeRoom(roomId) ||
     isMyOfficeRoom(roomId) ||
-    (!!room.lobbyId && isOfficeFloor(room.lobbyId))
+    everOfficeFloor(room.lobbyId)
   );
 }

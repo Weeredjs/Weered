@@ -101,6 +101,7 @@ export async function handleAuthHello(
         return;
       }
       ws.user = { ...u, globalRole: "USER", tier: "INNOCENT" } as any;
+      (ws as any).tokenIat = Number((u as any).iat) || 0;
       send(ws, {
         type: "auth:ok",
         user: {
@@ -147,7 +148,7 @@ export async function handleAuthHello(
       return;
     }
     ws.user = hydrated;
-    // When its token was issued, for the minute sweep in index.ts: a password
+    // When its token was issued, for the minute sweep (lib/sessionSweep.ts): a password
     // reset after this moment ends the socket too.
     (ws as any).tokenIat = Number((u as any).iat) || 0;
     send(ws, {

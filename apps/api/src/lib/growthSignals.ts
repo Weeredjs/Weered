@@ -3,7 +3,7 @@ import { sendMail } from "./email";
 import { createNotification, sendPush } from "./notifications";
 import { log, swallow } from "./logger";
 import { LISTING_MEMBERS } from "./listingHold";
-import { commonsLobbyId } from "./officeFloors";
+import { commonsLobbyId, everOfficeFloor } from "./officeFloors";
 
 // The two moments that decide whether a new lobby lives (2026-11-12, James:
 // "Not a traffic or product problem. It is exposure"). Two strangers built
@@ -119,6 +119,7 @@ export async function tellOwnerOfJoin(opts: {
           ? `${members} in. At ${LISTING_MEMBERS}, Downtown lists it. Say hi.`
           : "Say hi.";
     const url = `/lobby/${encodeURIComponent(lobby.id)}`;
+    const site = everOfficeFloor(lobby.id) ? "ra" : "weered";
     await createNotification({
       userId: lobby.ownerId,
       type: "SYSTEM",
@@ -127,8 +128,12 @@ export async function tellOwnerOfJoin(opts: {
       actionUrl: url,
       actorId: opts.joinerId,
       actorName: opts.joinerName,
+      site,
+      push: false, // sent below, under the lobby's own tag
     }).catch(swallow);
-    await sendPush(lobby.ownerId, { title, body, url, tag: `join-${lobby.id}` }).catch(swallow);
+    await sendPush(lobby.ownerId, { title, body, url, tag: `join-${lobby.id}` }, site).catch(
+      swallow,
+    );
     return true;
   } catch (e: any) {
     log.warn("[join ping]", e?.message || e);

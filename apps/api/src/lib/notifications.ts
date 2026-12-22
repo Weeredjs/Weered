@@ -5,6 +5,7 @@ import { OPERATOR_FACE, send, type Sock } from "./roomState";
 import { NotificationType } from "@prisma/client";
 import { log, swallow } from "./logger";
 import { reachesSocket } from "./messageSite";
+import { blockedEitherWay } from "./blocks";
 
 // Notification + push delivery (web-push + Expo) + DM helpers, extracted
 // from index.ts. wss is injected from main() so the online-check and
@@ -35,9 +36,11 @@ export function send_to_user(userId: string, payload: object) {
   dmDeliver(userId, payload);
 }
 
-export function isUserOnline(userId: string): boolean {
+/** Whether they have the site open; with `site`, that one. A tab on the other
+ *  is not told of it, so it's no reason to skip the push (hardening 2026-12-22). */
+export function isUserOnline(userId: string, site?: string | null): boolean {
   for (const sock of (_wss as any)?.clients ?? []) {
-    if (sock.user?.id === userId) return true;
+    if (sock.user?.id === userId && reachesSocket(site, sock)) return true;
   }
   return false;
 }
@@ -200,8 +203,20 @@ export async function createNotification(opts: {
   meta?: any;
   /** The site it belongs on (a message's bell item); none = both. */
   site?: string;
+  /** False when the caller sends its own push for it. */
+  push?: boolean;
 }) {
   try {
+    // Someone they blocked, or who blocked them, never reaches their bell:
+    // here, once, for every kind (requests, invites, replies, mentions). What
+    // the site itself has to say still does.
+    if (
+      opts.actorId &&
+      opts.actorId !== opts.userId &&
+      opts.type !== "SYSTEM" &&
+      (await blockedEitherWay(opts.userId, opts.actorId))
+    )
+      return;
     const notif = await prisma.notification.create({
       data: {
         userId: opts.userId,
@@ -242,7 +257,7 @@ export async function createNotification(opts: {
     if (matched === 0 && socketUserIds.length > 0) {
       log.log("[notification] target not found among:", JSON.stringify(socketUserIds.slice(0, 10)));
     }
-    if (!isUserOnline(opts.userId)) {
+    if (matched === 0 && opts.push !== false) {
       sendPush(
         opts.userId,
         {

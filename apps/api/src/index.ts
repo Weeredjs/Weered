@@ -336,8 +336,9 @@ import { isMyOfficeRoom } from "./lib/myOffice";
 import { restoreOffices } from "./lib/officeRows";
 import { keptWhenIdle } from "./lib/roomKinds";
 import { chatFor, isPrivateOffice, isVisitor, visitorArrives } from "./lib/officeSeats";
-import { guestMayCall, hostMayCall } from "./lib/guestAllow";
-import { accountChecks, issuedBeforeCutoff } from "./lib/sessionCutoff";
+import { issuedBeforeCutoff } from "./lib/sessionCutoff";
+import { registerSessionFences } from "./lib/sessionFence";
+import { startSessionSweep } from "./lib/sessionSweep";
 import { hostPassStands } from "./lib/hostPass";
 import { sessionHook } from "./lib/sessionHook";
 import { sayRestarting } from "./lib/restartNotice";
@@ -880,87 +881,8 @@ async function main() {
   // (lib/sessionHook.ts).
   app.addHook("onRequest", sessionHook);
 
-  // Guest deny-by-default: a guest token is valid ONLY on a tiny allowlist
-  // (lib/guestAllow.ts); every other HTTP route returns 403. Also enforces
-  // revocation -- a deleted/expired/banned guest row kills all its live tokens
-  // immediately.
-  app.addHook("onRequest", async (req: any, reply: any) => {
-    const a = req.headers.authorization;
-    if (!a) return;
-    let decoded: any = null;
-    try {
-      decoded = jwt.verify(bearerToken(a), JWT_SECRET, {
-        algorithms: ["HS256"],
-      });
-    } catch {
-      return;
-    }
-    const path = String(req.url || "").split("?")[0];
-    // A host pass is fenced the same way (lib/guestAllow.ts hostMayCall).
-    if (decoded?.host) {
-      if (!hostMayCall(path)) return reply.code(403).send({ ok: false, error: "host_forbidden" });
-      if (!(await hostPassStands(decoded, isOfficeStaff)))
-        return reply.code(401).send({ ok: false, error: "pass_revoked" });
-      return;
-    }
-    if (!decoded?.guest) return;
-    const lobbyGuestRead = isLobbyGuest(decoded) && req.method === "GET";
-    if (!guestMayCall(String(req.method || ""), path, lobbyGuestRead)) {
-      return reply.code(403).send({ ok: false, error: "guest_forbidden" });
-    }
-    const gu = await prisma.user
-      .findUnique({
-        where: { id: String(decoded.sub || "") },
-        select: { isGuest: true, banned: true, guestExpiresAt: true },
-      })
-      .catch(() => null);
-    if (
-      !gu ||
-      !gu.isGuest ||
-      gu.banned ||
-      (gu.guestExpiresAt && gu.guestExpiresAt.getTime() < Date.now())
-    ) {
-      return reply.code(401).send({ ok: false, error: "guest_revoked" });
-    }
-  });
-
-  // Revocation for ordinary sessions (audit 2026-09-26). A JWT is checked by
-  // signature alone, so a user banned or deleted after signing in kept a working
-  // REST session for the token's full 7 days, while login and the WebSocket
-  // handshake already refused them (proven: a banned account's old token still
-  // edited its profile). The account is re-read here, cached briefly per user so
-  // a busy page does not cost a query per request. A DB error fails open, as the
-  // maintenance gate below does: a blip must not sign everyone out.
-  // Tokens issued before the account's tokensValidAfter cut-off (a password
-  // reset) are refused here too; the cut-off is cached with the account.
-  const ACCOUNT_CHECK_MS = 15_000;
-  const accountOk = accountChecks; // lib/sessionCutoff.ts: forgotten on every sign-out
-  app.addHook("onRequest", async (req: any, reply: any) => {
-    const au = authFromHeader(req.headers.authorization);
-    if (!au || (au as any).guest || (au as any).host) return;
-    const now = Date.now();
-    let hit = accountOk.get(au.id);
-    if (!hit || now - hit.at > ACCOUNT_CHECK_MS) {
-      const row = await prisma.user
-        .findUnique({
-          where: { id: au.id },
-          select: { banned: true, deletedAt: true, tokensValidAfter: true },
-        })
-        .catch(() => undefined);
-      if (row === undefined) return;
-      // Self-deleted accounts keep their row (deletedAt is set), so check it too.
-      hit = {
-        ok: !!row && !row.banned && !row.deletedAt,
-        validAfter: row?.tokensValidAfter ?? null,
-        at: now,
-      };
-      if (accountOk.size > 50_000) accountOk.clear();
-      accountOk.set(au.id, hit);
-    }
-    if (hit.ok && !issuedBeforeCutoff((au as any).iat, hit.validAfter)) return;
-    if (String(req.url || "").split("?")[0] === "/auth/logout") return; // let the cookie be cleared
-    return reply.code(401).send({ ok: false, error: "session_revoked" });
-  });
+  // Guests to their allowlist, and no session that was ended (lib/sessionFence.ts).
+  registerSessionFences(app, { secret: JWT_SECRET, authFromHeader, isOfficeStaff });
 
   // The door (lib/flood.ts): maintenance, or "at capacity" in a flood. When
   // shut, non-staff get 503. /health, /auth/*, /staff*, the waitlist, the
@@ -1074,8 +996,16 @@ async function main() {
 
   app.addHook("preParsing", async (req, _reply, payload) => {
     if (req.url === "/subscribe/webhook") {
+      // Read before any of Fastify's own limits, so it counts for itself: a
+      // Stripe event is a few KB.
       const chunks: Buffer[] = [];
-      for await (const chunk of payload as any) chunks.push(Buffer.from(chunk));
+      let size = 0;
+      for await (const chunk of payload as any) {
+        size += chunk.length;
+        if (size > 1024 * 1024)
+          throw Object.assign(new Error("body_too_large"), { statusCode: 413 });
+        chunks.push(Buffer.from(chunk));
+      }
       const raw = Buffer.concat(chunks);
       (req as any).rawBody = raw;
       const { Readable } = await import("stream");
@@ -1731,75 +1661,8 @@ async function main() {
   startPressureWatch({ sockets: () => wss.clients.size });
   app.log.info(`WS listening on ws://127.0.0.1:${WS_PORT}`);
 
-  // Guest liveness sweep (60s): WS path mirrors the HTTP revocation hook, so a
-  // banned/expired/deleted guest's live socket is severed promptly, not just on HTTP.
-  setInterval(() => {
-    void (async () => {
-      try {
-        const guestSockets = [...wss.clients].filter((c: any) => c.user?.guest && c.user?.id);
-        if (!guestSockets.length) return;
-        const ids = [...new Set(guestSockets.map((c: any) => c.user.id as string))];
-        const live = await prisma.user.findMany({
-          where: {
-            id: { in: ids },
-            isGuest: true,
-            banned: false,
-            guestExpiresAt: { gt: new Date() },
-          },
-          select: { id: true },
-        });
-        const liveSet = new Set(live.map((u) => u.id));
-        for (const c of guestSockets) {
-          if (!liveSet.has((c as any).user.id)) {
-            try {
-              (c as any).close(4001, "guest_revoked");
-            } catch (e) {
-              swallow(e);
-            }
-          }
-        }
-      } catch (e) {
-        swallow(e);
-      }
-    })();
-  }, 60 * 1000);
-
-  setInterval(() => {
-    void (async () => {
-      // Members too (fan-out audit, 2026-11-13): a socket opened before a
-      // password reset, a ban or a deletion kept working until the next
-      // restart, still receiving and sending as the account. HTTP checks every
-      // request; the socket is now checked once a minute.
-      try {
-        const memberSockets = [...wss.clients].filter(
-          (c: any) => c.user?.id && !c.user.guest && !c.user.host,
-        );
-        if (!memberSockets.length) return;
-        const ids = [...new Set(memberSockets.map((c: any) => c.user.id as string))];
-        const rows = await prisma.user.findMany({
-          where: { id: { in: ids } },
-          select: { id: true, banned: true, deletedAt: true, tokensValidAfter: true },
-        });
-        const byId = new Map(rows.map((r) => [r.id, r]));
-        for (const c of memberSockets) {
-          const row = byId.get((c as any).user.id);
-          const ended =
-            !row ||
-            row.banned ||
-            !!row.deletedAt ||
-            issuedBeforeCutoff((c as any).tokenIat, row.tokensValidAfter);
-          if (!ended) continue;
-          try {
-            (c as any).close(4001, "session_revoked");
-          } catch (e) {
-            swallow(e);
-          }
-        }
-      } catch (e) {
-        swallow(e);
-      }
-    })();
-  }, 60 * 1000);
+  // Sockets and calls that outlived the session behind them (lib/sessionSweep.ts).
+  startSessionSweep({ sockets: () => wss.clients, isOfficeStaff });
 
   // 30s heartbeat: ping every client, terminate any that didn't pong since the
   // previous tick. Reaps stale half-open sockets that otherwise tax all the

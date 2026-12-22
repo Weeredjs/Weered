@@ -21,7 +21,7 @@
 // entered as a guest of that one lobby (routes/guestJoin.ts), so nothing here
 // widens what a guest can reach.
 
-import { activeTenantFloors } from "./officeTenants";
+import { activeTenantFloors, readTenants } from "./officeTenants";
 
 // "space": one of the building's shared rooms that isn't a firm (poker, co-work,
 // study, FakeOut: James 2026-12-05).
@@ -91,4 +91,24 @@ export function commonsLobbyId(): string {
 export function isOfficeFloor(lobbyId: string | null | undefined): boolean {
   if (!lobbyId) return false;
   return officeFloors().some((f) => f.id === lobbyId);
+}
+
+/** A firm's own floors (not the Commons, not a shared space), whether or not
+ *  the firm still pays. What was said on one stays its members' business: a
+ *  floor whose plan ran out left the list above, and its board and its rooms
+ *  were then treated as any gaming lobby's (hardening 2026-12-22). */
+export function firmFloorIds(): string[] {
+  const now = officeFloors()
+    .filter((f) => f.kind === "suite" && f.tier !== "space")
+    .map((f) => f.id);
+  const ever = readTenants()
+    .floors.filter((t) => t.tier !== "space")
+    .map((t) => t.id);
+  return [...new Set([...now, ...ever])];
+}
+
+/** On Reply All now, or a firm's floor that was. For what may be shown of it
+ *  elsewhere; whether it's open for business is isOfficeFloor's. */
+export function everOfficeFloor(lobbyId: string | null | undefined): boolean {
+  return !!lobbyId && (isOfficeFloor(lobbyId) || firmFloorIds().includes(lobbyId));
 }

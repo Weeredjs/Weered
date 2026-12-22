@@ -26,6 +26,7 @@ import type { FastifyInstance } from "fastify";
 import { sendMail } from "../lib/email";
 import { alertOffice } from "../lib/officeAlert";
 import { swallow } from "../lib/logger";
+import { capital, dayWord } from "../lib/floorCalendar";
 import {
   active,
   book,
@@ -238,19 +239,20 @@ async function mailCancelled(b: Booking) {
 
 async function mailReminder(b: Booking) {
   const time = timeText(b.start);
+  const day = dayWord(b.start);
   const first = firstName(b.name);
   await send({
     to: b.email,
     replyTo: JAMES(),
-    subject: `Tomorrow at ${time} Atlantic`,
+    subject: `${capital(day)} at ${time} Atlantic`,
     html: mailHtml([
       `Hi ${esc(first)},`,
-      `A reminder: we meet tomorrow at <b>${esc(time)} Atlantic</b>.`,
+      `A reminder: we meet ${day} at <b>${esc(time)} Atlantic</b>.`,
       `When it's time, come to the office: ${officeA}.`,
       `Can't make it? Reply to this email or call ${PHONE}.`,
       `James`,
     ]),
-    text: `Hi ${first},\n\nA reminder: we meet tomorrow at ${time} Atlantic.\n\nWhen it's time, come to the office: ${OFFICE_SHOWN}.\n\nCan't make it? Reply to this email or call ${PHONE}.\n\nJames\n\n${SIGN_TEXT}`,
+    text: `Hi ${first},\n\nA reminder: we meet ${day} at ${time} Atlantic.\n\nWhen it's time, come to the office: ${OFFICE_SHOWN}.\n\nCan't make it? Reply to this email or call ${PHONE}.\n\nJames\n\n${SIGN_TEXT}`,
   });
 }
 

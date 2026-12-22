@@ -10,7 +10,7 @@ import { OAuth2Client } from "google-auth-library";
 import { prisma } from "../lib/prisma";
 import { bannedMessage } from "../lib/banAppeal";
 import { registrationBlock } from "../lib/registration";
-import { cutoffNow, forgetAccount } from "../lib/sessionCutoff";
+import { endSessions } from "../lib/endSessions";
 import { isOfficeRoom } from "../lib/officeRooms";
 import { accountForGoogle } from "../lib/googleLink";
 import { cleanDisplayName } from "../lib/displayName";
@@ -59,14 +59,30 @@ async function raAccount(req: any, userId: string): Promise<boolean> {
 }
 
 const vouchedSignups = new Map<string, number[]>();
-/** One more sign-up without the captcha from this address this hour, or false. */
-function takeVouchedSignup(ip: string): boolean {
+/** One more sign-up without the captcha this hour: ten from one office's
+ *  address, twenty on one firm's domain whatever the address. It answers with
+ *  how to hand the place back when nothing came of the try (a name taken, an
+ *  address in use), or null when they're used up. It was three an hour, tries
+ *  and all, so the fourth colleague of a firm joining together was turned away
+ *  (hardening 2026-12-22). */
+export function takeVouchedSignup(ip: string, email = ""): (() => void) | null {
   const now = Date.now();
-  const recent = (vouchedSignups.get(ip) || []).filter((t) => now - t < 3_600_000);
-  if (recent.length >= 3) return false;
+  const keys: [string, number][] = [[`ip:${ip}`, 10]];
+  const domain = email.split("@")[1];
+  if (domain) keys.push([`at:${domain}`, 20]);
+  const recent = keys.map(([k]) =>
+    (vouchedSignups.get(k) || []).filter((t) => now - t < 3_600_000),
+  );
+  if (keys.some(([, max], i) => recent[i].length >= max)) return null;
   if (vouchedSignups.size > 20_000) vouchedSignups.clear();
-  vouchedSignups.set(ip, [...recent, now]);
-  return true;
+  keys.forEach(([k], i) => vouchedSignups.set(k, [...recent[i], now]));
+  return () => {
+    for (const [k] of keys) {
+      const had = vouchedSignups.get(k) || [];
+      const at = had.lastIndexOf(now);
+      if (at >= 0) vouchedSignups.set(k, [...had.slice(0, at), ...had.slice(at + 1)]);
+    }
+  };
 }
 
 export default async function authRoutes(app: FastifyInstance, opts: Opts) {
@@ -169,13 +185,13 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
   app.post(
     "/auth/register",
     {
-      // Five new accounts an hour from one address. REGISTER_MAX_PER_HOUR raises
-      // it for the end-to-end stack only, where every test signs up from the
-      // same address and one retry used to trip it; unset (as on the live
-      // site), it is five.
+      // Fifteen tries an hour from one address: an office behind one address,
+      // joining together, with a name or two already taken. Bots are the
+      // captcha's work. REGISTER_MAX_PER_HOUR raises it for the end-to-end
+      // stack only, where every test signs up from the same address.
       config: {
         rateLimit: {
-          max: Math.max(5, Number(process.env.REGISTER_MAX_PER_HOUR) || 5),
+          max: Math.max(15, Number(process.env.REGISTER_MAX_PER_HOUR) || 15),
           timeWindow: "1 hour",
         },
       },
@@ -257,8 +273,14 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
         return reply.code(400).send({ error: "captcha_required", reason: cap.reason });
       // Without the check, three accounts an hour from one address: the page's
       // address said Reply All, and a script can say that too (hardening 2026-12-20).
-      if (!cap.ok && !takeVouchedSignup(req.ip))
-        return reply.code(429).send({ error: "captcha_required", reason: "too_many" });
+      if (!cap.ok) {
+        const giveBack = takeVouchedSignup(req.ip, email || "");
+        if (!giveBack)
+          return reply.code(429).send({ error: "captcha_required", reason: "too_many" });
+        reply.raw.once("finish", () => {
+          if (reply.statusCode >= 400) giveBack();
+        });
+      }
       const blocked = await registrationBlock(getSiteConfig);
       if (blocked) return reply.code(403).send({ error: blocked });
       // A name someone else has: the next free one (lyn_mcgaughey_2).
@@ -389,13 +411,23 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       config: { rateLimit: { max: 5, timeWindow: "1 hour" } },
     },
     async (req, reply) => {
+      // Whoever is signed in, else the username or the address they type.
+      // Reply All makes the username from the person's name, so few know it.
       const body: any = (req as any).body || {};
-      const username = (typeof body.username === "string" ? body.username : "")
+      const typed = (typeof body.username === "string" ? body.username : "")
         .trim()
         .toLowerCase()
-        .slice(0, 32);
-      if (!username) return reply.send({ ok: true });
-      const la = await prisma.localAuth.findUnique({ where: { username } }).catch(() => null);
+        .slice(0, 254);
+      const me = authFromHeader(req.headers?.authorization);
+      const where = me
+        ? { userId: me.id }
+        : typed.includes("@")
+          ? { email: typed }
+          : { username: typed.slice(0, 32) };
+      if (!me && !typed) return reply.send({ ok: true });
+      const la = await prisma.localAuth.findFirst({ where }).catch(() => null);
+      if (me && la?.emailVerified) return reply.send({ ok: true, confirmed: true });
+      if (me && !la?.email) return reply.send({ ok: true, none: true });
       if (la && la.email && !la.emailVerified) {
         const verifyToken = randomBytes(32).toString("hex");
         const verifyTokenExp = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -405,7 +437,7 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
         });
         const ra = await raAccount(req, la.userId);
         const tmpl = buildVerifyEmail({
-          username,
+          username: la.username,
           token: verifyToken,
           brand: ra ? "replyall" : "weered",
         });
@@ -415,6 +447,8 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
           html: tmpl.html,
           ...(ra ? raMailOpts() : {}),
         }).catch(swallow);
+        // Said outright only to the account's own holder.
+        if (me) return reply.send({ ok: true, sent: true });
       }
       return reply.send({ ok: true });
     },
@@ -490,15 +524,19 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       const passwordHash = await bcrypt.hash(password, 10);
       await prisma.localAuth.update({
         where: { id: la.id },
-        data: { passwordHash, passwordResetToken: null, passwordResetTokenExp: null },
+        data: {
+          passwordHash,
+          passwordResetToken: null,
+          passwordResetTokenExp: null,
+          // The link came out of that address's own mail, which is all that
+          // confirming it ever showed.
+          ...(la.email ? { emailVerified: true, verifyToken: null, verifyTokenExp: null } : {}),
+        },
       });
+      if (la.email && !la.emailVerified) await joinByDomain(la.userId).catch(() => null);
       // A new password ends every existing session: a stolen token used to
       // outlive the reset for its full 7 days (audit 2026-09-27).
-      await prisma.user.update({
-        where: { id: la.userId },
-        data: { tokensValidAfter: cutoffNow() },
-      });
-      forgetAccount(la.userId);
+      await endSessions(la.userId); // and its alerts, wherever they were turned on
       return reply.send({ ok: true });
     },
   );
@@ -675,10 +713,7 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       const u = authFromHeader((req.headers as any).authorization) as any;
       if (!u || u.guest || u.host)
         return reply.code(401).send({ ok: false, error: "unauthorized" });
-      await prisma.user.update({ where: { id: u.id }, data: { tokensValidAfter: cutoffNow() } });
-      forgetAccount(u.id);
-      await prisma.pushSubscription.deleteMany({ where: { userId: u.id } }).catch(swallow);
-      await prisma.expoPushToken.deleteMany({ where: { userId: u.id } }).catch(swallow);
+      await endSessions(u.id);
       log.info("[auth] signed out of every device", u.id);
       clearAuthCookie(reply);
       return reply.send({ ok: true });

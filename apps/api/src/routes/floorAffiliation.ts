@@ -21,6 +21,7 @@ import {
   floorPeople,
   onDomain,
   readAff,
+  takeOff,
   writeAff,
 } from "../lib/floorAffiliation";
 import { staffHere } from "../lib/isStaffUser";
@@ -101,7 +102,7 @@ export async function joinByDomain(userId: string): Promise<string | null> {
   for (const f of Object.values(a.floors))
     if (f.people?.[userId]?.status === "approved") return null;
   const hit = Object.entries(a.floors).find(
-    ([id, f]) => isOfficeFloor(id) && onDomain(email, f.domains),
+    ([id, f]) => isOfficeFloor(id) && !f.out?.[userId] && onDomain(email, f.domains),
   );
   if (!hit) return null;
   const l = await prisma.lobby.findUnique({
@@ -219,8 +220,9 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
     }
     fp.domains = domains;
     // Those already waiting whose proven address is now on the list are in.
-    for (const p of Object.values(fp.people))
-      if (p.status === "requested" && onDomain(p.email, domains)) {
+    // Not someone the owner took off: they're the owner's to answer.
+    for (const [uid, p] of Object.entries(fp.people))
+      if (p.status === "requested" && fp.out?.[uid] !== "removed" && onDomain(p.email, domains)) {
         p.status = "approved";
         p.via = "domain";
       }
@@ -280,8 +282,15 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
         if (id !== f.id) delete other.people?.[uid];
       p.status = "approved";
       p.via = "owner";
-    } else if (action === "remove") delete fp.people[uid];
-    else if (action === "fathom_on" || action === "fathom_off") {
+      delete fp.out?.[uid];
+    } else if (action === "remove") {
+      takeOff(fp, uid, "removed");
+      // Their place on the floor goes with it, unless they run it with the
+      // owner (that is Admin's to change).
+      void prisma.lobbyMember
+        .deleteMany({ where: { lobbyId: f.id, userId: uid, roleLevel: { lt: 3 } } })
+        .catch(swallow);
+    } else if (action === "fathom_on" || action === "fathom_off") {
       if (p.status !== "approved")
         return reply.code(409).send({ ok: false, error: "not_approved" });
       p.fathom = action === "fathom_on";
@@ -295,10 +304,7 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
     if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
     const id = String((req.params as any).id || "");
     const a = readAff();
-    if (a.floors[id]?.people?.[u.id]) {
-      delete a.floors[id].people[u.id];
-      writeAff(a);
-    }
+    if (a.floors[id] && takeOff(a.floors[id], u.id, "left")) writeAff(a);
     return reply.send({ ok: true });
   });
 

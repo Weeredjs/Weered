@@ -5,6 +5,7 @@ import { prisma } from "../lib/prisma";
 import { log, swallow } from "../lib/logger";
 import { isStaffRole } from "../lib/lobbyAuth";
 import { roleHere } from "../lib/floorStaff";
+import { isMyOfficeRoom } from "../lib/myOffice";
 import { applyLobbyRank } from "../lib/lobbyRankLive";
 import { sendMail } from "../lib/email";
 import { tierAtLeast } from "../lib/tiers";
@@ -169,7 +170,8 @@ export default async function handoverRoutes(
         });
         if (prev && prev !== u.id)
           await tx.room.updateMany({
-            where: { lobbyId: lobby.id, ownerId: prev },
+            // Not the builder's own office, which only stands on this floor.
+            where: { lobbyId: lobby.id, ownerId: prev, NOT: { id: { startsWith: "my-" } } },
             data: { ownerId: u.id },
           });
         await tx.lobbyMember.upsert({
@@ -196,7 +198,8 @@ export default async function handoverRoutes(
     // Rooms held in memory carry their owner too.
     if (prev && prev !== u.id)
       for (const r of rooms.values())
-        if (r?.lobbyId === lobby.id && r.ownerId === prev) r.ownerId = u.id;
+        if (r?.lobbyId === lobby.id && r.ownerId === prev && !isMyOfficeRoom(String(r.roomId)))
+          r.ownerId = u.id;
     // And the ranks: the builder went on running its rooms, and the new owner
     // had none, until each of them left and came back.
     if (prev && prev !== u.id) applyLobbyRank(lobby.id, prev, 0);

@@ -51,6 +51,9 @@ export function makeVerifyToken(secret: string) {
         // Who issued the pass: hostPassStands checks it, on the socket too
         // (dropped here, a revoked pass still signed a socket in; 2026-12-11).
         if (typeof decoded?.by === "string") (out as any).by = decoded.by;
+        // When the pass itself runs out: a ticket carries its pass's end, so a
+        // socket ends with it (lib/sessionSweep.ts).
+        (out as any).passExp = Number(decoded?.passExp || decoded?.exp) || 0;
       }
       return out;
     } catch {
