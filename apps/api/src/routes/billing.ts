@@ -4,7 +4,8 @@ import type { FastifyInstance } from "fastify";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
-import { STRIPE_LIVE_STATUSES, paidThroughStripe } from "../lib/stripeTier";
+import { STRIPE_LIVE_STATUSES, paidThroughStripe, setPlanByHand } from "../lib/stripeTier";
+import { grantLobbyTier, revokeLobbyTier } from "../lib/lobbyTierGrant";
 import { SOLD_TIERS } from "../lib/tiers";
 import { createHmac, timingSafeEqual, randomUUID } from "crypto";
 
@@ -227,6 +228,16 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
       const body: any = (req as any).body || {};
       const pct = Math.min(Math.max(Number(body.revenueSharePct) || 0, 0), 100);
       await prisma.lobby.update({ where: { id: ctx.lobby.id }, data: { revenueSharePct: pct } });
+      await prisma.lobbyAudit.create({
+        data: {
+          id: randomUUID(),
+          lobbyId: ctx.lobby.id,
+          type: "revenue_share",
+          actorId: ctx.user.id,
+          actorName: ctx.user.name,
+          note: `${ctx.lobby.revenueSharePct ?? 0}% -> ${pct}%`,
+        },
+      });
       return reply.send({ ok: true, revenueSharePct: pct });
     },
   );
@@ -372,7 +383,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
         "line_items[0][price]": priceId,
         "line_items[0][quantity]": "1",
         mode: "subscription",
-        success_url: `${SITE_URL}/subscribe/success?session_id={CHECKOUT_SESSION_ID}`,
+        success_url: `${SITE_URL}/subscribe?success=true`,
         cancel_url: `${SITE_URL}/subscribe`,
         "metadata[weered_user_id]": u.id,
         "metadata[tier]": tier,
@@ -523,85 +534,6 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
   // tier back (review 2026-10-06). Unpaid can recover by paying, so it is not here.
   const TERMINAL_STATUSES = new Set(["canceled", "incomplete_expired"]);
 
-  const lobbyRoleFor = (level: number) => (level >= 4 ? "OWNER" : level >= 3 ? "MOD" : "MEMBER");
-
-  type TierSubRow = {
-    id: string;
-    lobbyId: string;
-    userId: string;
-    lobbyTierId: string;
-    priorLevel?: number | null;
-    grantedLevel?: number | null;
-  };
-
-  /** Give a lobby-tier subscriber their level, recording exactly what changed. */
-  async function grantLobbyTier(lts: TierSubRow) {
-    const lobbyTier = await prisma.lobbyTier.findUnique({ where: { id: lts.lobbyTierId } });
-    if (!lobbyTier) return null;
-    const where = { lobbyId_userId: { lobbyId: lts.lobbyId, userId: lts.userId } };
-    // Someone banned after paying keeps the ban: no seat comes with the tier.
-    if (await prisma.lobbyBan.findUnique({ where, select: { id: true } }).catch(() => null))
-      return null;
-    const member = await prisma.lobbyMember.findUnique({ where });
-    const prior = member ? (member.roleLevel ?? 1) : 0;
-    let granted: number | null = null;
-    if (!member) {
-      await prisma.lobbyMember.create({
-        data: {
-          lobbyId: lts.lobbyId,
-          userId: lts.userId,
-          roleLevel: lobbyTier.grantLevel,
-          role: "MEMBER",
-          name: "",
-        },
-      });
-      granted = lobbyTier.grantLevel;
-    } else if (prior < lobbyTier.grantLevel) {
-      await prisma.lobbyMember.update({
-        where,
-        data: { roleLevel: lobbyTier.grantLevel, role: lobbyRoleFor(lobbyTier.grantLevel) },
-      });
-      granted = lobbyTier.grantLevel;
-    }
-    await prisma.lobbyTierSub.update({
-      where: { id: lts.id },
-      data: { priorLevel: prior, grantedLevel: granted },
-    });
-    return lobbyTier;
-  }
-
-  /**
-   * Take back what a lobby-tier subscription gave, and only that: the member
-   * returns to the level they had before, unless an admin has changed their
-   * level since (that change is the admin's to keep). Safe to repeat.
-   */
-  async function revokeLobbyTier(lts: TierSubRow) {
-    const lobbyTier = await prisma.lobbyTier.findUnique({ where: { id: lts.lobbyTierId } });
-    const where = { lobbyId_userId: { lobbyId: lts.lobbyId, userId: lts.userId } };
-    const member = await prisma.lobbyMember.findUnique({ where });
-    let level = member ? (member.roleLevel ?? 1) : 0;
-    if (member) {
-      if (lts.priorLevel === null || lts.priorLevel === undefined) {
-        // Subscribed before the change was recorded: the old rule.
-        if (lobbyTier && level === lobbyTier.grantLevel) level = 1;
-      } else if (lts.grantedLevel != null && level === lts.grantedLevel) {
-        level = Math.max(1, lts.priorLevel);
-      }
-      if (level !== member.roleLevel) {
-        await prisma.lobbyMember.update({
-          where,
-          data: { roleLevel: level, role: lobbyRoleFor(level) },
-        });
-      }
-    }
-    // Nothing is left to undo, whatever arrives next.
-    await prisma.lobbyTierSub.update({
-      where: { id: lts.id },
-      data: { priorLevel: level, grantedLevel: null },
-    });
-    return lobbyTier;
-  }
-
   /** The platform tier goes; `final` also marks the subscription row finished. */
   async function revokePlatformSub(
     dbSub: { id: string; userId: string },
@@ -646,7 +578,10 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
     if (subId) {
       const platform = await prisma.subscription.findUnique({ where: { stripeSubId: subId } });
       const lobby = await prisma.lobbyTierSub.findUnique({ where: { stripeSubId: subId } });
-      if (platform || lobby) return { subId, platform, lobby };
+      // The invoice names the subscription: that one and no other. An old one we
+      // no longer hold used to fall through to "their one live subscription", so
+      // refunding last year's charge ended this year's plan (2026-12-22).
+      return { subId, platform, lobby };
     }
     const customer = typeof charge?.customer === "string" ? charge.customer : charge?.customer?.id;
     if (!customer) return null;
@@ -659,6 +594,27 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
     const platform = platforms[0] || null;
     const lobby = lobbies[0] || null;
     return { subId: (platform || lobby)?.stripeSubId || null, platform, lobby };
+  }
+
+  /** The subscription a finished checkout made, as Stripe has it now: a resent
+   *  event can arrive after it was cancelled, and used to switch the plan back
+   *  on for good. Unreadable means try again later (Stripe retries a 500). */
+  async function checkoutSub(subId: string) {
+    const s = await stripeReq("GET", `/subscriptions/${subId}`);
+    if (!s?.id) throw new Error("subscription_unreadable");
+    return s;
+  }
+
+  /** Two checkouts finished for one plan: the row can hold one subscription, so
+   *  the earlier one stops renewing rather than billing on unseen. */
+  async function endReplaced(
+    row: { stripeSubId: string | null; status: string } | null,
+    by: string,
+  ) {
+    const old = row?.stripeSubId;
+    if (!old || old === by || !ENTITLED_STATUSES.has(String(row?.status))) return;
+    await stripeReq("POST", `/subscriptions/${old}`, { cancel_at_period_end: "true" });
+    log.warn("[stripe webhook] a second checkout replaced", old);
   }
 
   /** A full refund or a chargeback: stop billing and take the entitlement now. */
@@ -745,7 +701,14 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
           const lobbyId = session?.metadata?.lobby_id;
           const lobbyTierId = session?.metadata?.lobby_tier_id;
           if (userId && subId && lobbyId && lobbyTierId) {
-            const stripeSub = await stripeReq("GET", `/subscriptions/${subId}`);
+            const stripeSub = await checkoutSub(subId);
+            if (TERMINAL_STATUSES.has(stripeSub.status)) return reply.send({ ok: true });
+            await endReplaced(
+              (await prisma.lobbyTierSub.findUnique({
+                where: { lobbyId_userId: { lobbyId, userId } },
+              })) ?? null,
+              subId,
+            );
             await prisma.lobbyTierSub.upsert({
               where: { lobbyId_userId: { lobbyId, userId } },
               update: {
@@ -786,7 +749,9 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
           }
         } else {
           if (userId && subId) {
-            const stripeSub = await stripeReq("GET", `/subscriptions/${subId}`);
+            const stripeSub = await checkoutSub(subId);
+            if (TERMINAL_STATUSES.has(stripeSub.status)) return reply.send({ ok: true });
+            await endReplaced(await prisma.subscription.findUnique({ where: { userId } }), subId);
             // The tier the price sells, then the one the checkout asked for.
             const tier =
               tierForPrice(String(stripeSub?.items?.data?.[0]?.price?.id || "")) ??
@@ -833,17 +798,16 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
           });
           const was = (row: { status: string } | null) => String(row?.status || "");
           const now = String(stripeSub.status || "");
+          // What changes comes first and the new status is saved last: a try cut
+          // off in between is seen as unfinished when Stripe sends it again.
+          const saved = {
+            status: stripeSub.status,
+            cancelAtPeriodEnd: Boolean(stripeSub.cancel_at_period_end),
+            currentPeriodEnd: stripeSub.current_period_end
+              ? new Date(stripeSub.current_period_end * 1000)
+              : null,
+          };
           if (dbSub && !TERMINAL_STATUSES.has(was(dbSub))) {
-            await prisma.subscription.update({
-              where: { stripeSubId: subId },
-              data: {
-                status: stripeSub.status,
-                cancelAtPeriodEnd: Boolean(stripeSub.cancel_at_period_end),
-                currentPeriodEnd: stripeSub.current_period_end
-                  ? new Date(stripeSub.current_period_end * 1000)
-                  : null,
-              },
-            });
             // A plan switch in the billing portal (Indicted <-> Felon) arrives as an
             // update carrying the new price; the tier follows it.
             const planTier = tierForPrice(String(stripeSub.items?.data?.[0]?.price?.id || ""));
@@ -873,26 +837,23 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
             } else if (ENTITLED_STATUSES.has(now) && ENDED_STATUSES.has(was(dbSub))) {
               await restorePlatformSub(dbSub);
             }
+            await prisma.subscription.update({ where: { stripeSubId: subId }, data: saved });
           }
           const lobbyTierSub = await prisma.lobbyTierSub.findUnique({
             where: { stripeSubId: subId },
           });
           if (lobbyTierSub && !TERMINAL_STATUSES.has(was(lobbyTierSub))) {
-            await prisma.lobbyTierSub.update({
-              where: { stripeSubId: subId },
-              data: {
-                status: stripeSub.status,
-                cancelAtPeriodEnd: Boolean(stripeSub.cancel_at_period_end),
-                currentPeriodEnd: stripeSub.current_period_end
-                  ? new Date(stripeSub.current_period_end * 1000)
-                  : null,
-              },
-            });
             if (ENDED_STATUSES.has(now) && !ENDED_STATUSES.has(was(lobbyTierSub))) {
               await revokeLobbyTier(lobbyTierSub);
-            } else if (ENTITLED_STATUSES.has(now) && ENDED_STATUSES.has(was(lobbyTierSub))) {
+            } else if (
+              ENTITLED_STATUSES.has(now) &&
+              // Paying again, or kept after they left the lobby and set it to end.
+              (ENDED_STATUSES.has(was(lobbyTierSub)) ||
+                (lobbyTierSub.cancelAtPeriodEnd && !stripeSub.cancel_at_period_end))
+            ) {
               await grantLobbyTier(lobbyTierSub);
             }
+            await prisma.lobbyTierSub.update({ where: { stripeSubId: subId }, data: saved });
           }
         }
       }
@@ -979,15 +940,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
       }
       if (await paidThroughStripe(targetId))
         return reply.code(409).send({ ok: false, error: "paid_through_stripe" });
-      await prisma.subscription.upsert({
-        where: { userId: targetId },
-        update: { tier: tier as SubTier, status: tier === "FREE" ? "inactive" : "active" },
-        create: {
-          userId: targetId,
-          tier: tier as SubTier,
-          status: tier === "FREE" ? "inactive" : "active",
-        },
-      });
+      await setPlanByHand(targetId, tier as SubTier);
       const userTier = tier === "FREE" ? "INNOCENT" : (tier as Exclude<SubTier, "FREE">);
       await prisma.user.update({ where: { id: targetId }, data: { tier: userTier } });
       await globalAudit(u.id, u.name, "subscription_grant", targetId, undefined, { tier });

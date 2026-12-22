@@ -391,3 +391,134 @@ describe("the billing portal", () => {
     await app.close();
   });
 });
+
+// Hardening 2026-12-22: events that arrive twice or late, and what a tier
+// leaves behind when it ends.
+describe("Stripe's events, twice or late", () => {
+  it("a repeated checkout event still lets the tier be taken back", async () => {
+    const app = await makeApp();
+    const uid = await newUser();
+    const { lobbyId, tierId } = await lobbyWithTier(3);
+    await prisma.lobbyMember.create({
+      data: { lobbyId, userId: uid, name: "ent", role: "MEMBER", roleLevel: 1 },
+    });
+    const subId = await buyLobbyTier(app, lobbyId, tierId, uid);
+    const again = {
+      subscription: subId,
+      customer: "cus_x",
+      metadata: {
+        sub_type: "lobby_tier",
+        lobby_id: lobbyId,
+        lobby_tier_id: tierId,
+        weered_user_id: uid,
+      },
+    };
+    await send(app, "checkout.session.completed", again);
+    expect(await levelOf(lobbyId, uid)).toBe(3);
+    await send(app, "customer.subscription.deleted", { id: subId });
+    expect(await levelOf(lobbyId, uid)).toBe(1);
+    await app.close();
+  });
+
+  it("a checkout event after the cancellation doesn't switch the plan back on", async () => {
+    const app = await makeApp();
+    const uid = await newUser();
+    stubStripe({ "GET /subscriptions/sub_dead": { id: "sub_dead", status: "canceled" } });
+    await send(app, "checkout.session.completed", {
+      subscription: "sub_dead",
+      customer: "cus_dead",
+      metadata: { weered_user_id: uid, tier: "FELON" },
+    });
+    expect((await prisma.user.findUnique({ where: { id: uid } }))?.tier).toBe("INNOCENT");
+    await app.close();
+  });
+
+  it("refunding an old subscription's charge leaves the current plan alone", async () => {
+    const app = await makeApp();
+    const uid = await newUser("FELON");
+    const sub = await platformSub(uid);
+    stubStripe({ "GET /invoices/in_old": { id: "in_old", subscription: "sub_last_year" } });
+    await send(app, "charge.refunded", {
+      id: "ch_old",
+      refunded: true,
+      invoice: "in_old",
+      customer: sub.stripeCustomerId,
+    });
+    expect(calls).not.toContainEqual({
+      method: "DELETE",
+      path: `/subscriptions/${sub.stripeSubId}`,
+    });
+    expect((await prisma.user.findUnique({ where: { id: uid } }))?.tier).toBe("FELON");
+    await app.close();
+  });
+
+  it("a second checkout stops the first subscription renewing", async () => {
+    const app = await makeApp();
+    const uid = await newUser("INDICTED");
+    const first = await platformSub(uid, { tier: "INDICTED" });
+    stubStripe({ "GET /subscriptions/sub_second": { id: "sub_second", status: "active" } });
+    await send(app, "checkout.session.completed", {
+      subscription: "sub_second",
+      customer: first.stripeCustomerId,
+      metadata: { weered_user_id: uid, tier: "FELON" },
+    });
+    expect(calls).toContainEqual({ method: "POST", path: `/subscriptions/${first.stripeSubId}` });
+    expect((await prisma.user.findUnique({ where: { id: uid } }))?.tier).toBe("FELON");
+    await prisma.subscription.updateMany({
+      where: { userId: uid },
+      data: { stripeSubId: "sub_" + tag() },
+    });
+    await app.close();
+  });
+});
+
+describe("a paid seat", () => {
+  it("in a subscribers' lobby goes when the tier does; elsewhere they stay a member", async () => {
+    const app = await makeApp();
+    for (const [mode, after] of [
+      ["PAID", null],
+      ["OPEN", 1],
+    ] as const) {
+      const uid = await newUser();
+      const { lobbyId, tierId } = await lobbyWithTier(2);
+      await prisma.lobby.update({ where: { id: lobbyId }, data: { joinMode: mode } });
+      const subId = await buyLobbyTier(app, lobbyId, tierId, uid);
+      expect(await levelOf(lobbyId, uid)).toBe(2);
+      await send(app, "customer.subscription.deleted", { id: subId });
+      expect(await levelOf(lobbyId, uid)).toBe(after);
+    }
+    await app.close();
+  });
+
+  it("comes back when a member who left keeps their subscription after all", async () => {
+    const app = await makeApp();
+    const uid = await newUser();
+    const { lobbyId, tierId } = await lobbyWithTier(2);
+    const subId = await buyLobbyTier(app, lobbyId, tierId, uid);
+    // Left the lobby: out, and set to end (lib/lobbyTierEnd.ts).
+    await prisma.lobbyMember.delete({ where: { lobbyId_userId: { lobbyId, userId: uid } } });
+    await prisma.lobbyTierSub.update({
+      where: { stripeSubId: subId },
+      data: { cancelAtPeriodEnd: true },
+    });
+    await send(app, "customer.subscription.updated", {
+      id: subId,
+      status: "active",
+      cancel_at_period_end: false,
+    });
+    expect(await levelOf(lobbyId, uid)).toBe(2);
+    await app.close();
+  });
+});
+
+describe("a plan set by hand", () => {
+  it("doesn't read as a live Stripe plan when the old one was cancelled", async () => {
+    const { paidThroughStripe, setPlanByHand } = await import("../../src/lib/stripeTier");
+    const uid = await newUser();
+    await platformSub(uid, { status: "canceled", tier: "FREE" });
+    await setPlanByHand(uid, "FELON");
+    expect(await paidThroughStripe(uid)).toBe(false);
+    const row = await prisma.subscription.findUnique({ where: { userId: uid } });
+    expect(row).toMatchObject({ tier: "FELON", status: "active", stripeSubId: null });
+  });
+});

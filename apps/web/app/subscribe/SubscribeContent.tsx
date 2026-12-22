@@ -399,12 +399,17 @@ export default function SubscribeContent() {
             </div>
           )}
 
-          {sub?.status === "active" && (
+          {["active", "trialing", "past_due", "unpaid"].includes(sub?.status) && (
             <div className="sub-status">
               <div>
                 <div style={{ fontWeight: 700, fontSize: 14, color: "rgba(243,244,246,.9)" }}>
                   Current plan: <span style={{ color: "rgb(216,180,254)" }}>{currentTier}</span>
                 </div>
+                {(sub.status === "past_due" || sub.status === "unpaid") && (
+                  <div style={{ fontSize: 11, color: "rgb(252,165,165)", marginTop: 3 }}>
+                    Your last payment didn&apos;t go through. Fix your card under Manage Billing.
+                  </div>
+                )}
                 {sub.currentPeriodEnd && (
                   <div style={{ fontSize: 11, opacity: 0.5, marginTop: 3 }}>
                     {sub.cancelAtPeriodEnd ? "Cancels" : "Renews"} on{" "}

@@ -36,6 +36,8 @@ type Tier = {
   color: string | null;
   sortOrder: number;
 };
+/** Still held, card trouble included: Manage is how that gets fixed. */
+const HELD = ["active", "trialing", "past_due", "unpaid"];
 type MySub = { status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean } | null;
 
 export default function LobbyTierCards({ lobbyId }: { lobbyId: string }) {
@@ -91,6 +93,7 @@ export default function LobbyTierCards({ lobbyId }: { lobbyId: string }) {
 
   if (loading || tiers.length === 0) return null;
 
+  const paying = HELD.includes(String(mySub?.status || ""));
   return (
     <div style={{ padding: "16px 0" }}>
       <div
@@ -107,7 +110,7 @@ export default function LobbyTierCards({ lobbyId }: { lobbyId: string }) {
       </div>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         {tiers.map((t) => {
-          const isCurrent = myTier?.id === t.id && mySub?.status === "active";
+          const isCurrent = myTier?.id === t.id && paying;
           const accent = t.color || "#7C3AED";
           return (
             <div
@@ -150,6 +153,11 @@ export default function LobbyTierCards({ lobbyId }: { lobbyId: string }) {
                   >
                     CURRENT TIER
                   </div>
+                  {mySub?.status !== "active" && mySub?.status !== "trialing" && (
+                    <div style={{ fontSize: 11, color: "rgb(252,165,165)" }}>
+                      Your last payment didn&apos;t go through. Press Manage to fix your card.
+                    </div>
+                  )}
                   {mySub?.cancelAtPeriodEnd && mySub?.currentPeriodEnd && (
                     <div style={{ fontSize: 10, opacity: 0.5 }}>
                       Expires {new Date(mySub.currentPeriodEnd).toLocaleDateString()}
@@ -174,7 +182,7 @@ export default function LobbyTierCards({ lobbyId }: { lobbyId: string }) {
               ) : (
                 <button
                   onClick={() => checkout(t.id)}
-                  disabled={checking === t.id || mySub?.status === "active"}
+                  disabled={checking === t.id || paying}
                   style={{
                     marginTop: 4,
                     padding: "8px 16px",
@@ -185,7 +193,7 @@ export default function LobbyTierCards({ lobbyId }: { lobbyId: string }) {
                     cursor: "pointer",
                     color: "rgba(243,244,246,.95)",
                     fontWeight: 700,
-                    opacity: mySub?.status === "active" ? 0.4 : 1,
+                    opacity: paying ? 0.4 : 1,
                   }}
                 >
                   {checking === t.id ? "Redirecting..." : "Subscribe"}

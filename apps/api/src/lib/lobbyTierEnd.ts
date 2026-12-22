@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import { log, swallow } from "./logger";
+import { stopRenewalsOf } from "./floorCheckout";
 
 /**
  * Someone out of a lobby stops paying for its tier.
@@ -74,6 +75,8 @@ export async function endAllBillingFor(
       .catch(() => [] as Array<{ lobbyId: string }>);
     for (const lobbyId of new Set(tiers.map((t) => t.lobbyId)))
       await endLobbyTier(lobbyId, userId, stripePost);
+    // And any firm's floor they own on Reply All, billed by Scotia Blue's Stripe.
+    await stopRenewalsOf(userId);
   } catch (e) {
     swallow(e);
   }
