@@ -217,9 +217,10 @@ export async function handleRoomMod(
     const set = room.pending.get(targetId);
     if (set && set.size) {
       for (const s of set) {
-        if (!s.user || s.user.id !== targetId) continue;
-        await doJoin(s, roomId);
-        send(s, { type: "room:admitted", roomId });
+        // Only a page still open and still at this door.
+        if (s.user?.id !== targetId || s.pendingRoomId !== room.roomId || s.readyState > 1)
+          continue;
+        if (await doJoin(s, roomId)) send(s, { type: "room:admitted", roomId });
       }
     }
     removePending(room, targetId);

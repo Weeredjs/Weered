@@ -109,6 +109,19 @@ function filenameFromUrl(url: string): string | null {
   return m ? m[1] : null;
 }
 
+/** A contest's entries, best first, by the votes themselves: the running count
+ *  beside each entry is for showing, the votes decide who won. */
+async function countedEntries(db: typeof prisma, contestId: string) {
+  const [entries, votes] = await Promise.all([
+    db.flairSubmission.findMany({ where: { contestId }, orderBy: { createdAt: "asc" } }),
+    db.flairVote.groupBy({ by: ["submissionId"], where: { contestId }, _count: { _all: true } }),
+  ]);
+  const by = new Map(votes.map((v) => [v.submissionId, v._count._all]));
+  return entries
+    .map((e) => ({ ...e, voteCount: by.get(e.id) || 0 }))
+    .sort((a, b) => b.voteCount - a.voteCount);
+}
+
 export default async function flairContestsRoutes(app: FastifyInstance, opts: Opts) {
   const {
     authFromHeader,
@@ -518,20 +531,23 @@ export default async function flairContestsRoutes(app: FastifyInstance, opts: Op
     }
 
     if (existing) {
-      await prisma.$transaction([
-        prisma.flairVote.update({
-          where: { id: existing.id },
+      // Only a vote still standing where it was read is moved: several sent at
+      // once each took the same old one off and put a new one on.
+      await prisma.$transaction(async (tx) => {
+        const moved = await tx.flairVote.updateMany({
+          where: { id: existing.id, submissionId: existing.submissionId },
           data: { submissionId },
-        }),
-        prisma.flairSubmission.update({
+        });
+        if (!moved.count) return;
+        await tx.flairSubmission.update({
           where: { id: existing.submissionId },
           data: { voteCount: { decrement: 1 } },
-        }),
-        prisma.flairSubmission.update({
+        });
+        await tx.flairSubmission.update({
           where: { id: submissionId },
           data: { voteCount: { increment: 1 } },
-        }),
-      ]);
+        });
+      });
     } else {
       await prisma.$transaction([
         prisma.flairVote.create({
@@ -603,10 +619,7 @@ export default async function flairContestsRoutes(app: FastifyInstance, opts: Op
     if (!c) return { ok: false, error: "not_found" };
     if (c.status !== "VOTING") return { ok: false, error: "not_in_voting" };
 
-    const submissions = await prisma.flairSubmission.findMany({
-      where: { contestId },
-      orderBy: [{ voteCount: "desc" }, { createdAt: "asc" }],
-    });
+    const submissions = await countedEntries(prisma, contestId);
 
     if (submissions.length === 0) {
       const updated = await prisma.flairContest.update({
@@ -727,10 +740,7 @@ export async function tickContestStates(
     });
     for (const c of ending) {
       try {
-        const subs = await prismaClient.flairSubmission.findMany({
-          where: { contestId: c.id },
-          orderBy: [{ voteCount: "desc" }, { createdAt: "asc" }],
-        });
+        const subs = await countedEntries(prismaClient, c.id);
         if (subs.length === 0) {
           await prismaClient.flairContest.update({
             where: { id: c.id },

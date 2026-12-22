@@ -1,3 +1,4 @@
+import { withdrawKnock } from "../lib/knocks";
 import { swallow } from "../lib/logger";
 import { prisma } from "../lib/prisma";
 import { publishState } from "../lib/roomState";
@@ -214,21 +215,7 @@ export function handleClose(
 ): void {
   const { rooms, isUserOnline, send, leaveRoom, wss } = opts;
 
-  if (ws.pendingRoomId && ws.user) {
-    const r = rooms.get(ws.pendingRoomId);
-    if (r) {
-      const set = r.pending.get(ws.user.id);
-      if (set) set.delete(ws);
-      if (set && set.size === 0) {
-        r.pending.delete(ws.user.id);
-        // Their knock leaves with them: knocks from closed tabs used to pile
-        // up in the moderators' list (2026-10-31).
-        const before = r.knocks.length;
-        r.knocks = r.knocks.filter((k: any) => k.userId !== ws.user.id);
-        if (r.knocks.length !== before) publishState(r);
-      }
-    }
-  }
+  withdrawKnock(ws);
   if (ws.user) {
     const closingUserId = ws.user.id;
     const closingUserName = ws.user.name;

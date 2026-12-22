@@ -121,6 +121,9 @@ office-floors.json.tmp
 fathom-links.json
 fathom-links.json.*.tmp
 my-offices.json
+office-seats.json
+*.json.*.tmp
+*.json.tmp
 my-offices.json.*.tmp
 pro-profiles.json
 pro-profiles.json.*.tmp

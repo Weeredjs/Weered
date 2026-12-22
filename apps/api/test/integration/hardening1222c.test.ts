@@ -11,6 +11,7 @@ import crewsRoutes from "../../src/routes/crews";
 import socialRoutes from "../../src/routes/social";
 import invitesRoutes from "../../src/routes/invites";
 import forumRoutes from "../../src/routes/forum";
+import flairContestRoutes from "../../src/routes/flair-contests";
 import { buildTestApp, testAuthFromHeader, testToken } from "../helpers/buildTestApp";
 import { prisma } from "../../src/lib/prisma";
 
@@ -361,5 +362,51 @@ describe("forum rules and bans", () => {
     await fileAutoModReport({ kind: "POST", id: post.id }, "rule", "why");
     const rep = await prisma.forumReport.findFirst({ where: { postId: post.id } });
     expect(rep?.reporterId).toBe(staff.id);
+  });
+});
+
+describe("a contest's votes", () => {
+  it("moves one vote once, however many times it's sent together", async () => {
+    const [maker, voter] = [await person(), await person()];
+    const c = await prisma.flairContest.create({
+      data: {
+        title: "t",
+        status: "VOTING",
+        createdById: maker.id,
+        submissionOpensAt: new Date(Date.now() - 7200_000),
+        submissionClosesAt: new Date(Date.now() - 3600_000),
+        voteOpensAt: new Date(Date.now() - 3600_000),
+        voteClosesAt: new Date(Date.now() + 3600_000),
+      } as any,
+    });
+    const [a1, b1] = await Promise.all(
+      ["a", "b"].map(async (x) =>
+        prisma.flairSubmission.create({
+          data: { contestId: c.id, userId: (await person()).id, imageUrl: `/${x}.webp` } as any,
+        }),
+      ),
+    );
+    const a = await buildTestApp((x: any) =>
+      flairContestRoutes(x, {
+        authFromHeader: testAuthFromHeader,
+        getGlobalRole: async () => "USER",
+      } as any),
+    );
+    const vote = (submissionId: string) =>
+      a.inject({
+        method: "POST",
+        url: `/flair-contests/${c.id}/votes`,
+        headers: as(voter.id),
+        payload: { submissionId },
+      });
+    expect((await vote(a1.id)).statusCode).toBe(200);
+    await Promise.all(Array.from({ length: 6 }, () => vote(b1.id)));
+    const now = await prisma.flairSubmission.findMany({ where: { contestId: c.id } });
+    expect(Object.fromEntries(now.map((s) => [s.id, s.voteCount]))).toEqual({
+      [a1.id]: 0,
+      [b1.id]: 1,
+    });
+    await prisma.flairContest.delete({ where: { id: c.id } }).catch(() => {});
+    await a.close();
   });
 });

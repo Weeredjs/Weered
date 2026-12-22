@@ -14,6 +14,9 @@
 //           sent all of it
 import { isOfficeRoom } from "./officeRooms";
 import { isMyOfficeRoom, ownerOfOffice } from "./myOffice";
+import { existsSync, readFileSync, unlinkSync } from "node:fs";
+import { writeJsonFile } from "./jsonStore";
+import { swallow } from "./logger";
 
 export const SEAT_MS = 60_000;
 /** Everyone out this long and back again is a new meeting. */
@@ -111,6 +114,58 @@ export function chatFor<T extends { ts: number }>(roomId: string, userId: string
   if (!isMyOfficeRoom(roomId) || !isVisitor(roomId, { id: userId })) return msgs;
   const since = visits.get(roomId)?.since ?? Date.now();
   return msgs.filter((m) => m.ts >= since);
+}
+
+const SEATS_FILE = () => process.env.OFFICE_SEATS_FILE || "/opt/weered/office-seats.json";
+/** How long after a restart the people in an office may walk back in. */
+const RESTART_MS = 5 * 60_000;
+type Kept = {
+  at: number;
+  seats: { roomId: string; userId: string; guest: boolean }[];
+  visits: { roomId: string; since: number; people: string[] }[];
+};
+
+/** Going down for a restart: note who was seated in an office. They had been
+ *  let in, and used to find themselves knocking again mid-meeting. */
+export function keepSeats(rooms: Map<string, any>, file = SEATS_FILE(), now = Date.now()) {
+  const kept: Kept = { at: now, seats: [], visits: [] };
+  for (const [roomId, room] of rooms) {
+    if (!isPrivateOffice(roomId)) continue;
+    for (const [userId, u] of room.users || [])
+      if (isVisitor(roomId, { id: userId, isGuest: !!u?.isGuest }))
+        kept.seats.push({ roomId, userId, guest: !!u?.isGuest });
+    const v = visits.get(roomId);
+    if (v) kept.visits.push({ roomId, since: v.since, people: [...v.people] });
+  }
+  if (!kept.seats.length) return;
+  try {
+    writeJsonFile(file, kept);
+  } catch (e) {
+    swallow(e);
+  }
+}
+
+/** Back up: their places are held a few minutes, once. */
+export function restoreSeats(file = SEATS_FILE(), now = Date.now()): number {
+  try {
+    if (!existsSync(file)) return 0;
+    const kept = JSON.parse(readFileSync(file, "utf8")) as Kept;
+    unlinkSync(file);
+    if (!(now - kept.at < RESTART_MS)) return 0;
+    for (const v of kept.visits || [])
+      visits.set(v.roomId, { since: v.since, people: new Set(v.people), emptyAt: now });
+    for (const s of kept.seats || []) {
+      holdSeat(s.roomId, s.userId, !!s.guest, now + RESTART_MS - SEAT_MS);
+      setTimeout(() => releaseIfLapsed(s.roomId, s.userId), RESTART_MS + 250).unref();
+    }
+    return kept.seats?.length || 0;
+  } catch (e) {
+    swallow(e);
+    return 0;
+  }
+}
+function releaseIfLapsed(roomId: string, userId: string) {
+  if (!hasSeat(roomId, userId)) releaseSeat(roomId, userId);
 }
 
 /** Tests only. */

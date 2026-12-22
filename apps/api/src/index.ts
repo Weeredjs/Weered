@@ -335,7 +335,15 @@ import { isOfficeRoom } from "./lib/officeRooms";
 import { isMyOfficeRoom } from "./lib/myOffice";
 import { restoreOffices } from "./lib/officeRows";
 import { keptWhenIdle } from "./lib/roomKinds";
-import { chatFor, isPrivateOffice, isVisitor, visitorArrives } from "./lib/officeSeats";
+import {
+  chatFor,
+  isPrivateOffice,
+  isVisitor,
+  keepSeats,
+  restoreSeats,
+  visitorArrives,
+} from "./lib/officeSeats";
+import { withdrawKnock } from "./lib/knocks";
 import { issuedBeforeCutoff } from "./lib/sessionCutoff";
 import { registerSessionFences } from "./lib/sessionFence";
 import { startSessionSweep } from "./lib/sessionSweep";
@@ -768,9 +776,10 @@ async function doJoin(ws: Sock, roomId: string) {
     } catch (e) {
       swallow(e);
     }
-    // Gone while we looked: don't seat a closed socket.
-    if ((ws as any).readyState > 1) return false;
   }
+  // Gone while we looked, here or in any of the checks above: a closed socket
+  // seated here is never unseated.
+  if ((ws as any).readyState > 1) return false;
 
   if (ws.roomId === roomId) {
     publishStateToSocket(ws, room);
@@ -778,11 +787,14 @@ async function doJoin(ws: Sock, roomId: string) {
   }
   if (ws.roomId) leaveRoom(ws);
 
+  if (ws.pendingRoomId) withdrawKnock(ws); // at this door or another
   ws.roomId = roomId;
-  ws.pendingRoomId = undefined;
   room.sockets.add(ws);
   room.lastActiveAt = Date.now();
-  if (ws.user) room.pending.delete(ws.user.id);
+  if (ws.user) {
+    room.pending.delete(ws.user.id);
+    removeKnock(room, ws.user.id);
+  }
 
   if (ws.user && !room.users.has(ws.user.id)) {
     const userEntry = {
@@ -2546,6 +2558,7 @@ async function main() {
         s.tableId,
       ).catch(swallow);
     }
+    keepSeats(rooms); // whoever was let into an office stays let in
     await sayRestarting(wss); // pages come straight back (lib/restartNotice.ts)
     for (const [, ws] of binanceSubs) {
       try {
@@ -2561,6 +2574,7 @@ async function main() {
     }
     process.exit(0);
   });
+  restoreSeats();
   const ROOM_TTL_MS = 60 * 60 * 1000;
   const DISSOLUTION_INTERVAL_MS = 5 * 60 * 1000;
 

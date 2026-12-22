@@ -227,6 +227,13 @@ const overlaps = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 && 
 export const active = (b: Booking) => !b.cancelledAt;
 /** Booked and agreed: not cancelled, not waiting for the host. */
 export const confirmed = (b: Booking) => active(b) && b.status !== "pending";
+/** Somebody is booked about now: from half an hour before it starts until it
+ *  ends. The door takes a knock then, whatever the sign says: a booked client
+ *  who came on time was told "by appointment only" (hardening 2026-12-22). */
+export const bookedAbout = (s: Store, now = Date.now()) =>
+  s.bookings.some(
+    (b) => confirmed(b) && Date.parse(b.start) - 30 * 60_000 <= now && now <= Date.parse(b.end),
+  );
 
 /** Open start times (ISO) from now through the horizon. */
 export function openSlots(store: Store, now = Date.now()): string[] {

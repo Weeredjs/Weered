@@ -13,6 +13,8 @@ import { BoundedMap } from "../lib/boundedMap";
 import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "../lib/myOffice";
 import { doorFor, isInvited } from "../lib/officeRoomAccess";
 import { hasSeat } from "../lib/officeSeats";
+import { tellOwnerOfKnock, withdrawKnock } from "../lib/knocks";
+import { swallow } from "../lib/logger";
 
 /** Wrong room-password guesses, by room and account (see the join below). */
 const passwordGuesses = new BoundedMap<string, number[]>(20_000);
@@ -263,6 +265,7 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
       // A knock already at the door isn't announced again: repeats used to send
       // every moderator a knock and every occupant the full state each time
       // (red team 2026-11-01, finding 14).
+      if (ws.pendingRoomId && ws.pendingRoomId !== roomId) withdrawKnock(ws);
       const knocked = room.knocks.some((k: any) => k.userId === uid);
       if (!knocked) {
         room.knocks.push({ userId: uid, name: ws.user.name, ts: Date.now() });
@@ -285,6 +288,7 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
           body: "At your office door. Tap to let them in.",
           ...officeLink(roomId),
         });
+      else void tellOwnerOfKnock(roomId, room, { id: uid, name: ws.user.name }).catch(swallow);
       for (const s of room.sockets) {
         const sid = s.user?.id;
         if (!sid || !isModOrOwner(room, sid)) continue;
@@ -321,15 +325,7 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
 
   if (msg.type === "presence:leave") {
     if (ws.pendingRoomId) {
-      const rid = ws.pendingRoomId;
-      const r = rooms.get(rid);
-      if (r) {
-        const set = r.pending.get(ws.user.id);
-        if (set) set.delete(ws);
-        if (set && set.size === 0) r.pending.delete(ws.user.id);
-        ws.pendingRoomId = undefined;
-        publishState(r);
-      }
+      withdrawKnock(ws);
       return;
     }
     const leaveRid = normalizeRoomId(String(msg.roomId || ""));

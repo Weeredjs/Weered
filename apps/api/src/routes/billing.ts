@@ -450,7 +450,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
       // paid level as the one to return to (fan-out audit, 2026-11-13).
       if (
         existingSub?.stripeSubId &&
-        ["active", "trialing", "past_due"].includes(String(existingSub.status))
+        ["active", "trialing", "past_due", "unpaid"].includes(String(existingSub.status))
       ) {
         return reply.code(400).send({ ok: false, error: "already_subscribed" });
       }
@@ -569,7 +569,20 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
    */
   async function subscriptionForCharge(charge: any) {
     let subId: string | null = null;
-    const invId = typeof charge?.invoice === "string" ? charge.invoice : charge?.invoice?.id;
+    let invId = typeof charge?.invoice === "string" ? charge.invoice : charge?.invoice?.id;
+    // Stripe's newer versions leave the invoice off the charge: ask by payment.
+    const pi =
+      typeof charge?.payment_intent === "string"
+        ? charge.payment_intent
+        : charge?.payment_intent?.id;
+    if (!invId && pi) {
+      const paid = await stripeReq(
+        "GET",
+        `/invoice_payments?limit=1&payment[type]=payment_intent&payment[payment_intent]=${encodeURIComponent(pi)}`,
+      ).catch(() => null);
+      const inv = paid?.data?.[0]?.invoice;
+      invId = typeof inv === "string" ? inv : inv?.id;
+    }
     if (invId) {
       const inv = await stripeReq("GET", `/invoices/${invId}`);
       const raw = inv?.subscription || inv?.parent?.subscription_details?.subscription || null;

@@ -560,14 +560,16 @@ export default async function lobbyDesignRoutes(app: FastifyInstance, opts: Opts
     const id = String((req.params as any).id);
     const r = await prisma.featureRequest.findUnique({ where: { id } });
     if (!r) return reply.code(404).send({ ok: false });
+    // Written only over the list it was read from, so two presses at once
+    // can't count twice.
     const has = r.voterIds.includes(u.id);
-    const next = await prisma.featureRequest.update({
-      where: { id },
-      data: has
-        ? { voterIds: r.voterIds.filter((v) => v !== u.id), voteCount: { decrement: 1 } }
-        : { voterIds: { push: u.id }, voteCount: { increment: 1 } },
+    const voterIds = has ? r.voterIds.filter((v) => v !== u.id) : [...r.voterIds, u.id];
+    await prisma.featureRequest.updateMany({
+      where: { id, voterIds: { equals: r.voterIds } },
+      data: { voterIds, voteCount: voterIds.length },
     });
-    return reply.send({ ok: true, request: view(next, u.id) });
+    const next = await prisma.featureRequest.findUnique({ where: { id } });
+    return reply.send({ ok: true, request: view(next || r, u.id) });
   });
 
   app.patch("/requests/:id", async (req, reply) => {

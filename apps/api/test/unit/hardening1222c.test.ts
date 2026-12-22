@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Prisma } from "@prisma/client";
 import { ERASED, KEPT } from "../../src/lib/eraseAccount";
@@ -16,6 +17,10 @@ import {
 import { dayWord, feedFor, readFeed, type CalFile } from "../../src/lib/floorCalendar";
 import { takeVouchedSignup } from "../../src/routes/auth";
 import { goesToQueue } from "../../src/routes/forum-mod";
+import { bookedAbout } from "../../src/lib/officeBooking";
+import { hasSeat, keepSeats, restoreSeats } from "../../src/lib/officeSeats";
+import { mayRing, withdrawKnock } from "../../src/lib/knocks";
+import { rooms } from "../../src/lib/roomState";
 
 const SRC = join(__dirname, "..", "..", "src");
 function sources(dir = SRC): string[] {
@@ -148,5 +153,79 @@ describe("forum rules", () => {
     expect(goesToQueue("REQUIRE_REVIEW")).toBe(true);
     expect(goesToQueue("SHADOW_REMOVE")).toBe(false);
     expect(goesToQueue(undefined)).toBe(false);
+  });
+});
+
+describe("at an office's door", () => {
+  const iso = (ms: number) => new Date(Date.parse("2026-12-23T18:00:00Z") + ms).toISOString();
+  it("a booked client may knock around their time, whatever the sign says", () => {
+    const b = { start: iso(0), end: iso(30 * 60_000) };
+    const at = (ms: number, over: object = {}) =>
+      bookedAbout({ settings: {}, bookings: [{ ...b, ...over }] } as any, Date.parse(iso(ms)));
+    expect(at(-20 * 60_000)).toBe(true);
+    expect(at(15 * 60_000)).toBe(true);
+    expect(at(-45 * 60_000)).toBe(false);
+    expect(at(45 * 60_000)).toBe(false);
+    expect(at(0, { status: "pending" })).toBe(false);
+    expect(at(0, { cancelledAt: iso(-1) })).toBe(false);
+  });
+
+  it("a knock rings the owner once a quarter-hour, and six times in ten minutes at most", () => {
+    const t = Date.now();
+    expect(mayRing("own1", "v0", t)).toBe(true);
+    expect(mayRing("own1", "v0", t + 60_000)).toBe(false);
+    expect(mayRing("own1", "v0", t + 16 * 60_000)).toBe(true);
+    const got = Array.from({ length: 9 }, (_, i) => mayRing("own2", `v${i}`, t));
+    expect(got.filter(Boolean)).toHaveLength(6);
+  });
+
+  it("someone who stops waiting takes their knock with them", () => {
+    const ws: any = { user: { id: "v" }, pendingRoomId: "r-knock" };
+    const other: any = { user: { id: "v" }, pendingRoomId: "r-knock" };
+    const room: any = {
+      roomId: "r-knock",
+      users: new Map(),
+      sockets: new Set(),
+      mods: new Set(),
+      muted: new Set(),
+      banned: new Set(),
+      msgs: [],
+      knocks: [{ userId: "v" }, { userId: "w" }],
+      pending: new Map([["v", new Set([ws, other])]]),
+    };
+    rooms.set("r-knock", room);
+    withdrawKnock(ws);
+    expect(room.knocks).toHaveLength(2); // their other tab is still at the door
+    withdrawKnock(other);
+    expect(room.knocks.map((k: any) => k.userId)).toEqual(["w"]);
+    expect(room.pending.size).toBe(0);
+    expect(ws.pendingRoomId).toBeUndefined();
+    rooms.delete("r-knock");
+  });
+
+  it("whoever was let in is still let in after a restart, for a few minutes, once", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "seats-")), "office-seats.json");
+    const live = new Map<string, any>([
+      [
+        "mtg-eceb",
+        {
+          users: new Map([
+            ["g1", { isGuest: true }],
+            ["host", { isGuest: false }],
+          ]),
+        },
+      ],
+      ["some-room", { users: new Map([["g2", { isGuest: true }]]) }],
+    ]);
+    const t = Date.now();
+    keepSeats(live, file, t);
+    expect(hasSeat("mtg-eceb", "g1", t)).toBe(false);
+    expect(restoreSeats(file, t + 20_000)).toBe(1);
+    expect(hasSeat("mtg-eceb", "g1", t + 60_000)).toBe(true);
+    expect(hasSeat("mtg-eceb", "g1", t + 6 * 60_000)).toBe(false);
+    expect(hasSeat("some-room", "g2", t + 60_000)).toBe(false);
+    expect(restoreSeats(file, t + 21_000)).toBe(0); // spent
+    keepSeats(live, file, t - 3600_000);
+    expect(restoreSeats(file, t)).toBe(0); // too long ago
   });
 });

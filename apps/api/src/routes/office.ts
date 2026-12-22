@@ -32,6 +32,7 @@ import { cleanDisplayName } from "../lib/displayName";
 import { settleOfficeDoor } from "../lib/roomState";
 import { BoundedMap } from "../lib/boundedMap";
 import { officeFloors } from "../lib/officeFloors";
+import { bookedAbout, readStore } from "../lib/officeBooking";
 import officeBookingRoutes from "./officeBooking";
 
 type Opts = {
@@ -253,7 +254,7 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
       ok: true,
       // The sign (open) is the advisor's hours; receiving is whether the door
       // lets a walk-in knock right now: hours, or the advisor is in.
-      receiving: st.open || hostIn,
+      receiving: st.open || hostIn || bookedAbout(readStore()),
       hostIn,
       doorOpen: await doorOpen(),
       walkIn: st.walkIn,
@@ -324,7 +325,7 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
     { config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } },
     async (req, reply) => {
       const st = readOfficeState();
-      if (!st.open && !(await hostInOffice()))
+      if (!st.open && !(await hostInOffice()) && !bookedAbout(readStore()))
         return reply.code(403).send({ ok: false, error: "closed", schedule: st.schedule });
       const host = await prisma.user
         .findUnique({ where: { usernameKey: "eceb-host" }, select: { id: true } })
@@ -407,7 +408,7 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
         }
       }
       const st = readOfficeState();
-      if (!pass && !st.open && !(await hostInOffice()))
+      if (!pass && !st.open && !(await hostInOffice()) && !bookedAbout(readStore()))
         return reply.code(403).send({
           ok: false,
           error: "closed",
