@@ -1,3 +1,4 @@
+import { subscriptionOfCharge } from "../lib/stripeCharge";
 import { SubTier } from "@prisma/client";
 import { log } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
@@ -563,33 +564,9 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
     });
   }
 
-  /**
-   * The subscription a charge paid for, by its invoice (both invoice shapes
-   * Stripe has used). A charge that names none is left for a person: it used to
-   * be put down to "their one live subscription", so refunding something else
-   * they had bought ended their plan (hardening 2026-12-22).
-   */
+  /** The subscription a charge paid for (lib/stripeCharge.ts), and whose it is. */
   async function subscriptionForCharge(charge: any) {
-    let subId: string | null = null;
-    let invId = typeof charge?.invoice === "string" ? charge.invoice : charge?.invoice?.id;
-    // Stripe's newer versions leave the invoice off the charge: ask by payment.
-    const pi =
-      typeof charge?.payment_intent === "string"
-        ? charge.payment_intent
-        : charge?.payment_intent?.id;
-    if (!invId && pi) {
-      const paid = await stripeReq(
-        "GET",
-        `/invoice_payments?limit=1&payment[type]=payment_intent&payment[payment_intent]=${encodeURIComponent(pi)}`,
-      );
-      const inv = paid?.data?.[0]?.invoice;
-      invId = typeof inv === "string" ? inv : inv?.id;
-    }
-    if (invId) {
-      const inv = await stripeReq("GET", `/invoices/${invId}`);
-      const raw = inv?.subscription || inv?.parent?.subscription_details?.subscription || null;
-      subId = typeof raw === "string" ? raw : raw?.id || null;
-    }
+    const subId = await subscriptionOfCharge((path) => stripeReq("GET", path), charge);
     if (!subId) return null;
     const platform = await prisma.subscription.findUnique({ where: { stripeSubId: subId } });
     const lobby = await prisma.lobbyTierSub.findUnique({ where: { stripeSubId: subId } });

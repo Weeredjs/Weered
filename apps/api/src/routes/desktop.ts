@@ -1,5 +1,6 @@
 import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
+import { BoundedMap } from "../lib/boundedMap";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 
 /** Compare "1.2.10" with "1.2.9" by number, not as text. */
@@ -11,6 +12,18 @@ export function compareVersions(a: string, b: string): number {
     if (d) return d;
   }
   return 0;
+}
+
+/** The release that carries the new signing key (2026-12-22). It is the last one
+ *  signed with the old key, so an app older than it installs this one first:
+ *  anything later is signed with a key it doesn't know, and it would refuse. */
+export const KEY_CHANGE = "0.1.12";
+
+/** The release an app of this version is offered, given the newest there is. */
+export function offeredTo(current: string, newest: string): string {
+  return compareVersions(current, KEY_CHANGE) < 0 && compareVersions(newest, KEY_CHANGE) > 0
+    ? KEY_CHANGE
+    : newest;
 }
 
 // Tauri desktop auto-updater endpoints (extracted from index.ts). Polls the
@@ -55,90 +68,94 @@ export default async function desktopRoutes(app: FastifyInstance) {
     draft: boolean;
   };
 
-  let desktopReleaseCache: { manifest: DesktopReleaseManifest | null; expiresAt: number } | null =
-    null;
   const DESKTOP_RELEASE_TTL = 5 * 60 * 1000;
-
   const DESKTOP_RELEASES_REPO = process.env.DESKTOP_RELEASES_REPO || "Weeredjs/Weered";
+  /** What was last read, by version asked for ("" is the newest). */
+  const kept = new BoundedMap<
+    string,
+    { manifest: DesktopReleaseManifest | null; expiresAt: number }
+  >(4);
 
-  async function fetchLatestDesktopRelease(): Promise<DesktopReleaseManifest | null> {
-    if (desktopReleaseCache && desktopReleaseCache.expiresAt > Date.now()) {
-      return desktopReleaseCache.manifest;
+  async function releases(path: string): Promise<any> {
+    const headers: Record<string, string> = {
+      "User-Agent": "Weered-API/1.0",
+      Accept: "application/vnd.github+json",
+    };
+    if (process.env.GITHUB_TOKEN) headers["Authorization"] = `Bearer ${process.env.GITHUB_TOKEN}`;
+    const url = `https://api.github.com/repos/${DESKTOP_RELEASES_REPO}/releases${path}`;
+    const res = await fetchWithTimeout(url, { headers });
+    if (!res.ok) throw new Error(`GitHub releases ${res.status}`);
+    return res.json();
+  }
+
+  async function manifestOf(release: GhRelease): Promise<DesktopReleaseManifest | null> {
+    const version = release.tag_name.replace(/^desktop-v/, "");
+    const platforms: DesktopReleaseManifest["platforms"] = {};
+    for (const target of Object.keys(DOWNLOAD_MATCHERS)) {
+      const dl = release.assets.find((a) => DOWNLOAD_MATCHERS[target].test(a.name));
+      if (!dl) continue;
+      const upd = release.assets.find((a) => UPDATER_MATCHERS[target].test(a.name));
+      let signature = "";
+      if (upd) {
+        const sigAsset = release.assets.find((a) => a.name === `${upd.name}.sig`);
+        if (sigAsset) {
+          try {
+            const sigRes = await fetchWithTimeout(sigAsset.browser_download_url, {
+              headers: { "User-Agent": "Weered-API/1.0" },
+            });
+            if (sigRes.ok) signature = (await sigRes.text()).trim();
+          } catch (e) {
+            swallow(e);
+          }
+        }
+      }
+      platforms[target] = {
+        signature,
+        url: upd ? upd.browser_download_url : dl.browser_download_url,
+        downloadUrl: dl.browser_download_url,
+      };
     }
+    if (Object.keys(platforms).length === 0) return null;
+    return {
+      version,
+      notes: release.body || `Weered Desktop ${version}`,
+      pub_date: release.published_at,
+      platforms,
+    };
+  }
 
+  /** One version's release, or the newest when none is named. */
+  async function fetchDesktopRelease(version = ""): Promise<DesktopReleaseManifest | null> {
+    const had = kept.get(version);
+    if (had && had.expiresAt > Date.now()) return had.manifest;
     let manifest: DesktopReleaseManifest | null = null;
     try {
-      const url = `https://api.github.com/repos/${DESKTOP_RELEASES_REPO}/releases?per_page=10`;
-      const headers: Record<string, string> = {
-        "User-Agent": "Weered-API/1.0",
-        Accept: "application/vnd.github+json",
-      };
-      if (process.env.GITHUB_TOKEN) headers["Authorization"] = `Bearer ${process.env.GITHUB_TOKEN}`;
-      const res = await fetchWithTimeout(url, { headers });
-      if (!res.ok) throw new Error(`GitHub releases ${res.status}`);
-      const releases = (await res.json()) as GhRelease[];
-
       // The highest version, by its numbers. GitHub's list put desktop-v0.1.9
       // ahead of desktop-v0.1.10, and taking the first one meant no install
       // would ever be offered 0.1.10 (2026-11-14).
-      const latest = releases
-        .filter((r) => !r.draft && !r.prerelease && /^desktop-v\d+\.\d+\.\d+$/.test(r.tag_name))
-        .sort((a, b) => compareVersions(b.tag_name.slice(9), a.tag_name.slice(9)))[0];
-      if (!latest) {
-        manifest = null;
-      } else {
-        const version = latest.tag_name.replace(/^desktop-v/, "");
-
-        const platforms: DesktopReleaseManifest["platforms"] = {};
-        for (const target of Object.keys(DOWNLOAD_MATCHERS)) {
-          const dl = latest.assets.find((a) => DOWNLOAD_MATCHERS[target].test(a.name));
-          if (!dl) continue;
-          const upd = latest.assets.find((a) => UPDATER_MATCHERS[target].test(a.name));
-          let signature = "";
-          if (upd) {
-            const sigAsset = latest.assets.find((a) => a.name === `${upd.name}.sig`);
-            if (sigAsset) {
-              try {
-                const sigRes = await fetchWithTimeout(sigAsset.browser_download_url, {
-                  headers: { "User-Agent": "Weered-API/1.0" },
-                });
-                if (sigRes.ok) signature = (await sigRes.text()).trim();
-              } catch (e) {
-                swallow(e);
-              }
-            }
-          }
-          platforms[target] = {
-            signature,
-            url: upd ? upd.browser_download_url : dl.browser_download_url,
-            downloadUrl: dl.browser_download_url,
-          };
-        }
-
-        if (Object.keys(platforms).length > 0) {
-          manifest = {
-            version,
-            notes: latest.body || `Weered Desktop ${version}`,
-            pub_date: latest.published_at,
-            platforms,
-          };
-        }
-      }
+      const release: GhRelease | undefined = version
+        ? await releases(`/tags/desktop-v${version}`)
+        : ((await releases("?per_page=10")) as GhRelease[])
+            .filter((r) => !r.draft && !r.prerelease && /^desktop-v\d+\.\d+\.\d+$/.test(r.tag_name))
+            .sort((a, b) => compareVersions(b.tag_name.slice(9), a.tag_name.slice(9)))[0];
+      if (release) manifest = await manifestOf(release);
     } catch (e) {
-      log.warn("[desktop-updater] fetchLatestDesktopRelease failed:", e);
-      if (desktopReleaseCache?.manifest) return desktopReleaseCache.manifest;
+      log.warn("[desktop-updater] release not read:", version || "newest", e);
+      if (had?.manifest) return had.manifest;
     }
-
-    desktopReleaseCache = { manifest, expiresAt: Date.now() + DESKTOP_RELEASE_TTL };
+    kept.set(version, { manifest, expiresAt: Date.now() + DESKTOP_RELEASE_TTL });
     return manifest;
   }
 
   app.get<{ Params: { target: string; version: string } }>(
     "/desktop/updates/:target/:version",
     async (req, reply) => {
-      const manifest = await fetchLatestDesktopRelease();
-      if (!manifest) return reply.code(204).send();
+      const newest = await fetchDesktopRelease();
+      if (!newest) return reply.code(204).send();
       const { version, target } = req.params;
+      const offer = offeredTo(version, newest.version);
+      const manifest = offer === newest.version ? newest : await fetchDesktopRelease(offer);
+      if (!manifest) return reply.code(204).send();
       if (manifest.version === version) return reply.code(204).send();
       const plat = manifest.platforms[target];
       if (!plat || !plat.signature) return reply.code(204).send();
@@ -147,7 +164,7 @@ export default async function desktopRoutes(app: FastifyInstance) {
   );
 
   app.get("/desktop/latest", async (_req, reply) => {
-    const manifest = await fetchLatestDesktopRelease();
+    const manifest = await fetchDesktopRelease();
     if (!manifest) return reply.send({ ok: true, release: null });
     return reply.send({
       ok: true,

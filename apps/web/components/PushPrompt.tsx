@@ -3,8 +3,10 @@
 import { useEffect, useState, useCallback } from "react";
 import { isGuestSession } from "../lib/guestSession";
 import { usePathname } from "next/navigation";
-import { claimNudge, NUDGE_DESKTOP_CSS } from "../lib/nudgeSlot";
+import { claimNudge, nudgePage, NUDGE_DESKTOP_CSS } from "../lib/nudgeSlot";
+import { onReplyAll } from "../lib/officeFloors";
 import { turnOnPush } from "../lib/pushHere";
+import { weeredToast } from "../lib/toast";
 
 function isIosSafariNotPwa(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -88,11 +90,14 @@ export default function PushPrompt() {
 
   const handleEnable = useCallback(async () => {
     setShow(false);
-    try {
-      await turnOnPush();
-    } catch (e) {
+    const on = await turnOnPush().catch((e) => {
       console.error("[push subscribe]", e);
-    }
+      return false;
+    });
+    // They said yes and the browser agreed: it's ours to say when it didn't
+    // take. Saying nothing hid a fault for five weeks (2026-12-22).
+    if (!on && Notification.permission === "granted")
+      weeredToast.error("Alerts didn't turn on. Try again from Settings, Notifications.");
   }, []);
 
   const handleLater = useCallback(() => {
@@ -106,7 +111,10 @@ export default function PushPrompt() {
 
   // Home only: on every page it sat over the forum's New post and the store's
   // balance (2026-11-10). It waits on other pages and shows when you get Home.
-  if (!show || pathname !== "/home") return null;
+  if (!show || pathname !== nudgePage()) return null;
+  // Drawn after a click-free wait, so never on the server: asking the address
+  // here can't disagree with it.
+  const ra = onReplyAll();
 
   if (mode === "ios") {
     return (
@@ -131,8 +139,8 @@ export default function PushPrompt() {
       >
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
           <img
-            src="/brand/logo/weered-logo-128.png"
-            alt="Weered logo"
+            src={ra ? "/brand/replyall/icon-192.png" : "/brand/logo/weered-logo-128.png"}
+            alt=""
             style={{ width: 36, height: 36, borderRadius: 8, flexShrink: 0 }}
           />
           <div style={{ flex: 1 }}>
@@ -144,7 +152,7 @@ export default function PushPrompt() {
                 marginBottom: 4,
               }}
             >
-              Keep Weered close.
+              {ra ? "Keep Reply All close." : "Keep Weered close."}
             </div>
             <div
               style={{
@@ -154,7 +162,9 @@ export default function PushPrompt() {
                 marginBottom: 12,
               }}
             >
-              Pin it to your Home Screen. You'll get a ping for DMs, mentions, and crew moves.
+              {ra
+                ? "Add it to your Home Screen and it can alert you to messages, mentions and invitations."
+                : "Pin it to your Home Screen. You'll get a ping for DMs, mentions, and crew moves."}
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
@@ -251,7 +261,9 @@ export default function PushPrompt() {
                   3
                 </div>
                 <div style={{ fontSize: 12, color: "rgba(255,255,255,.7)" }}>
-                  Launch from Home Screen — pings enabled
+                  {ra
+                    ? "Open it from there and turn on alerts"
+                    : "Launch from Home Screen — pings enabled"}
                 </div>
               </div>
             </div>
@@ -325,7 +337,7 @@ export default function PushPrompt() {
           height="18"
           viewBox="0 0 24 24"
           fill="none"
-          stroke="rgba(196,181,253,.95)"
+          stroke={ra ? "#f5a623" : "rgba(196,181,253,.95)"}
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -338,12 +350,19 @@ export default function PushPrompt() {
         <div
           style={{ fontSize: 13, fontWeight: 700, color: "rgba(243,244,246,.92)", lineHeight: 1.3 }}
         >
-          Stay in the loop.
+          {ra ? "Know when someone writes to you" : "Stay in the loop."}
         </div>
         <div
-          style={{ fontSize: 11, color: "rgba(148,163,184,.65)", marginTop: 2, lineHeight: 1.4 }}
+          style={{
+            fontSize: 11,
+            color: ra ? "rgba(214,224,238,.85)" : "rgba(148,163,184,.65)",
+            marginTop: 2,
+            lineHeight: 1.4,
+          }}
         >
-          Want a ping for DMs, mentions, and crew activity?
+          {ra
+            ? "Alerts for messages, mentions and invitations when Reply All isn't open."
+            : "Want a ping for DMs, mentions, and crew activity?"}
         </div>
       </div>
       <button

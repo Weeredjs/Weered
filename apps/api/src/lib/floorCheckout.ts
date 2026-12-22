@@ -188,6 +188,9 @@ async function finish(session: string): Promise<Finished> {
 
   // Its own floor, lapsed, paid for again.
   if (s.metadata?.reopen === "1") {
+    // The old subscription first, if it's still being stopped: the mark is on
+    // the floor, and would be read as the new one's.
+    await stopClosedFloors().catch(swallow);
     const store = readTenants();
     const f = store.floors.find((x) => x.id === pending.id && x.status === "lapsed");
     if (f) {
@@ -195,6 +198,7 @@ async function finish(session: string): Promise<Finished> {
       delete f.lapsedAt;
       delete f.lapsedBecause;
       delete f.freeUntil;
+      delete f.stopBilling;
       store.pending = store.pending.filter((p) => p.session !== session);
       writeTenants(store);
       log.info("[floor] reopened", f.id, f.plan);

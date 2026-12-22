@@ -9,6 +9,9 @@ import { join } from "node:path";
 const stripe = {
   sessions: {} as Record<string, any>,
   subs: {} as Record<string, any>,
+  charges: [] as any[],
+  invoices: {} as Record<string, any>,
+  disputes: [] as any[],
   asked: [] as string[],
   down: false,
 };
@@ -24,6 +27,12 @@ vi.mock("../../src/lib/fetchWithTimeout", () => ({
       if (q.has("cancel_at_period_end"))
         stripe.subs[id].cancel_at_period_end = q.get("cancel_at_period_end") === "true";
       body = stripe.subs[id];
+    } else if (kind === "charges") body = { object: "list", data: stripe.charges };
+    else if (kind === "disputes") body = { object: "list", data: stripe.disputes };
+    else if (kind === "invoices") body = stripe.invoices[id];
+    else if (kind === "invoice_payments") {
+      const pi = new URL(url).searchParams.get("payment[payment_intent]");
+      body = { object: "list", data: [{ invoice: String(pi).replace("pi_", "in_") }] };
     } else if (verb === "expire") {
       const s = stripe.sessions[id];
       if (s.status === "open") s.status = "expired";
@@ -101,7 +110,15 @@ const paidSession = (over: object = {}) => ({
   ...over,
 });
 beforeEach(() => {
-  Object.assign(stripe, { sessions: {}, subs: {}, asked: [], down: false });
+  Object.assign(stripe, {
+    sessions: {},
+    subs: {},
+    charges: [],
+    invoices: {},
+    disputes: [],
+    asked: [],
+    down: false,
+  });
   lobbies.clear();
   told.length = 0;
   noted.length = 0;
@@ -266,6 +283,61 @@ describe("a floor whose payment ended", () => {
     expect(await co.finishCheckout("cs_9")).toEqual({ floor: "northwind" });
     expect(floor()).toMatchObject({ status: "active", subscription: "sub_2", plan: "year" });
     expect(ten.readTenants().floors).toHaveLength(1);
+  });
+});
+
+// Stripe's notices on that account go to Fathom, so the floors' own check asks
+// whether the money went back (2026-12-22).
+describe("a floor whose money went back", () => {
+  /** A payment for sub_1, newest first. The new shape names no invoice. */
+  const pay = (n: number, over: object = {}, sub = "sub_1") => {
+    stripe.invoices[`in_${n}`] = {
+      object: "invoice",
+      parent: { subscription_details: { subscription: sub } },
+    };
+    return { id: `ch_${n}`, status: "succeeded", payment_intent: `pi_${n}`, ...over };
+  };
+  beforeEach(() => {
+    lobbies.set("northwind", { id: "northwind", ownerId: "owner" });
+    stripe.subs.sub_1 = { id: "sub_1", object: "subscription", status: "active" };
+    ten.writeTenants({ floors: [tenant({ customer: "cus_1" })], codes: [], pending: [] });
+  });
+
+  it("closes, stops billing, and isn't taken for paid again", async () => {
+    stripe.charges = [pay(2, { refunded: true }), pay(1)];
+    await billing.checkFloorSubscriptions();
+    expect(floor()).toMatchObject({ status: "lapsed", lapsedBecause: "refunded" });
+    expect(told).toHaveLength(1);
+    await co.stopClosedFloors();
+    expect(stripe.subs.sub_1.cancel_at_period_end).toBe(true);
+    await billing.checkFloorSubscriptions();
+    expect(floor().status).toBe("lapsed");
+  });
+
+  it("stays for an older refund, someone else's refund, part of one, or a won dispute", async () => {
+    for (const charges of [
+      [pay(3), pay(2, { refunded: true })],
+      [pay(5, { refunded: true }, "sub_other"), pay(4)],
+      [pay(6, { refunded: false, amount_refunded: 500 })],
+    ]) {
+      stripe.charges = charges;
+      await billing.checkFloorSubscriptions();
+      expect(floor().status).toBe("active");
+    }
+    stripe.charges = [pay(7, { disputed: true })];
+    stripe.disputes = [{ status: "won" }];
+    await billing.checkFloorSubscriptions();
+    expect(floor().status).toBe("active");
+    stripe.disputes = [{ status: "needs_response" }];
+    await billing.checkFloorSubscriptions();
+    expect(floor()).toMatchObject({ status: "lapsed", lapsedBecause: "disputed" });
+  });
+
+  it("changes nothing when Stripe can't say what a payment was for", async () => {
+    stripe.charges = [pay(2, { refunded: true }), pay(1, { refunded: true })];
+    delete stripe.invoices.in_2;
+    await billing.checkFloorSubscriptions();
+    expect(floor().status).toBe("active");
   });
 });
 

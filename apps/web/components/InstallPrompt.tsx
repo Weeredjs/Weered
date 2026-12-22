@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { isGuestSession } from "../lib/guestSession";
 import { usePathname } from "next/navigation";
 import { claimNudge, NUDGE_DESKTOP_CSS } from "../lib/nudgeSlot";
+import { onReplyAll } from "../lib/officeFloors";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -19,6 +20,9 @@ export default function InstallPrompt() {
   useEffect(() => {
     if (window.matchMedia("(display-mode: standalone)").matches) return;
     if ((navigator as any).standalone) return;
+    // Weered's own. On Reply All it was never drawn, and still took the one
+    // slot from the alerts question (2026-12-22).
+    if (onReplyAll()) return;
     // Members only, and never on the front door or the login page.
     if (window.location.pathname === "/" || window.location.pathname.startsWith("/login")) return;
     try {
