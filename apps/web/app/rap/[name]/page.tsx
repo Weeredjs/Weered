@@ -1,31 +1,25 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import RapSheetView from "./RapSheetView";
 import { rapLink, STATUS, type RapSheet } from "../../../lib/rapSheet";
+import { askApi } from "@/lib/serverApi";
 
 // weered.ca/rap/<name>: a player's rap sheet, the page a shared link opens
 // (2026-11-01). Read from the API on this machine, like the middleware does.
-const API_INTERNAL = process.env.WEERED_API_INTERNAL || "http://127.0.0.1:4000";
-
-async function fetchSheet(name: string): Promise<RapSheet | null> {
-  try {
-    const r = await fetch(`${API_INTERNAL}/rapsheet/${encodeURIComponent(name)}`, {
-      cache: "no-store",
-    });
-    if (!r.ok) return null;
-    const j = await r.json();
-    return j?.ok ? (j.sheet as RapSheet) : null;
-  } catch {
-    return null;
-  }
-}
+const fetchSheet = cache(async (name: string): Promise<RapSheet | null | "unsaid"> => {
+  const said = await askApi<any>(`/rapsheet/${encodeURIComponent(name)}`);
+  if (said === "unsaid") return said;
+  return said !== "none" && said.got?.ok ? (said.got.sheet as RapSheet) : null;
+});
 
 export async function generateMetadata(props: {
   params: Promise<{ name: string }>;
 }): Promise<Metadata> {
   const { name } = await props.params;
   const s = await fetchSheet(name);
-  if (!s) return { title: { absolute: "Rap sheet | Weered" }, robots: { index: false } };
+  if (!s || s === "unsaid")
+    return { title: { absolute: "Rap sheet | Weered" }, robots: { index: false } };
   const title = `${s.name}'s rap sheet | Weered`;
   const description = [
     `${s.rank.title}, ${STATUS[s.tier] || "Innocent"}.`,
@@ -62,6 +56,8 @@ export async function generateMetadata(props: {
 export default async function RapSheetPage(props: { params: Promise<{ name: string }> }) {
   const { name } = await props.params;
   const s = await fetchSheet(name);
+  // "Not found" takes a page out of search, so it's only said when it's true.
+  if (s === "unsaid") throw new Error("The API didn't answer for this rap sheet.");
   if (!s) notFound();
   return <RapSheetView sheet={s} />;
 }

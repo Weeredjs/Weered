@@ -242,6 +242,9 @@ export async function runPresencePoll() {
         ],
       },
       select: { id: true, steamId: true, twitchLogin: true, xboxXuid: true },
+      // Whoever was looked at longest ago: with no order, the same accounts
+      // were asked about every minute and nobody else ever was.
+      orderBy: { presenceCheckedAt: { sort: "asc", nulls: "first" } },
       take: 500,
     });
     if (users.length === 0) return;
@@ -280,6 +283,8 @@ export async function runPresencePoll() {
     for (const u of users) {
       const tw = u.twitchLogin ? twitchData[u.twitchLogin.toLowerCase()] : undefined;
       const xb = u.xboxXuid ? xboxData[u.xboxXuid] : undefined;
+      // Not asked this time (Xbox answers twenty a minute): what we last saw stands.
+      if (u.xboxXuid && !(u.xboxXuid in xboxData) && !(tw && tw.source === "TWITCH")) continue;
       const st = u.steamId ? steamData[u.steamId] : undefined;
       const primary =
         tw && tw.source === "TWITCH" ? tw : xb && xb.source === "XBOX" ? xb : (st ?? null);

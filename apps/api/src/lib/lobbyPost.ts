@@ -1,3 +1,4 @@
+import { addToBacklog } from "./roomBacklog";
 import { randomUUID } from "crypto";
 import { prisma } from "./prisma";
 import { broadcast, ensureRoomLoaded } from "./roomState";
@@ -50,8 +51,7 @@ export async function postToLobbyChat(lobbyId: string, author: PostAuthor, body:
     ts: Date.now(),
   };
   if (Array.isArray(room.msgs)) {
-    room.msgs.push(msg as any);
-    if (room.msgs.length > 200) room.msgs.splice(0, room.msgs.length - 200);
+    addToBacklog(room, msg);
   }
   await prisma.roomMessage.create({
     data: {

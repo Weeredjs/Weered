@@ -49,7 +49,7 @@ describe("staff powers", () => {
   it("a claim is staff-only and for a lobby with no owner", () => {
     const route = src("src/routes/lobbies.ts");
     expect(route).toMatch(
-      /isStaffRole\(await getGlobalRole\(u\.id\)\)\)\s*\n\s*return reply\.code\(403\)/,
+      /isStaffRole\(roleHere\(await getGlobalRole\(u\.id\), u\.id, lobbyId\)\)\)\s*\n\s*return reply\.code\(403\)/,
     );
     const lib = src("src/lib/lobbyClaim.ts");
     expect(lib).toMatch(/where: \{ id: lobbyId, ownerId: null \}/);

@@ -5,7 +5,7 @@ import { safeJsonLd } from "@/lib/jsonLd";
 
 const TITLE = "FakeOut: paper trading with your crew, free, $100K fake money | Weered";
 const DESC =
-  "Live Binance crypto + TradingView charts + $100,000 in fake money. Compete on leaderboards, run trading competitions, talk shop in voice. The paper-trading platform that's a place, not a tab.";
+  "Live Binance crypto + TradingView charts + $100,000 in fake money. Compete on the leaderboard, talk shop in voice. The paper-trading platform that's a place, not a tab.";
 const URL = "https://weered.ca/play/fakeout";
 
 export const metadata: Metadata = {
@@ -46,10 +46,10 @@ const faqLd = {
     },
     {
       "@type": "Question",
-      name: "Can I run a trading competition with my crew?",
+      name: "Can I trade against my crew?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Yes. The FakeOut lobby supports tournaments: define a window (e.g. 'best PnL over 7 days, starting Monday'), invite your crew, leaderboard updates live as positions change. Notoriety and Paper rewards on the platform.",
+        text: "Yes. Everyone starts with the same wallet, and each lobby has its own leaderboard that moves as prices do. Open FakeOut in your crew's lobby and you're on it together. Realised profit earns Paper, up to a daily limit.",
       },
     },
   ],
@@ -120,10 +120,10 @@ export default function PlayFakeOutPage() {
                 </p>
               </div>
               <div className="mkt-card">
-                <h3>Crew competitions</h3>
+                <h3>Trade against your crew</h3>
                 <p>
-                  Best PnL of the week. Best Sharpe ratio of the month. Highest realised gain on a
-                  single trade. Bragging rights, no buy-in, leaderboards live.
+                  Same starting wallet for everyone, and a leaderboard in every lobby that moves as
+                  prices do. Bragging rights, no buy-in.
                 </p>
               </div>
               <div className="mkt-card">
@@ -135,10 +135,10 @@ export default function PlayFakeOutPage() {
                 </p>
               </div>
               <div className="mkt-card">
-                <h3>Notoriety + Paper rewards</h3>
+                <h3>Paper rewards</h3>
                 <p>
-                  Tournament wins pay out in platform Notoriety and Paper. Spendable across Weered:
-                  store items, tournament buy-ins on other games, crew goods.
+                  Realised profit earns Paper, up to a daily limit, to spend in the Weered store.
+                  Ranked mode starts you at $1,000 and earns Notoriety too.
                 </p>
               </div>
               <div className="mkt-card">
@@ -170,27 +170,22 @@ export default function PlayFakeOutPage() {
 
         <section className="mkt-section">
           <div className="mkt-wrap">
-            <h2 className="mkt-h2">How a trading competition runs</h2>
+            <h2 className="mkt-h2">How to trade against your crew</h2>
             <ul className="mkt-bullet-list">
               <li>
                 <strong>Open FakeOut.</strong> Wallet auto-funded with $100,000 virtual.
               </li>
               <li>
-                <strong>Click "Create Tournament" in the FakeOut lobby.</strong> Pick window (24h /
-                7d / 30d), scoring metric (PnL, Sharpe, max gain), buy-in (free or paid in platform
-                Paper).
-              </li>
-              <li>
-                <strong>Share the link with your crew.</strong> They open FakeOut, join, get their
-                own $100K starting wallet.
+                <strong>Share the link with your crew.</strong> They open the same lobby and get
+                their own $100K starting wallet.
               </li>
               <li>
                 <strong>Trade.</strong> Each participant trades the live Binance pairs. Positions
                 tracked, leaderboard updates as prices move.
               </li>
               <li>
-                <strong>Window closes, winner takes the pot.</strong> Notoriety + Paper rewards drop
-                into the winner's account, history posted publicly.
+                <strong>Watch the leaderboard.</strong> It ranks everyone by profit, open positions
+                included.
               </li>
             </ul>
           </div>

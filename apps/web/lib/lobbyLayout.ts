@@ -190,6 +190,22 @@ export function emptyDoor(): LobbyDoor {
   };
 }
 
+/** A door as a builder wrote it, over the one that's there. It writes the words;
+ *  the picture, the account age and the lock are the owner's settings, and stay.
+ *  None in the answer: the door they have, taken down. */
+export function doorFrom(written: unknown, now: LobbyDoor | undefined): LobbyDoor {
+  const cur = now || emptyDoor();
+  const next = written ? sanitizeDoor(written) : undefined;
+  if (!next) return { ...cur, on: false };
+  return {
+    ...next,
+    on: true,
+    image: cur.image,
+    minAccountDays: cur.minAccountDays,
+    lock: cur.lock,
+  };
+}
+
 /** How big the lobby's cards are: room cards beside the chat, and the module
  *  lists, which add a column instead of stretching (styles/58-lobby-cards.css;
  *  James 2026-11-04: "vastly over kill for a full screen desktop monitor"). */

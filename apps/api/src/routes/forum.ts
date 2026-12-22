@@ -9,6 +9,7 @@ import sharp from "sharp";
 import { isAllowedRaster } from "../lib/sharpSafety";
 import { screenUpload } from "../lib/imageModeration";
 import { prisma } from "../lib/prisma";
+import { castVote } from "../lib/forumVote";
 import { canManageLobby } from "../lib/lobbyAccess";
 import { z } from "zod";
 import { GlobalRole, LobbyRole } from "@prisma/client";
@@ -593,29 +594,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       if (!on) return reply.code(404).send({ error: "Post not found" });
       if (await refusedHere(reply, on.lobbyId, u.id)) return reply;
 
-      const existing = await prisma.forumVote.findFirst({ where: { userId: u.id, postId } });
-      const oldValue = existing?.value || 0;
-      const diff = value - oldValue;
-
-      if (value === 0 && existing) {
-        await prisma.forumVote.delete({ where: { id: existing.id } });
-      } else if (existing) {
-        await prisma.forumVote.update({ where: { id: existing.id }, data: { value } });
-      } else if (value !== 0) {
-        await prisma.forumVote.create({ data: { userId: u.id, postId, value } });
-      }
-      if (diff !== 0) {
-        await prisma.forumPost.update({
-          where: { id: postId },
-          data: { score: { increment: diff } },
-        });
-      }
-
-      const post = await prisma.forumPost.findUnique({
-        where: { id: postId },
-        select: { score: true },
-      });
-      return reply.send({ ok: true, score: post?.score || 0 });
+      return reply.send({ ok: true, score: await castVote(u.id, { postId }, value) });
     },
   );
 
@@ -813,29 +792,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       if (!on) return reply.code(404).send({ error: "Comment not found" });
       if (await refusedHere(reply, on.post.lobbyId, u.id)) return reply;
 
-      const existing = await prisma.forumVote.findFirst({ where: { userId: u.id, commentId } });
-      const oldValue = existing?.value || 0;
-      const diff = value - oldValue;
-
-      if (value === 0 && existing) {
-        await prisma.forumVote.delete({ where: { id: existing.id } });
-      } else if (existing) {
-        await prisma.forumVote.update({ where: { id: existing.id }, data: { value } });
-      } else if (value !== 0) {
-        await prisma.forumVote.create({ data: { userId: u.id, commentId, value } });
-      }
-      if (diff !== 0) {
-        await prisma.forumComment.update({
-          where: { id: commentId },
-          data: { score: { increment: diff } },
-        });
-      }
-
-      const comment = await prisma.forumComment.findUnique({
-        where: { id: commentId },
-        select: { score: true },
-      });
-      return reply.send({ ok: true, score: comment?.score || 0 });
+      return reply.send({ ok: true, score: await castVote(u.id, { commentId }, value) });
     },
   );
 

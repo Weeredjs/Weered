@@ -11,7 +11,7 @@ import bcrypt from "bcryptjs";
 import { lobbyOnlineCount } from "../lib/lobbyCount";
 import { BoundedMap } from "../lib/boundedMap";
 import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "../lib/myOffice";
-import { doorFor, isInvited } from "../lib/officeRoomAccess";
+import { doorFor, isInvited, officeListed } from "../lib/officeRoomAccess";
 import { hasSeat } from "../lib/officeSeats";
 import { tellOwnerOfKnock, withdrawKnock } from "../lib/knocks";
 import { swallow } from "../lib/logger";
@@ -85,7 +85,7 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
       }),
       prisma.room.findMany({
         // Unlisted lobbies' rooms stay off global lists (audit 2026-09-27).
-        where: { OR: [{ lobbyId: null }, { lobby: { unlisted: false } }] },
+        where: { OR: [{ lobbyId: null }, { lobby: { unlisted: false, deletedAt: null } }] },
         orderBy: { updatedAt: "desc" },
         select: {
           id: true,
@@ -115,7 +115,7 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
       onlineCount: lobbyOnlineCount(rooms, l.id),
       locked: false,
     }));
-    const roomOut = roomList
+    const roomOut = officeListed(roomList, ws.user)
       // Staff chat stays off the public list: staff reach it from the ops and
       // lobby admin pages.
       .filter(

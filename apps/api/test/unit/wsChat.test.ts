@@ -80,6 +80,7 @@ describe("ws handleChat - typing + pin gates", () => {
 
   it("chat:pin by a mod pins the message + broadcasts chat:pins", async () => {
     const room = mkRoom("r1");
+    room.msgs.push({ id: "m1" });
     rooms.set("r1", room);
     await handleChat(
       mkWs("mod", "r1", "ADMIN"),
@@ -95,6 +96,7 @@ describe("ws handleChat - typing + pin gates", () => {
   it("chat:pin in a pinned room pins the message (it used to throw)", async () => {
     const room = mkRoom("r1");
     (room as any).pinned = true;
+    room.msgs.push({ id: "m1" });
     rooms.set("r1", room);
     await handleChat(
       mkWs("mod", "r1", "ADMIN"),
@@ -103,6 +105,19 @@ describe("ws handleChat - typing + pin gates", () => {
     );
     expect((room as any).pinnedMsgs.has("m1")).toBe(true);
     expect((room as any).pinned).toBe(true);
+  });
+
+  it("chat:pin takes only a message that's there", async () => {
+    const room = mkRoom("r1");
+    room.msgs.push({ id: "gone", deletedAt: 1 });
+    rooms.set("r1", room);
+    await handleChat(
+      mkWs("mod", "r1", "ADMIN"),
+      { type: "chat:pin", msgId: "gone" },
+      baseOpts({ isModOrOwner: () => true }),
+    );
+    expect(sent.find((f) => f.payload.type === "chat:pin:error")).toBeTruthy();
+    expect((room as any).pinnedMsgs.size).toBe(0);
   });
 
   it("chat:pin enforces the 10-pin cap", async () => {

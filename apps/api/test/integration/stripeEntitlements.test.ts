@@ -452,6 +452,65 @@ describe("Stripe's events, twice or late", () => {
     await app.close();
   });
 
+  it("refunding something that was no subscription ends nothing", async () => {
+    const app = await makeApp();
+    const uid = await newUser("FELON");
+    const sub = await platformSub(uid);
+    stubStripe({});
+    await send(app, "charge.refunded", {
+      id: "ch_once",
+      refunded: true,
+      customer: sub.stripeCustomerId,
+    });
+    expect(calls.filter((c) => c.method === "DELETE")).toEqual([]);
+    expect((await prisma.user.findUnique({ where: { id: uid } }))?.tier).toBe("FELON");
+    await app.close();
+  });
+
+  it("a refund waits for Stripe to stop the billing", async () => {
+    const app = await makeApp();
+    const uid = await newUser("FELON");
+    const sub = await platformSub(uid);
+    const refund = (cancel: any) => {
+      stubStripe({
+        "GET /invoices/in_w": { id: "in_w", subscription: sub.stripeSubId },
+        [`DELETE /subscriptions/${sub.stripeSubId}`]: cancel,
+      });
+      const payload = JSON.stringify({
+        type: "charge.refunded",
+        data: { object: { id: "ch_w", refunded: true, invoice: "in_w" } },
+      });
+      return app.inject({
+        method: "POST",
+        url: "/subscribe/webhook",
+        headers: { "content-type": "application/json", "stripe-signature": sign(payload) },
+        payload,
+      });
+    };
+    const tier = async () => (await prisma.user.findUnique({ where: { id: uid } }))?.tier;
+    expect((await refund({ error: { code: "lock_timeout" } })).statusCode).toBe(500);
+    expect(await tier()).toBe("FELON");
+    // Already gone over there: ended here too.
+    expect((await refund({ error: { code: "resource_missing" } })).statusCode).toBe(200);
+    expect(await tier()).toBe("INNOCENT");
+    await app.close();
+  });
+
+  it("reads when the period ends from the item, as newer Stripe versions send it", async () => {
+    const app = await makeApp();
+    const uid = await newUser("FELON");
+    const sub = await platformSub(uid);
+    const end = Math.floor(Date.now() / 1000) + 20 * 86400;
+    await send(app, "customer.subscription.updated", {
+      id: sub.stripeSubId,
+      status: "active",
+      items: { data: [{ current_period_end: end, price: { id: "price_test_felon" } }] },
+    });
+    const row = await prisma.subscription.findUnique({ where: { id: sub.id } });
+    expect(+row!.currentPeriodEnd!).toBe(end * 1000);
+    await app.close();
+  });
+
   it("a second checkout stops the first subscription renewing", async () => {
     const app = await makeApp();
     const uid = await newUser("INDICTED");

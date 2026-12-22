@@ -1,7 +1,25 @@
+import jwt from "jsonwebtoken";
 import { prisma } from "./prisma";
 
 /** How long after a denied appeal before another can be filed. */
 export const APPEAL_COOLDOWN_MS = 30 * 86_400_000;
+
+/** Someone who signs in with Discord, Google or LinkedIn has no password to put
+ *  on the appeal form, so a ban left them no way to appeal. The refused sign-in
+ *  hands them this instead: an hour to file one, and good for nothing else (it
+ *  names no "sub", so no route takes it for a session). */
+export function appealPass(userId: string): string {
+  return jwt.sign({ appealFor: userId }, String(process.env.JWT_SECRET), { expiresIn: "1h" });
+}
+export function readAppealPass(pass: unknown): string | null {
+  if (typeof pass !== "string" || !pass) return null;
+  try {
+    const d: any = jwt.verify(pass, String(process.env.JWT_SECRET), { algorithms: ["HS256"] });
+    return typeof d?.appealFor === "string" ? d.appealFor : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * What a banned person is told when they try to sign in: the ban, and where

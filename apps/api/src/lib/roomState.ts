@@ -422,7 +422,7 @@ async function loadRoom(roomId: string): Promise<RoomState> {
     // the backlog loads with it: the pins bar shows pins from loaded messages.
     const pinnedRows = await prisma.roomMessage
       .findMany({
-        where: { roomId, pinnedAt: { not: null } } as any,
+        where: { roomId, pinnedAt: { not: null }, deletedAt: null } as any,
         orderBy: { pinnedAt: "asc" } as any,
         take: 10,
       })

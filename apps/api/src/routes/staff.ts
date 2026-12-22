@@ -7,10 +7,12 @@ import { endAllBillingFor } from "../lib/lobbyTierEnd";
 import { mayActOn, mayGiveRole } from "../lib/roleLadder";
 import { isProtectedRoom } from "../lib/roomKinds";
 import { floorKeeps } from "../lib/officeKeeps";
+import { unpinDeleted } from "../lib/roomBacklog";
 import { restoreOfficeRow } from "../lib/officeRows";
 import { roleHere } from "../lib/floorStaff";
 import { leaveStaffRooms } from "../lib/lobbyEviction";
 import { closeLiveRoom, putOutEverywhere } from "../lib/putOut";
+import { forgetRoomMaps } from "../lib/roomMaps";
 import { sendToEveryone } from "../lib/notifications";
 import { cutoffNow, forgetAccount } from "../lib/sessionCutoff";
 import { dropAlerts } from "../lib/endSessions";
@@ -253,6 +255,13 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
     const lid = String((req.body as any)?.lobbyId || "lobby");
+    // A room's id isn't a lobby's: it cleared that room, and this check never
+    // asked whose floor the room was on.
+    if (
+      lid !== "lobby" &&
+      !(await prisma.lobby.findUnique({ where: { id: lid }, select: { id: true } }))
+    )
+      return reply.code(404).send({ ok: false, error: "lobby_not_found" });
     if (!(await lobbyModerator(u.id, lid)))
       return reply.code(403).send({ ok: false, error: "forbidden" });
     // A lobby's chat is the room whose id is the lobby's.
@@ -407,6 +416,7 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
       where: { id: targetId },
       data: { banned: false, banReason: null, bannedAt: null, bannedBy: null },
     });
+    forgetAccount(targetId); // or their first sign-in back was refused
 
     await globalAudit(u.id, u.name, "global_unban", targetId, target.name);
     return reply.send({ ok: true });
@@ -541,6 +551,7 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
       await prisma.roomMessage.deleteMany({ where: { roomId } }).catch(swallow);
       await prisma.roomMember.deleteMany({ where: { roomId } }).catch(swallow);
       await prisma.room.delete({ where: { id: roomId } }).catch(swallow);
+      await forgetRoomMaps(roomId);
       await restoreOfficeRow(roomId);
     } catch (e) {
       swallow(e);
@@ -720,6 +731,7 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
       live.body = "";
     }
     if (room) broadcast(room, { type: "chat:deleted", roomId: m.roomId, msgId: id, deletedAt });
+    await unpinDeleted(room, id);
     await globalAudit(u.id, u.name, "message_delete", id, m.userName, {
       roomId: m.roomId,
       body: m.body.slice(0, 200),

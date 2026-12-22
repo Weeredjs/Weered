@@ -8,6 +8,7 @@ import { handOffCrews } from "./crewOwner";
 import { forgetPerson } from "./floorAffiliation";
 import { forgetRsvps } from "./floorCalendar";
 import { dropLink } from "./fathomLink";
+import { leaveGroup } from "./groupOwner";
 import { dropPro } from "./proProfile";
 import { dropOffice, officeOfUser } from "./myOffice";
 import { closeLiveRoom } from "./putOut";
@@ -129,10 +130,11 @@ async function clearAccount(userId: string): Promise<string> {
         await tx.friendRequest.deleteMany({
           where: { OR: [{ fromId: userId }, { toId: userId }] },
         });
-        await tx.groupMember.updateMany({
+        const groups = await tx.groupMember.findMany({
           where: { userId, leftAt: null },
-          data: { leftAt: new Date() },
+          select: { threadId: true },
         });
+        for (const g of groups) await leaveGroup(tx, g.threadId, userId);
       });
       return gone;
     } catch (e) {

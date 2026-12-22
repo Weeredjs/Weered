@@ -14,6 +14,7 @@ import DescribeBox from "../../../../components/build/DescribeBox";
 import { describeJob } from "../../../../lib/aiBuild";
 import {
   DOOR_MAX,
+  doorFrom,
   emptyDoor,
   sanitizeDoor,
   sanitizeLayout,
@@ -182,9 +183,10 @@ export function FrontDoorTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh
             lobbyId: lobby.id,
             extra: { door: built() },
           });
-          const next = sanitizeDoor(j.result?.door) || emptyDoor();
+          // Asking for one more rule used to let brand-new accounts back in.
+          const next = doorFrom(j.result?.door, d);
           const before = { d, optText };
-          setD({ ...next, on: true });
+          setD((cur) => doorFrom(j.result?.door, cur));
           setOptText(Object.fromEntries(next.questions.map((q) => [q.id, q.options.join(", ")])));
           setMsg("");
           return {

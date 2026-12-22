@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { onFileSince, previewAvatar, STATUS, type RapSheet } from "../../../../lib/rapSheet";
+import { askApi } from "@/lib/serverApi";
 
 // The picture a shared rap sheet link unfolds into on Discord, X and Reddit
 // (2026-11-01): the card's essentials at 1200x630. app/rap/[name]/page.tsx names
@@ -8,21 +9,13 @@ import { onFileSince, previewAvatar, STATUS, type RapSheet } from "../../../../l
 // Drawn by next/og, which reads PNG and JPEG only (a player's webp upload is
 // asked for as PNG, lib/rapSheet.ts previewAvatar), has no ★ in its font (the
 // stars are drawn), and no repeating gradients (the mugshot's lines are divs).
-const API_INTERNAL = process.env.WEERED_API_INTERNAL || "http://127.0.0.1:4000";
 const ACCENT = "#ff4d9d";
 const W = 1200;
 const H = 630;
 
 async function fetchSheet(name: string): Promise<RapSheet | null> {
-  try {
-    const r = await fetch(`${API_INTERNAL}/rapsheet/${encodeURIComponent(name)}`, {
-      cache: "no-store",
-    });
-    const j = r.ok ? await r.json() : null;
-    return j?.ok ? (j.sheet as RapSheet) : null;
-  } catch {
-    return null;
-  }
+  const said = await askApi<any>(`/rapsheet/${encodeURIComponent(name)}`);
+  return typeof said === "object" && said.got?.ok ? (said.got.sheet as RapSheet) : null;
 }
 
 function Star({ on, accent }: { on: boolean; accent: string }) {

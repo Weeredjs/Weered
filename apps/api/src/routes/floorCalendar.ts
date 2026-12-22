@@ -26,6 +26,7 @@ import { sendMail } from "../lib/email";
 import { swallow } from "../lib/logger";
 import { refusedHere } from "../lib/lobbyBanGate";
 import { isOfficeFloor } from "../lib/officeFloors";
+import { floorMaker } from "../lib/guestVisit";
 import { active, book, icsCalendar, icsEvent, openSlots, type Booking } from "../lib/officeBooking";
 import {
   addRsvp,
@@ -60,7 +61,8 @@ const comeIn = (id: string, pass?: string) =>
   pass ? `${ORIGIN}/invite/${encodeURIComponent(pass)}` : floorUrl(id);
 
 /** A guest link to the floor for one booked person or one RSVP, good until an
- *  hour after it ends. Made in the owner's name, as their own links are. */
+ *  hour after it ends. The floor's own, whoever owns it by then
+ *  (lib/guestVisit.ts). */
 async function mintPass(f: { id: string; ownerId: string | null }, untilMs: number, note: string) {
   if (!f.ownerId) return undefined;
   try {
@@ -68,7 +70,7 @@ async function mintPass(f: { id: string; ownerId: string | null }, untilMs: numb
       data: {
         type: "GUEST",
         targetId: f.id,
-        createdBy: f.ownerId,
+        createdBy: floorMaker(f.id),
         note: note.slice(0, 200),
         maxUses: 10,
         expiresAt: new Date(untilMs + 3600_000),

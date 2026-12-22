@@ -4,6 +4,7 @@ import { log, swallow } from "../lib/logger";
 import { publicModuleConfig } from "../lib/publicModuleConfig";
 import { logLobbyAudit } from "../lib/lobbyAudit";
 import { claimOwnerless } from "../lib/lobbyClaim";
+import { roleHere } from "../lib/floorStaff";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { FREE_LOBBIES, releaseEarnedListings } from "../lib/listingHold";
@@ -43,6 +44,7 @@ import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { officeListed, privacyOf } from "../lib/officeRoomAccess";
 import { isMyOfficeRoom } from "../lib/myOffice";
 import { namesOccupants } from "../lib/roomOccupants";
+import { leaveLobbyTournaments } from "../lib/tournamentBracket";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -176,9 +178,10 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
       // Staff, not support; an ownerless lobby only (lib/lobbyClaim.ts).
-      if (!isStaffRole(await getGlobalRole(u.id)))
+      const lobbyId = String((req as any).params?.lobbyId || "");
+      if (!isStaffRole(roleHere(await getGlobalRole(u.id), u.id, lobbyId)))
         return reply.code(403).send({ ok: false, error: "staff_only" });
-      const r = await claimOwnerless(String((req as any).params?.lobbyId || ""), u);
+      const r = await claimOwnerless(lobbyId, u);
       return reply.code(r.code).send(r.body);
     },
   );
@@ -1278,6 +1281,7 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         update: { reason },
         create: { lobbyId: ctx.lobby.id, userId: targetUserId, reason },
       });
+      await leaveLobbyTournaments(prisma, ctx.lobby.id, targetUserId).catch(swallow);
       // A request of theirs still waiting is answered by the ban.
       await prisma.lobbyJoinRequest
         .updateMany({

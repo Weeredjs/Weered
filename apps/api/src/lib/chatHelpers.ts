@@ -6,7 +6,8 @@ export type ReactionAgg = { emoji: string; count: number; users: string[] };
 
 // Chat/mention/reaction helpers extracted from index.ts (prisma + regex only).
 
-export const MENTION_RE = /@([a-zA-Z0-9][a-zA-Z0-9_-]{1,31})/g;
+// Not the middle of an e-mail address: jo@firm.ca is no mention of "firm".
+export const MENTION_RE = /(?<![a-zA-Z0-9_])@([a-zA-Z0-9][a-zA-Z0-9_-]{1,31})/g;
 export const MENTIONS_MAX = 10;
 export const RESERVED_MENTIONS = new Set([
   "operator",

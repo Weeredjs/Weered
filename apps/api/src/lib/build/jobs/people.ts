@@ -1,6 +1,7 @@
 import { prisma } from "../../prisma";
 import { B, E, N, S, VOICE, arr, bool, clip, clipBody, givenUrl, hex, int, obj, oneOf } from "../common";
 import type { BuildJob } from "../job";
+import { roomsToName } from "../rooms";
 
 // Describe-it for people's own things and a lobby's voice: the crew's look,
 // the stream overlay, and the lobby's AI host.
@@ -386,18 +387,14 @@ export const alertJob: BuildJob<AlertSpec | null> = {
   },
   maxTokens: 1500,
   context: async (c) => {
-    const rooms = await prisma.room
-      .findMany({ where: { lobbyId: c.lobby?.id }, select: { name: true }, take: 60 })
-      .catch(() => []);
+    const rooms = (await roomsToName(c)).slice(0, 60);
     return `The lobby's rooms: ${rooms.map((r) => r.name).join(", ") || "none"} (the lobby's own chat is "${clip(c.lobby?.name, 80)}").`;
   },
   clean: async (raw, c) => {
     const r = obj(raw);
     const want = clip(r.room, 80).toLowerCase();
     if (!want) return null;
-    const rooms = await prisma.room
-      .findMany({ where: { lobbyId: c.lobby?.id }, select: { id: true, name: true }, take: 200 })
-      .catch(() => []);
+    const rooms = await roomsToName(c);
     const all = [{ id: String(c.lobby?.id), name: String(c.lobby?.name || "Lobby chat") }, ...rooms];
     const room =
       all.find((x) => x.name.toLowerCase() === want) ||

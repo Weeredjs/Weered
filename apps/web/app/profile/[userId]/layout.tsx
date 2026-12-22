@@ -1,6 +1,5 @@
 import { Metadata } from "next";
-
-const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
+import { API_INTERNAL as API } from "@/lib/serverApi";
 
 export async function generateMetadata(props: {
   params: Promise<{ userId: string }>;

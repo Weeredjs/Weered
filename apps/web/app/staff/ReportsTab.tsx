@@ -49,6 +49,9 @@ const KIND: Record<string, string> = {
 const roomHref = (t: Target) =>
   t.lobbyId && t.lobbyId === t.roomId ? `/lobby/${t.lobbyId}` : `/room/${t.roomId}`;
 
+const pictureId = (r: ReportRow) =>
+  /^attachment:([a-z0-9]+)$/i.exec(String(r.context || ""))?.[1] || "";
+
 // The Reports desk (2026-11-02): each report links to what it's about and
 // offers the tool for its kind. "Acted on" is set by using a tool and records
 // what was done; it used to be a label anyone could click (ops audit).
@@ -96,11 +99,51 @@ export function ReportsTab({ myRole }: { myRole: GlobalRole }) {
   const post = (url: string, body?: any) =>
     apiFetch(url, { method: "POST", body: JSON.stringify(body || {}) });
 
+  /** A report of a picture in chat (api routes/chatMedia.ts): three of them hide
+   *  it, and staff put it back or remove it. Either answers every open one. */
+  async function picture(r: ReportRow, id: string, verb: "restore" | "remove") {
+    setBusy(r.id);
+    setFlash(null);
+    const j = await post(`/staff/attachments/${encodeURIComponent(id)}/${verb}`).catch(() => null);
+    if (j?.ok) setFlash({ text: verb === "remove" ? "Picture removed." : "Picture put back." });
+    else setFlash({ text: "That didn't work.", bad: true });
+    setBusy("");
+    void load();
+  }
+
   function tools(r: ReportRow) {
     const t = r.target;
     if (!t?.exists) return <span className="wops-note">It no longer exists.</span>;
     const p = t.person;
     const out: ReactNode[] = [];
+    const pic = pictureId(r);
+    if (pic && staff)
+      out.push(
+        <button
+          key="pic-ok"
+          type="button"
+          className="wops-btn"
+          disabled={busy === r.id}
+          onClick={() => void picture(r, pic, "restore")}
+        >
+          Nothing wrong with it
+        </button>,
+        <button
+          key="pic-rm"
+          type="button"
+          className="wops-btn"
+          disabled={busy === r.id}
+          onClick={() => {
+            if (
+              !confirm("Remove this picture for good? Whoever posted it can't upload for 30 days.")
+            )
+              return;
+            void picture(r, pic, "remove");
+          }}
+        >
+          Remove picture
+        </button>,
+      );
     if (r.targetType === "MESSAGE" && !t.deleted)
       out.push(
         <button
@@ -282,7 +325,15 @@ export function ReportsTab({ myRole }: { myRole: GlobalRole }) {
                       fontSize: 14,
                     }}
                   >
-                    {r.bodySnapshot}
+                    {pictureId(r) ? (
+                      <img
+                        src={r.bodySnapshot}
+                        alt="The reported picture"
+                        style={{ display: "block", maxWidth: 320, maxHeight: 240 }}
+                      />
+                    ) : (
+                      r.bodySnapshot
+                    )}
                     {t?.deleted && <span className="wops-note"> (removed)</span>}
                   </blockquote>
                 )}

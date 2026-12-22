@@ -1,7 +1,22 @@
 import { log, swallow } from "./lib/logger";
 import type { PrismaClient } from "@prisma/client";
 import { pollAndStoreActivities } from "./lib/bungieActivities";
-import { advanceWinner as bracketAdvanceWinner } from "./lib/tournamentBracket";
+import {
+  advanceWinner as bracketAdvanceWinner,
+  type BracketAdvanceOpts,
+} from "./lib/tournamentBracket";
+
+/** When both players were known: the draw, or the later of the two results
+ *  that brought them here. A game played before that isn't this match. */
+async function readyAt(prisma: PrismaClient, match: any): Promise<Date> {
+  const fed = await prisma.tournamentMatch.findMany({
+    where: { nextMatchId: match.id },
+    select: { confirmedAt: true },
+  });
+  return new Date(
+    Math.max(...[match.createdAt, ...fed.map((f) => f.confirmedAt)].map((d) => +new Date(d || 0))),
+  );
+}
 
 type AutoDetectNotify = (
   userId: string,
@@ -33,9 +48,10 @@ export function startTournamentAutoDetect(
       actorName?: string;
       meta?: any;
     }) => Promise<any>;
+    awardPaper?: BracketAdvanceOpts["awardPaper"];
   },
 ) {
-  const { notify, createNotification } = opts;
+  const { notify, createNotification, awardPaper } = opts;
   const lastPullAt = new Map<string, number>();
 
   log.log("[tournament-autodetect] Worker started — polling every 2m");
@@ -74,11 +90,11 @@ export function startTournamentAutoDetect(
     if (!aUserId || !bUserId) return false;
 
     const now = new Date();
-    const startBound = match.scheduledAt
-      ? new Date(new Date(match.scheduledAt).getTime() - 60 * 60 * 1000)
-      : match.liveAt
-        ? new Date(new Date(match.liveAt).getTime() - 60 * 60 * 1000)
-        : new Date(now.getTime() - 4 * 60 * 60 * 1000);
+    const since = await readyAt(prisma, match);
+    const planned = match.liveAt || match.scheduledAt;
+    const startBound = new Date(
+      Math.max(+since, planned ? +new Date(planned) : now.getTime() - 4 * 60 * 60 * 1000),
+    );
     const endBound = new Date(now.getTime() + 30 * 60 * 1000);
 
     const aLogs = await prisma.bungieActivityLog.findMany({
@@ -108,7 +124,22 @@ export function startTournamentAutoDetect(
     const aByInstance = new Map<string, any>();
     for (const l of aLogs) aByInstance.set(l.activityInstanceId, l);
 
+    // One game settles one match, and only a game between two sides that one of
+    // them won: two friends' run at the same boss settled their match on kills.
+    const used = new Set(
+      (
+        await prisma.tournamentMatch.findMany({
+          where: { pgcrInstanceId: { in: [...bByInstance.keys()] } },
+          select: { pgcrInstanceId: true },
+        })
+      ).map((m) => m.pgcrInstanceId),
+    );
+    const between = (id: string) => {
+      const two = [aByInstance.get(id)?.standing, bByInstance.get(id)?.standing];
+      return two.includes(0) && two.includes(1);
+    };
     const sharedIds = [...bByInstance.keys()]
+      .filter((id) => !used.has(id) && between(id))
       .map((id) => ({ id, period: aByInstance.get(id)?.period }))
       .filter((x) => x.period)
       .sort((x, y) => new Date(y.period).getTime() - new Date(x.period).getTime());
@@ -126,21 +157,10 @@ export function startTournamentAutoDetect(
       scoreB = bRow.kills ?? 0;
     }
 
-    let winnerEntryId: string;
-    if (aRow.standing === 0 && bRow.standing !== 0) {
-      winnerEntryId = match.entryAId;
-    } else if (bRow.standing === 0 && aRow.standing !== 0) {
-      winnerEntryId = match.entryBId;
-    } else if (scoreA > scoreB) {
-      winnerEntryId = match.entryAId;
-    } else if (scoreB > scoreA) {
-      winnerEntryId = match.entryBId;
-    } else {
-      return false;
-    }
+    const winnerEntryId: string = aRow.standing === 0 ? match.entryAId : match.entryBId;
 
-    await prisma.tournamentMatch.update({
-      where: { id: match.id },
+    const settled = await prisma.tournamentMatch.updateMany({
+      where: { id: match.id, status: { in: ["READY", "LIVE"] } },
       data: {
         scoreA,
         scoreB,
@@ -148,11 +168,13 @@ export function startTournamentAutoDetect(
         status: "CONFIRMED",
         pgcrInstanceId: instanceId,
         autoDetectedAt: new Date(),
+        confirmedAt: new Date(),
       },
     });
+    if (settled.count === 0) return false;
 
     try {
-      await bracketAdvanceWinner(prisma, match.id, { createNotification });
+      await bracketAdvanceWinner(prisma, match.id, { createNotification, awardPaper });
     } catch (err) {
       log.error("[tournament-autodetect] advanceWinner failed", err);
     }

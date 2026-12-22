@@ -81,7 +81,7 @@ export async function roomIfEnterable(
 
 /**
  * Reads of a room's content. Rooms with no gate stay readable by anyone, as
- * before; a gated room needs a user who may enter it.
+ * before; one with a level, a lock or a password needs a user who may enter it.
  */
 export async function mayReadRoom(
   roomId: string,
@@ -90,9 +90,9 @@ export async function mayReadRoom(
   try {
     const room = await prisma.room.findUnique({
       where: { id: roomId },
-      select: { minLevel: true },
+      select: { minLevel: true, locked: true, passwordHash: true },
     });
-    if (!room || !(room.minLevel > 0)) return true;
+    if (!room || !(room.minLevel > 0 || room.locked || room.passwordHash)) return true;
     return (await roomIfEnterable(roomId, user)) !== null;
   } catch (e) {
     swallow(e);

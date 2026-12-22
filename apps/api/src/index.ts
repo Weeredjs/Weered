@@ -196,7 +196,8 @@ import {
   startFloodWatch,
 } from "./lib/flood";
 import { startPressureWatch } from "./lib/pressure";
-import { admitSocket, minorSocketErrors } from "./lib/socketGate";
+import { LOOPBACK, admitSocket, minorSocketErrors } from "./lib/socketGate";
+import { backlogOnJoin } from "./lib/roomBacklog";
 import { siteOf } from "./lib/messageSite";
 import { isLobbyDeleted, startLobbyPurgeSweep } from "./lib/lobbyDelete";
 import lobbyDeleteRoutes from "./routes/lobbyDelete";
@@ -333,6 +334,7 @@ import { prisma } from "./lib/prisma";
 import { canEnterGatedRoom } from "./lib/lobbyAccess";
 import { isOfficeRoom } from "./lib/officeRooms";
 import { isMyOfficeRoom } from "./lib/myOffice";
+import { forgetRoomMaps } from "./lib/roomMaps";
 import { restoreOffices } from "./lib/officeRows";
 import { keptWhenIdle } from "./lib/roomKinds";
 import {
@@ -857,7 +859,7 @@ async function doJoin(ws: Sock, roomId: string) {
 
   if (room.msgs.length && !(ws.user as any)?.guest) {
     // A visitor in a member's office gets this meeting's chat, never an earlier client's.
-    const msgs = chatFor(roomId, String(ws.user?.id || ""), room.msgs).slice(-80);
+    const msgs = backlogOnJoin(room, chatFor(roomId, String(ws.user?.id || ""), room.msgs));
     if (msgs.length) send(ws, { type: "chat:history", roomId, msgs });
   }
 
@@ -878,7 +880,13 @@ async function main() {
   // trusted every hop, so req.ip became the leftmost X-Forwarded-For entry,
   // which the client writes itself. With loopback trusted, req.ip is the address
   // Caddy saw, whether Caddy appends to or replaces a forged header.
-  const app = Fastify({ loggerInstance: logger, trustProxy: ["127.0.0.1", "::1"] });
+  const app = Fastify({
+    loggerInstance: logger,
+    trustProxy: ["127.0.0.1", "::1"],
+    // Five minutes to send a request, a phone's picture on a poor line included.
+    // Fastify's own default is for ever.
+    requestTimeout: 300_000,
+  });
   // A bodiless request labelled JSON reads as {} rather than failing (lib/emptyJson.ts).
   allowEmptyJsonBody(app);
 
@@ -986,7 +994,10 @@ async function main() {
   const { default: rateLimit } = await import("@fastify/rate-limit");
   await app.register(rateLimit, {
     global: true,
-    max: 600,
+    // The web server on this machine draws pages for everyone from one address
+    // (nothing Caddy passes on reads as this one). At one visitor's allowance, a
+    // crawler could use it up and every page it drew said "not found".
+    max: (req) => (LOOPBACK.test(req.ip) ? 6000 : 600),
     timeWindow: "1 minute",
     // Keyed on req.ip, which trustProxy (above) resolves to the real client. It
     // used to take the LEFTMOST X-Forwarded-For hop: client-written, so rotating
@@ -2638,6 +2649,9 @@ async function main() {
     }
 
     for (const roomId of toDelete) {
+      // Someone may have walked in while the others were being checked.
+      const now = rooms.get(roomId);
+      if (now && (now.users.size > 0 || now.sockets.size > 0)) continue;
       rooms.delete(roomId);
       articleRoomMeta.delete(roomId);
       _lobbyActivityAt.delete(roomId);
@@ -2645,6 +2659,7 @@ async function main() {
         await prisma.room.delete({ where: { id: roomId } }).catch(swallow);
         await prisma.roomMessage.deleteMany({ where: { roomId } }).catch(swallow);
         await prisma.roomMember.deleteMany({ where: { roomId } }).catch(swallow);
+        await forgetRoomMaps(roomId);
       } catch (e) {
         swallow(e);
       }
@@ -2671,7 +2686,13 @@ async function main() {
       createNotification,
     );
     startChessWorker(prisma);
-    startChessChallengeWorker(prisma, awardNotoriety, awardPaper, broadcastToLobby);
+    startChessChallengeWorker(
+      prisma,
+      awardNotoriety,
+      awardPaper,
+      broadcastToLobby,
+      createNotification,
+    );
 
     const autoDetect = startTournamentAutoDetect(prisma, {
       notify: (userId, event) => {
@@ -2680,6 +2701,7 @@ async function main() {
         }
       },
       createNotification,
+      awardPaper,
     });
     (globalThis as any).__weeredAutoDetect = autoDetect;
   }

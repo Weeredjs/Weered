@@ -23,6 +23,8 @@ export type PokerSeat = {
   folded: boolean;
   allIn: boolean;
   bet: number;
+  /** Has had their turn since the last bet or raise. */
+  acted?: boolean;
   seatIndex: number;
   /** Chips put into this hand so far, from the rounds already swept into the pot. */
   committed?: number;
@@ -89,6 +91,7 @@ export function sweepStalledTurns(now = Date.now()): number {
     if (seat && !seat.folded && !seat.allIn) {
       const owes = table.currentBet - seat.bet > 0;
       if (owes) seat.folded = true;
+      seat.acted = true;
       table.lastAction = { userId: seat.userId, action: owes ? "fold" : "check" };
     }
     try {
@@ -254,6 +257,7 @@ export function resetForNewHand(table: PokerTable) {
       seat.allIn = false;
       seat.bet = 0;
       seat.committed = 0;
+      seat.acted = false;
     }
   }
 }
@@ -440,11 +444,28 @@ export function dealCommunityCards(table: PokerTable, count: number) {
   }
 }
 
+/** Everyone still able to bet has had a turn since the last raise and matched
+ *  it. Bets alone aren't enough: at zero each they match before anyone has
+ *  acted, so one check used to deal the next card (hardening 2026-12-22). */
 export function isBettingRoundComplete(table: PokerTable): boolean {
   const active = table.seats.filter((s) => s && !s.folded && !s.allIn) as PokerSeat[];
-  if (active.length === 0) return true;
-  if (active.length === 1 && table.currentBet === 0) return true;
-  return active.every((s) => s.bet === table.currentBet);
+  return active.every((s) => s.acted && s.bet >= table.currentBet);
+}
+
+/** No betting left in this hand: everyone is all-in, or all but one are and
+ *  that one has matched the most any of them put in. */
+function bettingIsOver(table: PokerTable): boolean {
+  const canAct = table.seats.filter((s) => s && !s.folded && !s.allIn) as PokerSeat[];
+  if (canAct.length > 1) return false;
+  const others = activePlayersInHand(table).filter((s) => s !== canAct[0]);
+  return !canAct[0] || canAct[0].bet >= Math.max(0, ...others.map((s) => s.bet));
+}
+
+/** The most anyone has to match went up: everyone else gets another turn. */
+export function betRaisedTo(table: PokerTable, by: PokerSeat, bet: number) {
+  if (bet <= table.currentBet) return;
+  table.currentBet = bet;
+  for (const s of table.seats) if (s && s !== by) s.acted = false;
 }
 
 export function advancePokerGame(table: PokerTable) {
@@ -481,8 +502,9 @@ export function advancePokerGame(table: PokerTable) {
     return;
   }
 
-  const canAct = table.seats.filter((s) => s && !s.folded && !s.allIn) as PokerSeat[];
-  if (canAct.length <= 1) {
+  // With one left who still has a bet to answer, it's their turn: the cards
+  // were dealt out over their head.
+  if (bettingIsOver(table)) {
     collectBetsIntoPot(table);
     while (table.communityCards.length < 5) {
       dealCommunityCards(table, 1);
@@ -510,7 +532,9 @@ export function advancePokerGame(table: PokerTable) {
 
     table.currentBet = 0;
     for (const seat of table.seats) {
-      if (seat) seat.bet = 0;
+      if (!seat) continue;
+      seat.bet = 0;
+      seat.acted = false;
     }
     table.turnIndex = nextActiveIndex(table, table.dealerIndex);
     broadcastPokerState(table.tableId);
@@ -573,6 +597,8 @@ export function scheduleAutoStart(table: PokerTable) {
   if (table.autoStartTimer) clearTimeout(table.autoStartTimer);
   table.autoStartTimer = setTimeout(() => {
     table.autoStartTimer = null;
+    // Someone pressed Start first: this would have dealt over their hand.
+    if (table.handInProgress) return;
     for (let i = 0; i < table.seats.length; i++) {
       const s = table.seats[i];
       if (s && s.chips <= 0) {
@@ -589,7 +615,21 @@ export function scheduleAutoStart(table: PokerTable) {
 }
 
 export function startPokerHand(table: PokerTable) {
-  if (activeSeatCount(table) < 2) return;
+  if (table.handInProgress) return;
+  if (table.autoStartTimer) clearTimeout(table.autoStartTimer);
+  table.autoStartTimer = null;
+  // Nobody is dealt in with no chips.
+  for (let i = 0; i < table.seats.length; i++) {
+    const s = table.seats[i];
+    if (s && s.chips <= 0) table.seats[i] = null;
+  }
+  if (activeSeatCount(table) < 2) {
+    if (table.phase !== "waiting") {
+      table.phase = "waiting";
+      broadcastPokerState(table.tableId);
+    }
+    return;
+  }
 
   resetForNewHand(table);
   table.handInProgress = true;
@@ -612,7 +652,9 @@ export function startPokerHand(table: PokerTable) {
   bbSeat.bet = bbAmount;
   if (bbSeat.chips === 0) bbSeat.allIn = true;
 
-  table.currentBet = bbAmount;
+  // The full blind is what there is to match, even when the player posting it
+  // had less: at 3 chips the small blind had already "bet too much".
+  table.currentBet = table.blinds.big;
 
   for (let round = 0; round < 2; round++) {
     for (let i = 0; i < 6; i++) {
@@ -626,7 +668,7 @@ export function startPokerHand(table: PokerTable) {
 
   table.phase = "preflop";
   table.turnIndex = nextActiveIndex(table, bbIndex);
-  if (table.turnIndex === -1) {
+  if (table.turnIndex === -1 || bettingIsOver(table)) {
     collectBetsIntoPot(table);
     while (table.communityCards.length < 5) dealCommunityCards(table, 1);
     void resolveShowdown(table);

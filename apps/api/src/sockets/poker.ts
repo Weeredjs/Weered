@@ -1,5 +1,5 @@
 import { log } from "../lib/logger";
-import { pokerTableAllowed } from "../lib/pokerTable";
+import { betRaisedTo, pokerTableAllowed } from "../lib/pokerTable";
 // Poker WS handlers extracted from the index.ts main message handler:
 // poker:join/spectate/leave/start/action. The poker engine helpers + the
 // pokerTables Map + the PokerTable types remain in index.ts (shared with the
@@ -120,7 +120,9 @@ export async function handlePoker(ws: any, msg: any, opts: Opts): Promise<void> 
       name: ws.user.name,
       chips: buyin,
       cards: [],
-      folded: false,
+      // Sitting down mid-hand is waiting for the next one: with no cards they
+      // were given turns, and could win the pot.
+      folded: !!table.handInProgress,
       allIn: false,
       bet: 0,
       seatIndex: emptySeatIndex,
@@ -296,8 +298,7 @@ export async function handlePoker(ws: any, msg: any, opts: Opts): Promise<void> 
         return;
       }
     } else if (action === "call") {
-      if (toCall <= 0) {
-      } else {
+      if (toCall > 0) {
         const callAmount = Math.min(toCall, seat.chips);
         seat.chips -= callAmount;
         seat.bet += callAmount;
@@ -325,7 +326,7 @@ export async function handlePoker(ws: any, msg: any, opts: Opts): Promise<void> 
 
       seat.chips -= raiseAmount;
       seat.bet = totalBet;
-      table.currentBet = totalBet;
+      betRaisedTo(table, seat, totalBet);
       if (seat.chips === 0) seat.allIn = true;
       actionAmount = totalBet;
     } else if (action === "allin") {
@@ -333,15 +334,14 @@ export async function handlePoker(ws: any, msg: any, opts: Opts): Promise<void> 
       seat.bet += allInAmount;
       seat.chips = 0;
       seat.allIn = true;
-      if (seat.bet > table.currentBet) {
-        table.currentBet = seat.bet;
-      }
+      betRaisedTo(table, seat, seat.bet);
       actionAmount = allInAmount;
     } else {
       send(ws, { type: "poker:error", error: `Unknown action: ${action}` });
       return;
     }
 
+    seat.acted = true;
     table.lastAction = { userId: seat.userId, action, amount: actionAmount };
 
     broadcastToPokerTable(table.tableId, {

@@ -41,7 +41,13 @@ describe("completeTournament — leaderboard payout + refId-linked notoriety led
   it("credits the champion notoriety and writes a refId-linked ledger row", async () => {
     const stamp = Date.now() + "_" + Math.floor(performance.now());
     const champ = await prisma.user.create({
-      data: { usernameKey: "itest_tc_champ_" + stamp, name: "champ", notoriety: 0 },
+      data: {
+        usernameKey: "itest_tc_champ_" + stamp,
+        name: "champ",
+        notoriety: 0,
+        // Weered's own tournament: a member's this small pays nothing (tournamentRun.test.ts).
+        globalRole: "STAFF",
+      },
       select: { id: true },
     });
     const second = await prisma.user.create({

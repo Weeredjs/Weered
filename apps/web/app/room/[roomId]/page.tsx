@@ -6,23 +6,15 @@ import ArsenalLayer from "../../../components/office/ArsenalLayer";
 import RoomGetOne from "../../../components/office/RoomGetOne";
 import RoomRecording from "../../../components/room/RoomRecording";
 import { NETWORK_ORIGIN, networkMetadata, onNetwork } from "@/lib/networkHost";
-
-const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
+import { askApi } from "@/lib/serverApi";
 
 export async function generateMetadata(props: {
   params: Promise<{ roomId: string }>;
 }): Promise<Metadata> {
   const params = await props.params;
   let name = decodeURIComponent(params.roomId);
-  try {
-    const res = await fetch(`${API}/rooms/${encodeURIComponent(params.roomId)}`, {
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const j = await res.json();
-      if (j?.room?.name) name = String(j.room.name);
-    }
-  } catch {}
+  const said = await askApi<any>(`/rooms/${encodeURIComponent(params.roomId)}`);
+  if (typeof said === "object" && said.got?.room?.name) name = String(said.got.room.name);
   // A room on Reply All's hosts is Reply All's (lib/networkHost.ts); the
   // Review Room's own meeting rooms (mtg-*) are left as they were.
   if (!params.roomId.startsWith("mtg-") && (await onNetwork()))

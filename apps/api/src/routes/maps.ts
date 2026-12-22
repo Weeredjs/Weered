@@ -4,7 +4,9 @@ import { screenUpload } from "../lib/imageModeration";
 import { roomIfEnterable } from "../lib/roomAccess";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
-import { existsSync, mkdirSync, writeFileSync, unlinkSync } from "node:fs";
+import { MAPS_DIR, dropMapFile, mapsDir } from "../lib/roomMaps";
+import { safeFileName } from "../lib/safeFileName";
+import { createReadStream, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 type Opts = {
@@ -12,13 +14,8 @@ type Opts = {
   broadcastToRoom: (roomId: string, event: any) => void;
 };
 
-const MAP_PUBLIC_DIR = join(process.cwd(), "..", "web", "public", "maps");
 const MAP_MAX_BYTES = 8 * 1024 * 1024;
-const PUBLIC_BASE = "/maps";
-
-function ensureDir() {
-  if (!existsSync(MAP_PUBLIC_DIR)) mkdirSync(MAP_PUBLIC_DIR, { recursive: true });
-}
+const SITE_BASE = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
 // A RoomMember row outlives a ban, a kick and the lobby: the room's own entry
 // rules come first (lib/roomAccess.ts; fan-out audit, 2026-11-13).
@@ -75,8 +72,6 @@ export default async function mapsRoutes(app: FastifyInstance, opts: Opts) {
     const ext = "webp";
     const buffer = mod.webp;
 
-    ensureDir();
-
     const map = await prisma.tacticalMap.create({
       data: {
         roomId,
@@ -88,7 +83,7 @@ export default async function mapsRoutes(app: FastifyInstance, opts: Opts) {
       },
     });
     const filename = `${map.id}.${ext}`;
-    const filepath = join(MAP_PUBLIC_DIR, filename);
+    const filepath = join(mapsDir(), filename);
     try {
       writeFileSync(filepath, buffer);
     } catch (e) {
@@ -96,11 +91,21 @@ export default async function mapsRoutes(app: FastifyInstance, opts: Opts) {
       log.error("[map upload]", e);
       return reply.code(500).send({ error: "write_failed" });
     }
-    const imageUrl = `${PUBLIC_BASE}/${filename}`;
+    const imageUrl = `${SITE_BASE}/maps/file/${filename}`;
     const updated = await prisma.tacticalMap.update({ where: { id: map.id }, data: { imageUrl } });
 
     broadcastToRoom(roomId, { type: "map:created", roomId, map: updated });
     return reply.send({ ok: true, map: updated, tokens: [], fogReveals: [] });
+  });
+
+  app.get("/maps/file/:filename", async (req, reply) => {
+    const fn = safeFileName((req as any).params?.filename);
+    const fp = fn ? join(MAPS_DIR(), fn) : "";
+    if (!fn || !fn.endsWith(".webp") || !existsSync(fp)) return reply.code(404).send("not found");
+    reply.header("Content-Type", "image/webp");
+    reply.header("X-Content-Type-Options", "nosniff");
+    reply.header("Cache-Control", "public, max-age=31536000, immutable");
+    return reply.send(createReadStream(fp));
   });
 
   app.get("/maps/:roomId", async (req, reply) => {
@@ -160,15 +165,7 @@ export default async function mapsRoutes(app: FastifyInstance, opts: Opts) {
     const map = await prisma.tacticalMap.findUnique({ where: { id: mapId } });
     if (!map) return reply.code(404).send({ error: "not_found" });
     if (!(await isRoomDM(map.roomId, u.id))) return reply.code(403).send({ error: "dm_only" });
-    if (map.imageUrl) {
-      const fname = map.imageUrl.split("/").pop();
-      if (fname)
-        try {
-          unlinkSync(join(MAP_PUBLIC_DIR, fname));
-        } catch (e) {
-          swallow(e);
-        }
-    }
+    dropMapFile(map.id);
     await prisma.tacticalMap.delete({ where: { id: mapId } });
     broadcastToRoom(map.roomId, { type: "map:deleted", roomId: map.roomId, mapId });
     return reply.send({ ok: true });

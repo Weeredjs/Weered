@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { publicModuleConfig } from "../lib/publicModuleConfig";
 import { prisma } from "../lib/prisma";
+import { officeListed } from "../lib/officeRoomAccess";
 import { isStaffUser } from "../lib/isStaffUser";
 
 // The header search: pinned lobbies by name or keyword, rooms by name, and
@@ -188,6 +189,8 @@ export async function findLobbiesAndRooms(
       : x;
   return {
     pinned: [...unlistedHits, ...pinned, ...listedHits].map(scrub),
-    rooms: [...unlistedRooms, ...matchingRooms].map(scrub),
+    // Never a private room, or a member's office that floats, to someone who
+    // wouldn't see it on the floor's own list.
+    rooms: officeListed([...unlistedRooms, ...matchingRooms], viewer).map(scrub),
   };
 }

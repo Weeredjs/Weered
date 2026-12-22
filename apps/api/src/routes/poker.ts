@@ -60,6 +60,11 @@ export default async function pokerRoutes(app: FastifyInstance, opts: Opts) {
       });
     }
 
+    // What they bet this round stays in the pot, as it does on leaving.
+    if (table.handInProgress && seat.bet > 0) {
+      table.pot += seat.bet;
+      seat.bet = 0;
+    }
     const chips = seat.chips;
     if (chips <= 0) {
       table.seats[seatIdx] = null;

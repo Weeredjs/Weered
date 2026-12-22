@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  doorFrom,
   newBlock,
   sanitizeDoor,
   sanitizeLayout,
@@ -134,5 +135,27 @@ describe("the front desk block", () => {
       blocks: [{ id: "x", type: "frontdesk", size: "m", props: { roomId: "ab<c>d_1-2", note: 7 } }],
     })!;
     expect(L.blocks[0].props).toEqual({ title: "Front desk", note: "", roomId: "abcd_1-2" });
+  });
+});
+
+describe("a door written by the builder", () => {
+  const now = sanitizeDoor({
+    on: true,
+    title: "Hi",
+    rules: ["Be nice"],
+    image: "https://weered.ca/a.webp",
+    minAccountDays: 30,
+    lock: true,
+  })!;
+  it("changes the words and keeps the owner's own settings", () => {
+    const next = doorFrom(
+      { title: "Hi", rules: ["Be nice", "No spoilers"], minAccountDays: 0 },
+      now,
+    );
+    expect(next.rules).toEqual(["Be nice", "No spoilers"]);
+    expect(next).toMatchObject({ on: true, minAccountDays: 30, lock: true, image: now.image });
+  });
+  it("is the same door, taken down, when there's none in the answer", () => {
+    expect(doorFrom(null, now)).toEqual({ ...now, on: false });
   });
 });

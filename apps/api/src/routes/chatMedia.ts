@@ -8,6 +8,7 @@ import * as fs from "fs";
 import * as path from "path";
 import crypto from "crypto";
 import { dHash, hamming, screenImage } from "../lib/imageModeration";
+import { diskLow, takeUpload } from "../lib/diskRoom";
 
 // Chat image attachments. Gated by notoriety/tier, re-encoded to WebP
 // (strips EXIF + kills polyglots), perceptual-hashed against a permanent
@@ -46,6 +47,21 @@ type Opts = {
 export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) {
   const { authFromHeader, isStaff, createNotification } = opts;
   ensureDir();
+
+  const staffNow = async (userId: string) => {
+    const me = await prisma.user
+      .findUnique({ where: { id: userId }, select: { globalRole: true } })
+      .catch(() => null);
+    return isStaff(me?.globalRole);
+  };
+  /** Every open report of a picture is answered when staff decide about it. */
+  const answerReports = (id: string, status: "ACTIONED" | "DISMISSED", staffId: string) =>
+    prisma.report
+      .updateMany({
+        where: { context: `attachment:${id}`, status: "OPEN" },
+        data: { status, reviewedAt: new Date(), reviewedById: staffId },
+      })
+      .catch(swallow);
 
   // Eligibility — the attach button asks this to render lock state.
   app.get("/chat/media/eligibility", async (req, reply) => {
@@ -109,6 +125,9 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
       if (buf.length > MAX_BYTES)
         return reply.code(413).send({ ok: false, error: "too_large", maxBytes: MAX_BYTES });
       if (!isAllowedRaster(buf)) return reply.code(400).send({ ok: false, error: "bad_image" });
+      if (diskLow(process.cwd())) return reply.code(507).send({ ok: false, error: "no_room" });
+      if (!takeUpload(u.id, "chat", 200))
+        return reply.code(429).send({ ok: false, error: "too_many_uploads" });
 
       let full: Buffer, thumb: Buffer;
       try {
@@ -201,10 +220,18 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
         select: { status: true },
       })
       .catch(() => null);
-    if (att && att.status !== "ACTIVE") return reply.code(404).send();
+    // Staff see a hidden one: they're who decides about it, and its link in
+    // their report was dead (hardening 2026-12-22).
+    if (att && att.status !== "ACTIVE") {
+      const me = authFromHeader((req as any).headers?.authorization);
+      if (att.status !== "HIDDEN" || !me || !(await staffNow(me.id))) return reply.code(404).send();
+    }
     reply.header("Content-Type", "image/webp");
     reply.header("X-Content-Type-Options", "nosniff");
-    reply.header("Cache-Control", "public, max-age=3600");
+    reply.header(
+      "Cache-Control",
+      att && att.status !== "ACTIVE" ? "private, no-store" : "public, max-age=3600",
+    );
     reply.header("Content-Disposition", "inline");
     return reply.send(fs.createReadStream(fp));
   });
@@ -248,8 +275,9 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
           });
         }
       }
+      // Reports staff have already answered don't count again.
       const reporters = await prisma.report.findMany({
-        where: about,
+        where: { ...about, status: "OPEN" },
         distinct: ["reporterId"],
         select: { reporterId: true },
       });
@@ -300,6 +328,13 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
       const id = String((req as any).params?.id || "");
       const att = await prisma.chatAttachment.findUnique({ where: { id } });
       if (!att) return reply.code(404).send({ ok: false });
+      // Once: a second click took another 500 and moved the ban.
+      const gone = await prisma.chatAttachment.updateMany({
+        where: { id, status: { not: "REMOVED" } },
+        data: { status: "REMOVED" },
+      });
+      if (gone.count === 0) return reply.send({ ok: true, already: true });
+      await answerReports(id, "ACTIONED", u.id);
 
       for (const rel of [att.url, att.thumbUrl]) {
         const f =
@@ -314,7 +349,6 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
           }
         }
       }
-      await prisma.chatAttachment.update({ where: { id }, data: { status: "REMOVED" } });
       if (att.phash) {
         await prisma.blockedImageHash
           .upsert({
@@ -325,13 +359,18 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
           .catch(swallow);
       }
       const SLASH = 500;
+      const until = new Date(Date.now() + 30 * 86400_000);
       await prisma.user
-        .update({
-          where: { id: att.uploaderId },
-          data: {
-            notoriety: { decrement: SLASH },
-            mediaBannedUntil: new Date(Date.now() + 30 * 86400_000),
-          } as any,
+        .update({ where: { id: att.uploaderId }, data: { notoriety: { decrement: SLASH } } })
+        .catch(swallow);
+      // Never shortens a longer one.
+      await prisma.user
+        .updateMany({
+          where: {
+            id: att.uploaderId,
+            OR: [{ mediaBannedUntil: null }, { mediaBannedUntil: { lt: until } }],
+          },
+          data: { mediaBannedUntil: until },
         })
         .catch(swallow);
       await prisma.notorietyEvent
@@ -351,11 +390,40 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
     },
   );
 
-  // Expiry sweep — free-tier images age out; DB rows + hashes are kept.
+  // Nothing wrong with it: three reports hid a picture for good, with no way
+  // back (hardening 2026-12-22).
+  app.post(
+    "/staff/attachments/:id/restore",
+    { schema: { tags: ["chatMedia"], params: z.object({ id: z.string().min(1) }) } },
+    async (req, reply) => {
+      const u: any = authFromHeader((req as any).headers?.authorization);
+      if (!u) return reply.code(401).send({ ok: false });
+      if (!(await staffNow(u.id))) return reply.code(403).send({ ok: false });
+      const id = String((req as any).params?.id || "");
+      const back = await prisma.chatAttachment.updateMany({
+        where: { id, status: { in: ["HIDDEN", "ACTIVE"] } },
+        data: { status: "ACTIVE", reports: 0 },
+      });
+      if (back.count === 0) return reply.code(404).send({ ok: false, error: "gone" });
+      await answerReports(id, "DISMISSED", u.id);
+      return reply.send({ ok: true });
+    },
+  );
+
+  // Expiry sweep — free-tier images age out; DB rows + hashes are kept. One
+  // hidden by reports waits for staff, up to ninety days.
   const sweep = async () => {
     try {
       const stale = await prisma.chatAttachment.findMany({
-        where: { status: { in: ["ACTIVE", "HIDDEN"] }, expiresAt: { not: null, lt: new Date() } },
+        where: {
+          OR: [
+            { status: "ACTIVE", expiresAt: { not: null, lt: new Date() } },
+            {
+              status: "HIDDEN",
+              expiresAt: { not: null, lt: new Date(Date.now() - 90 * 86400_000) },
+            },
+          ],
+        },
         take: 500,
       });
       for (const att of stale) {

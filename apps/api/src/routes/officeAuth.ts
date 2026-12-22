@@ -9,6 +9,7 @@ import { adoptAvatarSoon } from "../lib/adoptPicture";
 import { registrationBlock } from "../lib/registration";
 import { readCookie, setAuthCookie } from "../lib/authCookie";
 import { accountForIdentity, type ProviderField } from "../lib/googleLink";
+import { appealPass } from "../lib/banAppeal";
 import { cleanDisplayName } from "../lib/displayName";
 import { commonsLobbyId } from "../lib/officeFloors";
 import { affiliationOf, readAff } from "../lib/floorAffiliation";
@@ -186,7 +187,12 @@ export default async function officeAuthRoutes(app: FastifyInstance, opts: Opts)
         } as any,
       });
     }
-    if (user.banned) return fail(reply, "account_suspended", origin);
+    if (user.banned)
+      return origin === ORIGIN
+        ? fail(reply, "account_suspended", origin)
+        : reply.redirect(
+            `${origin}/login?lobby=commons&error=account_suspended#appeal=${appealPass(user.id)}`,
+          );
     // The provider's picture is copied in and screened (lib/adoptPicture.ts).
     adoptAvatarSoon(user.id).catch(swallow);
     // A provider-vouched work address on a firm's domain joins its floor.

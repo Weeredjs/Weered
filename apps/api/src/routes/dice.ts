@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { BoundedMap } from "../lib/boundedMap";
+import { lobbyBanGate } from "../lib/lobbyBanGate";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -116,6 +117,7 @@ function rateLimitOk(
 
 export default async function diceRoutes(app: FastifyInstance, opts: Opts) {
   const { authFromHeader, broadcastToLobby } = opts;
+  app.addHook("preHandler", lobbyBanGate(authFromHeader));
 
   app.post("/lobbies/:lobbyId/dice/roll", async (req, reply) => {
     const u = authFromHeader((req as any).headers?.authorization);

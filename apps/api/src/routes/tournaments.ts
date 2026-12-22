@@ -6,6 +6,19 @@ import { isStaffUser as sharedIsStaffUser, staffHere } from "../lib/isStaffUser"
 import { isStaffRole } from "../lib/lobbyAuth";
 import { isRealDate, sizeProblem } from "../lib/fieldSize";
 import { lobbyBanGate } from "../lib/lobbyBanGate";
+import { completeTournament } from "../lib/tournamentComplete";
+import { randomInt } from "node:crypto";
+import { refusedHere } from "../lib/lobbyBanGate";
+import { enrollIn } from "../lib/challengeEnroll";
+import { drawRoundRobin, drawSingle } from "../lib/tournamentDraw";
+import { advanceWinner, leaveTournament, notifyMatchReady } from "../lib/tournamentBracket";
+import tournamentRunRoutes, {
+  SCORED,
+  entryCap,
+  judgesMatch,
+  runsTournament,
+  scoringRuleFor,
+} from "./tournamentRun";
 
 // What a tournament may hold (lib/fieldSize.ts). The longest live title is 34
 // characters and description 406; rules and rewards are under 100 as JSON.
@@ -88,6 +101,19 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
         return r;
       });
     }
+  }
+
+  /** A race counts challenges, so entering it takes up the ones in its pool.
+   *  The page has always said so. */
+  async function takeUpPool(t: { format: string; challengePoolIds: unknown }, userId: string) {
+    const pool = Array.isArray(t.challengePoolIds) ? (t.challengePoolIds as string[]) : [];
+    if (t.format !== "CHALLENGE_RACE" || !pool.length) return;
+    const open = await prisma.challengeInstance.findMany({
+      where: { definitionId: { in: pool }, status: "ACTIVE" },
+      include: { definition: true },
+      take: 20,
+    });
+    for (const inst of open) await enrollIn(inst, userId).catch(swallow);
   }
 
   app.get("/tournaments", async (req, reply) => {
@@ -180,21 +206,36 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
         }
       }
 
-      const isRace = body.format === "CHALLENGE_RACE";
+      // Double elimination was offered and could never be finished: at every
+      // size it left one player waiting in the final.
+      const format = body.format || "LEADERBOARD";
+      if (![...SCORED, "BRACKET", "ROUND_ROBIN"].includes(format))
+        return reply.code(400).send({
+          ok: false,
+          error: "bad_format",
+          message: "Pick a race, a leaderboard, a bracket or a league.",
+        });
+      if (new Date(body.endsAt) <= new Date(body.startsAt))
+        return reply.code(400).send({
+          ok: false,
+          error: "bad_date",
+          message: "It has to end after it starts.",
+        });
+      const isRace = format === "CHALLENGE_RACE";
       const tournament = await prisma.tournament.create({
         data: {
           title: String(body.title || "").trim(),
           description: String(body.description || "").trim(),
           iconUrl: body.iconUrl || null,
-          format: body.format || "LEADERBOARD",
+          format,
           entryType: body.entryType || "SOLO",
           lobbyId,
           createdById: u.id,
-          scoringRule: body.scoringRule || {},
+          scoringRule: scoringRuleFor(format, body.scoringRule),
           registrationOpensAt: new Date(body.registrationOpensAt || Date.now()),
           startsAt: new Date(body.startsAt),
           endsAt: new Date(body.endsAt),
-          maxEntries: Number.parseInt(body.maxEntries) || 100,
+          maxEntries: entryCap(format, body.maxEntries),
           minEntries: Number.parseInt(body.minEntries) || 2,
           // Prizes are staff's to set (POST /tournaments/:id/rewards): a
           // member-made tournament could name any flair as its prize and have
@@ -249,9 +290,6 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
       if (tournament.status !== "REGISTRATION" && tournament.status !== "ACTIVE") {
         return reply.code(400).send({ ok: false, error: "registration_closed" });
       }
-      if (tournament._count.entries >= tournament.maxEntries) {
-        return reply.code(400).send({ ok: false, error: "tournament_full" });
-      }
 
       if (tournament.lobbyId === "destiny2") {
         const acct = await prisma.userGameAccount.findFirst({
@@ -270,14 +308,32 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
         "Unknown";
 
       try {
-        const entry = await prisma.tournamentEntry.create({
-          data: {
-            tournamentId: id,
-            userId: u.id,
-            displayName: userName,
-          },
+        // Counted and added in one step, holding the tournament's row, as the
+        // draw does: a full one took an extra, and a drawn one a name too many.
+        const got = await prisma.$transaction(async (tx) => {
+          const held = await tx.tournament.updateMany({
+            where: { id, status: { in: ["REGISTRATION", "ACTIVE"] } },
+            data: { updatedAt: new Date() },
+          });
+          if (held.count === 0) return { error: "registration_closed" };
+          const mine = await tx.tournamentEntry.findFirst({
+            where: { tournamentId: id, userId: u.id },
+          });
+          if (mine) return { already: true };
+          if (await tx.tournamentMatch.count({ where: { tournamentId: id } }))
+            return { error: "already_drawn", message: "The matches are already drawn." };
+          const n = await tx.tournamentEntry.count({ where: { tournamentId: id } });
+          if (n >= tournament.maxEntries) return { error: "tournament_full" };
+          return {
+            entry: await tx.tournamentEntry.create({
+              data: { tournamentId: id, userId: u.id, displayName: userName },
+            }),
+          };
         });
-        return reply.send({ ok: true, entry });
+        if (got.already) return reply.send({ ok: true, error: "already_registered" });
+        if (!got.entry) return reply.code(400).send({ ok: false, ...got });
+        await takeUpPool(tournament, u.id);
+        return reply.send({ ok: true, entry: got.entry });
       } catch (e: any) {
         if (e.code === "P2002") return reply.send({ ok: true, error: "already_registered" });
         throw e;
@@ -294,10 +350,8 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
       const id = String((req as any).params?.id || "");
-      await prisma.tournamentEntry.deleteMany({
-        where: { tournamentId: id, userId: u.id },
-      });
-      return reply.send({ ok: true });
+      const left = await leaveTournament(prisma, id, u.id, { createNotification, awardPaper });
+      return left.ok ? reply.send(left) : reply.code(400).send(left);
     },
   );
 
@@ -349,6 +403,7 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
         where: {
           userId: { in: lookupIds },
           status: "COMPLETED",
+          completedAt: { gte: tournament.startsAt },
           instance: { definitionId: { in: poolIds } },
         },
         select: { userId: true, instance: { select: { definitionId: true } } },
@@ -474,194 +529,14 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
         return reply.code(403).send({ ok: false, error: "forbidden" });
       const id = String((req as any).params?.id || "");
 
-      const tournament = await prisma.tournament.findUnique({ where: { id } });
-      if (!tournament) return reply.code(404).send({ ok: false, error: "not_found" });
-      if (tournament.status === "COMPLETED" || tournament.status === "CANCELED") {
-        return reply.code(400).send({ ok: false, error: "already_finalized" });
-      }
-      // Finish once (two clicks at once would each pay the prizes).
-      const claim = await prisma.tournament.updateMany({
-        where: { id, status: { notIn: ["COMPLETED", "CANCELED"] } },
-        data: { status: "COMPLETED" },
-      });
-      if (claim.count === 0) return reply.code(400).send({ ok: false, error: "already_finalized" });
-
-      let entries: any[];
-      if (tournament.format === "LEADERBOARD") {
-        entries = await prisma.tournamentEntry.findMany({
-          where: { tournamentId: id },
-          orderBy: { score: "desc" },
-        });
-      } else {
-        const allEntries = await prisma.tournamentEntry.findMany({ where: { tournamentId: id } });
-        const matches = await prisma.tournamentMatch.findMany({
-          where: { tournamentId: id, status: "CONFIRMED" },
-        });
-        const stats: Record<string, { wins: number; losses: number; diff: number }> = {};
-        for (const e of allEntries) stats[e.id] = { wins: 0, losses: 0, diff: 0 };
-        for (const m of matches) {
-          if (!m.winnerEntryId) continue;
-          const loserId = m.winnerEntryId === m.entryAId ? m.entryBId : m.entryAId;
-          if (stats[m.winnerEntryId]) stats[m.winnerEntryId].wins++;
-          if (loserId && stats[loserId]) stats[loserId].losses++;
-          if (m.scoreA != null && m.scoreB != null) {
-            if (stats[m.entryAId!]) stats[m.entryAId!].diff += m.scoreA - m.scoreB;
-            if (stats[m.entryBId!]) stats[m.entryBId!].diff += m.scoreB - m.scoreA;
-          }
-        }
-        entries = allEntries
-          .map((e: any) => ({
-            ...e,
-            _wins: stats[e.id].wins,
-            _losses: stats[e.id].losses,
-            _diff: stats[e.id].diff,
-          }))
-          .sort((a: any, b: any) => {
-            if (b._wins !== a._wins) return b._wins - a._wins;
-            if (b._diff !== a._diff) return b._diff - a._diff;
-            return a._losses - b._losses;
-          });
-      }
-
-      for (let i = 0; i < entries.length; i++) {
-        await prisma.tournamentEntry.update({
-          where: { id: entries[i].id },
-          data: { rank: i + 1 },
-        });
-      }
-
-      const tier = (rank: number, total: number) => {
-        if (rank === 1) return "CHAMPION";
-        if (rank <= 3) return "PODIUM";
-        if (rank <= 8 && total >= 8) return "TOP8";
-        if (rank <= 16 && total >= 16) return "TOP16";
-        return null;
-      };
-      const defaultPayout = (t: string, total: number) => {
-        const scale = Math.min(1.0, Math.log2(Math.max(2, total)) / 4);
-        switch (t) {
-          case "CHAMPION":
-            return { paper: Math.round(2000 * scale), notoriety: Math.round(500 * scale) };
-          case "PODIUM":
-            return { paper: Math.round(1000 * scale), notoriety: Math.round(250 * scale) };
-          case "TOP8":
-            return { paper: Math.round(500 * scale), notoriety: Math.round(100 * scale) };
-          case "TOP16":
-            return { paper: Math.round(200 * scale), notoriety: Math.round(50 * scale) };
-          default:
-            return { paper: 0, notoriety: 0 };
-        }
-      };
-
-      const total = entries.length;
-      const payouts: any[] = [];
-      for (let i = 0; i < entries.length; i++) {
-        const e = entries[i];
-        const t = tier(i + 1, total);
-        if (!t || !e.userId) continue;
-        const p = defaultPayout(t, total);
-        payouts.push({ userId: e.userId, displayName: e.displayName, rank: i + 1, tier: t, ...p });
-        if (awardPaper && p.paper > 0) {
-          await awardPaper(
-            e.userId,
-            "EARN_COMPETITION",
-            p.paper,
-            `${tournament.title} · ${t}`,
-            id,
-          ).catch(swallow);
-        }
-        if (p.notoriety > 0) {
-          try {
-            await prisma.notorietyEvent.create({
-              data: { userId: e.userId, action: `TOURNAMENT_${t}`, points: p.notoriety, refId: id },
-            });
-            await prisma.user.update({
-              where: { id: e.userId },
-              data: { notoriety: { increment: p.notoriety } },
-            });
-          } catch (e) {
-            swallow(e);
-          }
-        }
-
-        if (t === "CHAMPION" || t === "PODIUM") {
-          try {
-            const rankLabel = i + 1 === 1 ? "Champion" : i + 1 === 2 ? "Runner-Up" : "3rd Place";
-            const badgeName = `${tournament.title} · ${rankLabel}`;
-            let badge = await prisma.challengeBadge.findFirst({
-              where: { name: badgeName },
-            });
-            if (!badge) {
-              badge = await prisma.challengeBadge.create({
-                data: {
-                  name: badgeName,
-                  description: `Top ${i + 1} finish · ${tournament.format}`,
-                  rarity: i + 1 === 1 ? 4 : 3,
-                },
-              });
-            }
-            await prisma.userBadge.upsert({
-              where: { userId_badgeId: { userId: e.userId, badgeId: badge.id } },
-              update: {},
-              create: { userId: e.userId, badgeId: badge.id },
-            });
-          } catch (err) {
-            log.warn("[tournament] badge award failed:", err);
-          }
-        }
-
-        if (createNotification) {
-          await createNotification({
-            userId: e.userId,
-            type: "CHALLENGE_COMPLETED",
-            title:
-              t === "CHAMPION"
-                ? `🏆 You won ${tournament.title}`
-                : `Top ${i + 1} in ${tournament.title}`,
-            body:
-              p.paper > 0 || p.notoriety > 0
-                ? `Awarded ${p.paper > 0 ? `${p.paper}P` : ""}${p.paper > 0 && p.notoriety > 0 ? " + " : ""}${p.notoriety > 0 ? `${p.notoriety} Notoriety` : ""}.`
-                : "Honor only — no payout.",
-            actionUrl: tournament.lobbyId
-              ? `/lobby/${encodeURIComponent(tournament.lobbyId)}`
-              : undefined,
-            meta: { kind: "tournament_complete", tournamentId: id, rank: i + 1, tier: t },
-          }).catch(swallow);
-        }
-      }
-
-      const flairRewards = Array.isArray((tournament as any).rewards)
-        ? ((tournament as any).rewards as any[])
-        : [];
-      for (const r of flairRewards) {
-        if (!r || r.kind !== "FLAIR" || !r.itemId) continue;
-        const targetRank = Number(r.rank) || 1;
-        const winner = entries[targetRank - 1];
-        if (!winner || !winner.userId) continue;
-        const tag = `tournament:${id}`;
-        const already = await prisma.userItem.findFirst({
-          where: { userId: winner.userId, itemId: r.itemId, acquiredFrom: tag },
-        });
-        if (already) continue;
-        try {
-          await prisma.userItem.create({
-            data: { userId: winner.userId, itemId: r.itemId, acquiredFrom: tag, acquiredPrice: 0 },
-          });
-          await prisma.storeItem.update({
-            where: { id: r.itemId },
-            data: { totalMinted: { increment: 1 } },
-          });
-        } catch (e) {
-          swallow(e);
-        }
-      }
-
-      const updated = await prisma.tournament.update({
-        where: { id },
-        data: { status: "COMPLETED" },
-      });
-
-      return reply.send({ ok: true, tournament: updated, payouts });
+      // The same finish as one that runs out of time (lib/tournamentComplete.ts):
+      // this door had a copy of its own that ranked a race by match wins.
+      const done = await completeTournament(prisma, id, { awardPaper, createNotification });
+      if (!done.ok)
+        return reply
+          .code(done.error === "not_found" ? 404 : 400)
+          .send({ ok: false, error: done.error });
+      return reply.send({ ok: true, tournament: done.tournament, payouts: done.payouts });
     },
   );
 
@@ -704,30 +579,6 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
     return reply.send({ ok: true, archive });
   });
 
-  function buildSeedPairs(numEntries: number): Array<[number | null, number | null]> {
-    let size = 1;
-    while (size < numEntries) size <<= 1;
-    if (size < 2) size = 2;
-    function order(n: number): number[] {
-      if (n === 1) return [1];
-      const prev = order(n / 2);
-      const out: number[] = [];
-      for (const seed of prev) {
-        out.push(seed);
-        out.push(n + 1 - seed);
-      }
-      return out;
-    }
-    const seeds = order(size);
-    const pairs: Array<[number | null, number | null]> = [];
-    for (let i = 0; i < seeds.length; i += 2) {
-      const a = seeds[i] <= numEntries ? seeds[i] : null;
-      const b = seeds[i + 1] <= numEntries ? seeds[i + 1] : null;
-      pairs.push([a, b]);
-    }
-    return pairs;
-  }
-
   app.post(
     "/tournaments/:id/bracket/start",
     {
@@ -736,246 +587,80 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
-      if (!(await isStaffUser(u.id)))
-        return reply.code(403).send({ ok: false, error: "forbidden" });
       const id = String((req as any).params?.id || "");
       const body: any = (req as any).body || {};
 
       const tourney = await prisma.tournament.findUnique({ where: { id } });
       if (!tourney) return reply.code(404).send({ ok: false, error: "not_found" });
-      if (!["BRACKET", "BRACKET_DOUBLE", "ROUND_ROBIN"].includes(tourney.format)) {
+      if (await refusedHere(reply, tourney.lobbyId, u.id)) return reply;
+      if (!(await runsTournament(u.id, tourney)))
+        return reply.code(403).send({ ok: false, error: "forbidden" });
+      if (!["BRACKET", "ROUND_ROBIN"].includes(tourney.format))
         return reply.code(400).send({
           ok: false,
           error: "wrong_format",
-          message: "Format must be BRACKET, BRACKET_DOUBLE, or ROUND_ROBIN to start a draw.",
+          message: "Only a bracket or a league starts with a draw.",
         });
-      }
       if (tourney.status === "COMPLETED" || tourney.status === "CANCELED") {
         return reply.code(400).send({ ok: false, error: "tournament_closed" });
       }
 
-      const existing = await prisma.tournamentMatch.count({ where: { tournamentId: id } });
-      if (existing > 0)
-        return reply
-          .code(400)
-          .send({ ok: false, error: "bracket_exists", message: "Draw already generated." });
-
-      const entries = await prisma.tournamentEntry.findMany({
-        where: { tournamentId: id },
-      });
-      if (entries.length < (tourney.minEntries || 2)) {
-        return reply.code(400).send({
-          ok: false,
-          error: "not_enough_entries",
-          count: entries.length,
-          min: tourney.minEntries,
-        });
-      }
-
       const seedingMode = String(body.seeding || "random");
-      if (seedingMode === "random") {
-        entries.sort(() => Math.random() - 0.5);
-      } else if (seedingMode === "rank") {
-        const userIds = entries.map((e: any) => e.userId).filter(Boolean);
-        const users = userIds.length
-          ? await prisma.user.findMany({
-              where: { id: { in: userIds } },
+      const notoriety = new Map<string, number>();
+      // One draw: it and a late entry both hold the tournament's row, so nobody
+      // signs up after the names are drawn, and a second press draws nothing.
+      const drawn = await prisma.$transaction(
+        async (tx) => {
+          const held = await tx.tournament.updateMany({
+            where: { id, status: { in: ["REGISTRATION", "ACTIVE"] } },
+            data: { status: "ACTIVE" },
+          });
+          if (held.count === 0) return { error: "tournament_closed" };
+          if (await tx.tournamentMatch.count({ where: { tournamentId: id } }))
+            return { error: "bracket_exists", message: "Draw already generated." };
+          const entries = await tx.tournamentEntry.findMany({ where: { tournamentId: id } });
+          if (entries.length < Math.max(2, tourney.minEntries || 2)) {
+            await tx.tournament.update({ where: { id }, data: { status: tourney.status } });
+            return {
+              error: "not_enough_entries",
+              message: `It needs at least ${Math.max(2, tourney.minEntries || 2)} entries to start.`,
+              count: entries.length,
+              min: tourney.minEntries,
+            };
+          }
+          let order = entries.map((e) => e.id);
+          for (let i = order.length - 1; i > 0; i--) {
+            const j = randomInt(i + 1);
+            [order[i], order[j]] = [order[j], order[i]];
+          }
+          if (seedingMode === "rank") {
+            const users = await tx.user.findMany({
+              where: { id: { in: entries.map((e) => e.userId).filter((x): x is string => !!x) } },
               select: { id: true, notoriety: true },
-            })
-          : [];
-        const notMap = new Map<string, number>(users.map((u: any) => [u.id, u.notoriety || 0]));
-        entries.sort((a: any, b: any) => (notMap.get(b.userId) || 0) - (notMap.get(a.userId) || 0));
-      } else if (seedingMode === "manual" && Array.isArray(body.entryOrder)) {
-        const idx = new Map<string, number>();
-        body.entryOrder.forEach((eid: string, i: number) => idx.set(String(eid), i));
-        entries.sort((a: any, b: any) => (idx.get(a.id) ?? 999) - (idx.get(b.id) ?? 999));
-      }
-
-      if (tourney.format === "ROUND_ROBIN") {
-        const pairs: Array<[string, string]> = [];
-        for (let i = 0; i < entries.length; i++) {
-          for (let j = i + 1; j < entries.length; j++) {
-            pairs.push([entries[i].id, entries[j].id]);
-          }
-        }
-        let pos = 0;
-        for (const [aId, bId] of pairs) {
-          await prisma.tournamentMatch.create({
-            data: {
-              tournamentId: id,
-              round: 1,
-              bracketPosition: pos++,
-              entryAId: aId,
-              entryBId: bId,
-              status: "READY",
-            },
-          });
-        }
-        await prisma.tournament.update({ where: { id }, data: { status: "ACTIVE" } });
-        return reply.send({ ok: true, format: "ROUND_ROBIN", totalMatches: pairs.length });
-      }
-
-      const N = entries.length;
-      let bracketSize = 1;
-      while (bracketSize < N) bracketSize <<= 1;
-      if (bracketSize < 2) bracketSize = 2;
-      const numWinnerRounds = Math.log2(bracketSize);
-      const seedPairs = buildSeedPairs(N);
-
-      const wb: any[][] = [];
-      for (let r = 1; r <= numWinnerRounds; r++) {
-        const matchesInRound = bracketSize / Math.pow(2, r);
-        wb.push(
-          Array.from({ length: matchesInRound }, (_, pos) => ({
-            tournamentId: id,
-            round: r,
-            bracketPosition: pos,
-            status: "PENDING",
-            bracketSide: tourney.format === "BRACKET_DOUBLE" ? "WINNERS" : null,
-          })),
-        );
-      }
-      for (let pos = 0; pos < seedPairs.length; pos++) {
-        const [aSeed, bSeed] = seedPairs[pos];
-        const m = wb[0][pos];
-        m.entryAId = aSeed != null ? entries[aSeed - 1].id : null;
-        m.entryBId = bSeed != null ? entries[bSeed - 1].id : null;
-        if (m.entryAId && m.entryBId) m.status = "READY";
-        else if (m.entryAId || m.entryBId) {
-          m.status = "CONFIRMED";
-          m.winnerEntryId = m.entryAId || m.entryBId;
-          m.confirmedAt = new Date();
-        }
-      }
-      const wbCreated: any[][] = [];
-      for (const round of wb) {
-        const created: any[] = [];
-        for (const m of round) created.push(await prisma.tournamentMatch.create({ data: m }));
-        wbCreated.push(created);
-      }
-      for (let r = 0; r < wbCreated.length - 1; r++) {
-        for (let pos = 0; pos < wbCreated[r].length; pos++) {
-          const next = wbCreated[r + 1][Math.floor(pos / 2)];
-          await prisma.tournamentMatch.update({
-            where: { id: wbCreated[r][pos].id },
-            data: { nextMatchId: next.id },
-          });
-        }
-      }
-
-      const lbCreated: any[][] = [];
-      let grandFinal: any = null;
-
-      if (tourney.format === "BRACKET_DOUBLE") {
-        const numLoserRounds = 2 * (numWinnerRounds - 1);
-        const lb: any[][] = [];
-        for (let lr = 1; lr <= numLoserRounds; lr++) {
-          const wbRoundContrib = Math.ceil(lr / 2);
-          const matchesInRound = bracketSize / Math.pow(2, wbRoundContrib + 1);
-          if (matchesInRound < 1) break;
-          lb.push(
-            Array.from({ length: matchesInRound }, (_, pos) => ({
-              tournamentId: id,
-              round: lr,
-              bracketPosition: pos,
-              status: "PENDING",
-              bracketSide: "LOSERS",
-            })),
-          );
-        }
-        for (const round of lb) {
-          const created: any[] = [];
-          for (const m of round) created.push(await prisma.tournamentMatch.create({ data: m }));
-          lbCreated.push(created);
-        }
-        for (let lr = 0; lr < lbCreated.length - 1; lr++) {
-          const cur = lbCreated[lr];
-          const next = lbCreated[lr + 1];
-          for (let pos = 0; pos < cur.length; pos++) {
-            const targetPos = Math.min(
-              Math.floor(pos / (cur.length / next.length)),
-              next.length - 1,
-            );
-            await prisma.tournamentMatch.update({
-              where: { id: cur[pos].id },
-              data: { nextMatchId: next[targetPos].id },
             });
+            for (const e of entries)
+              notoriety.set(e.id, users.find((x) => x.id === e.userId)?.notoriety || 0);
+            order.sort((a, b) => (notoriety.get(b) || 0) - (notoriety.get(a) || 0));
+          } else if (seedingMode === "manual" && Array.isArray(body.entryOrder)) {
+            const said = body.entryOrder.map(String);
+            const at = (x: string) => (said.includes(x) ? said.indexOf(x) : said.length);
+            order.sort((a, b) => at(a) - at(b));
           }
-        }
-
-        grandFinal = await prisma.tournamentMatch.create({
-          data: {
-            tournamentId: id,
-            round: numWinnerRounds + 1,
-            bracketPosition: 0,
-            status: "PENDING",
-            bracketSide: "GRAND",
-          },
-        });
-        const wbFinal = wbCreated[wbCreated.length - 1][0];
-        await prisma.tournamentMatch.update({
-          where: { id: wbFinal.id },
-          data: { nextMatchId: grandFinal.id },
-        });
-        if (lbCreated.length > 0) {
-          const lbFinal = lbCreated[lbCreated.length - 1][0];
-          await prisma.tournamentMatch.update({
-            where: { id: lbFinal.id },
-            data: { nextMatchId: grandFinal.id },
+          const matches = tourney.format === "BRACKET" ? drawSingle(order) : drawRoundRobin(order);
+          await tx.tournamentMatch.createMany({
+            data: matches.map((m) => ({ ...m, tournamentId: id })),
           });
-        }
-
-        for (let wr = 0; wr < wbCreated.length - 1; wr++) {
-          const wbRound = wbCreated[wr];
-          const lbIdx = wr === 0 ? 0 : 2 * wr;
-          const lbRound = lbCreated[lbIdx];
-          if (!lbRound) continue;
-          for (let pos = 0; pos < wbRound.length; pos++) {
-            const targetPos = Math.min(
-              Math.floor(pos / Math.max(1, wbRound.length / lbRound.length)),
-              lbRound.length - 1,
-            );
-            await prisma.tournamentMatch.update({
-              where: { id: wbRound[pos].id },
-              data: { loserMatchId: lbRound[targetPos].id },
-            });
-          }
-        }
-      }
-
-      for (let pos = 0; pos < wbCreated[0].length; pos++) {
-        const m = wbCreated[0][pos];
-        if (m.status === "CONFIRMED" && m.winnerEntryId && wbCreated.length > 1) {
-          const next = wbCreated[1][Math.floor(pos / 2)];
-          const slot = pos % 2 === 0 ? "entryAId" : "entryBId";
-          await prisma.tournamentMatch.update({
-            where: { id: next.id },
-            data: { [slot]: m.winnerEntryId },
-          });
-        }
-      }
-      if (wbCreated.length > 1) {
-        for (const m of wbCreated[1]) {
-          const fresh = await prisma.tournamentMatch.findUnique({ where: { id: m.id } });
-          if (!fresh) continue;
-          if (fresh.entryAId && fresh.entryBId && fresh.status === "PENDING") {
-            await prisma.tournamentMatch.update({
-              where: { id: m.id },
-              data: { status: "READY" },
-            });
-          }
-        }
-      }
-
-      await prisma.tournament.update({ where: { id }, data: { status: "ACTIVE" } });
-
-      const totalMatches = wbCreated.flat().length + lbCreated.flat().length + (grandFinal ? 1 : 0);
+          return { matches };
+        },
+        { timeout: 20_000 },
+      );
+      if (!drawn.matches) return reply.code(400).send({ ok: false, ...drawn });
+      for (const m of drawn.matches)
+        if (m.status === "READY") await notifyMatchReady(prisma, m.id, { createNotification });
       return reply.send({
         ok: true,
         format: tourney.format,
-        bracketSize,
-        numWinnerRounds,
-        totalMatches,
+        totalMatches: drawn.matches.length,
       });
     },
   );
@@ -1058,44 +743,6 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
     return reply.send({ ok: true, matches: enriched });
   });
 
-  async function advanceWinner(matchId: string) {
-    const m = await prisma.tournamentMatch.findUnique({ where: { id: matchId } });
-    if (!m || !m.winnerEntryId) return;
-    const loserId = m.winnerEntryId === m.entryAId ? m.entryBId : m.entryAId;
-
-    if (m.nextMatchId) {
-      const next = await prisma.tournamentMatch.findUnique({
-        where: { id: m.nextMatchId },
-      });
-      if (next) {
-        const slot = m.bracketPosition % 2 === 0 ? "entryAId" : "entryBId";
-        if (!next[slot]) {
-          const update: any = { [slot]: m.winnerEntryId };
-          const otherSlot = slot === "entryAId" ? "entryBId" : "entryAId";
-          if (next[otherSlot]) update.status = "READY";
-          await prisma.tournamentMatch.update({ where: { id: next.id }, data: update });
-          if (next[otherSlot]) await notifyMatchReady(next.id);
-        }
-      }
-    }
-
-    if (m.loserMatchId && loserId) {
-      const lm = await prisma.tournamentMatch.findUnique({
-        where: { id: m.loserMatchId },
-      });
-      if (lm) {
-        const slot = !lm.entryAId ? "entryAId" : !lm.entryBId ? "entryBId" : null;
-        if (slot) {
-          const update: any = { [slot]: loserId };
-          const otherSlot = slot === "entryAId" ? "entryBId" : "entryAId";
-          if (lm[otherSlot]) update.status = "READY";
-          await prisma.tournamentMatch.update({ where: { id: lm.id }, data: update });
-          if (lm[otherSlot]) await notifyMatchReady(lm.id);
-        }
-      }
-    }
-  }
-
   /**
    * A match belongs to the two entries playing it, and to staff. Reporting a
    * result, disputing one and marking a match live all ask this (hardening
@@ -1103,9 +750,9 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
    */
   async function mayActOnMatch(
     userId: string,
-    m: { entryAId: string | null; entryBId: string | null },
+    m: { tournamentId: string; entryAId: string | null; entryBId: string | null },
   ): Promise<boolean> {
-    if (await isStaffUser(userId)) return true;
+    if (await judgesMatch(userId, m)) return true;
     const ids = [m.entryAId, m.entryBId].filter((x): x is string => Boolean(x));
     if (!ids.length) return false;
     const mine = await prisma.tournamentEntry.findFirst({
@@ -1113,43 +760,6 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
       select: { id: true },
     });
     return !!mine;
-  }
-
-  async function notifyMatchReady(matchId: string) {
-    if (!createNotification) return;
-    try {
-      const m = await prisma.tournamentMatch.findUnique({
-        where: { id: matchId },
-        include: { tournament: { select: { id: true, title: true, lobbyId: true } } },
-      });
-      if (!m) return;
-      const entryIds = [m.entryAId, m.entryBId].filter((x): x is string => Boolean(x));
-      const entries = await prisma.tournamentEntry.findMany({
-        where: { id: { in: entryIds } },
-        select: { userId: true, displayName: true },
-      });
-      const titles: Record<string, string> = {};
-      for (const e of entries) if (e.userId) titles[e.userId] = e.displayName;
-      const opponentName = (uid: string) => {
-        for (const e of entries) if (e.userId && e.userId !== uid) return e.displayName;
-        return "your opponent";
-      };
-      for (const e of entries) {
-        if (!e.userId) continue;
-        await createNotification({
-          userId: e.userId,
-          type: "LOBBY_EVENT",
-          title: `Your ${m.tournament.title} match is ready`,
-          body: `vs. ${opponentName(e.userId)} — Round ${m.round}${m.bracketSide ? ` (${m.bracketSide})` : ""}.`,
-          actionUrl: m.tournament.lobbyId
-            ? `/lobby/${encodeURIComponent(m.tournament.lobbyId)}`
-            : undefined,
-          meta: { kind: "tournament_match_ready", tournamentId: m.tournament.id, matchId },
-        });
-      }
-    } catch (e) {
-      swallow(e);
-    }
   }
 
   app.post(
@@ -1171,11 +781,13 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
       if (m.status === "CONFIRMED" || m.status === "CANCELED") {
         return reply.code(400).send({ ok: false, error: "match_closed" });
       }
+      if (!m.entryAId || !m.entryBId)
+        return reply.code(400).send({ ok: false, error: "not_ready" });
       const participantIds = await prisma.tournamentEntry.findMany({
         where: { id: { in: [m.entryAId, m.entryBId].filter((x): x is string => Boolean(x)) } },
         select: { userId: true },
       });
-      const staffOk = await isStaffUser(u.id);
+      const staffOk = await judgesMatch(u.id, m);
       const allowed = staffOk || participantIds.some((p: any) => p.userId === u.id);
       if (!allowed) return reply.code(403).send({ ok: false, error: "forbidden" });
 
@@ -1205,7 +817,7 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
           where: { id: matchId },
           data: { status: "CONFIRMED", confirmedAt: new Date() },
         });
-        await advanceWinner(matchId);
+        await advanceWinner(prisma, matchId, { createNotification, awardPaper });
       }
 
       return reply.send({ ok: true, autoConfirmed: staffOk });
@@ -1229,7 +841,7 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
       if (m.status !== "REPORTED")
         return reply.code(400).send({ ok: false, error: "not_reported" });
 
-      if (!(await isStaffUser(u.id))) {
+      if (!(await judgesMatch(u.id, m))) {
         if (u.id === m.reportedById)
           return reply
             .code(403)
@@ -1242,11 +854,11 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
         if (!isParticipant) return reply.code(403).send({ ok: false, error: "forbidden" });
       }
 
-      await prisma.tournamentMatch.update({
-        where: { id: matchId },
+      const once = await prisma.tournamentMatch.updateMany({
+        where: { id: matchId, status: "REPORTED" },
         data: { status: "CONFIRMED", confirmedAt: new Date() },
       });
-      await advanceWinner(matchId);
+      if (once.count > 0) await advanceWinner(prisma, matchId, { createNotification, awardPaper });
       return reply.send({ ok: true });
     },
   );
@@ -1314,9 +926,11 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
-      if (!(await isStaffUser(u.id)))
-        return reply.code(403).send({ ok: false, error: "forbidden" });
       const matchId = String((req as any).params?.matchId || "");
+      const m = await prisma.tournamentMatch.findUnique({ where: { id: matchId } });
+      if (!m) return reply.code(404).send({ ok: false, error: "not_found" });
+      if (!(await judgesMatch(u.id, m)))
+        return reply.code(403).send({ ok: false, error: "forbidden" });
       const body: any = (req as any).body || {};
       const data: any = {};
       if (body.scheduledAt !== undefined)
@@ -1346,15 +960,25 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
-      if (!(await isStaffUser(u.id)))
-        return reply.code(403).send({ ok: false, error: "forbidden" });
       const matchId = String((req as any).params?.matchId || "");
       const body: any = (req as any).body || {};
       const m = await prisma.tournamentMatch.findUnique({ where: { id: matchId } });
       if (!m) return reply.code(404).send({ ok: false, error: "not_found" });
+      if (!(await judgesMatch(u.id, m)))
+        return reply.code(403).send({ ok: false, error: "forbidden" });
       const winnerEntryId = String(body.winnerEntryId || "");
       if (![m.entryAId, m.entryBId].includes(winnerEntryId)) {
         return reply.code(400).send({ ok: false, error: "bad_winner" });
+      }
+      // The next match takes the right player instead, unless it's been played.
+      if (m.nextMatchId && m.winnerEntryId && m.winnerEntryId !== winnerEntryId) {
+        const next = await prisma.tournamentMatch.findUnique({ where: { id: m.nextMatchId } });
+        if (next && next.status !== "PENDING" && next.status !== "READY")
+          return reply.code(400).send({
+            ok: false,
+            error: "next_match_played",
+            message: "The next match has already been played, so this one stands.",
+          });
       }
       const scoreA =
         body.scoreA != null ? Math.max(0, Math.min(99, Number.parseInt(body.scoreA))) : null;
@@ -1372,8 +996,10 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
           confirmedAt: new Date(),
         },
       });
-      await advanceWinner(matchId);
+      await advanceWinner(prisma, matchId, { createNotification, awardPaper, replace: true });
       return reply.send({ ok: true });
     },
   );
+
+  tournamentRunRoutes(app, { authFromHeader, createNotification });
 }

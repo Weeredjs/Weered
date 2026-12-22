@@ -8,7 +8,7 @@ import { prisma } from "../lib/prisma";
 import { logLobbyAudit } from "../lib/lobbyAudit";
 import { passDoor, readDoor, type DoorEntry } from "../lib/lobbyDoor";
 import { areFriends, gateOf, isPlaceId } from "./places";
-import { usableInvite } from "../lib/invitePower";
+import { returnInviteUse, takeInviteUse, usableInvite } from "../lib/invitePower";
 import { loginFailed, loginPaused, loginSucceeded } from "../lib/loginGuard";
 import bcrypt from "bcryptjs";
 import { tellOwnerOfJoin } from "../lib/growthSignals";
@@ -191,21 +191,26 @@ export function registerLobbyJoin(
       }
 
       const user = await prisma.user.findUnique({ where: { id: u.id }, select: { name: true } });
-      const member = await prisma.lobbyMember.create({
-        data: {
-          lobbyId,
-          userId: u.id,
-          name: user?.name || u.name || "Unknown",
-          role: "MEMBER",
-          roleLevel: 1,
-          ...(doorEntry ? { door: doorEntry as any } : {}),
-        },
-      });
-
-      if (invited)
-        await prisma.invite
-          .update({ where: { token: invited.token }, data: { uses: { increment: 1 } } })
-          .catch(() => {});
+      // The invite's use is taken now that nothing else can turn them away.
+      if (invited && !(await takeInviteUse(invited)))
+        return reply
+          .code(410)
+          .send({ ok: false, error: "exhausted", message: "That invite has been used." });
+      const member = await prisma.lobbyMember
+        .create({
+          data: {
+            lobbyId,
+            userId: u.id,
+            name: user?.name || u.name || "Unknown",
+            role: "MEMBER",
+            roleLevel: 1,
+            ...(doorEntry ? { door: doorEntry as any } : {}),
+          },
+        })
+        .catch(async (e) => {
+          if (invited) await returnInviteUse(invited.token);
+          throw e;
+        });
 
       await logLobbyAudit({
         lobbyId,

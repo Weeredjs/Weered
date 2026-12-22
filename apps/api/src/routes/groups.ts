@@ -1,6 +1,7 @@
 import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
+import { leaveGroup } from "../lib/groupOwner";
 import { blockedWith } from "../lib/blocks";
 import { hideSpoilers } from "../lib/spoilers";
 import { checkChatRateLimit, checkUrlSpam } from "../lib/chatHelpers";
@@ -73,6 +74,7 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
                 where: { leftAt: null },
                 select: {
                   userId: true,
+                  role: true,
                   user: { select: { id: true, name: true, avatar: true, usernameKey: true } },
                 },
               },
@@ -131,6 +133,7 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
             name: mm.user.name,
             avatar: mm.user.avatar,
             usernameKey: mm.user.usernameKey,
+            role: mm.role,
           })),
           lastMessage: last
             ? {
@@ -690,10 +693,7 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
       if (!isSelf && me.role !== "OWNER") return reply.code(403).send({ error: "Owner only" });
 
       try {
-        await prisma.groupMember.update({
-          where: { threadId_userId: { threadId: id, userId } },
-          data: { leftAt: new Date() },
-        });
+        const ownerId = await prisma.$transaction((tx) => leaveGroup(tx, id, userId));
         const memberIds = await activeMemberIds(id);
         deliverToMembers(
           [...memberIds, userId],
@@ -701,6 +701,7 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
             type: "group:members:removed",
             threadId: id,
             userId,
+            ...(ownerId ? { ownerId } : {}),
           },
           me.thread?.site,
         );

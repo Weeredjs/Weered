@@ -4,6 +4,7 @@ import { prisma } from "../lib/prisma";
 import { roleHere } from "../lib/floorStaff";
 import { isLobbyBanned } from "../lib/lobbyBanCache";
 import { ownerBuildsModules } from "../lib/moduleGate";
+import { officeListed } from "../lib/officeRoomAccess";
 import { swallow } from "../lib/logger";
 import { hasLobbyPerm } from "../lib/lobbyPerms";
 import { logLobbyAudit } from "../lib/lobbyAudit";
@@ -259,11 +260,19 @@ export default async function lobbyExtrasRoutes(app: FastifyInstance, opts: Opts
 
   // ── Alerts: a member's own ────────────────────────────────────────────────
 
+  // Seeing and stopping your own asks only that you're you: someone who had left
+  // or been put out couldn't turn theirs off.
+  const ownAlerts = (req: any, reply: any) => {
+    const u = authFromHeader(req.headers?.authorization);
+    if (!u) reply.code(401).send({ ok: false, error: "unauthorized" });
+    return u && { lobbyId: String(req.params.id), kind: "alert", createdById: u.id };
+  };
+
   app.get("/lobbies/:id/alerts", async (req, reply) => {
-    const ctx = await lobbyAdminAccess(req, reply, 1);
-    if (!ctx) return;
+    const where = ownAlerts(req, reply);
+    if (!where) return;
     const rows = await prisma.lobbyAutomation.findMany({
-      where: { lobbyId: ctx.lobby.id, kind: "alert", createdById: ctx.user.id },
+      where,
       orderBy: { createdAt: "asc" },
     });
     return reply.send({ ok: true, alerts: rows.map(view) });
@@ -285,7 +294,8 @@ export default async function lobbyExtrasRoutes(app: FastifyInstance, opts: Opts
         select: { name: true, minLevel: true },
       });
       const level = ctx.member?.roleLevel ?? (ctx.overrideRole ? 5 : 1);
-      if (!room || (room.minLevel || 0) > level)
+      // A room they'd not see on the floor's list isn't one to watch either.
+      if (!room || (room.minLevel || 0) > level || !officeListed([{ id: roomId }], ctx.user).length)
         return reply.code(404).send({ ok: false, error: "no_such_room" });
       roomName = room.name || "a room";
     }
@@ -306,15 +316,10 @@ export default async function lobbyExtrasRoutes(app: FastifyInstance, opts: Opts
   });
 
   app.delete("/lobbies/:id/alerts/:aid", async (req, reply) => {
-    const ctx = await lobbyAdminAccess(req, reply, 1);
-    if (!ctx) return;
+    const where = ownAlerts(req, reply);
+    if (!where) return;
     const n = await prisma.lobbyAutomation.deleteMany({
-      where: {
-        id: String((req.params as any).aid),
-        lobbyId: ctx.lobby.id,
-        kind: "alert",
-        createdById: ctx.user.id,
-      },
+      where: { id: String((req.params as any).aid), ...where },
     });
     return reply.send({ ok: true, removed: n.count });
   });

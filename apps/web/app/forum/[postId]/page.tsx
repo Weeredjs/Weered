@@ -1,8 +1,8 @@
 import { Metadata } from "next";
 import PostDetail from "../../../components/forum/PostDetail";
 import { safeJsonLd } from "@/lib/jsonLd";
+import { API_INTERNAL as API } from "@/lib/serverApi";
 
-const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const SITE = "https://weered.ca";
 
 async function fetchPost(postId: string): Promise<any | null> {

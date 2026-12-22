@@ -11,6 +11,16 @@ export default function BanCourtPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [showAppeal, setShowAppeal] = useState(false);
+  // From a refused sign-in with Discord, Google or LinkedIn (app/login).
+  const [pass, setPass] = useState("");
+
+  useEffect(() => {
+    const given = new URLSearchParams(window.location.hash.slice(1)).get("appeal") || "";
+    if (!given) return;
+    setPass(given);
+    setShowAppeal(true);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   useEffect(() => {
     fetch(`${API}/bans/public`)
@@ -93,7 +103,7 @@ export default function BanCourtPage() {
           </button>
         </div>
 
-        {showAppeal && <AppealForm onClose={() => setShowAppeal(false)} />}
+        {showAppeal && <AppealForm pass={pass} onClose={() => setShowAppeal(false)} />}
 
         <div
           style={{
@@ -166,7 +176,7 @@ export default function BanCourtPage() {
   );
 }
 
-function AppealForm({ onClose }: { onClose: () => void }) {
+function AppealForm({ pass, onClose }: { pass: string; onClose: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [reason, setReason] = useState("");
@@ -176,18 +186,19 @@ function AppealForm({ onClose }: { onClose: () => void }) {
 
   async function submit() {
     setErr("");
-    if (!username.trim() || !password.trim()) return setErr("Username and password required.");
+    if (!pass && (!username.trim() || !password.trim()))
+      return setErr("Username and password required.");
     if (reason.trim().length < 20) return setErr("Tell us at least 20 characters of context.");
     setBusy(true);
     try {
       const r = await fetch(`${API}/bans/appeal`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: username.trim().toLowerCase(),
-          password,
-          reason: reason.trim(),
-        }),
+        body: JSON.stringify(
+          pass
+            ? { pass, reason: reason.trim() }
+            : { username: username.trim().toLowerCase(), password, reason: reason.trim() },
+        ),
       });
       const j = await r.json().catch(() => ({}) as any);
       if (!r.ok) throw new Error(j?.message || j?.error || "Submission failed.");
@@ -237,12 +248,17 @@ function AppealForm({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           <div
-            style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}
+            style={{
+              display: pass ? "none" : "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: 10,
+              marginBottom: 10,
+            }}
           >
             <input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="username"
+              placeholder="username or e-mail"
               autoCapitalize="none"
               autoCorrect="off"
               style={{

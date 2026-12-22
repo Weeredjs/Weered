@@ -10,6 +10,8 @@ import { decodeEntities, stripTags } from "./htmlText";
 import { elementBlocks, findTags, firstInner, readCapped, tagAttrs } from "./htmlScan";
 import { getTwitchAppToken } from "./presence";
 import { createNotification } from "./notifications";
+import { everOfficeFloor } from "./officeFloors";
+import { listedFor } from "./officeRoomAccess";
 import { WEERED_AUTHOR, hostAuthor, postToLobbyChat } from "./lobbyPost";
 import {
   cleanHost,
@@ -120,6 +122,9 @@ async function lobbyVoice(lobbyId: string) {
  *  people about a page that no longer opened. A restore brings them back. */
 const notDeleted = () => ({ lobbyId: { notIn: deletedLobbyIds() } });
 
+/** Told on its own site: a firm's floor on Reply All, everywhere else on Weered. */
+const siteFor = (lobbyId: string) => (everOfficeFloor(lobbyId) ? "ra" : "weered");
+
 /** A post more than this late (the server was down) is skipped, not sent. */
 const LATE_MS = 30 * 60_000;
 
@@ -133,6 +138,15 @@ async function runPosts(now: number) {
     const next = nextRunOf(spec, now);
     const late = now - (a.nextRunAt?.getTime() || now) > LATE_MS;
     let result = late ? "missed (the server was down)" : "posted";
+    // Its next turn is set before it's posted: a stop in between used to post it,
+    // and ping everyone, a second time.
+    const moved = await prisma.lobbyAutomation
+      .updateMany({
+        where: { id: a.id, active: true, nextRunAt: a.nextRunAt },
+        data: { nextRunAt: next, active: next !== null },
+      })
+      .catch(() => ({ count: 0 }));
+    if (!moved.count) continue;
     if (!late) {
       try {
         const voice = await lobbyVoice(a.lobbyId);
@@ -152,6 +166,7 @@ async function runPosts(now: number) {
               body: spec.message.slice(0, 140),
               actionUrl: `/lobby/${encodeURIComponent(a.lobbyId)}`,
               meta: { automationId: a.id },
+              site: siteFor(a.lobbyId),
             });
           result = `posted, pinged ${members.length}`;
         }
@@ -162,12 +177,7 @@ async function runPosts(now: number) {
     await prisma.lobbyAutomation
       .update({
         where: { id: a.id },
-        data: {
-          lastRunAt: new Date(now),
-          lastResult: result,
-          nextRunAt: next,
-          active: next !== null,
-        },
+        data: { lastRunAt: new Date(now), lastResult: result },
       })
       .catch(swallow);
   }
@@ -201,8 +211,10 @@ async function runAlerts(now: number) {
     const over = count >= (Number(spec?.threshold) || 4);
     if (over === !!state.over) continue;
     const ping = over && now - (Number(state.lastPingAt) || 0) > ALERT_GAP_MS;
-    // Someone already in the room doesn't need telling.
-    const there = !!room?.users.has(a.createdById);
+    // Someone already in the room doesn't need telling, and a room that has
+    // gone private since isn't told about.
+    const there =
+      !!room?.users.has(a.createdById) || !listedFor(String(spec.roomId), a.createdById);
     if (ping && !there) {
       // Still someone who may be told: a member who left, was banned or lost
       // the rank a room needs kept hearing who was in it.
@@ -221,6 +233,7 @@ async function runAlerts(now: number) {
         body: `${count === 1 ? "1 person is" : `${count} people are`} in ${spec.roomName} now.`,
         actionUrl: link,
         meta: { automationId: a.id },
+        site: siteFor(a.lobbyId),
       });
     }
     await prisma.lobbyAutomation
@@ -412,17 +425,26 @@ async function runFeeds(now: number) {
   }
 }
 
-let busy = false;
+const busy = new Set<string>();
+
+/** One run of each at a time. Each has its own turn: a slow feed used to hold
+ *  up everyone's scheduled posts and alerts. */
+async function oneRun(what: string, run: (now: number) => Promise<void>) {
+  if (busy.has(what)) return;
+  busy.add(what);
+  try {
+    await run(Date.now());
+  } catch (e) {
+    log.error(`[automations] ${what}`, e);
+  } finally {
+    busy.delete(what);
+  }
+}
 
 export async function runLobbyAutomations() {
-  if (busy) return;
-  busy = true;
-  const now = Date.now();
-  try {
-    await runPosts(now).catch((e) => log.error("[automations] posts", e));
-    await runAlerts(now).catch((e) => log.error("[automations] alerts", e));
-    await runFeeds(now).catch((e) => log.error("[automations] feeds", e));
-  } finally {
-    busy = false;
-  }
+  await Promise.all([
+    oneRun("posts", runPosts),
+    oneRun("alerts", runAlerts),
+    oneRun("feeds", runFeeds),
+  ]);
 }

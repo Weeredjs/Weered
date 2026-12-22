@@ -1,6 +1,5 @@
 import type { FastifyInstance } from "fastify";
 import jwt from "jsonwebtoken";
-import { randomBytes } from "crypto";
 import { prisma } from "../lib/prisma";
 import { setAuthCookie } from "../lib/authCookie";
 import { isOfficeRoom } from "../lib/officeRooms";
@@ -19,6 +18,18 @@ import { officeWeather } from "../lib/officeWeather";
 import { floatingOfficeIds } from "../lib/myOffice";
 import { founderOffice } from "../lib/founderOffice";
 import { listedFor } from "../lib/officeRoomAccess";
+import {
+  carryBans,
+  floorMaker,
+  guestKeyFor,
+  isFloorPass,
+  newVisit,
+  visitByLink,
+  visitOfGuest,
+  type Visit,
+  NO_LINK,
+} from "../lib/guestVisit";
+import { takeInviteUse } from "../lib/invitePower";
 
 // A lobby's guest link (James 2026-11-01: "a very nice Microsoft Teams/Zoom"):
 // someone without an account types a name and is in, as a guest of that one
@@ -78,17 +89,21 @@ async function mintLobbyGuest(
   lobbyId: string,
   name: string,
   expMs: number,
+  visit: Visit,
+  was?: string,
 ) {
   const ttlSec = Math.max(60, Math.floor((expMs - Date.now()) / 1000));
   const user = await prisma.user.create({
     data: {
-      usernameKey: `guest_${randomBytes(12).toString("hex")}`,
+      usernameKey: guestKeyFor(visit),
       name,
       isGuest: true,
       guestExpiresAt: new Date(expMs),
     },
     select: { id: true, name: true },
   });
+  // A ban or a kick is on the person, not on the name they came in with.
+  await carryBans(user.id, visit, was);
   const token = jwt.sign(
     { sub: user.id, name: user.name, guest: true, scope: { lobby: lobbyId } },
     JWT_SECRET,
@@ -130,33 +145,35 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
       });
       if (!lobby) return reply.code(404).send({ ok: false, error: "invalid_invite" });
       // The link works only while its maker still owns the lobby (or is staff).
-      const maker = await prisma.user.findUnique({
-        where: { id: invite.createdBy },
-        select: { globalRole: true },
-      });
-      if (
-        lobby.ownerId !== invite.createdBy &&
-        !isStaffRole(roleHere(maker?.globalRole, invite.createdBy, lobby.id))
-      )
+      // A floor's own pass (a booking's, an RSVP's) is the floor's: it used to
+      // stop when the floor changed hands, with the mail already sent.
+      const maker = isFloorPass(invite)
+        ? null
+        : await prisma.user.findUnique({
+            where: { id: invite.createdBy },
+            select: { globalRole: true },
+          });
+      const stands = isFloorPass(invite)
+        ? invite.createdBy === floorMaker(lobby.id)
+        : lobby.ownerId === invite.createdBy ||
+          isStaffRole(roleHere(maker?.globalRole, invite.createdBy, lobby.id));
+      if (!stands)
         return reply
           .code(403)
           .send({ ok: false, error: "invite_revoked", message: "This link no longer works." });
 
-      const used = await prisma.invite.updateMany({
-        where:
-          invite.maxUses > 0
-            ? { token: inviteToken, uses: { lt: invite.maxUses } }
-            : { token: inviteToken },
-        data: { uses: { increment: 1 } },
-      });
-      if (used.count !== 1)
+      if (!(await takeInviteUse(invite)))
         return reply
           .code(410)
           .send({ ok: false, error: "exhausted", message: "This link is full." });
 
       const cap = Date.now() + GUEST_HOURS_MAX * 3600_000;
       const expMs = invite.expiresAt ? Math.min(invite.expiresAt.getTime(), cap) : cap;
-      return reply.send(await mintLobbyGuest(reply, JWT_SECRET, lobby.id, name, expMs));
+      // The same link again in the same browser is the same visit.
+      const now = currentGuest(req);
+      const on = now ? await visitOfGuest(now.id) : null;
+      const visit = on?.link === invite.id ? on : visitByLink(invite);
+      return reply.send(await mintLobbyGuest(reply, JWT_SECRET, lobby.id, name, expMs, visit));
     },
   );
 
@@ -307,7 +324,9 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
 
   /** The guest session this request already carries, if any: a guest link's
    *  (one lobby) or a visitor in James's Review Room (the ECEB office). */
-  function currentGuest(req: any): { exp: number; lobby: string; office: boolean } | null {
+  function currentGuest(
+    req: any,
+  ): { id: string; exp: number; lobby: string; office: boolean; oneRoom: boolean } | null {
     const h = String(req.headers?.authorization || "");
     const t = h.replace(/^Bearer\s+/i, "").trim();
     if (!t) return null;
@@ -315,6 +334,8 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
       const p: any = jwt.verify(t, JWT_SECRET);
       if (!p?.guest || typeof p.exp !== "number") return null;
       return {
+        id: String(p.sub || ""),
+        oneRoom: !!p.scope?.room,
         exp: p.exp * 1000,
         lobby: String(p.scope?.lobby || ""),
         office: String(p.scope?.office || "").startsWith("mtg-eceb"),
@@ -337,6 +358,26 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
         ok: false,
         error: "account_required",
         message: "Reply All is for members. Sign in, or make a free account, to come in.",
+      });
+    // Let in to see one office (routes/office.ts /office/door): this was a way
+    // from there to the whole floor.
+    if (guest.oneRoom)
+      return reply.code(403).send({
+        ok: false,
+        error: "one_room",
+        message: "Your pass is for one office. Ask its owner for a link to the floor.",
+      });
+    // On a link its owner has since deleted: it opens no more doors.
+    const visit = await visitOfGuest(guest.id);
+    if (
+      visit &&
+      visit.link !== NO_LINK &&
+      !(await prisma.invite.findUnique({ where: { id: visit.link }, select: { id: true } }))
+    )
+      return reply.code(403).send({
+        ok: false,
+        error: "invite_revoked",
+        message: "The link you came on was taken back. Ask for a new one.",
       });
     const floor = officeFloors().find((f) => f.id === lobbyId);
     if (floor && !guest.office && floor.id !== guest.lobby && floor.preview)
@@ -369,7 +410,17 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
         error: "expired",
         message: "Your guest pass has run out. Ask for a new link.",
       });
-    return reply.send(await mintLobbyGuest(reply, JWT_SECRET, lobby.id, named.name, expMs));
+    return reply.send(
+      await mintLobbyGuest(
+        reply,
+        JWT_SECRET,
+        lobby.id,
+        named.name,
+        expMs,
+        visit || newVisit(),
+        guest.id,
+      ),
+    );
   }
 
   //   POST /office/commons { name }: in, as a guest of the Commons.

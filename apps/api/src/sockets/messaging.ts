@@ -17,12 +17,14 @@ import {
 import { isLobbyGuest } from "../lib/guestScope";
 import { hideSpoilers } from "../lib/spoilers";
 import { blockedEitherWay } from "../lib/blocks";
+import { mentionReaches } from "../lib/mentionReach";
 import { allowEvery } from "../lib/frameThrottle";
 import { OPERATOR_MODEL } from "../lib/operatorPrompt";
 import { onSite, socketSite } from "../lib/messageSite";
 import { lobbyRefuses } from "../lib/chatPolicy";
 import { unsay, unsayInRoom } from "../lib/unsay";
 import { getOperatorUserId } from "../lib/notifications";
+import { addToBacklog, unpinDeleted } from "../lib/roomBacklog";
 
 // Chat WS handlers extracted from the index.ts main message handler:
 // chat:pin/unpin/typing/send/edit/delete. Void async handler (dispatcher
@@ -90,6 +92,21 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
         send(ws, { type: "chat:pin:error", reason: "Pinned limit is 10. Unpin one first." });
         return;
       }
+      // One of this room's messages that is still there. Any id at all was
+      // taken, and a made-up one held its place with nothing to show.
+      const live = room.msgs.find((m: any) => m.id === msgId);
+      const there = live
+        ? !live.deletedAt
+        : !!(await prisma.roomMessage
+            .findFirst({
+              where: { id: msgId, roomId: room.roomId, deletedAt: null },
+              select: { id: true },
+            })
+            .catch(() => null));
+      if (!there) {
+        send(ws, { type: "chat:pin:error", reason: "That message isn't here any more." });
+        return;
+      }
       room.pinnedMsgs.add(msgId);
     } else {
       room.pinnedMsgs.delete(msgId);
@@ -144,20 +161,19 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
       return;
     }
     // Slow mode: the panel's setting used to change nothing but its own label.
-    if (room.slowSec && !isModOrOwner(room, ws.user.id, ws.user.globalRole)) {
+    const slow = !!room.slowSec && !isModOrOwner(room, ws.user.id, ws.user.globalRole);
+    const tooSoon = () => {
       const last = room.lastSaid?.get(ws.user.id) || 0;
-      const wait = room.slowSec * 1000 - (Date.now() - last);
-      if (wait > 0) {
+      const wait = slow ? room.slowSec * 1000 - (Date.now() - last) : 0;
+      if (wait > 0)
         send(ws, {
           type: "chat:rejected",
           roomId,
           reason: `Slow mode is on: ${Math.ceil(wait / 1000)}s until you can post again.`,
         });
-        return;
-      }
-      (room.lastSaid ||= new Map()).set(ws.user.id, Date.now());
-      if (room.lastSaid.size > 2000) room.lastSaid.clear();
-    }
+      return wait > 0;
+    };
+    if (tooSoon()) return;
     if (body.length > CHAT_BODY_MAX) {
       send(ws, { type: "chat:rejected", roomId, reason: CHAT_TOO_LONG });
       return;
@@ -214,7 +230,16 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
         return;
       }
     }
-    const u = room.users.get(ws.user.id)!;
+    const u = room.users.get(ws.user.id);
+    if (!u) return; // left while that was being looked up
+    // The wait starts with a message that is posted: a refused one used to cost
+    // it too. Asked again here, with nothing awaited between this and the post,
+    // so several sent together can't all pass.
+    if (tooSoon()) return;
+    if (slow) {
+      (room.lastSaid ||= new Map()).set(ws.user.id, Date.now());
+      if (room.lastSaid.size > 2000) room.lastSaid.clear();
+    }
     const m: any = {
       id: randomUUID(),
       user: {
@@ -229,8 +254,7 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
       replyTo,
       attachment,
     };
-    room.msgs.push(m);
-    if (room.msgs.length > 200) room.msgs.splice(0, room.msgs.length - 200);
+    addToBacklog(room, m);
     {
       void prisma.roomMessage
         .create({
@@ -260,6 +284,7 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
         const mentioned = await resolveMentions(body, ws.user!.id);
         const roomPath = room.lobbyId ? `/lobby/${room.lobbyId}` : `/room/${room.roomId}`;
         for (const u of mentioned) {
+          if (!(await mentionReaches(room.roomId, room, u.id))) continue;
           createNotification({
             userId: u.id,
             type: "MENTION",
@@ -339,8 +364,7 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
               body: reply,
               ts: Date.now(),
             };
-            room.msgs.push(botMsg);
-            if (room.msgs.length > 200) room.msgs.splice(0, room.msgs.length - 200);
+            addToBacklog(room, botMsg);
             void prisma.roomMessage
               .create({
                 data: {
@@ -406,8 +430,7 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
                 body: reply,
                 ts: Date.now(),
               };
-              room.msgs.push(botMsg);
-              if (room.msgs.length > 200) room.msgs.splice(0, room.msgs.length - 200);
+              addToBacklog(room, botMsg);
               // Persisted like any other message. userId "operator" has no User
               // row behind it and RoomMessage.userId carries no foreign key, so
               // this is safe; the hydrate path in roomState rebuilds the shape.
@@ -516,6 +539,7 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
     }
     void unsayInRoom(room, target).catch(swallow);
     broadcast(room, { type: "chat:deleted", roomId: rId, msgId, deletedAt });
+    void unpinDeleted(room, msgId);
     return;
   }
 }

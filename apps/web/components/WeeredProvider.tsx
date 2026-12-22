@@ -6,7 +6,7 @@ import VoiceDock from "./VoiceDock";
 import NotorietyToast from "./NotorietyToast";
 import RankUpCelebration from "./RankUpCelebration";
 import SystemBroadcast from "./SystemBroadcast";
-import { weeredToast } from "../lib/toast";
+import { weeredToast } from "../lib/toast"; import { asFrame } from "../lib/messageLimits";
 import { onActivate } from "@/lib/a11y";
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { hotStore } from "./hotStore";
@@ -1191,7 +1191,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
     const handler = (e: Event) => {
       const msg = (e as CustomEvent).detail;
       if (msg && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-        try { wsRef.current.send(JSON.stringify(msg)); } catch {}
+        try { const raw = asFrame(msg); if (raw) wsRef.current.send(raw); } catch {}
       }
     };
     window.addEventListener("weered:ws:send", handler);
@@ -1345,7 +1345,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
     if ((!b && !opts?.attachmentId) || !activeRoomId || /idle|knocking|denied|banned/.test(statusByRoom[activeRoomId] || "")) return;
     const ws = wsRef.current;
     let rid = activeRoomId; try { rid = decodeURIComponent(activeRoomId); } catch {}
-    const env: any = { type: "chat:send", roomId: rid, body: b };
+    const env: any = { type: "chat:send", roomId: rid, body: b }; if (!asFrame(env)) return;
     if (opts?.replyToId) env.replyToId = opts.replyToId;
     if (opts?.attachmentId) env.attachmentId = opts.attachmentId;
     if (!ws || ws.readyState !== WebSocket.OPEN || !wsReady || !canChat()) return holdChat(outboxRef, env); // sent when the room is back
@@ -1401,7 +1401,7 @@ const renameRoom = (name: string)   => sendAdmin("room:rename",  { name });
   const sendRaw = React.useCallback((msg: object) => {
     try {
       const ws = (wsRef as any)?.current;
-      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+      if (ws && ws.readyState === WebSocket.OPEN) { const raw = asFrame(msg); if (raw) ws.send(raw); }
     } catch {}
   }, []);
 

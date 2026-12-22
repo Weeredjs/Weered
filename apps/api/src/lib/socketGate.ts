@@ -12,6 +12,8 @@ import { swallow } from "./logger";
  * socket with no forwarded address is local tooling and isn't counted.
  */
 export const SOCKETS_PER_ADDRESS = 120;
+/** This machine's own address: the web server, or tooling on it. */
+export const LOOPBACK = /^(127\.|::1$|::ffff:127\.)/;
 const open = new Map<string, number>();
 
 export function socketAddress(req?: IncomingMessage): string | null {
@@ -21,7 +23,7 @@ export function socketAddress(req?: IncomingMessage): string | null {
     .filter(Boolean);
   if (fwd.length) return fwd[fwd.length - 1];
   const remote = String(req?.socket?.remoteAddress || "");
-  return /^(127\.|::1$|::ffff:127\.)/.test(remote) ? null : remote || null;
+  return LOOPBACK.test(remote) ? null : remote || null;
 }
 
 /**

@@ -6,6 +6,7 @@ import { hideSpoilers } from "./chat/chatShared";
 import LoadingState from "./LoadingState";
 import { weeredConfirm } from "../lib/confirm";
 import { plural } from "../lib/plural";
+import { DIRECT_MAX, fits } from "../lib/messageLimits";
 import StatusDot from "./office/StatusDot";
 
 function fmtRel(iso: string): string {
@@ -24,7 +25,7 @@ function fmtTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-interface Member { id: string; name: string; avatar?: string | null; usernameKey?: string; }
+interface Member { id: string; name: string; avatar?: string | null; usernameKey?: string; role?: string; }
 interface Thread {
   id: string;
   name: string | null;
@@ -214,7 +215,7 @@ export default function GroupsTab({
 
   const send = async () => {
     const body = draft.trim();
-    if (!body || !activeId) return;
+    if (!body || !activeId || !fits(body, DIRECT_MAX)) return;
     setDraft("");
     const replyId = replyTo?.id;
     setReplyTo(null);
@@ -724,7 +725,9 @@ function SettingsView({ apiBase, token, meId, thread, onClose, onLeft }: {
   const leave = async () => {
     const ok = await weeredConfirm({
       title: "Leave this group?",
-      body: "You won't get any more messages. Someone can re-add you.",
+      body: isOwner && thread.members.length > 1
+        ? "You won't get any more messages. Whoever has been here longest takes the group over, and can add you back."
+        : "You won't get any more messages. The group's owner can add you back.",
       confirmLabel: "Leave",
       destructive: true,
     });
@@ -796,7 +799,7 @@ function SettingsView({ apiBase, token, meId, thread, onClose, onLeft }: {
             {thread.members.map(m => {
               const initial = (m.name || "?").charAt(0).toUpperCase();
               const isMe = m.id === meId;
-              const isOwnerRow = m.id === thread.createdById;
+              const isOwnerRow = m.role ? m.role === "OWNER" : m.id === thread.createdById;
               const canKick = isOwner && !isMe && !isOwnerRow;
               return (
                 <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 10, background: "rgba(255,255,255,.03)", border: "1px solid var(--weered-bd)" }}>

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
-import { APPEAL_COOLDOWN_MS } from "../lib/banAppeal";
+import { APPEAL_COOLDOWN_MS, readAppealPass } from "../lib/banAppeal";
 import { loginFailed, loginPaused, loginSucceeded, noAccountDelay } from "../lib/loginGuard";
 import { createNotification } from "../lib/notifications";
 import { cleanContact, takeContactMessage } from "../lib/contactMessage";
@@ -40,7 +40,7 @@ export default async function supportRoutes(app: FastifyInstance, opts: Opts) {
   });
 
   app.post<{
-    Body: { username?: string; password?: string; reason?: string };
+    Body: { username?: string; password?: string; reason?: string; pass?: string };
   }>(
     "/bans/appeal",
     {
@@ -48,10 +48,19 @@ export default async function supportRoutes(app: FastifyInstance, opts: Opts) {
     },
     async (req, reply) => {
       const body = req.body || {};
-      const username = (body.username || "").trim().toLowerCase().slice(0, 32);
-      const password = (body.password || "").trim();
-      const reason = (body.reason || "").trim().slice(0, 2000);
-      if (!username || !password)
+      // From a refused sign-in with Discord, Google or LinkedIn, or a username
+      // (or the e-mail, as at sign-in) and its password.
+      const passFor = readAppealPass(body.pass);
+      const typed = String(body.username || "")
+        .trim()
+        .toLowerCase();
+      const byEmail = typed.includes("@");
+      const username = typed.slice(0, byEmail ? 254 : 32);
+      const password = String(body.password || "").trim();
+      const reason = String(body.reason || "")
+        .trim()
+        .slice(0, 2000);
+      if (!passFor && (!username || !password))
         return reply.code(400).send({ ok: false, error: "missing_credentials" });
       if (reason.length < 20)
         return reply.code(400).send({
@@ -65,25 +74,30 @@ export default async function supportRoutes(app: FastifyInstance, opts: Opts) {
       // a way to test passwords that sign-in's pause did not cover (fan-out
       // audit, 2026-11-13).
       const refused = () => reply.code(401).send({ ok: false, error: "invalid_credentials" });
-      if (loginPaused(username))
-        return reply.code(429).send({ ok: false, error: "too_many_attempts" });
-      const la = await prisma.localAuth.findUnique({ where: { username } }).catch(() => null);
-      if (!la) {
-        await noAccountDelay(password);
-        return refused();
-      }
-      const ok = await bcrypt.compare(password, la.passwordHash);
-      if (!ok) {
-        loginFailed(username);
-        return refused();
+      let userId = passFor;
+      if (!userId) {
+        if (loginPaused(username))
+          return reply.code(429).send({ ok: false, error: "too_many_attempts" });
+        const la = await prisma.localAuth
+          .findUnique({ where: byEmail ? { email: username } : { username } })
+          .catch(() => null);
+        if (!la) {
+          await noAccountDelay(password);
+          return refused();
+        }
+        if (!(await bcrypt.compare(password, la.passwordHash))) {
+          loginFailed(username);
+          return refused();
+        }
+        userId = la.userId;
       }
 
       const user = await prisma.user.findUnique({
-        where: { id: la.userId },
+        where: { id: userId },
         select: { id: true, banned: true, banReason: true },
       });
       if (!user || !user.banned) return refused();
-      loginSucceeded(username);
+      if (!passFor) loginSucceeded(username);
 
       const open = await prisma.banAppeal.findFirst({
         where: { userId: user.id, status: "PENDING" },

@@ -4,9 +4,8 @@
 // the result in its draft, as one undo step, and the person launches or saves.
 import { PRESET_BY_ID } from "./lobbyThemePresets";
 import {
-  emptyDoor,
+  doorFrom,
   newBlock,
-  sanitizeDoor,
   sanitizeLayout,
   type Block,
   type BlockSize,
@@ -264,7 +263,7 @@ export function applyOps(
         l.cards = op.cards === "m" ? undefined : op.cards;
         break;
       case "door":
-        l.door = op.door ? sanitizeDoor(op.door) : { ...(l.door || emptyDoor()), on: false };
+        l.door = doorFrom(op.door, l.door);
         break;
       case "rename":
         if (op.name) rename.name = op.name;

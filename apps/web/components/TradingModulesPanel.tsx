@@ -656,7 +656,7 @@ function ExitsEditor({ position, onSaved, onCancel }: {
       <div style={{ display: "flex", gap: 6 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 9, color: "rgba(252,165,165,.8)", letterSpacing: ".4px", textTransform: "uppercase", marginBottom: 3 }}>
-            Stop loss · {position.side === "BUY" ? "below" : "above"} ${fmtPrice(position.entryPrice)}
+            Stop loss · {position.side === "BUY" ? "below" : "above"} the price now
           </div>
           <input
             style={{ ...S.input, fontFamily: "monospace", fontSize: 11, padding: "6px 8px" }}
@@ -667,7 +667,7 @@ function ExitsEditor({ position, onSaved, onCancel }: {
         </div>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 9, color: "rgba(167,243,208,.85)", letterSpacing: ".4px", textTransform: "uppercase", marginBottom: 3 }}>
-            Take profit · {position.side === "BUY" ? "above" : "below"} ${fmtPrice(position.entryPrice)}
+            Take profit · {position.side === "BUY" ? "above" : "below"} the price now
           </div>
           <input
             style={{ ...S.input, fontFamily: "monospace", fontSize: 11, padding: "6px 8px" }}

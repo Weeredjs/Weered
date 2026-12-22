@@ -50,6 +50,10 @@ export const GUEST_ALLOWED_PATHS = new Set([
   // who had walked in once couldn't sign in until the pass ran out).
   "/auth/login",
   "/auth/register",
+  // Another guest link, opened with a pass still running (routes/guestJoin.ts,
+  // routes/auth.ts): it answered "that didn't work" until the first ran out.
+  "/auth/guest-lobby",
+  "/auth/guest",
   "/auth/verify-email",
   "/auth/forgot-password",
   "/auth/reset-password",

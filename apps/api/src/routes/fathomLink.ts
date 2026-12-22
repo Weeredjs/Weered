@@ -271,6 +271,12 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
           message: "Your Fathom login can't show clients a deck.",
         });
       const r = await fathomCall(u.id, `/api/replyall/cases?limit=100`);
+      if (r.status !== 200)
+        return reply.code(502).send({
+          ok: false,
+          error: "fathom",
+          message: "Fathom isn't answering just now. Try again in a minute.",
+        });
       const found = (Array.isArray(r.json?.cases) ? r.json.cases : []).find(
         (c: any) => c?.caseId === caseId,
       );

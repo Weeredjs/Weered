@@ -18,6 +18,8 @@ import { getAI } from "../lib/ai";
 import { isSafeLink } from "../lib/brandValues";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { isMyOfficeRoom } from "../lib/myOffice";
+import { officeListed } from "../lib/officeRoomAccess";
+import { AI_DAILY, takeAiBudget } from "../lib/aiBudget";
 import { isLobbyBanned } from "../lib/lobbyBanCache";
 
 type Opts = {
@@ -48,7 +50,7 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
     broadcastToLobby,
   } = opts;
 
-  app.get("/rooms", async () => {
+  app.get("/rooms", async (req) => {
     const lobbyList = await prisma.lobby.findMany({
       where: { pinned: true },
       select: {
@@ -75,7 +77,7 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
     const lobbyIds = new Set(lobbyList.map((l) => l.id));
     const roomList = await prisma.room.findMany({
       // Unlisted lobbies' rooms stay off global lists (audit 2026-09-27).
-      where: { OR: [{ lobbyId: null }, { lobby: { unlisted: false } }] },
+      where: { OR: [{ lobbyId: null }, { lobby: { unlisted: false, deletedAt: null } }] },
       orderBy: { updatedAt: "desc" },
       select: {
         id: true,
@@ -86,7 +88,7 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
       },
       take: 100,
     });
-    const roomOut = roomList
+    const roomOut = officeListed(roomList, authFromHeader((req as any).headers?.authorization))
       // Office rooms are the private meeting namespace (client consults): never listed.
       // Nor a member's own office (lib/myOffice.ts): pinned ones show on their floor.
       .filter(
@@ -672,17 +674,16 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
       select: { id: true },
     });
     if (!owned) return reply.code(404).send({ ok: false, error: "npc_not_found" });
+    // The latest hundred, oldest first: it was the first hundred ever said.
     const messages = await prisma.npcMessage.findMany({
       where: { npcId },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "desc" },
       take: 100,
     });
-    return reply.send({ ok: true, messages });
+    return reply.send({ ok: true, messages: messages.reverse() });
   });
 
-  const NPC_DAILY_CAP_PER_USER = 100;
   const npcCooldowns = new BoundedMap<string, number>(20_000);
-  const npcDailyCounts = new BoundedMap<string, { date: string; n: number }>(20_000);
   app.post(
     "/rooms/:roomId/npcs/:npcId/messages",
     {
@@ -694,18 +695,6 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
-
-      const today = new Date().toISOString().slice(0, 10);
-      const cur = npcDailyCounts.get(u.id);
-      if (cur && cur.date === today && cur.n >= NPC_DAILY_CAP_PER_USER) {
-        return reply
-          .code(429)
-          .send({ ok: false, error: "daily_npc_cap_reached", cap: NPC_DAILY_CAP_PER_USER });
-      }
-      npcDailyCounts.set(
-        u.id,
-        cur && cur.date === today ? { date: today, n: cur.n + 1 } : { date: today, n: 1 },
-      );
 
       const cdKey = u.id;
       const now = Date.now();
@@ -725,6 +714,11 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
       if (!npc) return reply.code(404).send({ ok: false, error: "npc_not_found" });
       if (!(await roomIfEnterable(roomId, u)))
         return reply.code(403).send({ ok: false, error: "room_forbidden" });
+      // Their day's allowance and the site's, like every other AI call.
+      if (!takeAiBudget(u.id, "npc"))
+        return reply
+          .code(429)
+          .send({ ok: false, error: "daily_npc_cap_reached", cap: AI_DAILY.npc });
 
       const cfg = (npc.config as any) || {};
 
@@ -732,11 +726,17 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
         data: { npcId, userId: u.id, userName: u.name || "", role: "user", content },
       });
 
-      const history = await prisma.npcMessage.findMany({
-        where: { npcId },
-        orderBy: { createdAt: "asc" },
-        take: 30,
-      });
+      // The last thirty, oldest first. It took the first thirty, so after about
+      // fifteen exchanges a character never heard what was just said to it
+      // (hardening 2026-12-22). A model's turn starts with someone speaking.
+      const history = (
+        await prisma.npcMessage.findMany({
+          where: { npcId },
+          orderBy: { createdAt: "desc" },
+          take: 30,
+        })
+      ).reverse();
+      while (history[0]?.role === "assistant") history.shift();
       const claudeMessages = history.map((m: any) => ({
         role: m.role as "user" | "assistant",
         content: m.role === "user" ? `[${m.userName || "Adventurer"}]: ${m.content}` : m.content,

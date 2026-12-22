@@ -21,6 +21,8 @@ export const AI_DAILY = {
   appeal: 10,
   // The builder (routes/aiBuild.ts) passes its own cap: 60 paid, 10 free.
   build: 60,
+  // A room's characters (routes/rooms.ts).
+  npc: 100,
 } as const;
 
 /** Calls a day for everyone together, per bucket: far above a busy day. */
@@ -31,6 +33,7 @@ export const AI_SITE_DAILY: Record<keyof typeof AI_DAILY, number> = {
   fathom: 2000,
   appeal: 300,
   build: 1500,
+  npc: 3000,
 };
 
 /** Spend one call from the user's allowance for `bucket`; false when it is gone. */

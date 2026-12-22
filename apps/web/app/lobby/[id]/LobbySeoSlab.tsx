@@ -1,6 +1,6 @@
 import Link from "next/link";
+import { API_INTERNAL as API } from "@/lib/serverApi";
 
-const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const SITE = "https://weered.ca";
 
 type Lobby = { id: string; name: string; description?: string | null; moduleType?: string | null };

@@ -161,7 +161,12 @@ const basic = () =>
 
 type Tokens = { access_token: string; refresh_token: string; expires_in: number };
 
-async function tokenCall(form: Record<string, string>): Promise<Tokens | null> {
+/** No tokens: `gone` when Fathom says the grant itself is no good any more. A
+ *  timeout, a restart or a busy minute isn't that. */
+type NoTokens = { gone: boolean };
+const got = (t: Tokens | NoTokens): t is Tokens => "access_token" in t;
+
+async function tokenCall(form: Record<string, string>): Promise<Tokens | NoTokens> {
   const r = await fetchWithTimeout(
     `${FATHOM_ORIGIN}/api/oauth/token`,
     {
@@ -172,11 +177,13 @@ async function tokenCall(form: Record<string, string>): Promise<Tokens | null> {
     15_000,
   ).catch(() => null);
   if (!r || !r.ok) {
-    log.warn("[fathom] token call refused", { status: r?.status, grant: form.grant_type });
-    return null;
+    const why: any = r ? await r.json().catch(() => null) : null;
+    const error = String(why?.error || "").slice(0, 40);
+    log.warn("[fathom] token call refused", { status: r?.status, error, grant: form.grant_type });
+    return { gone: error === "invalid_grant" };
   }
   const j: any = await r.json().catch(() => null);
-  return j?.access_token && j?.refresh_token ? j : null;
+  return j?.access_token && j?.refresh_token ? j : { gone: false };
 }
 
 async function meWith(access: string): Promise<{ status: number; me: FathomMe | null }> {
@@ -202,7 +209,7 @@ export async function completeLink(
     redirect_uri: o.redirectUri,
     code_verifier: o.verifier,
   });
-  if (!t) return { ok: false, reason: "token" };
+  if (!got(t)) return { ok: false, reason: "token" };
   const { status, me } = await meWith(t.access_token);
   if (!me) return { ok: false, reason: status === 403 ? "contributor" : "me" };
   if (!me.subscriber) return { ok: false, reason: "subscriber" };
@@ -217,26 +224,33 @@ export async function completeLink(
   return { ok: true, link };
 }
 
-// One refresh at a time per member (a reused refresh token revokes the link).
-const refreshing = new Map<string, Promise<string | null>>();
+/** A token to call with, or why there's none: "gone" (the link has ended) or
+ *  "away" (Fathom didn't answer; the link stands and the next call tries again). */
+type Access = { token: string } | "gone" | "away";
 
-async function refreshAccess(userId: string): Promise<string | null> {
+// One refresh at a time per member (a reused refresh token revokes the link).
+const refreshing = new Map<string, Promise<Access>>();
+
+async function refreshAccess(userId: string): Promise<Access> {
   const running = refreshing.get(userId);
   if (running) return running;
   const p = (async () => {
     const cur = linkOf(userId);
-    if (!cur) return null;
+    if (!cur) return "gone";
     let refresh: string;
     try {
       refresh = unseal(cur.refresh);
     } catch {
       dropLink(userId);
-      return null;
+      return "gone";
     }
     const t = await tokenCall({ grant_type: "refresh_token", refresh_token: refresh });
-    if (!t) {
+    if (!got(t)) {
+      // Any failure at all used to drop the link, so a Fathom deploy unlinked
+      // whoever came by during it (hardening 2026-12-22).
+      if (!t.gone) return "away";
       dropLink(userId);
-      return null;
+      return "gone";
     }
     // The rotated pair is on disk before anything uses it.
     saveLink(userId, {
@@ -245,18 +259,18 @@ async function refreshAccess(userId: string): Promise<string | null> {
       access: seal(t.access_token),
       accessExp: Date.now() + Math.max(60, Number(t.expires_in || 3600)) * 1000,
     });
-    return t.access_token;
+    return { token: t.access_token };
   })().finally(() => refreshing.delete(userId));
   refreshing.set(userId, p);
   return p;
 }
 
-async function accessFor(userId: string): Promise<string | null> {
+async function accessFor(userId: string): Promise<Access> {
   const l = linkOf(userId);
-  if (!l) return null;
+  if (!l) return "gone";
   if (l.accessExp - Date.now() > 60_000) {
     try {
-      return unseal(l.access);
+      return { token: unseal(l.access) };
     } catch {
       /* falls through to a refresh */
     }
@@ -271,8 +285,11 @@ export async function fathomCall(
   path: string,
   init: { method?: string; body?: unknown; timeoutMs?: number } = {},
 ): Promise<{ status: number; json: any }> {
+  // What a caller hears with no token: 401 when the link has ended, 0 (the same
+  // as no answer) when Fathom can't be asked just now.
+  const without = (a: "gone" | "away") => ({ status: a === "gone" ? 401 : 0, json: null });
   let access = await accessFor(userId);
-  if (!access) return { status: 401, json: null };
+  if (typeof access === "string") return without(access);
   const go = (tok: string) =>
     fetchWithTimeout(
       `${FATHOM_ORIGIN}${path}`,
@@ -287,11 +304,11 @@ export async function fathomCall(
       },
       init.timeoutMs || 15_000,
     ).catch(() => null);
-  let r = await go(access);
+  let r = await go(access.token);
   if (r && r.status === 401) {
     access = await refreshAccess(userId);
-    if (!access) return { status: 401, json: null };
-    r = await go(access);
+    if (typeof access === "string") return without(access);
+    r = await go(access.token);
     if (r && r.status === 401) {
       dropLink(userId);
       return { status: 401, json: null };

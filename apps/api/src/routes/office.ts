@@ -9,6 +9,7 @@ import { readFileSync } from "fs";
 import { writeJsonFile } from "../lib/jsonStore";
 import { alertOffice } from "../lib/officeAlert";
 import { prisma } from "../lib/prisma";
+import { carryBans, guestKeyFor, newVisit, visitOfGuest } from "../lib/guestVisit";
 import { sendMail } from "../lib/email";
 import {
   addNote,
@@ -418,15 +419,21 @@ export default async function officeRoutes(app: FastifyInstance, opts: Opts) {
             : "The office is receiving by appointment just now.",
         });
       const ttlSec = 3 * 3600;
+      // Back at the door under another name, they are still the same visitor
+      // (lib/guestVisit.ts).
+      const seen: any = authFromHeader((req.headers as any).authorization);
+      const was = seen?.guest ? String(seen.id) : undefined;
+      const visit = (was && (await visitOfGuest(was))) || newVisit();
       const user = await prisma.user.create({
         data: {
-          usernameKey: `guest_${randomBytes(12).toString("hex")}`,
+          usernameKey: guestKeyFor(visit),
           name,
           isGuest: true,
           guestExpiresAt: new Date(Date.now() + ttlSec * 1000),
         },
         select: { id: true, name: true },
       });
+      await carryBans(user.id, visit, was);
       const token = jwt.sign(
         { sub: user.id, name: user.name, guest: true, scope: { lobby: row.lobbyId, room: roomId } },
         JWT_SECRET,

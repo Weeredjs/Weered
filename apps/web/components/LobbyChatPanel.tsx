@@ -6,6 +6,8 @@ import { useWeered, useRoomMsgs, useRoomUsers } from "./WeeredProvider";
 import { useUserHover } from "./UserHoverCard";
 import EmptyState from "./EmptyState";
 import { weeredToast } from "../lib/toast";
+import { CHAT_MAX, fits } from "../lib/messageLimits";
+import { PinsBar, mayPin } from "./chat/PinsBar";
 import { Icons } from "./chat/Icons";
 import { TypingIndicator } from "./chat/TypingIndicator";
 import { runSlashCommand } from "./chat/slashCommands";
@@ -499,6 +501,7 @@ export default function LobbyChatPanel(
     if (!canType) return;
     const msg = String(text || "").trim();
     if (!msg && !pendingAtt) return;
+    if (!fits(msg, CHAT_MAX)) return;
     if (msg.startsWith("/")) {
       const handled = runSlashCommand(msg, {
         me: ctx?.me,
@@ -591,123 +594,12 @@ export default function LobbyChatPanel(
             </div>
           )}
 
-          {(() => {
-            const pinIds: string[] = Array.isArray(ctx?.pinnedByRoom?.[effectiveRoomId])
-              ? ctx.pinnedByRoom[effectiveRoomId]
-              : [];
-            if (pinIds.length === 0) return null;
-            const pinMsgs = pinIds
-              .map((pid) => msgs.find((m: any) => String(m?.id || "") === pid))
-              .filter(Boolean) as any[];
-            if (pinMsgs.length === 0) return null;
-            return (
-              <details
-                style={{
-                  marginBottom: 8,
-                  background: "linear-gradient(90deg, rgba(217,169,66,.08), rgba(217,169,66,.02))",
-                  border: "1px solid rgba(217,169,66,.22)",
-                  borderRadius: 8,
-                  flexShrink: 0,
-                }}
-              >
-                <summary
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    padding: "6px 12px",
-                    cursor: "pointer",
-                    fontSize: 10,
-                    fontWeight: 800,
-                    letterSpacing: "1.5px",
-                    textTransform: "uppercase",
-                    color: "rgba(232,196,138,.85)",
-                    listStyle: "none",
-                  }}
-                >
-                  <Icons.Pin />
-                  Pinned · {pinMsgs.length}
-                  <span style={{ flex: 1 }} />
-                  <span style={{ fontSize: 9, opacity: 0.6, letterSpacing: "1px" }}>
-                    click to expand
-                  </span>
-                </summary>
-                <div
-                  style={{
-                    padding: "4px 10px 10px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 6,
-                  }}
-                >
-                  {pinMsgs.map((pm) => {
-                    const pid = String(pm?.id || "");
-                    const puname = String(
-                      pm?.user?.name || pm?.user?.id || pm?.name || pm?.author || "?",
-                    );
-                    const pbody = String(pm?.body || pm?.text || "");
-                    return (
-                      <button
-                        key={pid}
-                        type="button"
-                        onClick={() => {
-                          try {
-                            const el = document.querySelector(
-                              `[data-msg-id="${pid}"]`,
-                            ) as HTMLElement | null;
-                            if (el) {
-                              el.scrollIntoView({ behavior: "smooth", block: "center" });
-                              const prev = el.style.background;
-                              el.style.transition = "background 0.2s";
-                              el.style.background = "rgba(232,196,138,0.18)";
-                              setTimeout(() => {
-                                el.style.background = prev;
-                              }, 1200);
-                            }
-                          } catch {}
-                        }}
-                        style={{
-                          display: "flex",
-                          alignItems: "baseline",
-                          gap: 8,
-                          padding: "6px 10px",
-                          border: "1px solid rgba(217,169,66,.18)",
-                          borderRadius: 5,
-                          background: "rgba(0,0,0,.15)",
-                          color: "inherit",
-                          cursor: "pointer",
-                          textAlign: "left",
-                          fontFamily: "inherit",
-                          fontSize: 12,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          maxWidth: "100%",
-                        }}
-                      >
-                        <span
-                          style={{ color: "rgba(232,196,138,0.9)", fontWeight: 700, flexShrink: 0 }}
-                        >
-                          {puname}
-                        </span>
-                        <span
-                          style={{
-                            opacity: 0.75,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                            minWidth: 0,
-                          }}
-                        >
-                          {pbody.length > 140 ? `${pbody.slice(0, 140)}…` : pbody}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </details>
-            );
-          })()}
+          <PinsBar
+            ids={ctx?.pinnedByRoom?.[effectiveRoomId]}
+            msgs={msgs}
+            canUnpin={mayPin(ctx?.me, meta)}
+            unpin={(msgId) => ctx?.sendRaw?.({ type: "chat:unpin", msgId })}
+          />
 
           {effectiveRoomId === "lobby" && <SquareIntro />}
           <div

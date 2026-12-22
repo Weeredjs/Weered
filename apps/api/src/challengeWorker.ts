@@ -1,3 +1,5 @@
+import { oneAtATime, stillOpen } from "./lib/challengePass";
+import { creditChallengeRace } from "./lib/challengeRace";
 import { log, swallow } from "./lib/logger";
 import { PrismaClient } from "@prisma/client";
 import { resolveActivity, resolveItem } from "./manifest";
@@ -280,86 +282,6 @@ type ChallengeNotify = (
   },
 ) => void;
 
-async function creditChallengeRace(
-  prisma: PrismaClient,
-  userId: string,
-  defId: string,
-  defLobbyId: string | null | undefined,
-  createNotification?: (opts: any) => Promise<any>,
-  awardPaper?: (
-    userId: string,
-    type: string,
-    amount: number,
-    description: string,
-    refId?: string,
-  ) => Promise<any>,
-) {
-  const tournaments: any[] = await prisma.tournament.findMany({
-    where: {
-      format: "CHALLENGE_RACE",
-      status: "ACTIVE",
-      entries: { some: { userId } },
-    },
-  });
-  if (tournaments.length === 0) return;
-
-  for (const t of tournaments) {
-    const pool: string[] = Array.isArray(t.challengePoolIds) ? t.challengePoolIds : [];
-    const poolEmpty = pool.length === 0;
-    const inPool = pool.includes(defId);
-    if (!inPool && !(poolEmpty && t.lobbyId && defLobbyId && t.lobbyId === defLobbyId)) continue;
-
-    const entry = await prisma.tournamentEntry.findFirst({
-      where: { tournamentId: t.id, userId },
-    });
-    if (!entry) continue;
-
-    const points = Math.max(1, t.pointsPerCompletion || 100);
-    const updated = await prisma.tournamentEntry.update({
-      where: { id: entry.id },
-      data: { score: { increment: points } },
-    });
-
-    if (createNotification) {
-      createNotification({
-        userId,
-        type: "CHALLENGE_COMPLETED",
-        title: `+${points} in ${t.title}`,
-        body: `Score: ${updated.score}${t.pointsToWin ? ` / ${t.pointsToWin}` : ""}`,
-        actionUrl: t.lobbyId ? `/lobby/${encodeURIComponent(t.lobbyId)}` : null,
-        meta: { kind: "tournament_race_credit", tournamentId: t.id, points, score: updated.score },
-      }).catch(swallow);
-    }
-
-    const wc = String(t.raceWinCondition || "DEADLINE").toUpperCase();
-    let shouldComplete = false;
-
-    if (wc === "THRESHOLD" && t.pointsToWin && updated.score >= t.pointsToWin) {
-      shouldComplete = true;
-    } else if (wc === "ALL_COMPLETED") {
-      if (pool.length > 0) {
-        const completedCount = await prisma.challengeEnrollment.count({
-          where: {
-            userId,
-            status: "COMPLETED",
-            instance: { definitionId: { in: pool } },
-          },
-        });
-        if (completedCount >= pool.length) shouldComplete = true;
-      }
-    }
-
-    if (shouldComplete) {
-      log.log(`[tournaments] CHALLENGE_RACE "${t.title}" auto-completing (winner: ${userId})`);
-      try {
-        await completeTournament(prisma, t.id, { awardPaper, createNotification });
-      } catch (err: any) {
-        log.warn("[tournaments] auto-complete failed:", err?.message || err);
-      }
-    }
-  }
-}
-
 export function startChallengeWorker(
   prisma: PrismaClient,
   awardNotoriety: (userId: string, action: string) => Promise<any>,
@@ -381,7 +303,7 @@ export function startChallengeWorker(
       const enrollments = await prisma.challengeEnrollment.findMany({
         where: {
           status: "ACTIVE",
-          instance: { status: "ACTIVE" },
+          instance: stillOpen(),
         },
         include: {
           instance: { include: { definition: true } },
@@ -417,7 +339,15 @@ export function startChallengeWorker(
             `/Destiny2/${acct.platform}/Profile/${acct.externalId}/?components=100`,
           );
           const charIds = profileRes?.Response?.profile?.data?.characterIds || [];
-          if (charIds.length === 0) continue;
+          if (charIds.length === 0) {
+            // To the back of the line: unstamped, it kept a place at the front of
+            // every pass, and enough of them stopped everyone else's.
+            await prisma.challengeEnrollment.updateMany({
+              where: { id: { in: userEnrollments.map((e) => e.id) } },
+              data: { lastCheckedAt: new Date() },
+            });
+            continue;
+          }
 
           const activities = await fetchRecentActivities(
             acct.platform,
@@ -581,10 +511,19 @@ export function startChallengeWorker(
                 newActivities[0]?.activityInstanceId ?? enrollment.lastActivityInstanceId,
             };
 
-            if (isComplete && enrollment.status !== "COMPLETED") {
+            if (isComplete) {
               updateData.status = "COMPLETED";
               updateData.completedAt = new Date();
+            }
+            // Saved first, and paid only by the pass that saved it: a slow pass
+            // overlapping the next, or a save that failed, paid it again.
+            const saved = await prisma.challengeEnrollment.updateMany({
+              where: { id: enrollment.id, status: "ACTIVE" },
+              data: updateData,
+            });
+            if (saved.count === 0) continue;
 
+            if (isComplete) {
               if (def.notorietyReward > 0) {
                 awardNotoriety(userId, "CHALLENGE_COMPLETED").catch(swallow);
               }
@@ -650,11 +589,6 @@ export function startChallengeWorker(
                 progress,
               });
             }
-
-            await prisma.challengeEnrollment.update({
-              where: { id: enrollment.id },
-              data: updateData,
-            });
           }
         } catch (e: any) {
           log.error(`[challenges] Error processing user ${userId}:`, e.message);
@@ -667,6 +601,23 @@ export function startChallengeWorker(
 
   async function tournamentCycle() {
     try {
+      const now = new Date();
+      // The ones scored as people play start on time by themselves. Whatever
+      // never started by its end is called off, which frees its maker to run
+      // another.
+      await prisma.tournament.updateMany({
+        where: {
+          status: "REGISTRATION",
+          format: { in: ["CHALLENGE_RACE", "LEADERBOARD"] },
+          startsAt: { lte: now },
+          endsAt: { gt: now },
+        },
+        data: { status: "ACTIVE" },
+      });
+      await prisma.tournament.updateMany({
+        where: { status: "REGISTRATION", endsAt: { lte: now } },
+        data: { status: "CANCELED" },
+      });
       const expiredRace = await prisma.tournament.findMany({
         where: { status: "ACTIVE", format: "CHALLENGE_RACE", endsAt: { lt: new Date() } },
         select: { id: true, title: true },
@@ -688,20 +639,13 @@ export function startChallengeWorker(
 
       for (const tourney of active) {
         if (new Date(tourney.endsAt).getTime() < Date.now()) {
-          const ranked = tourney.entries.sort((a, b) => b.score - a.score);
-          for (let i = 0; i < ranked.length; i++) {
-            await prisma.tournamentEntry
-              .update({
-                where: { id: ranked[i].id },
-                data: { rank: i + 1 },
-              })
-              .catch(swallow);
+          // Ranked and paid, as every other finish is: this one only ranked.
+          try {
+            await completeTournament(prisma, tourney.id, { awardPaper, createNotification });
+            log.log(`[tournaments] "${tourney.title}" ran out of time and was finished`);
+          } catch (err: any) {
+            log.warn(`[tournaments] finishing ${tourney.id} failed:`, err?.message || err);
           }
-          await prisma.tournament.update({
-            where: { id: tourney.id },
-            data: { status: "COMPLETED" },
-          });
-          log.log(`[tournaments] "${tourney.title}" completed — ${ranked.length} entries ranked`);
           continue;
         }
 
@@ -713,9 +657,16 @@ export function startChallengeWorker(
           let score = 0;
 
           if (rule.type === "challenge_completions") {
-            const where: any = { userId: entry.userId, status: "COMPLETED" };
+            // Finished while it ran, in the lobby it's in.
+            const where: any = {
+              userId: entry.userId,
+              status: "COMPLETED",
+              completedAt: { gte: tourney.startsAt, lte: tourney.endsAt },
+            };
             if (rule.definitionIds?.length) {
               where.instance = { definitionId: { in: rule.definitionIds } };
+            } else if (tourney.lobbyId) {
+              where.instance = { definition: { lobbyId: tourney.lobbyId } };
             }
             score = await prisma.challengeEnrollment.count({ where });
           } else if (rule.type === "total_kills") {
@@ -767,11 +718,14 @@ export function startChallengeWorker(
     }
   }
 
-  setTimeout(cycle, 5000);
-  setInterval(cycle, WORKER_INTERVAL);
+  // One pass at a time: a slow one was overlapped by the next.
+  const challengePass = oneAtATime(cycle);
+  setTimeout(challengePass, 5000);
+  setInterval(challengePass, WORKER_INTERVAL);
 
-  setTimeout(tournamentCycle, 15000);
-  setInterval(tournamentCycle, 60_000);
+  const tournamentPass = oneAtATime(tournamentCycle);
+  setTimeout(tournamentPass, 15000);
+  setInterval(tournamentPass, 60_000);
 
   async function recurringCycle() {
     try {

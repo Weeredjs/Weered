@@ -2,7 +2,9 @@ import { swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { z } from "zod";
-import { canInvite } from "../lib/invitePower";
+import { canInvite, returnInviteUse, takeInviteUse } from "../lib/invitePower";
+import { everOfficeFloor } from "../lib/officeFloors";
+import { isFloorPass } from "../lib/guestVisit";
 import { readDoor } from "../lib/lobbyDoor";
 import { blockedEitherWay } from "../lib/blocks";
 import { siteOf } from "../lib/messageSite";
@@ -150,7 +152,8 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
       invite: {
         ...invite,
         targetName,
-        creatorName: creator?.name || creator?.usernameKey || "unknown",
+        creatorName:
+          creator?.name || creator?.usernameKey || (isFloorPass(invite) ? targetName : "unknown"),
       },
     });
   });
@@ -182,8 +185,18 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
           .send({ ok: false, error: "invite_revoked", message: "This invite no longer works." });
       const banned = (message: string) =>
         reply.code(403).send({ ok: false, error: "banned", message });
+      const full = () => reply.code(410).send({ ok: false, error: "exhausted" });
+      // Someone already in is sent there, and the invite keeps its use.
+      const here = (redirect: string) =>
+        reply.send({ ok: true, redirect, type: invite.type, targetId: invite.targetId });
+      // Which site it was for: a floor's word stays on Reply All wherever the
+      // link was opened.
+      let onFloor: string | null = null;
 
       let redirect = "/lobby";
+      if (invite.type === "GUEST" && invite.targetId)
+        // A guest link is for people without an account; a member just goes in.
+        return here(`/lobby/${encodeURIComponent(invite.targetId)}`);
       if (invite.type === "ROOM" && invite.targetId) {
         const room = await prisma.room.findUnique({
           where: { id: invite.targetId },
@@ -198,14 +211,15 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
               .catch(() => null)
           : null;
         if (roomBan || lobbyBan) return banned("You are banned from this room.");
-        await prisma.roomMember
-          .upsert({
-            where: { roomId_userId: { roomId: invite.targetId, userId: u.id } },
-            create: { roomId: invite.targetId, userId: u.id, name: u.name, role: "MEMBER" },
-            update: {},
-          })
-          .catch(swallow);
+        onFloor = room?.lobbyId ?? null;
         redirect = `/room/${encodeURIComponent(invite.targetId)}`;
+        const at = { roomId: invite.targetId, userId: u.id };
+        if (await prisma.roomMember.findUnique({ where: { roomId_userId: at } }))
+          return here(redirect);
+        if (!(await takeInviteUse(invite))) return full();
+        await prisma.roomMember
+          .create({ data: { ...at, name: u.name, role: "MEMBER" } })
+          .catch(() => returnInviteUse(token));
       } else if (invite.type === "LOBBY" && invite.targetId) {
         const lobbyId = invite.targetId;
         if (
@@ -230,15 +244,18 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
             error: "door_required",
             redirect: `/lobby/${encodeURIComponent(lobbyId)}?invite=${encodeURIComponent(token)}`,
           });
+        onFloor = lobbyId;
+        redirect = `/lobby/${encodeURIComponent(lobbyId)}`;
+        if (already) return here(redirect);
+        if (!(await takeInviteUse(invite))) return full();
         await prisma.lobbyMember
-          .upsert({
-            where: { lobbyId_userId: { lobbyId: invite.targetId, userId: u.id } },
-            create: { lobbyId: invite.targetId, userId: u.id, name: u.name, role: "MEMBER" },
-            update: {},
-          })
-          .catch(swallow);
-        redirect = `/lobby/${encodeURIComponent(invite.targetId)}`;
+          .create({ data: { lobbyId, userId: u.id, name: u.name, role: "MEMBER" } })
+          .catch(() => returnInviteUse(token));
       } else if (invite.type === "CREW" && invite.targetId) {
+        const at = { crewId: invite.targetId, userId: u.id };
+        if (await prisma.crewMember.findFirst({ where: at, select: { id: true } }))
+          return here(redirect);
+        if (!(await takeInviteUse(invite))) return full();
         // Paid once, for really joining (a second go at it is "already in").
         const joined = await prisma.crewMember
           .create({
@@ -246,9 +263,8 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
           })
           .catch(() => null);
         if (joined) awardNotoriety(u.id, "CREW_JOINED", invite.targetId).catch(swallow);
-        redirect = "/lobby";
-      }
-      await prisma.invite.update({ where: { token }, data: { uses: { increment: 1 } } });
+        else await returnInviteUse(token);
+      } else if (!(await takeInviteUse(invite))) return full();
 
       if (invite.createdBy !== u.id && !(await blockedEitherWay(u.id, invite.createdBy))) {
         const msg =
@@ -257,7 +273,12 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
             : `${u.name} joined via your ${invite.type.toLowerCase()} invite${invite.targetId ? ` (${invite.targetId})` : ""}.`;
         await prisma.directMessage
           .create({
-            data: { fromId: u.id, toId: invite.createdBy, body: msg },
+            data: {
+              fromId: u.id,
+              toId: invite.createdBy,
+              body: msg,
+              site: everOfficeFloor(onFloor) ? "ra" : invite.targetId ? "weered" : siteOf(req),
+            },
           })
           .catch(swallow);
       }

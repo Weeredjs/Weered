@@ -7,6 +7,8 @@ import { setTradableSymbols } from "../lib/binanceFeed";
 import { z } from "zod";
 import { payFakeoutProfit } from "../lib/fakeoutPaper";
 import { canManageLobby } from "../lib/lobbyAccess";
+import { refusedHere } from "../lib/lobbyBanGate";
+import { exitProblem, pnlAt, sayTrade, worth } from "../lib/tradingRules";
 import { listLimit } from "../lib/listLimit";
 
 type Opts = {
@@ -227,23 +229,13 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
       });
     }
 
-    let unrealizedPnl = 0;
     const positionsWithPnl = account.positions.map((p: any) => {
       const currentPrice = getLivePrice(p.symbol);
-      let pnl = 0;
-      if (currentPrice) {
-        pnl =
-          p.side === "BUY"
-            ? (currentPrice - p.entryPrice) * p.quantity
-            : (p.entryPrice - currentPrice) * p.quantity;
-      }
-      unrealizedPnl += pnl;
+      const pnl = currentPrice ? pnlAt(p, currentPrice) : 0;
       return { ...p, currentPrice, unrealizedPnl: pnl, openedAt: p.openedAt?.toISOString() };
     });
 
-    const equity = account.cashBalance + unrealizedPnl;
-    const totalPnl = equity - account.startBalance;
-    const pnlPercent = account.startBalance > 0 ? (totalPnl / account.startBalance) * 100 : 0;
+    const { equity, totalPnl, pnlPercent, unrealizedPnl } = worth(account, getLivePrice);
 
     return reply.send({
       ok: true,
@@ -321,6 +313,11 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
       const mode = parseMode(req);
       const startBal = startBalanceFor(mode);
       const paperMul = paperRateMultiplierFor(mode);
+      const room = await prisma.room.findUnique({
+        where: { id: lobbyId },
+        select: { lobbyId: true },
+      });
+      if (await refusedHere(reply, room ? room.lobbyId : lobbyId, u.id)) return reply;
       let account = await prisma.paperAccount.findFirst({
         where: { userId: u.id, lobbyId, competitionId: null, mode },
         include: { positions: { where: { status: "OPEN", symbol } } },
@@ -393,34 +390,8 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
         });
       }
 
-      if (stopLoss !== null) {
-        if (side === "BUY" && stopLoss >= currentPrice)
-          return reply.code(400).send({
-            ok: false,
-            error: "sl_must_be_below_entry",
-            message: `For a long, stop loss must be below ${currentPrice}.`,
-          });
-        if (side === "SELL" && stopLoss <= currentPrice)
-          return reply.code(400).send({
-            ok: false,
-            error: "sl_must_be_above_entry",
-            message: `For a short, stop loss must be above ${currentPrice}.`,
-          });
-      }
-      if (takeProfit !== null) {
-        if (side === "BUY" && takeProfit <= currentPrice)
-          return reply.code(400).send({
-            ok: false,
-            error: "tp_must_be_above_entry",
-            message: `For a long, take profit must be above ${currentPrice}.`,
-          });
-        if (side === "SELL" && takeProfit >= currentPrice)
-          return reply.code(400).send({
-            ok: false,
-            error: "tp_must_be_below_entry",
-            message: `For a short, take profit must be below ${currentPrice}.`,
-          });
-      }
+      const badExit = exitProblem(side, currentPrice, { stopLoss, takeProfit });
+      if (badExit) return reply.code(400).send({ ok: false, ...badExit });
 
       const cost = currentPrice * quantity;
 
@@ -678,9 +649,10 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
         notional: currentPrice * quantity,
         time: Date.now(),
       };
-      broadcastToLobby(lobbyId, tradeEvent);
+      const aloud = sayTrade(lobbyId, u.id);
+      if (aloud) broadcastToLobby(lobbyId, tradeEvent);
 
-      if (operatorCommentateOnTrade) {
+      if (operatorCommentateOnTrade && aloud) {
         void (async () => {
           try {
             const recentClose = await prisma.paperPosition.findFirst({
@@ -772,8 +744,8 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
     }
 
     if (operatorCommentateOnTrade && Math.abs(pnl) >= 500) {
-      const lobbyId = String((req as any).params?.lobbyId || pos.account.lobbyId || "");
-      if (lobbyId) {
+      const lobbyId = String(pos.account.lobbyId || "");
+      if (lobbyId && sayTrade(lobbyId, u.id)) {
         const sym = pos.symbol.replace(/USDT$/, "");
         const ctx =
           pnl > 0
@@ -808,18 +780,6 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
         const sl = Number.parseFloat(body.stopLoss);
         if (!Number.isFinite(sl) || sl <= 0)
           return reply.code(400).send({ ok: false, error: "invalid_stopLoss" });
-        if (pos.side === "BUY" && sl >= pos.entryPrice)
-          return reply.code(400).send({
-            ok: false,
-            error: "sl_must_be_below_entry",
-            message: `For a long, stop loss must be below ${pos.entryPrice}.`,
-          });
-        if (pos.side === "SELL" && sl <= pos.entryPrice)
-          return reply.code(400).send({
-            ok: false,
-            error: "sl_must_be_above_entry",
-            message: `For a short, stop loss must be above ${pos.entryPrice}.`,
-          });
         data.stopLoss = sl;
       }
     }
@@ -830,23 +790,20 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
         const tp = Number.parseFloat(body.takeProfit);
         if (!Number.isFinite(tp) || tp <= 0)
           return reply.code(400).send({ ok: false, error: "invalid_takeProfit" });
-        if (pos.side === "BUY" && tp <= pos.entryPrice)
-          return reply.code(400).send({
-            ok: false,
-            error: "tp_must_be_above_entry",
-            message: `For a long, take profit must be above ${pos.entryPrice}.`,
-          });
-        if (pos.side === "SELL" && tp >= pos.entryPrice)
-          return reply.code(400).send({
-            ok: false,
-            error: "tp_must_be_below_entry",
-            message: `For a short, take profit must be below ${pos.entryPrice}.`,
-          });
         data.takeProfit = tp;
       }
     }
     if (Object.keys(data).length === 0)
       return reply.code(400).send({ ok: false, error: "no_changes" });
+    // Against the market, as a new order's are: a stop just under what was paid
+    // closed a losing position at nearly no loss, and one that locks in a gain
+    // was refused.
+    if (data.stopLoss != null || data.takeProfit != null) {
+      const price = getLivePrice(pos.symbol);
+      if (!price) return reply.code(400).send({ ok: false, error: "no_price_data" });
+      const badExit = exitProblem(pos.side, price, data);
+      if (badExit) return reply.code(400).send({ ok: false, ...badExit });
+    }
 
     const updated = await prisma.paperPosition.update({
       where: { id: positionId },
@@ -877,17 +834,7 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
     const userMap = new Map(users.map((u) => [u.id, u]));
 
     const leaderboard = accounts.map((a: any) => {
-      let unrealizedPnl = 0;
-      for (const p of a.positions) {
-        const cp = getLivePrice(p.symbol);
-        if (cp) {
-          unrealizedPnl +=
-            p.side === "BUY" ? (cp - p.entryPrice) * p.quantity : (p.entryPrice - cp) * p.quantity;
-        }
-      }
-      const equity = a.cashBalance + unrealizedPnl;
-      const totalPnl = equity - a.startBalance;
-      const pnlPercent = a.startBalance > 0 ? (totalPnl / a.startBalance) * 100 : 0;
+      const { equity, totalPnl, pnlPercent, unrealizedPnl } = worth(a, getLivePrice);
       const user = userMap.get(a.userId);
 
       return {
@@ -1180,17 +1127,7 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
     const userMap = new Map(users.map((u) => [u.id, u]));
 
     const leaderboard = accounts.map((a: any) => {
-      let unrealizedPnl = 0;
-      for (const p of a.positions) {
-        const cp = getLivePrice(p.symbol);
-        if (cp) {
-          unrealizedPnl +=
-            p.side === "BUY" ? (cp - p.entryPrice) * p.quantity : (p.entryPrice - cp) * p.quantity;
-        }
-      }
-      const equity = a.cashBalance + unrealizedPnl;
-      const totalPnl = equity - a.startBalance;
-      const pnlPercent = a.startBalance > 0 ? (totalPnl / a.startBalance) * 100 : 0;
+      const { equity, totalPnl, pnlPercent, unrealizedPnl } = worth(a, getLivePrice);
       const user = userMap.get(a.userId);
       return {
         userId: a.userId,
@@ -1228,18 +1165,7 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
           include: { positions: { where: { status: "OPEN" } } },
         });
         const ranked = accounts
-          .map((a: any) => {
-            let unrealizedPnl = 0;
-            for (const p of a.positions) {
-              const cp = getLivePrice(p.symbol);
-              if (cp)
-                unrealizedPnl +=
-                  p.side === "BUY"
-                    ? (cp - p.entryPrice) * p.quantity
-                    : (p.entryPrice - cp) * p.quantity;
-            }
-            return { userId: a.userId, totalPnl: a.cashBalance + unrealizedPnl - a.startBalance };
-          })
+          .map((a: any) => ({ userId: a.userId, totalPnl: worth(a, getLivePrice).totalPnl }))
           .sort((a: any, b: any) => b.totalPnl - a.totalPnl);
         const prizes = [500, 250, 100];
         for (let i = 0; i < Math.min(3, ranked.length); i++) {
@@ -1357,12 +1283,9 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
         }
         if (!trigger) continue;
 
-        const exitPrice = trigger === "STOP_LOSS" ? pos.stopLoss : pos.takeProfit;
-        if (exitPrice == null) continue;
-        const pnl =
-          pos.side === "BUY"
-            ? (exitPrice - pos.entryPrice) * pos.quantity
-            : (pos.entryPrice - exitPrice) * pos.quantity;
+        // At the market, as a real stop fills, not at the price written on it.
+        const exitPrice = cp;
+        const pnl = pnlAt(pos, exitPrice);
 
         try {
           await prisma.$transaction(async (tx: any) => {
@@ -1412,6 +1335,7 @@ export default async function tradingRoutes(app: FastifyInstance, opts: Opts) {
           pnl,
           exitPrice,
         });
+        if (!sayTrade(pos.account.lobbyId, pos.account.userId)) continue;
         const lookupUser = await prisma.user.findUnique({
           where: { id: pos.account.userId },
           select: { name: true },

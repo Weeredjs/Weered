@@ -163,7 +163,7 @@ export default function TournamentsPanel({
         <BracketView
           tournament={tournaments.find(t => t.id === openId)!}
           currentUserId={currentUserId}
-          isStaff={isStaff}
+          isStaff={canManage(tournaments.find(t => t.id === openId)!)}
           onClose={() => setOpenId(null)}
           onChanged={fetchList}
         />
@@ -303,15 +303,16 @@ function BracketView({ tournament, currentUserId, isStaff, onClose, onChanged }:
   React.useEffect(() => { void (fetchMatches()); }, [fetchMatches]);
 
   const [seeding, setSeeding] = React.useState<"random" | "rank">("random");
+  const scored = tournament.format === "CHALLENGE_RACE" || tournament.format === "LEADERBOARD";
   async function startBracket() {
     setBusy(true);
     try {
-      const j = await apiFetch(`/tournaments/${encodeURIComponent(tournament.id)}/bracket/start`, {
+      const j = await apiFetch(`/tournaments/${encodeURIComponent(tournament.id)}/${scored ? "start" : "bracket/start"}`, {
         method: "POST",
-        body: JSON.stringify({ seeding }),
+        body: JSON.stringify(scored ? {} : { seeding }),
       });
       if (j?.ok) {
-        weeredToast.success(tournament.format === "ROUND_ROBIN" ? "Schedule generated." : "Bracket started.");
+        weeredToast.success(scored ? "Started." : tournament.format === "ROUND_ROBIN" ? "Schedule generated." : "Bracket started.");
         await fetchMatches(); onChanged();
       }
     } finally {
@@ -338,9 +339,9 @@ function BracketView({ tournament, currentUserId, isStaff, onClose, onChanged }:
             </button>
           </div>
         )}
-        {isStaff && tournament.format === "CHALLENGE_RACE" && tournament.status === "REGISTRATION" && (
+        {isStaff && scored && tournament.status === "REGISTRATION" && (
           <button onClick={startBracket} disabled={busy} style={{ padding: "8px 14px", background: ACCENT, color: "#1a0e04", border: `1px solid ${ACCENT}`, borderRadius: 3, fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase", cursor: busy ? "default" : "pointer", fontFamily: "inherit", opacity: busy ? 0.5 : 1 }}>
-            {busy ? "Starting…" : "Start Race"}
+            {busy ? "Starting…" : "Start now"}
           </button>
         )}
       </div>
@@ -357,7 +358,8 @@ function BracketView({ tournament, currentUserId, isStaff, onClose, onChanged }:
           />
         ) : (
           <div style={{ padding: 30, textAlign: "center", color: "rgba(255,255,255,.5)", fontSize: 13, border: "1px dashed rgba(245,130,32,.25)", borderRadius: 6 }}>
-            {isStaff ? "Bracket not yet generated. Hit Start Bracket when registration is closed." : "Bracket will appear once the admin generates it."}
+            {isStaff ? "Press Start Bracket once everyone's in." : "The bracket appears once it's drawn."}
+            <div style={{ marginTop: 16, textAlign: "left" }}><RaceLeaderboardView tournamentId={tournament.id} currentUserId={currentUserId} /></div>
           </div>
         )
       ) : tournament.format === "ROUND_ROBIN" ? (
@@ -370,7 +372,8 @@ function BracketView({ tournament, currentUserId, isStaff, onClose, onChanged }:
           />
         ) : (
           <div style={{ padding: 30, textAlign: "center", color: "rgba(255,255,255,.5)", fontSize: 13, border: "1px dashed rgba(245,130,32,.25)", borderRadius: 6 }}>
-            {isStaff ? "Round-robin not yet generated. Hit Start Bracket when registration is closed." : "Match schedule will appear once the admin generates it."}
+            {isStaff ? "Press Generate Schedule once everyone's in." : "The matches appear once they're drawn."}
+            <div style={{ marginTop: 16, textAlign: "left" }}><RaceLeaderboardView tournamentId={tournament.id} currentUserId={currentUserId} /></div>
           </div>
         )
       ) : tournament.format === "CHALLENGE_RACE" ? (
@@ -379,9 +382,7 @@ function BracketView({ tournament, currentUserId, isStaff, onClose, onChanged }:
           <RaceLeaderboardView tournamentId={tournament.id} currentUserId={currentUserId} />
         </>
       ) : (
-        <div style={{ padding: 30, textAlign: "center", color: "rgba(255,255,255,.5)", fontSize: 13 }}>
-          {tournament.format} format viewer coming soon. Use the leaderboard view in the meantime.
-        </div>
+        <RaceLeaderboardView tournamentId={tournament.id} currentUserId={currentUserId} />
       )}
 
       {openMatch && (
@@ -688,9 +689,11 @@ function RaceLeaderboardView({ tournamentId, currentUserId }: { tournamentId: st
                 <span style={metaLabelS}>Goal</span> {meta.pointsToWin} pts
               </span>
             )}
-            <span style={metaPillS}>
-              <span style={metaLabelS}>Per</span> {meta.pointsPerCompletion}/completion
-            </span>
+            {meta.raceWinCondition && (
+              <span style={metaPillS}>
+                <span style={metaLabelS}>Per</span> {meta.pointsPerCompletion}/completion
+              </span>
+            )}
             <span style={metaPillS}>
               <span style={metaLabelS}>Field</span> {meta.entryCount}/{meta.maxEntries}
             </span>
@@ -1045,13 +1048,13 @@ const TOURNAMENT_TEMPLATES: Record<string, TournamentTemplate[]> = {
     {
       id: "leaderboard",
       name: "Leaderboard",
-      blurb: "Free-form points race. You set the scoring rule.",
+      blurb: "Most challenges finished in this community while it runs.",
       icon: "📊",
       format: "LEADERBOARD",
       durationDays: 7,
       maxEntries: 64,
       suggestedTitle: "Leaderboard Race",
-      suggestedDescription: "Points-based competition. Submit results manually or via the platform-tracked metrics.",
+      suggestedDescription: "Finish this community's challenges while it runs. Whoever finishes the most takes it.",
     },
   ],
 };
@@ -1075,6 +1078,7 @@ function TournamentFormModal({
   const [description, setDescription] = React.useState(existing?.description ?? "");
   const [format, setFormat] = React.useState<"BRACKET" | "BRACKET_DOUBLE" | "LEADERBOARD" | "ROUND_ROBIN" | "CHALLENGE_RACE">(existing?.format ?? "CHALLENGE_RACE");
   const [seeding, setSeeding] = React.useState<"random" | "rank">("random");
+  const [rankBy, setRankBy] = React.useState("challenge_completions");
   const [maxEntries, setMaxEntries] = React.useState(String(existing?.maxEntries ?? 16));
   const [startsAt, setStartsAt] = React.useState(toLocalDt(existing?.startsAt));
   const [endsAt, setEndsAt] = React.useState(toLocalDt(existing?.endsAt));
@@ -1174,7 +1178,7 @@ function TournamentFormModal({
         if (!body.startsAt) body.startsAt = new Date(Date.now() + 60_000).toISOString();
         if (!body.endsAt) body.endsAt = new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
         body.registrationOpensAt = new Date().toISOString();
-        body.scoringRule = { type: "manual" };
+        body.scoringRule = { type: rankBy };
       }
       const j = await apiFetch<any>(url.replace(API, ""), {
         method,
@@ -1304,9 +1308,8 @@ function TournamentFormModal({
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {([
               { v: "CHALLENGE_RACE", label: "Challenge Race", hint: "Clear strikes, raids & challenges for points" },
-              { v: "LEADERBOARD", label: "Leaderboard", hint: "Ranked by a stat — fastest clear, most kills" },
+              { v: "LEADERBOARD", label: "Leaderboard", hint: "Most challenges finished while it runs" },
               { v: "BRACKET", label: "Crucible Bracket", hint: "Head-to-head PvP, single elim" },
-              { v: "BRACKET_DOUBLE", label: "Crucible Bracket — Double", hint: "PvP — lose twice, you're out" },
               { v: "ROUND_ROBIN", label: "Crucible League", hint: "Everyone plays everyone" },
             ] as const).map(o => (
               <button key={o.v} type="button" onClick={() => setFormat(o.v)} style={{
@@ -1380,6 +1383,16 @@ function TournamentFormModal({
               </div>
             </Field>
           </>
+        )}
+
+        {format === "LEADERBOARD" && !isEdit && lobbyId === "destiny2" && (
+          <Field label="Ranked by">
+            <select value={rankBy} onChange={e => setRankBy(e.target.value)} style={inputS}>
+              <option value="challenge_completions">Challenges finished</option>
+              <option value="total_kills">Kills</option>
+              <option value="total_activities">Activities finished</option>
+            </select>
+          </Field>
         )}
 
         {(format === "BRACKET" || format === "BRACKET_DOUBLE" || format === "ROUND_ROBIN") && (

@@ -347,10 +347,11 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
       // checkout. The subscribe page's upgrade button (Indicted -> Felon) used to
       // open a new subscription here while the old one kept billing, and the DB
       // tracked only the newest (audit 2026-09-27). The page follows the url.
+      // Unpaid too: Stripe still holds that one, and paying it brings it back.
       if (
         customerId &&
         sub?.stripeSubId &&
-        ["active", "trialing", "past_due"].includes(String(sub.status))
+        ["active", "trialing", "past_due", "unpaid"].includes(String(sub.status))
       ) {
         const portal = await stripeReq("POST", "/billing_portal/sessions", {
           customer: customerId,
@@ -563,9 +564,10 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
   }
 
   /**
-   * The subscription a charge paid for: through its invoice when the event
-   * carries one (both invoice shapes Stripe has used), otherwise the customer's
-   * one live subscription. Ambiguous or unknown means null: left for a person.
+   * The subscription a charge paid for, by its invoice (both invoice shapes
+   * Stripe has used). A charge that names none is left for a person: it used to
+   * be put down to "their one live subscription", so refunding something else
+   * they had bought ended their plan (hardening 2026-12-22).
    */
   async function subscriptionForCharge(charge: any) {
     let subId: string | null = null;
@@ -579,7 +581,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
       const paid = await stripeReq(
         "GET",
         `/invoice_payments?limit=1&payment[type]=payment_intent&payment[payment_intent]=${encodeURIComponent(pi)}`,
-      ).catch(() => null);
+      );
       const inv = paid?.data?.[0]?.invoice;
       invId = typeof inv === "string" ? inv : inv?.id;
     }
@@ -588,25 +590,16 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
       const raw = inv?.subscription || inv?.parent?.subscription_details?.subscription || null;
       subId = typeof raw === "string" ? raw : raw?.id || null;
     }
-    if (subId) {
-      const platform = await prisma.subscription.findUnique({ where: { stripeSubId: subId } });
-      const lobby = await prisma.lobbyTierSub.findUnique({ where: { stripeSubId: subId } });
-      // The invoice names the subscription: that one and no other. An old one we
-      // no longer hold used to fall through to "their one live subscription", so
-      // refunding last year's charge ended this year's plan (2026-12-22).
-      return { subId, platform, lobby };
-    }
-    const customer = typeof charge?.customer === "string" ? charge.customer : charge?.customer?.id;
-    if (!customer) return null;
-    const live = { in: [...ENTITLED_STATUSES] };
-    const [platforms, lobbies] = await Promise.all([
-      prisma.subscription.findMany({ where: { stripeCustomerId: customer, status: live } }),
-      prisma.lobbyTierSub.findMany({ where: { stripeCustomerId: customer, status: live } }),
-    ]);
-    if (platforms.length + lobbies.length !== 1) return null;
-    const platform = platforms[0] || null;
-    const lobby = lobbies[0] || null;
-    return { subId: (platform || lobby)?.stripeSubId || null, platform, lobby };
+    if (!subId) return null;
+    const platform = await prisma.subscription.findUnique({ where: { stripeSubId: subId } });
+    const lobby = await prisma.lobbyTierSub.findUnique({ where: { stripeSubId: subId } });
+    return { subId, platform, lobby };
+  }
+
+  /** When the paid period ends. Stripe's newer versions keep it on the item. */
+  function periodEnd(s: any): Date | null {
+    const at = Number(s?.current_period_end || s?.items?.data?.[0]?.current_period_end || 0);
+    return at > 0 ? new Date(at * 1000) : null;
   }
 
   /** The subscription a finished checkout made, as Stripe has it now: a resent
@@ -641,7 +634,11 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
       return;
     }
     // customer.subscription.deleted follows the cancel and finds nothing left to do.
-    if (hit.subId) await stripeReq("DELETE", `/subscriptions/${hit.subId}`);
+    // Billing has to stop first: if Stripe says no, this fails and is sent again.
+    // One it no longer has is one that has ended.
+    const ended = await stripeReq("DELETE", `/subscriptions/${hit.subId}`);
+    if (ended?.error && ended.error.code !== "resource_missing")
+      throw new Error("subscription_not_cancelled");
     if (hit.platform) await revokePlatformSub(hit.platform, why, true);
     if (hit.lobby) {
       await prisma.lobbyTierSub.update({
@@ -729,9 +726,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
                 stripeSubId: subId,
                 status: "active",
                 stripeCustomerId: session.customer,
-                currentPeriodEnd: stripeSub?.current_period_end
-                  ? new Date(stripeSub.current_period_end * 1000)
-                  : null,
+                currentPeriodEnd: periodEnd(stripeSub),
               },
               create: {
                 lobbyTierId,
@@ -740,9 +735,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
                 stripeSubId: subId,
                 status: "active",
                 stripeCustomerId: session.customer,
-                currentPeriodEnd: stripeSub?.current_period_end
-                  ? new Date(stripeSub.current_period_end * 1000)
-                  : null,
+                currentPeriodEnd: periodEnd(stripeSub),
               },
             });
             const lts = await prisma.lobbyTierSub.findUnique({
@@ -777,9 +770,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
                 stripeSubId: subId,
                 status: "active",
                 stripePriceId: stripeSub?.items?.data?.[0]?.price?.id || null,
-                currentPeriodEnd: stripeSub?.current_period_end
-                  ? new Date(stripeSub.current_period_end * 1000)
-                  : null,
+                currentPeriodEnd: periodEnd(stripeSub),
               },
               create: {
                 userId,
@@ -788,9 +779,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
                 status: "active",
                 stripeCustomerId: session.customer,
                 stripePriceId: stripeSub?.items?.data?.[0]?.price?.id || null,
-                currentPeriodEnd: stripeSub?.current_period_end
-                  ? new Date(stripeSub.current_period_end * 1000)
-                  : null,
+                currentPeriodEnd: periodEnd(stripeSub),
               },
             });
             await prisma.user.update({ where: { id: userId }, data: { tier } });
@@ -816,9 +805,7 @@ export default async function billingRoutes(app: FastifyInstance, opts: Opts) {
           const saved = {
             status: stripeSub.status,
             cancelAtPeriodEnd: Boolean(stripeSub.cancel_at_period_end),
-            currentPeriodEnd: stripeSub.current_period_end
-              ? new Date(stripeSub.current_period_end * 1000)
-              : null,
+            currentPeriodEnd: periodEnd(stripeSub),
           };
           if (dbSub && !TERMINAL_STATUSES.has(was(dbSub))) {
             // A plan switch in the billing portal (Indicted <-> Felon) arrives as an

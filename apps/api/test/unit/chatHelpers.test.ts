@@ -23,5 +23,7 @@ describe("chatHelpers", () => {
   it("regexes match expected patterns", () => {
     expect("see https://x.com/y".match(URL_RE)?.length).toBe(1);
     expect("hi @alice and @bob_1".match(MENTION_RE)?.length).toBe(2);
+    expect("write to jo@firm.ca".match(MENTION_RE)).toBeNull();
+    expect("(@alice), hello".match(MENTION_RE)?.length).toBe(1);
   });
 });

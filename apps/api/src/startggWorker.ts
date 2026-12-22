@@ -16,7 +16,7 @@
 // production database is not worth it for a bag of flags, and the flags belong
 // to the same config blob as the reference they describe.
 import { log } from "./lib/logger";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { parseStartggRef, getPayload } from "./routes/startgg";
 
 const prisma = new PrismaClient();
@@ -132,7 +132,10 @@ export async function runStartggWorker(): Promise<void> {
 
   let lobbies: any[] = [];
   try {
-    lobbies = await prisma.lobby.findMany({ select: { id: true, moduleConfig: true } });
+    lobbies = await prisma.lobby.findMany({
+      where: { deletedAt: null, moduleConfig: { path: ["startgg", "ref"], not: Prisma.AnyNull } },
+      select: { id: true, moduleConfig: true },
+    });
   } catch (e) {
     log.warn("startggWorker: lobby read failed", String(e).slice(0, 160));
     return;
@@ -193,9 +196,17 @@ export async function runStartggWorker(): Promise<void> {
 
     if (!changed && !first) continue;
     try {
+      // Onto what's saved now: start.gg can take minutes, and the settings an
+      // owner saved in that time were put back (hardening 2026-12-22).
+      const now = await prisma.lobby.findUnique({
+        where: { id: lobby.id },
+        select: { moduleConfig: true },
+      });
+      const cur: any = now?.moduleConfig;
+      if (!cur?.startgg || cur.startgg.ref !== sg.ref) continue;
       await prisma.lobby.update({
         where: { id: lobby.id },
-        data: { moduleConfig: { ...cfg, startgg: { ...sg, announced: seen } } as any },
+        data: { moduleConfig: { ...cur, startgg: { ...cur.startgg, announced: seen } } as any },
       });
     } catch (e) {
       log.warn("startggWorker: config write failed", lobby.id, String(e).slice(0, 160));

@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { swallow } from "./logger";
 import { canAssignRoles, getGlobalRole } from "./lobbyAuth";
 import { roleHere } from "./floorStaff";
 import { lobbyLevelOf } from "./lobbyAccess";
@@ -79,3 +80,21 @@ export async function usableInvite(token: string, type: string, targetId: string
   if (!(await canInvite(type, targetId, invite.createdBy))) return null;
   return invite;
 }
+
+/**
+ * One use of an invite, taken in one step: two people opening the last use of
+ * one together can't both have it. Take it once nothing else can turn them
+ * away, just before the membership is written, and give it back if that fails.
+ */
+export async function takeInviteUse(inv: { token: string; maxUses: number }): Promise<boolean> {
+  const taken = await prisma.invite.updateMany({
+    where: inv.maxUses > 0 ? { token: inv.token, uses: { lt: inv.maxUses } } : { token: inv.token },
+    data: { uses: { increment: 1 } },
+  });
+  return taken.count === 1;
+}
+
+export const returnInviteUse = (token: string) =>
+  prisma.invite
+    .updateMany({ where: { token, uses: { gt: 0 } }, data: { uses: { decrement: 1 } } })
+    .catch(swallow);

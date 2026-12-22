@@ -8,7 +8,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes, randomInt } from "crypto";
 import { OAuth2Client } from "google-auth-library";
 import { prisma } from "../lib/prisma";
-import { bannedMessage } from "../lib/banAppeal";
+import { appealPass, bannedMessage } from "../lib/banAppeal";
 import { registrationBlock } from "../lib/registration";
 import { endSessions } from "../lib/endSessions";
 import { isOfficeRoom } from "../lib/officeRooms";
@@ -817,7 +817,7 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
         return reply.redirect(
           customRedirect
             ? `${customRedirect}${customRedirect.includes("?") ? "&" : "?"}error=account_suspended`
-            : `${WEB_URL}/login?error=account_suspended`,
+            : `${WEB_URL}/login?error=account_suspended#appeal=${appealPass(user.id)}`,
         );
       // A Google picture is copied onto Weered (lib/adoptPicture.ts).
       adoptAvatarSoon(user.id).catch(swallow);

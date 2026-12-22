@@ -32,6 +32,7 @@ import { DmMessage } from "./dock/DmMessage";
 import type { DmMsg, DmThread } from "./dock/types";
 import { useSteady } from "../lib/useSteady";
 import { plural } from "../lib/plural";
+import { DIRECT_MAX, fits } from "../lib/messageLimits";
 import { usePhoneLabel } from "../lib/phoneLabel";
 import OfficeStatusDot from "./office/StatusDot";
 
@@ -589,6 +590,7 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
   async function dmSend() {
     if (!dmActive || !dmDraft.trim() || !tokenMaybe || !apiBase) return;
     const body = dmDraft.trim();
+    if (!fits(body, DIRECT_MAX)) return;
     const replyToId = dmReplyingTo?.id;
     setDmDraft("");
     setDmReplyingTo(null);

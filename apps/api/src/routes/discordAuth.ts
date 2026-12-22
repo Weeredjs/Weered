@@ -7,6 +7,7 @@ import { log, swallow } from "../lib/logger";
 import { registrationBlock } from "../lib/registration";
 import { readCookie, setAuthCookie } from "../lib/authCookie";
 import { accountForIdentity } from "../lib/googleLink";
+import { appealPass } from "../lib/banAppeal";
 import { cleanDisplayName } from "../lib/displayName";
 import { discordStandIn } from "../lib/standInName";
 
@@ -127,7 +128,7 @@ export default async function discordAuthRoutes(app: FastifyInstance, opts: Opts
         });
         Promise.resolve(seedWelcomeDM(user.id)).catch(swallow);
       }
-      if (user.banned) return fail(reply, "account_suspended");
+      if (user.banned) return fail(reply, `account_suspended#appeal=${appealPass(user.id)}`);
       // A Discord picture is copied onto Weered (lib/adoptPicture.ts).
       adoptAvatarSoon(user.id).catch(swallow);
       const token = jwt.sign({ sub: user.id, name: user.name }, JWT_SECRET, { expiresIn: "7d" });

@@ -28,9 +28,12 @@ async function mayReadRoom(roomId: string, userId: string): Promise<boolean> {
   if (member) return true;
   if (live) return !roomKeptFromFriends(roomId, live);
   const row = await prisma.room
-    .findUnique({ where: { id: roomId }, select: { locked: true } })
+    .findUnique({
+      where: { id: roomId },
+      select: { locked: true, lobbyId: true, minLevel: true, passwordHash: true },
+    })
     .catch(() => null);
-  return !!row && !row.locked && !roomKeptFromFriends(roomId, { locked: row.locked });
+  return !!row && !roomKeptFromFriends(roomId, row);
 }
 let roomsRef: Map<string, any> | null = null;
 

@@ -8,7 +8,7 @@ type CreateNotification = (opts: {
   type: string;
   title: string;
   body?: string;
-  actionUrl?: string | null;
+  actionUrl?: string;
   actorId?: string;
   actorName?: string;
   meta?: any;
@@ -58,6 +58,9 @@ export async function completeTournament(
   const paysPaper = await isStaffUser(tournament.createdById).catch(() => false);
 
   let entries: any[];
+  // Only people who scored or played a match have a place: with nobody scored,
+  // the first row back was champion.
+  let took = (e: any) => e.score > 0;
   if (tournament.format === "LEADERBOARD" || tournament.format === "CHALLENGE_RACE") {
     entries = await prisma.tournamentEntry.findMany({
       where: { tournamentId },
@@ -75,11 +78,12 @@ export async function completeTournament(
       const loserId = m.winnerEntryId === m.entryAId ? m.entryBId : m.entryAId;
       if (stats[m.winnerEntryId]) stats[m.winnerEntryId].wins++;
       if (loserId && stats[loserId]) stats[loserId].losses++;
-      if (m.scoreA != null && m.scoreB != null) {
+      if (m.scoreA != null && m.scoreB != null && m.entryAId && m.entryBId) {
         if (stats[m.entryAId!]) stats[m.entryAId!].diff += m.scoreA - m.scoreB;
         if (stats[m.entryBId!]) stats[m.entryBId!].diff += m.scoreB - m.scoreA;
       }
     }
+    took = (e: any) => e._wins + e._losses > 0;
     entries = allEntries
       .map((e: any) => ({
         ...e,
@@ -94,12 +98,35 @@ export async function completeTournament(
       });
   }
 
+  entries = entries.filter(took);
   for (let i = 0; i < entries.length; i++) {
     await prisma.tournamentEntry.update({
       where: { id: entries[i].id },
       data: { rank: i + 1 },
     });
   }
+  // A member's own tournament can start by itself, so a string of tiny ones
+  // between second accounts would pay out all day: it counts for badges and
+  // notoriety with four people who took part and a day's running, and once a
+  // week each (hardening 2026-12-22). Weered's own always count.
+  const counts =
+    paysPaper ||
+    (entries.length >= 4 && Date.now() - tournament.startsAt.getTime() >= 24 * 3600_000);
+  const lately =
+    paysPaper || !counts
+      ? new Set<string>()
+      : new Set(
+          (
+            await prisma.notorietyEvent.findMany({
+              where: {
+                userId: { in: entries.map((e) => e.userId).filter(Boolean) },
+                action: { startsWith: "TOURNAMENT_" },
+                createdAt: { gte: new Date(Date.now() - 7 * 86400_000) },
+              },
+              select: { userId: true },
+            })
+          ).map((x) => x.userId),
+        );
 
   const tier = (rank: number, total: number) => {
     if (rank === 1) return "CHAMPION";
@@ -131,9 +158,9 @@ export async function completeTournament(
     const t = tier(i + 1, total);
     if (!t || !e.userId) continue;
     const p = defaultPayout(t, total);
-    payouts.push({ userId: e.userId, displayName: e.displayName, rank: i + 1, tier: t, ...p });
-
     if (!paysPaper) p.paper = 0;
+    if (!counts || lately.has(e.userId)) p.notoriety = 0;
+    payouts.push({ userId: e.userId, displayName: e.displayName, rank: i + 1, tier: t, ...p });
     if (awardPaper && p.paper > 0) {
       await awardPaper(
         e.userId,
@@ -162,25 +189,7 @@ export async function completeTournament(
       }
     }
 
-    if (t === "CHAMPION") {
-      const rewardsArr: any[] = Array.isArray(tournament.rewards) ? tournament.rewards : [];
-      for (const rw of rewardsArr) {
-        if (rw && rw.kind === "FLAIR" && rw.flairItemId) {
-          try {
-            await grantFlairToUser(
-              prisma,
-              e.userId,
-              String(rw.flairItemId),
-              `tournament:${tournamentId}`,
-            );
-          } catch (err) {
-            log.warn("[tournament] flair grant failed:", err);
-          }
-        }
-      }
-    }
-
-    if (t === "CHAMPION" || t === "PODIUM") {
+    if (counts && (t === "CHAMPION" || t === "PODIUM")) {
       try {
         const rankLabel = i + 1 === 1 ? "Champion" : i + 1 === 2 ? "Runner-Up" : "3rd Place";
         const badgeName = `${tournament.title} · ${rankLabel}`;
@@ -216,9 +225,36 @@ export async function completeTournament(
           p.paper > 0 || p.notoriety > 0
             ? `Awarded ${p.paper > 0 ? `${p.paper}P` : ""}${p.paper > 0 && p.notoriety > 0 ? " + " : ""}${p.notoriety > 0 ? `${p.notoriety} Notoriety` : ""}.`
             : "Honor only — no payout.",
-        actionUrl: tournament.lobbyId ? `/lobby/${encodeURIComponent(tournament.lobbyId)}` : null,
+        actionUrl: tournament.lobbyId
+          ? `/lobby/${encodeURIComponent(tournament.lobbyId)}`
+          : undefined,
         meta: { kind: "tournament_complete", tournamentId, rank: i + 1, tier: t },
       }).catch(swallow);
+    }
+  }
+
+  // Flair for a place, as POST /tournaments/:id/rewards saves it. It was looked
+  // for under a name that route never used, so none was given when a
+  // tournament finished by itself (hardening 2026-12-22).
+  for (const rw of Array.isArray(tournament.rewards) ? (tournament.rewards as any[]) : []) {
+    if (rw?.kind !== "FLAIR") continue;
+    const winner = entries[(Number(rw.rank) || 1) - 1];
+    if (!winner?.userId) continue;
+    const userId = winner.userId;
+    const acquiredFrom = `tournament:${tournamentId}`;
+    try {
+      if (rw.flairItemId)
+        await grantFlairToUser(prisma, userId, String(rw.flairItemId), acquiredFrom);
+      const itemId = String(rw.itemId || "");
+      if (!itemId || (await prisma.userItem.findFirst({ where: { userId, itemId, acquiredFrom } })))
+        continue;
+      await prisma.userItem.create({ data: { userId, itemId, acquiredFrom, acquiredPrice: 0 } });
+      await prisma.storeItem.update({
+        where: { id: itemId },
+        data: { totalMinted: { increment: 1 } },
+      });
+    } catch (err) {
+      log.warn("[tournament] flair grant failed:", err);
     }
   }
 

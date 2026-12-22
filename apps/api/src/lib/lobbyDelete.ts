@@ -1,3 +1,4 @@
+import { forgetRoomMaps } from "./roomMaps";
 import { prisma } from "./prisma";
 import { log, swallow } from "./logger";
 import { leaveRoom, rooms, send } from "./roomState";
@@ -233,6 +234,7 @@ export async function purgeLobby(lobbyId: string): Promise<boolean> {
   try {
     await prisma.invite.deleteMany({ where: { targetId: { in: roomIds } } });
     await prisma.room.deleteMany({ where: { id: { in: roomIds } } });
+    for (const id of roomIds) await forgetRoomMaps(id);
   } catch (e) {
     clean = false;
     log.warn(`[lobby purge] ${lobbyId}: rooms would not clear`, e);

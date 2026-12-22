@@ -1,3 +1,4 @@
+import { diskLow, takeUpload } from "./diskRoom";
 import sharp from "sharp";
 import { isAllowedRaster } from "./sharpSafety";
 import { prisma } from "./prisma";
@@ -81,6 +82,23 @@ export async function moderateProfileImage(
   buf: Buffer,
   opts: { userId: string; maxDim?: number; square?: boolean; quality?: number },
 ): Promise<ProfileImageResult> {
+  // Every upload door comes through here: none may fill the disk the database
+  // is on, and one account can't add pictures all day (lib/diskRoom.ts). Only
+  // two of the ten doors had either (hardening 2026-12-22).
+  if (diskLow(process.cwd()))
+    return {
+      ok: false,
+      code: 507,
+      error: "no_room",
+      message: "Pictures can't be added right now. Try again later.",
+    };
+  if (!takeUpload(opts.userId, "picture", 150))
+    return {
+      ok: false,
+      code: 429,
+      error: "too_many_uploads",
+      message: "That's a lot of pictures for one day. Try again tomorrow.",
+    };
   const maxDim = opts.maxDim ?? 512;
   let webp: Buffer;
   try {

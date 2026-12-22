@@ -2,6 +2,17 @@ import pino from "pino";
 
 const isProd = process.env.NODE_ENV === "production";
 
+/** An address as the log keeps it: without what lets someone in. A sign-in, an
+ *  invite or an overlay's key in an address was written out whole. */
+export function loggedUrl(url: unknown): string {
+  return String(url ?? "")
+    .replace(
+      /([?&](?:token|ticket|code|state|key|invite|pass|password|secret|sig|claim|session_id)=)[^&#]*/gi,
+      "$1[hidden]",
+    )
+    .replace(/(\/public\/overlay\/)[^/?#]+/i, "$1[hidden]");
+}
+
 // The single logging pipeline for the API. index.ts passes this instance to
 // Fastify ({ logger }) so request logs and app logs share one stream/format.
 export const logger = pino({
@@ -14,6 +25,16 @@ export const logger = pino({
       "headers.cookie",
     ],
     remove: false,
+  },
+  // Fastify's own fields for a request, with the address cleaned.
+  serializers: {
+    req: (r: any) => ({
+      method: r?.method,
+      url: loggedUrl(r?.url),
+      host: r?.host,
+      remoteAddress: r?.ip,
+      remotePort: r?.socket?.remotePort,
+    }),
   },
 });
 

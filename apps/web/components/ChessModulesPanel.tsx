@@ -3,6 +3,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import TournamentsPanel from "./TournamentsPanel";
 import ModuleTabBar from "./ModuleTabBar";
 import { plural } from "../lib/plural";
+import { weeredToast } from "../lib/toast";
 
 const ACCENT_CHESS = "#7C3AED";
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -178,7 +179,9 @@ function ChessChallenges({ lobbyId }: { lobbyId: string }) {
       method: "POST",
       headers: tokenHeader(),
     });
-    if (r.ok) refresh();
+    if (r.ok) return refresh();
+    const j = await r.json().catch(() => null);
+    weeredToast.error(j?.message || "That didn't go through. Try again.");
   }
 
   if (loading)
@@ -198,7 +201,7 @@ function ChessChallenges({ lobbyId }: { lobbyId: string }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       {items.map((c: any) => {
         const def = c.definition || c;
-        const enr = c.enrollment;
+        const enr = c.enrollment?.status === "ABANDONED" ? null : c.enrollment;
         const done = enr?.status === "COMPLETED";
         return (
           <div
@@ -252,12 +255,14 @@ function ChessChallenges({ lobbyId }: { lobbyId: string }) {
                 {enr
                   ? done
                     ? `✓ Completed ${enr.completedAt ? new Date(enr.completedAt).toLocaleDateString() : ""}`
-                    : `Progress: ${JSON.stringify(enr.progress || {}).slice(0, 80)}`
+                    : `Progress: ${Object.values(enr.progress || {})
+                        .map((p: any) => `${p?.current ?? 0} of ${p?.target ?? "?"}`)
+                        .join(", ")}`
                   : "Not enrolled"}
               </div>
-              {!enr && c.instanceId && (
+              {!enr && c.id && (
                 <button
-                  onClick={() => enroll(c.instanceId)}
+                  onClick={() => enroll(c.id)}
                   style={{
                     padding: "4px 10px",
                     fontSize: 10,

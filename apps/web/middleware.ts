@@ -9,6 +9,7 @@
 // except <label>.weered.ca: someone's place, a lobby's own weered.ca address
 // or a paying member's name (api lib/weeredHosts.ts).
 import { NextResponse, type NextRequest } from "next/server";
+import { visitorHop } from "./lib/firmPage";
 import { FIRM_PAGE, NET_PAGE, WEERED_ONLY, searchable } from "./lib/netPages";
 
 const OWN_HOST =
@@ -20,13 +21,15 @@ const cache = new Map<string, { id: string | null; at: number }>();
 
 /** The lobby behind a host: its id, null when there is none, undefined when the
  *  API can't say (down or failing). Only the API's 404 means "none". */
-async function lobbyFor(host: string): Promise<string | null | undefined> {
+async function lobbyFor(host: string, from: string): Promise<string | null | undefined> {
   const hit = cache.get(host);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.id;
   let id: string | null = null;
   try {
     const r = await fetch(`${API_INTERNAL}/domains/resolve?host=${encodeURIComponent(host)}`, {
       cache: "no-store",
+      // Asked as the visitor, within their own allowance (lib/serverApi.ts).
+      ...(from ? { headers: { "x-forwarded-for": from } } : {}),
     });
     if (r.ok) id = ((await r.json()) as any)?.lobbyId || null;
     else if (r.status !== 404) return hit ? hit.id : undefined;
@@ -241,7 +244,7 @@ async function route(req: NextRequest) {
   if (!host || (OWN_HOST.test(host) && !PLACE_HOST.test(host))) return NextResponse.next();
   const path = req.nextUrl.pathname;
   const place = PLACE_HOST.test(host);
-  const id = await lobbyFor(host);
+  const id = await lobbyFor(host, visitorHop(req.headers.get("x-forwarded-for")));
   // The API can't say: a place falls through to the app rather than an error
   // page; a club's domain still serves nothing but its lobby.
   if (id === undefined) return place ? NextResponse.next() : toWeered(req);

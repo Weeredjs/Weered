@@ -7,6 +7,7 @@ import { LobbyRole, GlobalRole } from "@prisma/client";
 import { isRealDate, sizeProblem } from "../lib/fieldSize";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { lobbyBanGate, refusedHere } from "../lib/lobbyBanGate";
+import { enrollIn } from "../lib/challengeEnroll";
 
 // What a challenge may hold (lib/fieldSize.ts). The longest live title is 74
 // characters, description 239, and objectives 750 as JSON.
@@ -53,7 +54,20 @@ export default async function challengesRoutes(app: FastifyInstance, opts: Opts)
       orderBy: { startsAt: "desc" },
       take: 50,
     });
-    return reply.send({ ok: true, challenges: instances });
+    // And where the person asking stands with each, for the chess page.
+    const u = authFromHeader((req as any).headers?.authorization);
+    const mine = u
+      ? await prisma.challengeEnrollment.findMany({
+          where: { userId: u.id, instanceId: { in: instances.map((i) => i.id) } },
+        })
+      : [];
+    return reply.send({
+      ok: true,
+      challenges: instances.map((i) => ({
+        ...i,
+        enrollment: mine.find((e) => e.instanceId === i.id) || null,
+      })),
+    });
   });
 
   app.get("/challenges/:instanceId", async (req, reply) => {
@@ -94,26 +108,10 @@ export default async function challengesRoutes(app: FastifyInstance, opts: Opts)
       if (instance.endsAt && new Date() > instance.endsAt)
         return reply.code(400).send({ ok: false, error: "challenge_expired" });
 
-      const acct = await prisma.userGameAccount.findFirst({
-        where: { userId: u.id, gameType: "BUNGIE" },
-      });
-      if (!acct) return reply.code(400).send({ ok: false, error: "bungie_not_linked" });
-
-      const objectives = (instance.definition.objectives as any[]) || [];
-      const progress: Record<string, any> = {};
-      for (const obj of objectives) {
-        progress[obj.id] = { current: 0, target: obj.target, completed: false };
-      }
-
-      try {
-        const enrollment = await prisma.challengeEnrollment.create({
-          data: { instanceId, userId: u.id, progress: progress as any },
-        });
-        return reply.send({ ok: true, enrollment });
-      } catch (e: any) {
-        if (e.code === "P2002") return reply.send({ ok: true, error: "already_enrolled" });
-        throw e;
-      }
+      const got = await enrollIn(instance, u.id);
+      if (!got.ok) return reply.code(400).send(got);
+      if (got.already) return reply.send({ ok: true, error: "already_enrolled" });
+      return reply.send({ ok: true, enrollment: got.enrollment });
     },
   );
 

@@ -1,3 +1,4 @@
+import { addToBacklog } from "./lib/roomBacklog";
 import { randomUUID } from "crypto";
 import { prisma } from "./lib/prisma";
 import { log, swallow } from "./lib/logger";
@@ -95,8 +96,7 @@ async function post(deps: Deps, roomId: string, user: { id: string; name: string
     ts: Date.now(),
   };
   if (Array.isArray(room?.msgs)) {
-    room.msgs.push(m);
-    if (room.msgs.length > 200) room.msgs.splice(0, room.msgs.length - 200);
+    addToBacklog(room, m);
   }
   await prisma.roomMessage.create({
     data: { id: m.id, roomId, userId: user.id, userName: user.name, body, ts: new Date(m.ts) },

@@ -5,8 +5,8 @@ import RequireAuth from "../../../components/RequireAuth";
 import { KnownLobbyName } from "./lobbyName";
 import { safeJsonLd } from "@/lib/jsonLd";
 import { NETWORK_ORIGIN, networkMetadata, onNetwork } from "@/lib/networkHost";
+import { API_INTERNAL as API } from "@/lib/serverApi";
 
-const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const SITE = "https://weered.ca";
 
 // Every lobby page is public read-only: anon see the interactive app, not the
@@ -36,8 +36,10 @@ export async function generateMetadata(props: {
   const params = await props.params;
   const id = decodeURIComponent(params.id);
   let name = id;
-  // The owner's Who can find it (api lib/discoverability.ts).
-  let indexable = true;
+  // The owner's Who can find it (api lib/discoverability.ts). Until the API has
+  // said, it's kept out: a hidden lobby was offered to search engines whenever
+  // the answer didn't come.
+  let indexable = false;
   let description = `Join the ${id} community on Weered. Live rooms, real-time chat, and community presence.`;
   let own = "";
 
@@ -50,7 +52,7 @@ export async function generateMetadata(props: {
       const lobby = data?.lobby ?? data;
       if (lobby?.name) name = lobby.name;
       if (lobby?.description) description = own = lobby.description;
-      if (lobby?.indexable === false) indexable = false;
+      indexable = !!lobby && lobby.indexable !== false;
     }
   } catch {}
 

@@ -145,13 +145,24 @@ export default function SubscribeContent() {
       setLoading(false);
       return;
     }
-    apiFetch("/subscribe/status")
-      .then((j) => {
-        if (j.ok) setSub(j);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, []);
+    let gone = false;
+    let tries = 0;
+    // Back from paying, the page can be here before Stripe has told us: ask again
+    // for a few seconds, or it thanks them beside a free plan.
+    const ask = () =>
+      apiFetch("/subscribe/status")
+        .then((j) => {
+          if (gone) return;
+          if (j.ok) setSub(j);
+          setLoading(false);
+          if (success && (j.tier || "FREE") === "FREE" && ++tries < 6) setTimeout(ask, 2000);
+        })
+        .catch(() => !gone && setLoading(false));
+    ask();
+    return () => {
+      gone = true;
+    };
+  }, [success]);
 
   async function checkout(tier: string) {
     setChecking(tier);

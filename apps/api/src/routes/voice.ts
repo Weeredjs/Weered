@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { AccessToken } from "livekit-server-sdk";
 import { prisma } from "../lib/prisma";
 import { canEnterGatedRoom } from "../lib/lobbyAccess";
+import { mayEnterStaffRoom } from "../lib/staffRooms";
 import { isPlaceId } from "./places";
 import { isOfficeRoom } from "../lib/officeRooms";
 import { isMyOfficeRoom } from "../lib/myOffice";
@@ -85,6 +86,9 @@ export default async function voiceRoutes(app: FastifyInstance, opts: Opts) {
             return reply.code(403).send({ ok: false, error: "private_meeting" });
           }
         }
+        // The staff rooms' voice, like their chat (lib/staffRooms.ts).
+        if (!(await mayEnterStaffRoom(_u.guest || _u.host ? undefined : _u.id, lookup)))
+          return reply.code(403).send({ ok: false, error: "staff_only" });
       }
       // Lobby-level gate (Room.minLevel). Without this a staff room's socket was
       // guarded but its voice was not: anyone holding the id could mint a token

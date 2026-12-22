@@ -352,6 +352,12 @@ function LoginForm() {
     if (e) return "That sign-in didn't finish. Try again.";
     return "";
   }, [sp]);
+  // Signed in with Discord, Google or LinkedIn and turned away: they have no
+  // password for the appeal form, so the refusal carries a pass to it.
+  const [appeal, setAppeal] = useState("");
+  useEffect(() => {
+    setAppeal(new URLSearchParams(window.location.hash.slice(1)).get("appeal") || "");
+  }, []);
   const isFull = full || sp?.get("error") === "registration_full";
   async function joinWaitlist(ev: React.FormEvent) {
     ev.preventDefault();
@@ -569,6 +575,14 @@ function LoginForm() {
           {notice && (
             <div className="wa-notice" role="status">
               {notice}
+              {appeal && (
+                <>
+                  {" "}
+                  <a href={`https://weered.ca/ban-court#appeal=${encodeURIComponent(appeal)}`}>
+                    Appeal it
+                  </a>
+                </>
+              )}
             </div>
           )}
 

@@ -1,6 +1,7 @@
 import { prisma } from "../../prisma";
 import { VOICE, E, N, S, arr, clip, clipBody, int, obj, oneOf, when } from "../common";
 import type { BuildJob } from "../job";
+import { roomsToName } from "../rooms";
 
 // Describe-it for a lobby's everyday tools: events, rooms, role names and
 // chat rules. Each returns a proposal the lobby's staff see and then save
@@ -120,9 +121,7 @@ export const roomJob: BuildJob<RoomPlan> = {
   },
   maxTokens: 1500,
   context: async (c) => {
-    const rooms = await prisma.room
-      .findMany({ where: { lobbyId: c.lobby?.id }, select: { name: true }, take: 60 })
-      .catch(() => []);
+    const rooms = (await roomsToName(c)).slice(0, 60);
     return `The lobby: ${clip(c.lobby?.name, 100)}. Rooms it has: ${rooms.map((r) => r.name).join(", ") || "none"}.`;
   },
   clean: (raw, c) => {

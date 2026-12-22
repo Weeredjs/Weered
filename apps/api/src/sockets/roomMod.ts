@@ -2,6 +2,8 @@ import { swallow } from "../lib/logger";
 import { prisma } from "../lib/prisma";
 import { RoomRole } from "@prisma/client";
 import { closeLiveRoom, putOutEverywhere, putOutOfRoom } from "../lib/putOut";
+import { forgetRoomMaps } from "../lib/roomMaps";
+import { cameOnOpenLink } from "../lib/guestVisit";
 import { isModOrOwner as runsRoom, leaveRoom, rankIn, rankOf, roleOf } from "../lib/roomState";
 import { enforceVoice, tellVoiceChanged } from "./voiceWs";
 import { isOfficeRoom } from "../lib/officeRooms";
@@ -97,6 +99,7 @@ export async function handleRoomClose(
       await prisma.roomMessage.deleteMany({ where: { roomId } }).catch(swallow);
       await prisma.roomMember.deleteMany({ where: { roomId } }).catch(swallow);
       await prisma.room.delete({ where: { id: roomId } }).catch(swallow);
+      await forgetRoomMaps(roomId);
     } catch (e) {
       swallow(e);
     }
@@ -454,6 +457,14 @@ export async function handleRoomMod(
         })
         .catch(swallow);
     }
+    void cameOnOpenLink(targetId).then((open) => {
+      if (open)
+        send(ws, {
+          type: "mod:error",
+          reason:
+            "They're out. The guest link they came on still works: delete it if they shouldn't be able to open it again.",
+        });
+    }, swallow);
     if (!putOutOfRoom(room, targetId, { type: "mod:banned", ...where }, { send }))
       broadcast(room, { type: "presence:leave", roomId, userId: targetId });
     audit(room, { type: "mod:ban", actorId, actorName, targetId });

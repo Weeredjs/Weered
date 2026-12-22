@@ -5,6 +5,7 @@ import { avatarBg } from "../lib/avatarColor";
 import EmptyState from "./EmptyState";
 import { useWeered } from "./WeeredProvider";
 import { weeredConfirm } from "../lib/confirm";
+import { DIRECT_MAX, fits } from "../lib/messageLimits";
 import { useStickToBottom } from "@/lib/useStickToBottom";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
@@ -221,7 +222,7 @@ export default function CrewChatPanel({ crewId, crewName, myId, myName, noun = "
 
   const handleSend = useCallback(() => {
     const body = input.trim();
-    if (!body) return;
+    if (!body || !fits(body, DIRECT_MAX)) return;
 
     const envelope: any = { type: "crew:send", crewId, body };
     if (replyingTo?.id) envelope.replyToId = replyingTo.id;

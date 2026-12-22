@@ -1,17 +1,10 @@
 import { Metadata } from "next";
 import CrewView from "./CrewView";
-
-const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
+import { askApi } from "@/lib/serverApi";
 
 async function fetchCrew(crewId: string) {
-  try {
-    const r = await fetch(`${API}/crews/${encodeURIComponent(crewId)}`, { cache: "no-store" });
-    if (!r.ok) return null;
-    const j = await r.json();
-    return j?.ok ? j.crew : null;
-  } catch {
-    return null;
-  }
+  const said = await askApi<any>(`/crews/${encodeURIComponent(crewId)}`);
+  return typeof said === "object" && said.got?.ok ? said.got.crew : null;
 }
 
 export async function generateMetadata(props: {

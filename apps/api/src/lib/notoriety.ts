@@ -17,7 +17,7 @@ export function setNotorietyDeps(deps: {
 
 export const NOTORIETY_ACTIONS: Record<
   string,
-  { points: number; once?: boolean; cooldown?: number }
+  { points: number; once?: boolean; cooldown?: number; aDay?: number }
 > = {
   BIO_COMPLETE: { points: 50, once: true },
   FIRST_ROOM_HOSTED: { points: 100, once: true },
@@ -31,8 +31,9 @@ export const NOTORIETY_ACTIONS: Record<
   FIRST_CHALLENGE: { points: 100, once: true },
   CREW_CREATED: { points: 100, once: true },
   RAP_SHEET_FILED: { points: 50, once: true }, // routes/rapSheet.ts
-  CREW_JOINED: { points: 25, once: false },
-  FRIEND_ADDED: { points: 15, once: false },
+  // A few a day: enough new accounts or new crews made any score there is.
+  CREW_JOINED: { points: 25, once: false, aDay: 3 },
+  FRIEND_ADDED: { points: 15, once: false, aDay: 10 },
   LOBBY_CREATED: { points: 200, once: false },
   AVATAR_SET: { points: 30, once: true },
   BUNGIE_LINKED: { points: 75, once: true },
@@ -103,6 +104,13 @@ export async function awardNotoriety(
         where: { userId, action, refId },
       });
       if (existing) return null;
+    }
+
+    if (cfg.aDay) {
+      const today = await prisma.notorietyEvent.count({
+        where: { userId, action, createdAt: { gt: new Date(Date.now() - 86_400_000) } },
+      });
+      if (today >= cfg.aDay) return null;
     }
 
     const userBefore = await prisma.user.findUnique({

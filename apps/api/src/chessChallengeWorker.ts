@@ -1,14 +1,11 @@
+import { oneAtATime, stillOpen } from "./lib/challengePass";
+import { creditChallengeRace } from "./lib/challengeRace";
+import { CHESS_OBJECTIVE_TYPES } from "./lib/chessObjectives";
 import { log, swallow } from "./lib/logger";
 import { testWithin } from "./lib/timedRegex";
 import type { PrismaClient } from "@prisma/client";
 
 const POLL_INTERVAL_MS = 60_000;
-const CHESS_OBJECTIVE_TYPES = new Set([
-  "chess_wins",
-  "chess_streak",
-  "chess_rating_climb",
-  "chess_opening_wins",
-]);
 
 type ChessFilters = {
   timeControl?: string[];
@@ -137,6 +134,7 @@ export function startChessChallengeWorker(
     refId?: string,
   ) => Promise<any>,
   broadcastToLobby?: (lobbyId: string, event: any) => void,
+  createNotification?: (n: any) => Promise<any>,
 ) {
   log.log("[chess-challenges] worker started — polling every 60s");
 
@@ -145,10 +143,12 @@ export function startChessChallengeWorker(
       const enrollments = await prisma.challengeEnrollment.findMany({
         where: {
           status: "ACTIVE",
-          instance: { status: "ACTIVE" },
+          instance: stillOpen(),
         },
         include: { instance: { include: { definition: true } } },
-        take: 200,
+        // Read whole: the first 200 were taken before other games' were set
+        // aside, and enough of those left none for chess.
+        take: 5000,
       });
 
       const relevant = enrollments.filter((e) => {
@@ -207,9 +207,17 @@ export function startChessChallengeWorker(
             progress: progress as any,
             lastCheckedAt: new Date(),
           };
-          if (isComplete && enr.status !== "COMPLETED") {
+          if (isComplete) {
             updateData.status = "COMPLETED";
             updateData.completedAt = new Date();
+          }
+          // Saved first, and paid only by the pass that saved it.
+          const saved = await prisma.challengeEnrollment.updateMany({
+            where: { id: enr.id, status: "ACTIVE" },
+            data: updateData,
+          });
+          if (saved.count === 0) continue;
+          if (isComplete) {
             if (def.notorietyReward > 0)
               awardNotoriety(userId, "CHALLENGE_COMPLETED").catch(swallow);
             if ((def as any).paperReward > 0 && awardPaper) {
@@ -225,6 +233,14 @@ export function startChessChallengeWorker(
               prisma.userBadge.create({ data: { userId, badgeId: def.badgeId } }).catch(swallow);
             }
             log.log(`[chess-challenges] ${userId} completed "${def.title}"`);
+            await creditChallengeRace(
+              prisma,
+              userId,
+              def.id,
+              def.lobbyId,
+              createNotification,
+              awardPaper,
+            ).catch((e: any) => log.warn("[chess-challenges] race credit:", e?.message || e));
             if (broadcastToLobby && (def as any).lobbyId) {
               broadcastToLobby((def as any).lobbyId, {
                 type: "challenge:completed",
@@ -234,8 +250,6 @@ export function startChessChallengeWorker(
               });
             }
           }
-
-          await prisma.challengeEnrollment.update({ where: { id: enr.id }, data: updateData });
         }
       }
     } catch (err: any) {
@@ -243,10 +257,7 @@ export function startChessChallengeWorker(
     }
   }
 
-  setTimeout(() => {
-    void cycle();
-  }, 45_000);
-  setInterval(() => {
-    void cycle();
-  }, POLL_INTERVAL_MS);
+  const pass = oneAtATime(cycle);
+  setTimeout(pass, 45_000);
+  setInterval(pass, POLL_INTERVAL_MS);
 }

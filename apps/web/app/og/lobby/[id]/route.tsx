@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { descriptionLead } from "../../../../lib/descriptionLead";
 import { nameSize } from "../../../../lib/shareCards";
+import { askApi } from "@/lib/serverApi";
 
 // The picture a shared lobby link unfolds into on WhatsApp, Facebook, Discord
 // and the rest (2026-11-12, with the share buttons): the lobby's name, what it
@@ -10,7 +11,6 @@ import { nameSize } from "../../../../lib/shareCards";
 //
 // Drawn by next/og, which reads PNG and JPEG only, so the one picture on it is
 // our own mark; a lobby's banner or logo can be any format and isn't used.
-const API_INTERNAL = process.env.WEERED_API_INTERNAL || "http://127.0.0.1:4000";
 const W = 1200;
 const H = 630;
 const VIOLET = "#7c3aed";
@@ -48,16 +48,10 @@ type Lobby = {
 };
 
 async function fetchLobby(id: string): Promise<Lobby | null> {
-  try {
-    const r = await fetch(`${API_INTERNAL}/lobbies/${encodeURIComponent(id)}`, {
-      cache: "no-store",
-    });
-    const j = r.ok ? await r.json() : null;
-    const l = j?.lobby ?? j;
-    return l?.id ? (l as Lobby) : null;
-  } catch {
-    return null;
-  }
+  const said = await askApi<any>(`/lobbies/${encodeURIComponent(id)}`);
+  const j = typeof said === "object" ? said.got : null;
+  const l = j?.lobby ?? j;
+  return l?.id ? (l as Lobby) : null;
 }
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
