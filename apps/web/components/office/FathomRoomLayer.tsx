@@ -785,5 +785,6 @@ const CSS = `
 .frl-people input{accent-color:#EF9F27}
 .frl-mail{margin:0;max-height:38vh;overflow:auto;padding:10px;white-space:pre-wrap;font:inherit;font-size:13px;line-height:1.45;color:#EEF3F9;background:rgba(6,20,42,.7);border:1px solid rgba(255,255,255,.1);border-radius:8px}
 .frl-wait{flex:1;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:15px;color:rgba(233,238,245,.75)}
-@media (max-width:700px){.frl-aud{grid-template-columns:1fr}.frl-by{display:none}}
+@media (max-width:700px){.frl-aud{grid-template-columns:1fr}.frl-by{display:none}
+.frl-stage>.frl-head{flex-wrap:wrap;gap:6px}.frl-stage>.frl-head>b{flex:1 1 60%}.frl-stage .frl-btn{white-space:nowrap}.frl-ask span{flex-basis:100%}}
 `;
