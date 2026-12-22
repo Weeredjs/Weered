@@ -12,6 +12,7 @@ import { lobbyOnlineCount } from "../lib/lobbyCount";
 import { BoundedMap } from "../lib/boundedMap";
 import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "../lib/myOffice";
 import { doorFor, isInvited } from "../lib/officeRoomAccess";
+import { hasSeat } from "../lib/officeSeats";
 
 /** Wrong room-password guesses, by room and account (see the join below). */
 const passwordGuesses = new BoundedMap<string, number[]>(20_000);
@@ -243,7 +244,9 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
     // Someone already seated isn't knocking: the door shut behind them (a
     // walk-in office, lib/officeDoor.ts), and their page joining again then
     // rang the host with a knock from someone in the room (2026-12-19).
-    if (room.locked && !room.users.has(uid) && !(await passes())) {
+    // Nor is one whose connection dropped a moment ago (lib/officeSeats.ts).
+    const seated = room.users.has(uid) || hasSeat(roomId, uid);
+    if (room.locked && !seated && !(await passes())) {
       // A confidential room turns away members who weren't invited; a guest knocks.
       if (doorFor(roomId, uid, !!(ws.user as any)?.guest) === "refuse") {
         send(ws, { type: "room:denied", roomId, reason: "confidential" });
@@ -292,7 +295,7 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
     }
     // A visitor walking straight in (Walk-ins on) rings James too; a page
     // rejoining after a restart doesn't (alertOffice keeps quiet a while).
-    if (ringsOffice(roomId) && (ws.user as any).guest && !room.users.has(uid))
+    if (ringsOffice(roomId) && (ws.user as any).guest && !seated)
       void alertOffice("walkin", uid, {
         title: `${ws.user.name || "Someone"} walked into your office`,
         body: "The door was open. Tap to go in.",

@@ -4,6 +4,7 @@ import { RoomRole } from "@prisma/client";
 import { removeFromVoice } from "../lib/livekitAdmin";
 import { leaveRoom, rankIn, rankOf, roleOf } from "../lib/roomState";
 import { isOfficeRoom } from "../lib/officeRooms";
+import { restoreOfficeRow } from "../lib/officeRows";
 import { isOfficeFloor } from "../lib/officeFloors";
 import { roomForOneMore } from "../lib/socketFrames";
 import { mayActOn } from "../lib/roleLadder";
@@ -114,6 +115,8 @@ export async function handleRoomClose(
     }
 
     rooms.delete(roomId);
+    // Closing a member's own office clears it; the office itself stays theirs.
+    await restoreOfficeRow(roomId).catch(swallow);
 
     await globalAudit(ws.user.id, ws.user.name, "room_close", roomId);
     return;
@@ -201,6 +204,7 @@ export async function handleRoomMod(
   if (msg.type === "room:lock") {
     if (!actorIsMod) return;
     room.locked = true;
+    room.lockHeld = true; // an office stays shut until they unlock it (lib/roomState.ts)
     await persistRoomBasics(room);
     audit(room, { type: "room:lock", actorId, actorName });
     publishState(room);
@@ -211,6 +215,7 @@ export async function handleRoomMod(
   if (msg.type === "room:unlock") {
     if (!actorIsMod) return;
     room.locked = false;
+    room.lockHeld = false;
     await persistRoomBasics(room);
     audit(room, { type: "room:unlock", actorId, actorName });
     publishState(room);

@@ -5,6 +5,8 @@ import { prisma } from "../lib/prisma";
 import { canEnterGatedRoom } from "../lib/lobbyAccess";
 import { isPlaceId } from "./places";
 import { isOfficeRoom } from "../lib/officeRooms";
+import { isMyOfficeRoom } from "../lib/myOffice";
+import { hasSeat } from "../lib/officeSeats";
 import { onReplyAll } from "../sockets/roomRecording";
 import { roleHere } from "../lib/floorStaff";
 import { guestMayEnter } from "../lib/guestScope";
@@ -161,13 +163,15 @@ export default async function voiceRoutes(app: FastifyInstance, opts: Opts) {
           return reply.code(403).send({ ok: false, error: "kicked" });
       }
       const isOwnerOrMod = isModOrOwner(room, u.id, globalRole ?? undefined);
-      if ((room.locked || room.passwordHash) && !isOwnerOrMod && !room.users?.has(u.id)) {
+      // In the room, or back in a moment after a dropped connection.
+      const seated = room.users?.has(u.id) || hasSeat(lookup, u.id);
+      if ((room.locked || room.passwordHash) && !isOwnerOrMod && !seated) {
         return reply.code(403).send({ ok: false, error: "not_admitted" });
       }
-      // The office's rooms: only someone seated in the room gets its call,
+      // An office, a member's own too: only someone seated in the room gets its call,
       // door open or not. With the door open, a visitor could take a pass
       // without ever walking in, so the door never closed behind them.
-      if (isOfficeRoom(lookup) && !isOwnerOrMod && !room.users?.has(u.id)) {
+      if ((isOfficeRoom(lookup) || isMyOfficeRoom(lookup)) && !isOwnerOrMod && !seated) {
         return reply.code(403).send({ ok: false, error: "not_admitted" });
       }
 

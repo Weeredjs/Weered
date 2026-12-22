@@ -249,6 +249,7 @@ import {
   send,
   broadcast,
   isOwner,
+  isMod,
   isElevatedGlobal,
   isModOrOwner,
   roleOf,
@@ -329,6 +330,10 @@ import { startNexusPoller } from "./nexusPoller";
 import { prisma } from "./lib/prisma";
 import { canEnterGatedRoom } from "./lib/lobbyAccess";
 import { isOfficeRoom } from "./lib/officeRooms";
+import { isMyOfficeRoom } from "./lib/myOffice";
+import { restoreOffices } from "./lib/officeRows";
+import { keptWhenIdle } from "./lib/roomKinds";
+import { chatFor, isPrivateOffice, isVisitor, visitorArrives } from "./lib/officeSeats";
 import { guestMayCall, hostMayCall } from "./lib/guestAllow";
 import { accountChecks, issuedBeforeCutoff } from "./lib/sessionCutoff";
 import { hostPassStands } from "./lib/hostPass";
@@ -517,9 +522,13 @@ function findSocketsByUser(room: RoomState, userId: string): Sock[] {
 
 async function persistMember(room: RoomState, user: AuthedUser) {
   if (room.roomId === "lobby") return;
-  const role = roleOf(room, user.id);
-  const dbRole =
-    role === "owner" ? RoomRole.OWNER : role === "mod" ? RoomRole.MOD : RoomRole.MEMBER;
+  // The room's own ranks only. roleOf counts a lobby rank too, and saving that
+  // left someone a moderator of the room after they lost the rank.
+  const dbRole = isOwner(room, user.id)
+    ? RoomRole.OWNER
+    : isMod(room, user.id)
+      ? RoomRole.MOD
+      : RoomRole.MEMBER;
   await prisma.roomMember.upsert({
     where: { roomId_userId: { roomId: room.roomId, userId: user.id } },
     update: { name: user.name, role: dbRole },
@@ -724,6 +733,7 @@ async function doJoin(ws: Sock, roomId: string) {
     room.roomId !== "lobby" &&
     !room.pinned &&
     !room.lobbyId &&
+    !isMyOfficeRoom(room.roomId) && // its owner is on file (lib/officeRows.ts)
     !(await prisma.lobby
       .findUnique({ where: { id: room.roomId }, select: { id: true } })
       .catch(() => ({ id: room.roomId })))
@@ -796,6 +806,21 @@ async function doJoin(ws: Sock, roomId: string) {
       // A paid member's background, with the banner it may use (lib/lookBg.ts).
       ...shownLookBg(ws.user as any),
     };
+    // A new client in an office: the questions and hands up of the last one go,
+    // and what was on the stage too unless the owner is in to see it.
+    if (
+      isPrivateOffice(roomId) &&
+      isVisitor(roomId, userEntry) &&
+      visitorArrives(roomId, room, ws.user.id)
+    ) {
+      (room as any).qa = undefined;
+      room.voiceQueue?.clear();
+      room.voiceSpeakers?.clear();
+      if (!room.users.size) {
+        room.activeModule = null;
+        room.ytState = null;
+      }
+    }
     room.users.set(ws.user.id, userEntry);
     announcePresence(room, { type: "presence:join", roomId, user: userEntry });
     // A visitor seated in the walk-in office: the door closes behind them, so
@@ -816,7 +841,9 @@ async function doJoin(ws: Sock, roomId: string) {
   publishStateToSocket(ws, room);
 
   if (room.msgs.length && !(ws.user as any)?.guest) {
-    send(ws, { type: "chat:history", roomId, msgs: room.msgs.slice(-80) });
+    // A visitor in a member's office gets this meeting's chat, never an earlier client's.
+    const msgs = chatFor(roomId, String(ws.user?.id || ""), room.msgs).slice(-80);
+    if (msgs.length) send(ws, { type: "chat:history", roomId, msgs });
   }
 
   if (room.ytState) {
@@ -2716,13 +2743,10 @@ async function main() {
       // Every lobby's chat history was being deleted after an idle hour (found
       // 2026-10-31: destiny2, division2, helldivers2, mlb and poe held no
       // messages at all).
-      const lobbyChat = !!room.lobbyId && room.lobbyId === roomId;
-      const staffRoom =
-        !!room.lobbyId &&
-        !lobbyChat &&
-        !!room.ownerId &&
-        (await madeByLobbyStaff(room.lobbyId, room.ownerId));
-      if (lobbyChat || roomId.startsWith("@admin-") || staffRoom) {
+      const kept =
+        keptWhenIdle(roomId, room.lobbyId) ||
+        (!!room.lobbyId && !!room.ownerId && (await madeByLobbyStaff(room.lobbyId, room.ownerId)));
+      if (kept) {
         rooms.delete(roomId);
         articleRoomMeta.delete(roomId);
         _lobbyActivityAt.delete(roomId);
@@ -2792,6 +2816,7 @@ async function main() {
   try {
     await app.listen({ host: "127.0.0.1", port: HTTP_PORT });
     app.log.info(`HTTP listening at http://127.0.0.1:${HTTP_PORT}`);
+    void restoreOffices().catch(swallow);
   } catch (err) {
     app.log.error({ err }, `FATAL: failed to bind HTTP port ${HTTP_PORT}`);
     process.exit(1);

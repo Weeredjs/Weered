@@ -9,6 +9,17 @@ import { FATHOM_PRESENCE, FATHOM_USER } from "./fathomAgent";
 import { doorShouldBeLocked, myOfficeShouldBeLocked, walkInsOn } from "./officeDoor";
 import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "./myOffice";
 import { privacyOf } from "./officeRoomAccess";
+import { restoreOfficeRow } from "./officeRows";
+import {
+  hasSeat,
+  heldGuests,
+  holdSeat,
+  isPrivateOffice,
+  isVisitor,
+  releaseSeat,
+  SEAT_MS,
+  visitorLeft,
+} from "./officeSeats";
 
 /** The room everyone on Weered shares (id "lobby"). Its name reaches presence
  *  lines ("Online in Town Square") and last-seen notes; it was "Home Lobby". */
@@ -197,6 +208,8 @@ export type RoomState = {
   ytState: { videoId: string; playing: boolean; position: number; updatedAt: number } | null;
   lastActiveAt: number;
   pinned: boolean;
+  /** An office its owner locked by hand: shut until they unlock it or it empties. */
+  lockHeld?: boolean;
   /** Pinned chat messages (chat:pin), not to be confused with a pinned room. */
   pinnedMsgs?: Set<string>;
   /** Chat lock: only moderators may post (Room.chatLocked). */
@@ -344,6 +357,9 @@ async function loadRoom(roomId: string): Promise<RoomState> {
       })
       .catch(swallow);
   }
+
+  // A member's office is never made blank and ownerless (lib/officeRows.ts).
+  if (isMyOfficeRoom(roomId)) await restoreOfficeRow(roomId).catch(swallow);
 
   const dbRoom = await prisma.room.findUnique({
     where: { id: roomId },
@@ -795,6 +811,9 @@ export function isElevatedGlobal(globalRole?: string) {
  *  read when they joined; 0 outside a lobby. */
 export function lobbyLevelIn(room: RoomState, userId?: string): number {
   if (!userId || !room.lobbyId) return 0;
+  // A member's own office is theirs: its floor's admins have no rank in it,
+  // as they don't pass its door (lib/myOffice.ts).
+  if (isMyOfficeRoom(room.roomId)) return 0;
   return Number((room.users.get(userId) as any)?.lobbyRoleLevel || 0);
 }
 /** A lobby's moderators and up moderate every room in it, its own chat
@@ -1058,7 +1077,8 @@ export function publishState(room: RoomState) {
   else sendStateNow(room);
 }
 
-export function leaveRoom(ws: Sock) {
+/** `how`: "dropped" when the connection went without a goodbye. */
+export function leaveRoom(ws: Sock, how: "left" | "dropped" = "left") {
   const roomId = ws.roomId;
   if (!roomId) return;
   const room = rooms.get(roomId);
@@ -1078,10 +1098,26 @@ export function leaveRoom(ws: Sock) {
     if (!userHasOtherSocket) {
       const existed = room.users.delete(ws.user.id);
       if (existed) announcePresence(room, { type: "presence:leave", roomId, userId: ws.user.id });
-      // Out of the office's room, out of its call: the call is a separate
-      // connection, and a visitor who walked out stayed in it.
-      if (isOfficeRoom(roomId)) void removeFromVoice(roomId, ws.user.id).catch(swallow);
       const userId = ws.user.id;
+      const guest = Boolean((ws.user as any).guest);
+      // Out of the office's room, out of its call: the call is a separate
+      // connection, and a visitor who walked out stayed in it. One whose
+      // connection only dropped keeps their seat a minute (lib/officeSeats.ts).
+      const visitor = isPrivateOffice(roomId) && isVisitor(roomId, { id: userId, isGuest: guest });
+      if (existed && visitor && how === "dropped") {
+        holdSeat(roomId, userId, guest);
+        setTimeout(() => {
+          if (rooms.get(roomId)?.users.has(userId) || hasSeat(roomId, userId)) return;
+          releaseSeat(roomId, userId);
+          void removeFromVoice(roomId, userId).catch(swallow);
+          const now = rooms.get(roomId);
+          if (now) void settleOfficeDoor(now).catch(swallow);
+        }, SEAT_MS + 250).unref();
+      } else if (visitor || (isOfficeRoom(roomId) && how === "left")) {
+        releaseSeat(roomId, userId);
+        void removeFromVoice(roomId, userId).catch(swallow);
+      }
+      if (isPrivateOffice(roomId)) visitorLeft(roomId, room);
       // A room kept from friends' view isn't named as where they were last either.
       const location = roomKeptFromFriends(roomId, room) ? null : (room as any).name || roomId;
       prisma.user
@@ -1112,18 +1148,10 @@ export function leaveRoom(ws: Sock) {
  */
 export async function settleOfficeDoor(room: RoomState): Promise<void> {
   const roomId = String((room as any)?.roomId || "");
-  let want: boolean;
-  if (isMyOfficeRoom(roomId)) {
-    // A member's office: its owner's door, shut behind a visitor (lib/officeDoor.ts).
-    const owner = ownerOfOffice(roomId);
-    want = myOfficeShouldBeLocked(
-      owner ? officeOfUser(owner)?.door : null,
-      room as any,
-      privacyOf(roomId),
-    );
-  } else if (isOfficeRoom(roomId) && !roomId.endsWith("-foyer")) {
-    want = doorShouldBeLocked(roomId, room as any, walkInsOn());
-  } else return;
+  if (!isPrivateOffice(roomId)) return;
+  const held = heldGuests(roomId) > 0;
+  if (!room.users.size && !held) room.lockHeld = false;
+  const want = officeDoorWant(roomId, room);
   if (room.locked === want) return;
   room.locked = want;
   try {
@@ -1133,6 +1161,20 @@ export async function settleOfficeDoor(room: RoomState): Promise<void> {
   }
   publishState(room);
   broadcast(room, { type: "room:locked", roomId, locked: want });
+}
+
+/** Should this office's door be shut now? Its rule (lib/officeDoor.ts), and
+ *  also while a visitor's dropped connection is being waited for, or its owner
+ *  locked it by hand (the next arrival used to undo that). */
+export function officeDoorWant(roomId: string, room: RoomState | null | undefined): boolean {
+  if (heldGuests(roomId) > 0 || room?.lockHeld) return true;
+  if (!isMyOfficeRoom(roomId)) return doorShouldBeLocked(roomId, room as any, walkInsOn());
+  const owner = ownerOfOffice(roomId);
+  return myOfficeShouldBeLocked(
+    owner ? officeOfUser(owner)?.door : null,
+    room as any,
+    privacyOf(roomId),
+  );
 }
 
 /** A room friends aren't told someone is in (GET /friends, a profile's "join

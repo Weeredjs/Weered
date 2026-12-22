@@ -6,6 +6,7 @@ import { paidThroughStripe } from "../lib/stripeTier";
 import { mayActOn, mayGiveRole } from "../lib/roleLadder";
 import { isProtectedRoom } from "../lib/roomKinds";
 import { floorKeeps } from "../lib/officeKeeps";
+import { restoreOfficeRow } from "../lib/officeRows";
 import { roleHere } from "../lib/floorStaff";
 import { sendToEveryone } from "../lib/notifications";
 import { cutoffNow, forgetAccount } from "../lib/sessionCutoff";
@@ -464,6 +465,7 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     }
 
     await prisma.room.delete({ where: { id: roomId } });
+    await restoreOfficeRow(roomId).catch(swallow); // a member's office stays theirs, emptied
     await globalAudit(u.id, u.name, "room_delete", roomId, room.name || roomId);
 
     return reply.send({ ok: true });
@@ -580,6 +582,7 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
       await prisma.roomMessage.deleteMany({ where: { roomId } }).catch(swallow);
       await prisma.roomMember.deleteMany({ where: { roomId } }).catch(swallow);
       await prisma.room.delete({ where: { id: roomId } }).catch(swallow);
+      await restoreOfficeRow(roomId);
     } catch (e) {
       swallow(e);
     }

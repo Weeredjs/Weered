@@ -38,6 +38,7 @@ import type { DiscoverMode } from "../lib/discoverability";
 import { endLobbyTier } from "../lib/lobbyTierEnd";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { officeListed, privacyOf } from "../lib/officeRoomAccess";
+import { isMyOfficeRoom } from "../lib/myOffice";
 import { namesOccupants } from "../lib/roomOccupants";
 
 type Opts = {
@@ -1456,6 +1457,8 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
           error: "cannot_delete_pinned",
           message: "Pinned house rooms can't be deleted. Unpin first if you really need to.",
         });
+      if (isMyOfficeRoom(roomId))
+        return reply.code(403).send({ ok: false, error: "members_office" });
       const liveRoom = rooms.get(roomId);
       if (liveRoom) {
         for (const s of liveRoom.sockets) {

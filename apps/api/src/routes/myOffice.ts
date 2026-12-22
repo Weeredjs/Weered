@@ -13,11 +13,11 @@ import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { log, swallow } from "../lib/logger";
 import { isUserOnline } from "../lib/notifications";
-import { rooms, broadcast, publishState, pingFloorsOf } from "../lib/roomState";
+import { rooms, broadcast, officeDoorWant, publishState, pingFloorsOf } from "../lib/roomState";
 import { commonsLobbyId, isOfficeFloor } from "../lib/officeFloors";
 import { lobbyLevelOf } from "../lib/lobbyAccess";
-import { listedFor, privacyOf } from "../lib/officeRoomAccess";
-import { myOfficeShouldBeLocked } from "../lib/officeDoor";
+import { listedFor } from "../lib/officeRoomAccess";
+import { createOfficeRow, restoreOfficeRow } from "../lib/officeRows";
 import {
   DOORS,
   STATUS_MODES,
@@ -64,18 +64,21 @@ async function mayPinTo(userId: string, lobbyId: string): Promise<boolean> {
 /** The room follows the office: its floor and its door. Turning the door to
  *  Open with a client inside leaves it shut until they've gone (lib/officeDoor.ts). */
 async function applyToRoom(o: MyOffice) {
-  const locked = myOfficeShouldBeLocked(o.door, rooms.get(o.roomId) as any, privacyOf(o.roomId));
-  try {
-    await prisma.room.update({
-      where: { id: o.roomId },
-      data: { lobbyId: o.lobbyId, locked },
-    });
-  } catch (e) {
-    swallow(e);
-  }
+  await restoreOfficeRow(o.roomId).catch(swallow);
   const live: any = rooms.get(o.roomId);
+  const locked = officeDoorWant(o.roomId, live);
+  // The door first and by itself: a floor that already has a room of this name
+  // refuses the move, and must not leave the door open with it.
+  await prisma.room.update({ where: { id: o.roomId }, data: { locked } }).catch(swallow);
+  const moved = await prisma.room
+    .update({ where: { id: o.roomId }, data: { lobbyId: o.lobbyId } })
+    .then(() => true)
+    .catch((e) => {
+      swallow(e);
+      return false;
+    });
   if (!live) return;
-  live.lobbyId = o.lobbyId;
+  if (moved) live.lobbyId = o.lobbyId;
   if (live.locked !== locked) {
     live.locked = locked;
     broadcast(live, { type: "room:locked", roomId: o.roomId, locked });
@@ -138,11 +141,6 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
         if (!clash) break;
         roomId = newOfficeRoomId();
       }
-      const first =
-        String(u.name || "")
-          .trim()
-          .split(/\s+/)[0] || "My";
-      const name = `${first.slice(0, 30)}'s office`;
       const o: MyOffice = {
         roomId,
         lobbyId,
@@ -152,9 +150,7 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
         text: "",
         at: Date.now(),
       };
-      await prisma.room.create({
-        data: { id: roomId, name, ownerId: u.id, lobbyId, locked: true },
-      });
+      await createOfficeRow(u.id, o, String(u.name || ""));
       saveOffice(u.id, o);
       await applyToRoom(o);
       log.info("[my-office] opened", { pinned });
@@ -205,6 +201,10 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
           .catch(swallow);
         const live: any = rooms.get(next.roomId);
         if (live) live.accentColor = accentColor || undefined;
+      }
+      if (next.door !== cur.door) {
+        const live = rooms.get(next.roomId);
+        if (live) live.lockHeld = false; // the door they just chose is the one that counts
       }
       if (next.door !== cur.door || next.lobbyId !== cur.lobbyId) await applyToRoom(next);
       else {

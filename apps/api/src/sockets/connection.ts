@@ -207,7 +207,7 @@ export function handleClose(
     rooms: Map<string, any>;
     isUserOnline: (userId: string) => boolean;
     send: (ws: any, msg: any) => void;
-    leaveRoom: (ws: any) => void;
+    leaveRoom: (ws: any, how?: "left" | "dropped") => void;
     wss: any;
   },
 ): void {
@@ -263,5 +263,5 @@ export function handleClose(
       }
     }, 2000);
   }
-  leaveRoom(ws);
+  leaveRoom(ws, "dropped");
 }

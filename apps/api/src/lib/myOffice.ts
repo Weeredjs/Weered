@@ -147,6 +147,10 @@ export function saveOffice(userId: string, o: MyOffice) {
   writeStore(s);
 }
 
+export function allOffices(): MyOffice[] {
+  return Object.values(readStore().offices);
+}
+
 /** Offices that float: on no room list. */
 export function floatingOfficeIds(): Set<string> {
   const out = new Set<string>();
