@@ -8,8 +8,12 @@
 #   ./scripts/release.sh --bump major   # bump major (0.x.x → 1.0.0)
 #
 # If GH_RELEASE_TOKEN is set in the environment, this also creates a release
-# on Weeredjs/Weered-releases tagged desktop-v$VERSION and uploads the
+# on Weeredjs/Weered tagged desktop-v$VERSION and uploads the
 # installer + .sig. Without the token it prints exact upload instructions.
+# If the key has a password, set TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
+#
+# Releases are normally made by .github/workflows/desktop-release.yml; this is
+# for a machine that already holds the key.
 
 set -euo pipefail
 
@@ -18,12 +22,13 @@ cd "$(dirname "$0")/.."
 KEY_PATH="src-tauri/keys/weered_updater.key"
 TAURI_CONF="src-tauri/tauri.conf.json"
 CARGO_TOML="src-tauri/Cargo.toml"
-RELEASE_REPO="${DESKTOP_RELEASES_REPO:-Weeredjs/Weered-releases}"
+RELEASE_REPO="${DESKTOP_RELEASES_REPO:-Weeredjs/Weered}"
 
 if [ ! -f "$KEY_PATH" ]; then
   echo "ERROR: signing key not found at $KEY_PATH"
-  echo "  Either generate one (pnpm tauri signer generate -w $KEY_PATH -p '' --ci)"
-  echo "  Or restore from droplet (scp root@142.93.148.29:/root/weered_updater.key $KEY_PATH)"
+  echo "  Copy the existing key there from wherever it's kept. A new key only"
+  echo "  works for the apps already installed once a release signed with the old"
+  echo "  key has carried its public half to them."
   exit 1
 fi
 
@@ -61,7 +66,7 @@ fi
 
 # ── Build ────────────────────────────────────────────────────────────────────
 export TAURI_SIGNING_PRIVATE_KEY="$(cat "$KEY_PATH")"
-export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
+export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}"
 
 echo ">> Building (this takes 5-15 min on first run, ~2 min incremental)"
 pnpm tauri build
@@ -76,9 +81,9 @@ fi
 
 # ── Sign (Tauri auto-signs when env vars are set, but defense-in-depth) ──────
 echo ">> Signing artifacts"
-pnpm tauri signer sign --private-key-path "$KEY_PATH" --password "" "$NSIS" 2>&1 | tail -5
+pnpm tauri signer sign --private-key-path "$KEY_PATH" --password "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" "$NSIS" 2>&1 | tail -5
 if [ -f "$MSI" ]; then
-  pnpm tauri signer sign --private-key-path "$KEY_PATH" --password "" "$MSI" 2>&1 | tail -5
+  pnpm tauri signer sign --private-key-path "$KEY_PATH" --password "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" "$MSI" 2>&1 | tail -5
 fi
 
 # ── Publish ──────────────────────────────────────────────────────────────────

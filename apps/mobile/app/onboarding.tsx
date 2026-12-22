@@ -8,6 +8,7 @@ import { useAuth } from "@/stores/auth";
 export default function Onboarding() {
   const me = useAuth((s) => s.user);
   const refreshUser = useAuth((s) => s.refreshUser);
+  const signIn = useAuth((s) => s.signIn);
   const [username, setUsername] = useState("");
   const [checking, setChecking] = useState(false);
   const [available, setAvailable] = useState<boolean | null>(null);
@@ -54,7 +55,12 @@ export default function Onboarding() {
     if (!available || clean.length < 2) return;
     setSubmitting(true);
     try {
-      await api("/auth/onboarding", { method: "POST", body: { username: clean } });
+      const r = await api<{ token?: string; user?: { id: string; name: string } }>(
+        "/auth/onboarding",
+        { method: "POST", body: { username: clean } },
+      );
+      // The answer carries a sign-in under the new name; the old one says the old.
+      if (r?.token && r.user) signIn(r.token, { ...me, ...r.user });
       await refreshUser();
       router.replace("/(tabs)/lobbies");
     } catch (e: any) {

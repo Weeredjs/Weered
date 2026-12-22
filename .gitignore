@@ -52,7 +52,6 @@ _ui_backup_*/
 # ── Desktop (Tauri) ───────────────────────────────────────────
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
-apps/desktop/src-tauri/Cargo.lock
 
 # ── Archives ──────────────────────────────────────────────────
 *.tgz

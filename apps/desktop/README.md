@@ -143,6 +143,8 @@ pnpm tauri signer generate -w "$env:USERPROFILE\.tauri\weered_updater.key"
 #    apps/desktop/package.json
 #    apps/desktop/src-tauri/Cargo.toml
 #    apps/desktop/src-tauri/tauri.conf.json
+#    then bring the lock file along, or the release stops at "locked packages":
+(cd apps/desktop/src-tauri && cargo update --workspace)
 
 # 2. Commit + tag
 git add apps/desktop

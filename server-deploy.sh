@@ -10,6 +10,8 @@
 #  (scripts/deploy-mode.sh against .deployed-commit): a web fix never drops
 #  anyone's chat connection. A second argument overrides it:
 #    bash server-deploy.sh main full|web|api|none
+#  If that leaves something out, the last deploy's record stays where it was,
+#  so the next one still picks it up.
 #
 #  Schema changes use `prisma db push` (run manually in apps/api when the schema
 #  changes). This project has NO migrations directory, so `prisma migrate deploy`
@@ -19,7 +21,7 @@ set -euo pipefail
 
 main() {
   local REPO_DIR="/opt/weered" BRANCH="${1:-main}" MODE="${2:-}"
-  local STATE="$REPO_DIR/.deployed-commit" prev
+  local STATE="$REPO_DIR/.deployed-commit" prev need
   log() { echo -e "\033[36m[deploy]\033[0m $*"; }
 
   cd "$REPO_DIR"
@@ -29,24 +31,30 @@ main() {
   git pull --ff-only origin "$BRANCH"
   log "git pull ok — at $(git log -1 --format='%h %s')"
 
-  if [ -z "$MODE" ]; then
-    prev="$(cat "$STATE" 2>/dev/null || true)"
-    if [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null; then
-      # New or updated packages since the last deploy: install them first, or
-      # the new code runs against the old ones. A failed install stops here.
-      if ! git diff --quiet "$prev" HEAD -- pnpm-lock.yaml; then
-        log "Lockfile changed since ${prev:0:8}: installing packages"
-        pnpm install --frozen-lockfile
-      fi
-      MODE="$(bash scripts/deploy-mode.sh "$prev" HEAD)"
-      log "Changed since ${prev:0:8}: mode $MODE"
-    else
-      MODE=full
-      log "No record of the last deploy: mode full"
+  prev="$(cat "$STATE" 2>/dev/null || true)"
+  if [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null; then
+    # New or updated packages since the last deploy: install them first, or
+    # the new code runs against the old ones. A failed install stops here.
+    if ! git diff --quiet "$prev" HEAD -- pnpm-lock.yaml; then
+      log "Lockfile changed since ${prev:0:8}: installing packages"
+      pnpm install --frozen-lockfile
     fi
+    need="$(bash scripts/deploy-mode.sh "$prev" HEAD)"
+    log "Changed since ${prev:0:8}: needs mode $need"
+  else
+    need=full
+    log "No record of the last deploy: needs mode full"
   fi
+  MODE="${MODE:-$need}"
   bash scripts/deploy.sh "$MODE"
-  git rev-parse HEAD >"$STATE"
+  # Recorded only when everything that was waiting went out. A chosen mode was
+  # recorded as if it had, and what it left out was never deployed
+  # (hardening 2026-12-22).
+  if [ "$MODE" = full ] || [ "$MODE" = "$need" ] || [ "$need" = none ]; then
+    git rev-parse HEAD >"$STATE"
+  else
+    log "Deployed $MODE, but $need was needed: run this again without a mode for the rest"
+  fi
 }
 
 # One line, so bash has read all of it before the pull above can rewrite this file.

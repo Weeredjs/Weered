@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Text, Linking, Alert, View, Image, Pressable } from "react-native";
 import { router } from "expo-router";
 import { useImageLightbox } from "@/components/ImageLightbox";
+import { isOwnPicture, pictureHost } from "@/lib/ownPicture";
 
 const TOKEN_REGEX = /(https?:\/\/[^\s<>()"']+|www\.[^\s<>()"']+|@[a-zA-Z0-9_]{2,32})/g;
 const IMG_EXT = /\.(png|jpe?g|gif|webp)(\?[^\s]*)?$/i;
@@ -84,7 +85,7 @@ export function RichText({
         </Text>
       )}
       {imageParts.map((p, i) => (
-        <InlineImage key={`img-${i}`} url={p.value} />
+        <InlineImage key={`img-${i}-${p.value}`} url={p.value} />
       ))}
     </View>
   );
@@ -93,7 +94,21 @@ export function RichText({
 function InlineImage({ url }: { url: string }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [failed, setFailed] = useState(false);
+  // Another site's picture loads when the reader asks (lib/ownPicture.ts).
+  const [shown, setShown] = useState(() => isOwnPicture(url));
   const lightbox = useImageLightbox();
+
+  if (!shown) {
+    return (
+      <Pressable
+        onPress={() => setShown(true)}
+        className="mt-1.5 px-3 py-2 rounded-lg bg-panel border border-border active:opacity-70"
+        style={{ alignSelf: "flex-start" }}
+      >
+        <Text style={{ color: "#a78bfa", fontSize: 13 }}>Show picture from {pictureHost(url)}</Text>
+      </Pressable>
+    );
+  }
 
   if (failed) {
     return (

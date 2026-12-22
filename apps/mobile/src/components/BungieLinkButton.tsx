@@ -2,8 +2,7 @@ import { Alert, Pressable, Text, ActivityIndicator, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { API_BASE } from "@/lib/config";
-import { getAuthToken } from "@/lib/storage";
+import { WEB_BASE } from "@/lib/config";
 
 type MeResp = {
   ok: boolean;
@@ -22,13 +21,10 @@ export function BungieLinkButton() {
 
   const link = useMutation({
     mutationFn: async () => {
-      const token = getAuthToken();
-      if (!token) throw new Error("Not signed in");
-      const url = `${API_BASE}/auth/bungie?token=${encodeURIComponent(token)}`;
-      // Opens in an in-app browser; user completes OAuth on Bungie, server
-      // stores the tokens, then redirects to the web lobby. User returns to
-      // Weered via the system back button.
-      await WebBrowser.openBrowserAsync(url, { showTitle: true });
+      // Linked on the website, signed in there: a browser page can't be handed
+      // this app's sign-in without putting it in the address. They come back
+      // with the system back button.
+      await WebBrowser.openBrowserAsync(`${WEB_BASE}/lobby/destiny2`, { showTitle: true });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["bungie-me"] });
@@ -82,7 +78,7 @@ export function BungieLinkButton() {
               textTransform: "uppercase",
             }}
           >
-            {link.isPending ? "Opening Bungie…" : "Link Bungie · Destiny 2"}
+            {link.isPending ? "Opening weered.ca…" : "Link Bungie on weered.ca"}
           </Text>
           {q.data?.error === "token_expired" && (
             <Text
@@ -93,7 +89,7 @@ export function BungieLinkButton() {
                 marginTop: 3,
               }}
             >
-              Session expired — tap to re-link.
+              Bungie link expired — tap to link it again.
             </Text>
           )}
         </Pressable>

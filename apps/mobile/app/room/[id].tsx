@@ -25,6 +25,7 @@ import { GifPicker } from "@/components/GifPicker";
 import { useActionSheet } from "@/components/ActionSheet";
 import { ReportModal } from "@/components/ReportModal";
 import { RoomNpcsButton } from "@/components/RoomNpcs";
+import { chatRefusal, refusalWords, type Refusal } from "@/lib/roomRefusal";
 
 const QUICK_REACTS = ["👍", "❤️", "😂", "🔥", "🎉", "😮", "😢", "👀"];
 
@@ -75,11 +76,31 @@ export default function Room() {
   const [knockers, setKnockers] = useState<{ id: string; name: string }[]>([]);
   const [ownerId, setOwnerId] = useState<string>("");
   const [modIds, setModIds] = useState<Set<string>>(new Set());
+  const [mutedIds, setMutedIds] = useState<Set<string>>(new Set());
+  const [refusal, setRefusal] = useState<Refusal>({});
   const [reportTarget, setReportTarget] = useState<{ type: "MESSAGE" | "USER"; id: string } | null>(
     null,
   );
   const sheet = useActionSheet();
   const listRef = useRef<FlatList<ChatMsg>>(null);
+  // What the socket's handlers need to read, as it is when a message comes in.
+  const draftRef = useRef("");
+  draftRef.current = draft;
+  const outRef = useRef(false); // put out or refused: never walked back in by a reconnect
+  const passwordRef = useRef("");
+  const lastSent = useRef<{
+    body: string;
+    editingId: string | null;
+    replyTo: ChatMsg | null;
+  } | null>(null);
+
+  function join() {
+    wsClient.send({
+      type: "presence:join",
+      roomId,
+      ...(passwordRef.current ? { password: passwordRef.current } : {}),
+    });
+  }
 
   useEffect(() => {
     if (roomId && me) {
@@ -89,21 +110,29 @@ export default function Room() {
 
   useEffect(() => {
     if (!roomId) return;
+    outRef.current = false;
+    passwordRef.current = "";
+    lastSent.current = null;
     wsClient.connect();
 
+    const refuse = (why: Refusal) => {
+      outRef.current = true;
+      setConnected(false);
+      setRefusal(why);
+      setAccessState("denied");
+    };
+
     const off = wsClient.on((msg) => {
-      if (!msg) return;
-      if (msg.type === "auth:ok") {
-        setConnected(true);
-        return;
-      }
-      if (msg.roomId !== roomId) return;
+      if (!msg || msg.roomId !== roomId) return;
       switch (msg.type) {
         case "presence:state":
           setUsers(msg.users || []);
           if (msg.name) setRoomName(msg.name);
           if (msg.ownerId) setOwnerId(String(msg.ownerId));
           if (Array.isArray(msg.mods)) setModIds(new Set(msg.mods.map(String)));
+          if (Array.isArray(msg.muted)) setMutedIds(new Set(msg.muted.map(String)));
+          if (outRef.current) break; // sent before we were put out
+          setConnected(true);
           setAccessState("joined");
           break;
         case "room:adminState":
@@ -127,8 +156,23 @@ export default function Room() {
           break;
         case "chat:new":
           setMessages((prev) => [...prev, msg.msg]);
+          if (msg.msg?.user?.id === useAuth.getState().user?.id && !lastSent.current?.editingId)
+            lastSent.current = null;
           break;
+        case "chat:rejected": {
+          // Back in the box, unless they've started on something else.
+          const last = lastSent.current;
+          lastSent.current = null;
+          if (last && !draftRef.current.trim()) {
+            setDraft(last.body);
+            setEditingId(last.editingId);
+            setReplyTo(last.replyTo);
+          }
+          Alert.alert("Not sent", chatRefusal(msg));
+          break;
+        }
         case "chat:edited":
+          if (lastSent.current?.editingId === msg.msgId) lastSent.current = null;
           setMessages((prev) =>
             prev.map((m) =>
               m.id === msg.msgId ? { ...m, body: msg.body, editedAt: msg.editedAt } : m,
@@ -150,15 +194,40 @@ export default function Room() {
           setPasswordError(null);
           break;
         case "room:password:wrong":
-          setPasswordError("Wrong password.");
+          passwordRef.current = "";
+          setAccessState("password_required");
+          setPasswordError(msg.locked ? "Too many tries. Wait ten minutes." : "Wrong password.");
           break;
         case "room:knock:queued":
           setAccessState("knock_queued");
           break;
         case "room:admitted":
           setAccessState("joining");
-          wsClient.send({ type: "presence:join", roomId });
-          wsClient.send({ type: "chat:history", roomId, limit: 50 });
+          join();
+          break;
+        case "room:denied":
+          refuse({ reason: msg.reason, minLevel: msg.minLevel, minutes: msg.minutes });
+          break;
+        case "room:banned":
+          refuse({ reason: "banned" });
+          break;
+        case "room:closed":
+          refuse({ reason: "closed", by: msg.by });
+          break;
+        case "mod:kicked":
+          refuse({ reason: "kicked", minutes: msg.minutes, by: msg.by });
+          break;
+        case "mod:banned":
+          refuse({ reason: "banned", by: msg.by });
+          break;
+        case "mod:muted":
+          Alert.alert("Muted", "A moderator muted you here. You can read, not post.");
+          break;
+        case "mod:unmuted":
+          Alert.alert("Unmuted", "You can post here again.");
+          break;
+        case "mod:error":
+          Alert.alert("That didn't work", String(msg.reason || "Try again."));
           break;
         case "room:knock":
           if (msg.user)
@@ -176,35 +245,29 @@ export default function Room() {
       }
     });
 
-    wsClient.send({ type: "presence:join", roomId });
-    wsClient.send({ type: "chat:history", roomId, limit: 50 });
+    // Joined each time the socket signs in, not once: the server forgets who was
+    // in the room when a connection drops, and this screen went quiet for good.
+    const offReady = wsClient.onReady((ready) => {
+      if (!ready) setConnected(false);
+      else if (!outRef.current) join();
+    });
 
     return () => {
-      wsClient.send({ type: "presence:leave", roomId });
+      if (wsClient.ready) wsClient.send({ type: "presence:leave", roomId });
+      offReady();
       off();
     };
   }, [roomId]);
 
-  useEffect(() => {
-    if (connected && roomId) {
-      wsClient.send({ type: "presence:join", roomId });
-      wsClient.send({ type: "chat:history", roomId, limit: 50 });
-    }
-  }, [connected, roomId]);
-
-  // Re-sync chat when the app returns to foreground. Android can silently
-  // drop the WS in background (or keep it open but miss messages); either
-  // way the user expects the room view to be current when they tab back in.
-  // We just re-request chat:history; the wsClient outbox queues sends if
-  // the socket is reconnecting, so this works whether the WS is OPEN or
-  // re-establishing.
+  // Back in the foreground: Android can drop the socket in the background, or
+  // keep it open and have missed what came. Still signed in, the room is asked
+  // for again; if not, reconnecting joins it (onReady above).
   useEffect(() => {
     if (!roomId) return;
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") {
-        wsClient.send({ type: "presence:join", roomId });
-        wsClient.send({ type: "chat:history", roomId, limit: 50 });
-      }
+      if (state !== "active" || outRef.current) return;
+      if (wsClient.ready) join();
+      else wsClient.connect();
     });
     return () => sub.remove();
   }, [roomId]);
@@ -217,7 +280,8 @@ export default function Room() {
 
   function send() {
     const body = draft.trim();
-    if (!body) return;
+    if (!body || !connected) return;
+    lastSent.current = { body, editingId, replyTo };
     if (editingId) {
       wsClient.send({ type: "chat:edit", roomId, msgId: editingId, body });
       setEditingId(null);
@@ -240,15 +304,20 @@ export default function Room() {
   function submitPassword() {
     if (!passwordInput.trim()) return;
     setPasswordError(null);
-    wsClient.send({ type: "presence:join", roomId, password: passwordInput.trim() });
+    passwordRef.current = passwordInput.trim();
+    join();
   }
+  function tryAgain() {
+    outRef.current = false;
+    setAccessState("joining");
+    join();
+  }
+  // The server answers with the new list (room:adminState).
   function admitKnock(userId: string) {
-    wsClient.send({ type: "room:admit", roomId, targetId: userId });
-    setKnockers((prev) => prev.filter((k) => k.id !== userId));
+    wsClient.send({ type: "room:admit", roomId, userId });
   }
   function denyKnock(userId: string) {
-    wsClient.send({ type: "room:deny", roomId, targetId: userId });
-    setKnockers((prev) => prev.filter((k) => k.id !== userId));
+    wsClient.send({ type: "room:deny", roomId, userId });
   }
 
   function onLongPressMessage(msg: ChatMsg) {
@@ -334,12 +403,18 @@ export default function Room() {
       });
     }
     if (!mine && isMod && !targetIsOwnerOrStaff) {
+      // A mute lasts until a moderator lifts it.
+      const muted = mutedIds.has(msg.user.id);
       actions.push({
-        label: "Mute (5 min)",
-        icon: "🔇",
-        destructive: true,
+        label: muted ? "Unmute" : "Mute",
+        icon: muted ? "🔊" : "🔇",
+        destructive: !muted,
         onPress: () =>
-          wsClient.send({ type: "mod:mute", roomId, targetId: msg.user.id, duration: 300 }),
+          wsClient.send({
+            type: muted ? "mod:unmute" : "mod:mute",
+            roomId,
+            userId: msg.user.id,
+          }),
       });
       actions.push({
         label: "Kick",
@@ -351,7 +426,7 @@ export default function Room() {
             {
               text: "Kick",
               style: "destructive",
-              onPress: () => wsClient.send({ type: "mod:kick", roomId, targetId: msg.user.id }),
+              onPress: () => wsClient.send({ type: "mod:kick", roomId, userId: msg.user.id }),
             },
           ]),
       });
@@ -365,7 +440,7 @@ export default function Room() {
             {
               text: "Ban",
               style: "destructive",
-              onPress: () => wsClient.send({ type: "mod:ban", roomId, targetId: msg.user.id }),
+              onPress: () => wsClient.send({ type: "mod:ban", roomId, userId: msg.user.id }),
             },
           ]),
       });
@@ -389,6 +464,7 @@ export default function Room() {
   }
 
   const onlineCount = useMemo(() => users.filter((u) => !u.isAway).length, [users]);
+  const refused = refusalWords(refusal);
 
   return (
     <SafeAreaView edges={["bottom"]} className="flex-1 bg-weered-bg">
@@ -419,7 +495,23 @@ export default function Room() {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         keyboardVerticalOffset={Platform.OS === "ios" ? 88 : 0}
       >
-        {accessState === "password_required" ? (
+        {accessState === "denied" ? (
+          <View className="flex-1 items-center justify-center px-8">
+            <Text className="text-weered-text font-bold text-lg mb-2">{refused.title}</Text>
+            <Text className="text-weered-muted text-sm text-center mb-6">{refused.body}</Text>
+            <Pressable
+              onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+              className="bg-weered px-6 py-3 rounded-lg active:opacity-80"
+            >
+              <Text className="text-white font-bold">Go back</Text>
+            </Pressable>
+            {refused.retry && (
+              <Pressable onPress={tryAgain} hitSlop={8} className="mt-4 active:opacity-70">
+                <Text className="text-weered font-semibold">Try again</Text>
+              </Pressable>
+            )}
+          </View>
+        ) : accessState === "password_required" ? (
           <View className="flex-1 items-center justify-center px-8">
             <Text className="text-weered-text font-bold text-lg mb-2">🔒 Locked room</Text>
             <Text className="text-weered-muted text-sm text-center mb-6">
@@ -596,7 +688,9 @@ export default function Room() {
                 className="bg-weered px-4 py-2.5 rounded-xl ml-2 active:opacity-80"
                 style={{ opacity: !draft.trim() || !connected ? 0.4 : 1 }}
               >
-                <Text className="text-white font-bold">{editingId ? "Save" : "Send"}</Text>
+                <Text className="text-white font-bold">
+                  {!connected ? "…" : editingId ? "Save" : "Send"}
+                </Text>
               </Pressable>
             </View>
             <GifPicker

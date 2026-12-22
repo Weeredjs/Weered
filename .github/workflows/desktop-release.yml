@@ -79,6 +79,12 @@ jobs:
       - name: Install Node deps
         run: pnpm install --frozen-lockfile
 
+      # The Rust packages are fixed by src-tauri/Cargo.lock, as the Node ones
+      # are by pnpm's. This stops the release if the lock file is missing or
+      # behind Cargo.toml, before the step below that holds the signing key.
+      - name: Fetch the locked Rust packages
+        run: cargo fetch --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
+
       # ── Build, sign, and publish ───────────────────────────
       # The source repo is public, so tauri-action creates the Release here
       # (Weeredjs/Weered) and uploads installers + signed updater bundles

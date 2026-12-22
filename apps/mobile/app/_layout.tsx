@@ -1,7 +1,8 @@
 import "../global.css";
 import { useEffect } from "react";
-import { Stack } from "expo-router";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Alert, AppState } from "react-native";
+import { router, Stack } from "expo-router";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StatusBar } from "expo-status-bar";
@@ -24,20 +25,13 @@ import {
 import { useAuth } from "@/stores/auth";
 import { attachPresenceIdle } from "@/lib/presence";
 import { attachNotificationTapHandler } from "@/lib/push";
+import { queryClient } from "@/lib/queryClient";
+import { whenSessionEnds } from "@/lib/session";
 import { HeaderActions } from "@/components/HeaderActions";
 import { ImageLightboxProvider } from "@/components/ImageLightbox";
 import { ActionSheetProvider } from "@/components/ActionSheet";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      retry: 1,
-    },
-  },
-});
 
 export default function RootLayout() {
   const hydrate = useAuth((s) => s.hydrate);
@@ -54,7 +48,20 @@ export default function RootLayout() {
     Rajdhani_700Bold,
   });
   useEffect(() => {
+    whenSessionEnds((why) => {
+      useAuth.getState().signOut();
+      if (router.canDismiss()) router.dismissAll();
+      router.replace("/login");
+      Alert.alert(
+        "You've been signed out",
+        why && /suspended/i.test(why) ? why : "Your session ended. Sign in again.",
+      );
+    });
     hydrate();
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") useAuth.getState().renew();
+    });
+    return () => sub.remove();
   }, [hydrate]);
   useEffect(() => attachPresenceIdle(), []);
   useEffect(() => {

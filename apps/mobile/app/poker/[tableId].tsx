@@ -65,10 +65,16 @@ export default function PokerTable() {
   const [buyin, setBuyin] = useState("");
   const [raiseAmount, setRaiseAmount] = useState("");
   const [raiseOpen, setRaiseOpen] = useState(false);
+  // The server says nothing about a table nobody has opened.
+  const [quiet, setQuiet] = useState(false);
+  useEffect(() => {
+    if (state) return;
+    const t = setTimeout(() => setQuiet(true), 6000);
+    return () => clearTimeout(t);
+  }, [state]);
 
   useEffect(() => {
     wsClient.connect();
-    wsClient.reauth();
     const off = wsClient.on((m: any) => {
       if (m.type === "poker:state" && m.tableId === tid) {
         setState(m);
@@ -78,9 +84,14 @@ export default function PokerTable() {
         setTimeout(() => setError(null), 3000);
       }
     });
-    wsClient.send({ type: "poker:spectate", tableId: tid });
+    // Each time the socket signs in, not once: after a dropped connection the
+    // server no longer knows this phone is watching.
+    const offReady = wsClient.onReady((ready) => {
+      if (ready) wsClient.send({ type: "poker:spectate", tableId: tid });
+    });
     return () => {
-      off?.();
+      off();
+      offReady();
       wsClient.send({ type: "poker:leave", tableId: tid });
     };
   }, [tid]);
@@ -136,7 +147,13 @@ export default function PokerTable() {
 
       {!state ? (
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color="#5800E5" />
+          {quiet ? (
+            <Text className="text-weered-muted text-sm text-center px-8">
+              This table isn't open right now.
+            </Text>
+          ) : (
+            <ActivityIndicator color="#5800E5" />
+          )}
         </View>
       ) : (
         <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>

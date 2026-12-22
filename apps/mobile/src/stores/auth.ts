@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { getAuthToken, setAuthToken, storage, KEYS, hydrateStorage } from "@/lib/storage";
 import { registerPushToken, unregisterPushToken } from "@/lib/push";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
+import { queryClient } from "@/lib/queryClient";
+import { wsClient } from "@/lib/ws";
 
 type User = {
   id: string;
@@ -17,9 +19,21 @@ type AuthState = {
   isReady: boolean;
   hydrate: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  /** Swaps a sign-in more than a day old for a fresh one. */
+  renew: () => Promise<void>;
   signIn: (token: string, user: User) => void;
   signOut: () => void;
 };
+
+/** What this phone still holds of whoever was signed in: their connection,
+ *  what was waiting to go out on it, and every answer kept for their screens. */
+function forgetPerson() {
+  wsClient.close();
+  queryClient.clear();
+}
+
+const RENEW_EVERY_MS = 12 * 3600_000;
+let renewAsked = 0;
 
 async function fetchFullUser(id: string): Promise<User | null> {
   try {
@@ -53,6 +67,9 @@ export const useAuth = create<AuthState>((set, get) => ({
     }
     set({ token, user, isReady: true });
     if (token) {
+      // A screen opened straight from a link asked before the token was read.
+      wsClient.resume();
+      get().renew();
       registerPushToken().catch(() => {});
       if (user?.id) {
         fetchFullUser(user.id)
@@ -75,10 +92,25 @@ export const useAuth = create<AuthState>((set, get) => ({
       set({ user: full });
     }
   },
+  renew: async () => {
+    const token = getAuthToken();
+    if (!token || Date.now() - renewAsked < RENEW_EVERY_MS) return;
+    renewAsked = Date.now();
+    const r = await api<{ token?: string }>("/auth/renew", { method: "POST" }).catch((e) => {
+      if (!(e instanceof ApiError)) renewAsked = 0; // no signal: ask again next time
+      return null;
+    });
+    if (!r?.token || token !== getAuthToken()) return;
+    setAuthToken(r.token);
+    set({ token: r.token });
+  },
   signIn: (token, user) => {
+    if (get().user?.id !== user.id) forgetPerson();
+    renewAsked = Date.now();
     setAuthToken(token);
     storage.set(KEYS.userId, JSON.stringify(user));
     set({ token, user });
+    wsClient.resume();
     registerPushToken().catch(() => {});
     fetchFullUser(user.id)
       .then((full) => {
@@ -91,6 +123,7 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
   signOut: () => {
     unregisterPushToken().catch(() => {});
+    forgetPerson();
     setAuthToken(null);
     storage.remove(KEYS.userId);
     set({ token: null, user: null });
