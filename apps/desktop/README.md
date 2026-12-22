@@ -158,6 +158,9 @@ git push origin main --tags
 # 6. Existing installs auto-update on next launch.
 ```
 
+If Windows or Linux failed and the other is out, tag the fix `desktop-v0.2.0-linux` (or `-windows`):
+it builds that one alone, from the same version number, and adds it to the release already there.
+
 ### How the auto-update works
 
 - Tauri client polls `https://api.weered.ca/desktop/updates/{target}/{current_version}` on launch.

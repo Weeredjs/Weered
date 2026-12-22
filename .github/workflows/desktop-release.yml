@@ -3,6 +3,10 @@ name: Desktop Release
 # Triggers on git tag pushes shaped like `desktop-v0.2.0` so we don't fire
 # the workflow on unrelated tags. Manual `workflow_dispatch` is also allowed
 # for testing.
+#
+# `desktop-v0.2.0-linux` (or `-windows`) builds that one alone and adds it to
+# the release desktop-v0.2.0 already out: for when one of the two failed. The
+# other's files, and what installs were offered, stay as they are.
 on:
   push:
     tags:
@@ -15,26 +19,40 @@ on:
         type: string
 
 jobs:
+  pick:
+    name: Which release, for what
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+      platforms: ${{ steps.pick.outputs.platforms }}
+    steps:
+      - id: pick
+        env:
+          ASKED: ${{ github.event.inputs.tag_name || github.ref_name }}
+        # macOS builds are off for v0.1.x (#TODO-mac): the native shell isn't
+        # there yet, and Mac users have the PWA. macos-latest with aarch64 and
+        # x86_64 targets goes in this list when it is.
+        run: |
+          [[ "$ASKED" =~ ^(desktop-v[0-9]+\.[0-9]+\.[0-9]+)(-linux|-windows)?$ ]] || { echo "not a desktop release: $ASKED"; exit 1; }
+          linux='{"platform":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu"}'
+          windows='{"platform":"windows-latest","target":"x86_64-pc-windows-msvc"}'
+          case "${BASH_REMATCH[2]}" in
+            -linux) list="$linux" ;;
+            -windows) list="$windows" ;;
+            *) list="$linux,$windows" ;;
+          esac
+          echo "tag=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "platforms={\"include\":[$list]}" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.platform }}
+    needs: pick
     permissions:
       contents: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # Linux
-          - platform: ubuntu-22.04
-            target: x86_64-unknown-linux-gnu
-            args: ""
-          # Windows
-          - platform: windows-latest
-            target: x86_64-pc-windows-msvc
-            args: ""
-          # macOS builds intentionally disabled for v0.1.x — see #TODO-mac.
-          # Re-enable by adding back macos-latest entries with aarch64 +
-          # x86_64 targets. Mac users can use the PWA install path until
-          # the native shell ships.
+      matrix: ${{ fromJSON(needs.pick.outputs.platforms) }}
 
     runs-on: ${{ matrix.platform }}
 
@@ -112,12 +130,11 @@ jobs:
         with:
           projectPath: apps/desktop
           tauriScript: pnpm tauri
-          tagName: ${{ github.event.inputs.tag_name || github.ref_name }}
-          releaseName: "Weered Desktop ${{ github.event.inputs.tag_name || github.ref_name }}"
+          tagName: ${{ needs.pick.outputs.tag }}
+          releaseName: "Weered Desktop ${{ needs.pick.outputs.tag }}"
           releaseBody: |
             Automated build via GitHub Actions.
 
             See https://weered.ca/desktop for installation instructions.
           releaseDraft: false
           prerelease: false
-          args: ${{ matrix.args }}
