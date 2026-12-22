@@ -7,11 +7,14 @@
 //           Fathom workspace; anyone else walking in pauses it for everyone,
 //           and it comes back when they leave.
 //   client  the case's client deck, as the client's own link shows it, minted
-//           on the host's link for whoever is in the room (the client too).
+//           on the host's link for whoever is in the room when it's opened (the
+//           client too). Someone who walks in after that waits for the host's
+//           yes, one tap; anyone let in at a locked door has had it.
 //
+// Whoever isn't shown the case isn't told whose it is either.
 // Held in memory: a restart closes every case (they're reopened in a click).
 import { linkOf } from "./fathomLink";
-import { broadcast, onPresenceChange, rooms } from "./roomState";
+import { onPresenceChange, rooms, send } from "./roomState";
 
 export type RoomCase = {
   caseId: string;
@@ -22,7 +25,12 @@ export type RoomCase = {
   tenantId: string;
   at: number;
   paused: boolean;
+  /** Client deck: who it has been shown to. */
+  shown: Set<string>;
+  /** Told "not now". Asked about again if they leave and come back. */
+  notNow: Set<string>;
 };
+type NewCase = Omit<RoomCase, "shown" | "notNow">;
 
 const open = new Map<string, RoomCase>();
 
@@ -40,31 +48,72 @@ export function teamAllowed(ids: string[], tenantId: string, link = linkOf): boo
   return ids.length > 0 && ids.every((id) => link(id)?.tenantId === tenantId);
 }
 
-export function caseFrame(roomId: string, c: RoomCase | null) {
-  return c
-    ? {
-        type: "fathom:case",
-        roomId,
-        open: true,
-        caseId: c.caseId,
-        client: c.client,
-        audience: c.audience,
-        by: c.hostName,
-        paused: c.paused,
-      }
-    : { type: "fathom:case", roomId, open: false };
+const onTeam = (c: RoomCase, id: string, link = linkOf) =>
+  id === c.hostId || link(id)?.tenantId === c.tenantId;
+
+/** Whether this person may see what's open here. */
+export function maySee(c: RoomCase, id: string, locked: boolean, link = linkOf): boolean {
+  return onTeam(c, id, link) || (c.audience === "client" && (locked || c.shown.has(id)));
 }
 
-export function setRoomCase(roomId: string, c: RoomCase | null) {
+/** Who walked in after the deck was opened and hasn't been answered yet. */
+export function waitingOn(room: any, c: RoomCase, link = linkOf) {
+  if (c.audience !== "client") return [];
+  return presentIds(room)
+    .filter((id) => !maySee(c, id, !!room.locked, link) && !c.notNow.has(id))
+    .map((id) => ({ id, name: String(room.users.get(id)?.name || "Someone").slice(0, 60) }));
+}
+
+/** What's open, as this person is told it. */
+export function caseFrame(roomId: string, c: RoomCase | null, viewerId: string, link = linkOf) {
+  if (!c) return { type: "fathom:case", roomId, open: false };
+  const room: any = rooms.get(roomId);
+  const sees = maySee(c, viewerId, !!room?.locked, link);
+  return {
+    type: "fathom:case",
+    roomId,
+    open: true,
+    caseId: sees ? c.caseId : "",
+    client: sees ? c.client : "",
+    audience: c.audience,
+    by: c.hostName,
+    paused: c.paused,
+    wait: c.audience === "client" && !sees,
+    asking: room && onTeam(c, viewerId, link) ? waitingOn(room, c, link) : [],
+  };
+}
+
+function tell(room: any, c: RoomCase | null) {
+  for (const s of room.sockets) send(s, caseFrame(room.roomId, c, s.user?.id || ""));
+}
+
+export function setRoomCase(roomId: string, fresh: NewCase | null) {
   const room = rooms.get(roomId);
-  if (c) {
-    c.paused = c.audience === "team" && !teamAllowed(presentIds(room), c.tenantId);
+  let c: RoomCase | null = null;
+  if (fresh) {
+    const ids = presentIds(room);
+    c = { ...fresh, shown: new Set(ids), notNow: new Set() };
+    c.paused = c.audience === "team" && !teamAllowed(ids, c.tenantId);
     open.set(roomId, c);
   } else open.delete(roomId);
-  if (room) broadcast(room, caseFrame(roomId, c));
+  if (room) tell(room, c);
 }
 
-// Someone came or went: a team view pauses or resumes; an empty room closes it.
+/** The case's team answers for someone who walked in. False when it isn't theirs to say. */
+export function answerFor(roomId: string, byId: string, userId: string, yes: boolean): boolean {
+  const c = open.get(roomId);
+  const room: any = rooms.get(roomId);
+  if (!c || !room || c.audience !== "client" || !onTeam(c, byId)) return false;
+  if (yes) {
+    c.shown.add(userId);
+    c.notNow.delete(userId);
+  } else c.notNow.add(userId);
+  tell(room, c);
+  return true;
+}
+
+// Someone came or went: a team view pauses or resumes, a client deck asks about
+// whoever is new; an empty room closes it.
 onPresenceChange((room: any) => {
   const c = open.get(room.roomId);
   if (!c) return;
@@ -73,10 +122,14 @@ onPresenceChange((room: any) => {
     open.delete(room.roomId);
     return;
   }
-  if (c.audience !== "team") return;
-  const paused = !teamAllowed(ids, c.tenantId);
-  if (paused !== c.paused) {
+  if (c.audience === "team") {
+    const paused = !teamAllowed(ids, c.tenantId);
+    if (paused === c.paused) return;
     c.paused = paused;
-    broadcast(room, caseFrame(room.roomId, c));
+  } else {
+    // Let in at a locked door, they keep it if the door is opened later.
+    if (room.locked) for (const id of ids) c.shown.add(id);
+    for (const id of c.notNow) if (!ids.includes(id)) c.notNow.delete(id);
   }
+  tell(room, c);
 });

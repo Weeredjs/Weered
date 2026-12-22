@@ -4,7 +4,8 @@
 // lib/fathomRooms.ts). A floor admin linked to Fathom opens one of their cases:
 // the team view (only while everyone here is linked to that workspace; paused
 // for all when anyone else walks in) or the client deck (for whoever is here,
-// the client too). Each viewer loads Fathom's own page, minted for them, once.
+// the client too; someone who walks in later is shown it once the case's team
+// says so). Each viewer loads Fathom's own page, minted for them, once.
 // Nothing shows on Weered's own hosts.
 import { useCallback, useEffect, useRef, useState } from "react";
 import FathomAsk from "./FathomAsk";
@@ -22,6 +23,10 @@ type Frame = {
   audience?: "team" | "client";
   by?: string;
   paused?: boolean;
+  /** The client deck, for someone who walked in after it was opened. */
+  wait?: boolean;
+  /** For the case's team: who is waiting to be shown it. */
+  asking?: { id: string; name: string }[];
 };
 type Case = {
   caseId: string;
@@ -184,6 +189,12 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
       setSmall(false);
       return;
     }
+    if (frame.wait) {
+      minted.current = "";
+      setUrl("");
+      setViewNote(`${frame.by || "The host"} has been asked to show it to you.`);
+      return;
+    }
     if (frame.paused) {
       minted.current = "";
       setUrl("");
@@ -280,6 +291,8 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
       if (j?.open) setFrame(j);
     } else setPickNote(j?.message || "That case couldn't be opened here.");
   };
+  const answer = (userId: string, yes: boolean) =>
+    void post("/fathom/room/show", { roomId, userId, yes }).catch(() => {});
   const closeCase = async () => {
     const { status, j } = await post("/fathom/room/close", { roomId });
     if (status !== 200) setViewNote(j?.message || "Only the host can close it.");
@@ -410,8 +423,8 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
                     <span>
                       <b>Client deck</b>
                       <small>
-                        For everyone here, the client too. The deck as the client&apos;s own link
-                        shows it.
+                        For everyone here, the client too, as the client&apos;s own link shows it.
+                        If someone walks in later, you&apos;re asked first.
                       </small>
                     </span>
                   </label>
@@ -485,8 +498,9 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
 
           {frame.open && small && (
             <button className="frl-pill is-left" onClick={() => setSmall(false)}>
-              <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} /> {frame.client}{" "}
-              · Show the case
+              <img src="/brand/replyall/fathom.png" alt="" width={18} height={18} />{" "}
+              {frame.client || "A case"} ·{" "}
+              {frame.asking?.length ? `${frame.asking[0].name} is waiting` : "Show the case"}
             </button>
           )}
 
@@ -494,14 +508,14 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
           so taking its frame away and back would show it closed. */}
           {frame.open && (
             <div
-              className="frl-stage"
+              className={"frl-stage" + (frame.wait ? " is-wait" : "")}
               role="region"
               aria-label="Fathom case"
               style={small ? { display: "none" } : undefined}
             >
               <div className="frl-head">
                 <img src="/brand/replyall/fathom.png" alt="" width={20} height={20} />
-                <b>{frame.client}</b>
+                <b>{frame.client || "A case is open here"}</b>
                 <span className="frl-tag">
                   {frame.audience === "team" ? "Team view" : "Client deck"}
                 </span>
@@ -537,6 +551,19 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
                   </button>
                 )}
               </div>
+              {frame.asking?.map((a) => (
+                <div key={a.id} className="frl-ask" role="status">
+                  <span>
+                    <b>{a.name}</b> walked in after you opened this.
+                  </span>
+                  <button className="frl-btn frl-close" onClick={() => answer(a.id, true)}>
+                    Show them the deck
+                  </button>
+                  <button className="frl-btn" onClick={() => answer(a.id, false)}>
+                    Not now
+                  </button>
+                </div>
+              ))}
               <div className="frl-body">
                 {url ? (
                   <iframe
@@ -719,6 +746,9 @@ const CSS = `
 .frl-stage{position:fixed;left:50%;top:52%;transform:translate(-50%,-50%);z-index:75;width:min(1280px,94vw);height:min(860px,86vh);display:flex;flex-direction:column;border-radius:14px;overflow:hidden;background:#0A1D35;border:1px solid rgba(239,159,39,.35);box-shadow:0 24px 60px rgba(0,0,0,.55)}
 .frl-stage > .frl-head{padding:8px 12px;background:#0C2140;border-bottom:1px solid #1E3A5F;color:#EEF3F9}
 .frl-stage > .frl-head img{border-radius:4px}
+.frl-stage.is-wait{top:auto;bottom:76px;transform:translateX(-50%);width:min(560px,94vw);height:auto}
+.frl-ask{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;font-size:13.5px;color:#EEF3F9;background:rgba(239,159,39,.14);border-bottom:1px solid rgba(239,159,39,.35)}
+.frl-ask span{flex:1 1 200px}
 .frl-tag{padding:2px 8px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#14121F;background:#EF9F27;border-radius:999px}
 .frl-by{font-size:12px;color:rgba(233,238,245,.55)}
 .frl-btn{padding:5px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;color:#F6C36A;background:transparent;border:1px solid rgba(239,159,39,.45);border-radius:8px}

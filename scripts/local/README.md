@@ -99,3 +99,7 @@ bash apps/mobile/scripts/build.sh test
 ```
 
 Leave step 3 out and the emulator's app is on the live site, like anyone's.
+
+For calls, a LiveKit of your own (`livekit-server --dev`) and `LIVEKIT_URL=ws://127.0.0.1:7880` for
+the API. Never `livekit.weered.ca` there: the API asks that address for its rooms every minute, and
+on this computer it is the live one.

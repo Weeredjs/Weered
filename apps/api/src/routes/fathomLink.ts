@@ -9,6 +9,8 @@
 //   POST /fathom/room/open         a floor's host opens a case in a room
 //   POST /fathom/room/close        and closes it
 //   POST /fathom/room/view         a fresh single-use view for someone in it
+//   POST /fathom/room/show         the case's team shows the client deck to someone
+//                                  who walked in after it was opened, or not now
 //   POST /fathom/room/email        the client email, drafted by Fathom, to people here
 //                                  and any others; it lands as a draft, never sent
 //   GET  /fathom/room/pulse        who's on the case and what was done lately, for
@@ -36,7 +38,15 @@ import {
   publicLink,
   FATHOM_ORIGIN,
 } from "../lib/fathomLink";
-import { caseFrame, presentIds, roomCase, setRoomCase, teamAllowed } from "../lib/fathomRooms";
+import {
+  answerFor,
+  caseFrame,
+  maySee,
+  presentIds,
+  roomCase,
+  setRoomCase,
+  teamAllowed,
+} from "../lib/fathomRooms";
 import { rooms } from "../lib/roomState";
 import { isOfficeFloor } from "../lib/officeFloors";
 import { fathomOffOn } from "../lib/officeTenants";
@@ -211,9 +221,9 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
     const roomId = String((req.query as any)?.roomId || "").slice(0, 80);
     // A floor without Fathom says so, and its rooms show no Fathom at all.
     const lobbyId = (rooms.get(roomId) as any)?.lobbyId;
-    if (fathomOffOn(lobbyId)) return reply.send({ ...caseFrame(roomId, null), off: true });
-    if (!u || !roomWith(roomId, u.id)) return reply.send(caseFrame(roomId, null));
-    return reply.send(caseFrame(roomId, roomCase(roomId)));
+    if (fathomOffOn(lobbyId)) return reply.send({ ...caseFrame(roomId, null, ""), off: true });
+    if (!u || !roomWith(roomId, u.id)) return reply.send(caseFrame(roomId, null, ""));
+    return reply.send(caseFrame(roomId, roomCase(roomId), u.id));
   });
 
   app.post(
@@ -300,9 +310,21 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
         at: Date.now(),
         paused: false,
       });
-      return reply.send({ ok: true, ...caseFrame(roomId, roomCase(roomId)) });
+      return reply.send({ ok: true, ...caseFrame(roomId, roomCase(roomId), u.id) });
     },
   );
+
+  app.post("/fathom/room/show", async (req, reply) => {
+    const u = member(req);
+    if (!u) return reply.code(401).send({ ok: false, error: "sign_in" });
+    const b = ((req as any).body || {}) as Record<string, unknown>;
+    const roomId = String(b.roomId || "").slice(0, 80);
+    const userId = String(b.userId || "").slice(0, 80);
+    const room = roomWith(roomId, u.id);
+    if (!room?.users.has(userId) || !answerFor(roomId, u.id, userId, b.yes === true))
+      return reply.code(403).send({ ok: false, error: "role" });
+    return reply.send({ ok: true });
+  });
 
   app.post("/fathom/room/close", async (req, reply) => {
     const u = member(req);
@@ -466,7 +488,11 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
         if (!teamAllowed(presentIds(room), c.tenantId))
           return reply.code(409).send({ ok: false, error: "paused" });
         asUser = u.id;
-      } else asUser = c.hostId;
+      } else {
+        if (!maySee(c, u.id, !!room.locked))
+          return reply.code(403).send({ ok: false, error: "wait" });
+        asUser = c.hostId;
+      }
       const r = await fathomCall(asUser, "/api/replyall/views", {
         method: "POST",
         body: { caseId: c.caseId, audience: c.audience },
