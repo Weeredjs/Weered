@@ -1,8 +1,9 @@
 import { swallow } from "../lib/logger";
 import { prisma } from "../lib/prisma";
 import { RoomRole } from "@prisma/client";
-import { removeFromVoice } from "../lib/livekitAdmin";
-import { leaveRoom, rankIn, rankOf, roleOf } from "../lib/roomState";
+import { closeLiveRoom, putOutEverywhere, putOutOfRoom } from "../lib/putOut";
+import { isModOrOwner as runsRoom, leaveRoom, rankIn, rankOf, roleOf } from "../lib/roomState";
+import { enforceVoice, tellVoiceChanged } from "./voiceWs";
 import { isOfficeRoom } from "../lib/officeRooms";
 import { restoreOfficeRow } from "../lib/officeRows";
 import { isOfficeFloor } from "../lib/officeFloors";
@@ -11,6 +12,16 @@ import { mayActOn } from "../lib/roleLadder";
 
 /** How long a kick keeps someone out of the room. */
 export const KICK_MS = 10 * 60_000;
+const CLOSED = { code: 4004, reason: "room:closed" };
+
+/** A new rank counts in the call now, not when they next join it: a co-host made
+ *  one mid-session couldn't unmute in a listen-only room (hardening 2026-12-22). */
+export function voiceFollowsRank(room: any, userId: string, send: (ws: any, msg: any) => void) {
+  enforceVoice(room, runsRoom, userId);
+  // Where everyone speaks, nothing changes for their page, and being told would
+  // have it leave the call and come back.
+  if ((room.voiceMode || "OPEN") !== "OPEN") tellVoiceChanged(room, userId, send);
+}
 
 /** Mutes are kept on the room's row, so a deploy or an idle hour doesn't lift
  *  them (lib/roomState.ts loadRoom reads them back). */
@@ -77,35 +88,11 @@ export async function handleRoomClose(
     }
 
     if (room.pinned) {
-      for (const s of room.sockets) {
-        send(s, { type: "room:closed", roomId, by: ws.user.name });
-        try {
-          s.close(4004, "room:closed");
-        } catch (e) {
-          swallow(e);
-        }
-      }
-      room.users.clear();
-      room.sockets.clear();
-      room.msgs = [];
-      room.activeModule = null;
+      closeLiveRoom(roomId, { type: "room:closed", roomId, by: ws.user.name }, CLOSED);
       return;
     }
 
-    for (const s of room.sockets) {
-      send(s, { type: "room:closed", roomId, by: ws.user.name });
-      try {
-        s.close(4004, "room:closed");
-      } catch (e) {
-        swallow(e);
-      }
-    }
-
-    room.users.clear();
-    room.sockets.clear();
-    room.msgs = [];
-    room.activeModule = null;
-
+    closeLiveRoom(roomId, { type: "room:closed", roomId, by: ws.user.name }, CLOSED);
     try {
       await prisma.roomMessage.deleteMany({ where: { roomId } }).catch(swallow);
       await prisma.roomMember.deleteMany({ where: { roomId } }).catch(swallow);
@@ -114,7 +101,6 @@ export async function handleRoomClose(
       swallow(e);
     }
 
-    rooms.delete(roomId);
     // Closing a member's own office clears it; the office itself stays theirs.
     await restoreOfficeRow(roomId).catch(swallow);
 
@@ -333,54 +319,17 @@ export async function handleRoomMod(
     // not throw staff, or the owner, off every connection (fan-out audit,
     // 2026-11-13).
     if (!mayActOn(kickRole, await getGlobalRole(targetId))) return;
-    for (const r of rooms.values()) {
-      if (r.users.has(targetId) || r.mods.has(targetId)) {
-        // Kept out a while, like a room kick (a refresh walked them back in).
-        (r.kickedUntil ||= new Map()).set(targetId, Date.now() + KICK_MS);
-        r.users.delete(targetId);
-        r.mods.delete(targetId);
-        try {
-          for (const s of findSocketsByUser(r, targetId)) {
-            send(s, { type: "staff:kicked", roomId: r.roomId });
-            try {
-              s.roomId = undefined;
-            } catch (e) {
-              swallow(e);
-            }
-            try {
-              s.pendingRoomId = undefined;
-            } catch (e) {
-              swallow(e);
-            }
-            try {
-              s.close(4001, "staff:kick");
-            } catch (e) {
-              swallow(e);
-            }
-          }
-        } catch (e) {
-          swallow(e);
-        }
-        broadcast(r, { type: "presence:leave", roomId: r.roomId, userId: targetId });
+    // Kept out a while, like a room kick (a refresh walked them back in).
+    putOutEverywhere(targetId, {
+      clients: wss.clients,
+      notice: { type: "staff:kicked" },
+      close: { code: 4001, reason: "staff:kick" },
+      keepOutMs: KICK_MS,
+      after: (r) => {
         audit(r, { type: "staff:kick", actorId: kickActorId, actorName: kickActorName, targetId });
         publishState(r);
-      }
-    }
-    try {
-      for (const c of wss.clients) {
-        const s = c;
-        if (s?.user?.id && String(s.user.id) === targetId) {
-          send(s, { type: "staff:kicked" });
-          try {
-            s.close(4001, "staff:kick");
-          } catch (e) {
-            swallow(e);
-          }
-        }
-      }
-    } catch (e) {
-      swallow(e);
-    }
+      },
+    });
     return;
   }
 
@@ -457,7 +406,6 @@ export async function handleRoomMod(
     // A kick holds for a while: a refresh used to walk them straight back in
     // without ever knowing (James 2026-10-31). doJoin refuses until then.
     (room.kickedUntil ||= new Map()).set(targetId, Date.now() + KICK_MS);
-    room.users.delete(targetId);
     room.mods.delete(targetId);
     if (room.roomId !== "lobby") {
       void prisma.roomMember
@@ -467,21 +415,15 @@ export async function handleRoomMod(
         })
         .catch(swallow);
     }
-    for (const s of findSocketsByUser(room, targetId)) {
-      send(s, { type: "mod:kicked", ...where, minutes: KICK_MS / 60_000 });
-      // Out of room.sockets too: every broadcast iterates that set, so clearing
-      // s.roomId alone left the removed user receiving the room's chat
-      // (found 2026-09-26).
-      room.sockets.delete(s);
-      try {
-        s.roomId = undefined;
-      } catch (e) {
-        swallow(e);
-      }
-    }
-    // And out of the voice call, which the socket never controlled.
-    void removeFromVoice(room.roomId, targetId);
-    broadcast(room, { type: "presence:leave", roomId, userId: targetId });
+    if (
+      !putOutOfRoom(
+        room,
+        targetId,
+        { type: "mod:kicked", ...where, minutes: KICK_MS / 60_000 },
+        { send },
+      )
+    )
+      broadcast(room, { type: "presence:leave", roomId, userId: targetId });
     audit(room, { type: "mod:kick", actorId, actorName, targetId });
     publishState(room);
     return;
@@ -493,7 +435,6 @@ export async function handleRoomMod(
     if (!targetId || targetId === actorId || !(await outranks(targetId))) return;
     if (!roomForOneMore(room.banned, targetId)) return;
     room.banned.add(targetId);
-    room.users.delete(targetId);
     room.mods.delete(targetId);
     if (room.roomId !== "lobby") {
       // A banned moderator stops being one, saved too: the role used to come
@@ -512,21 +453,8 @@ export async function handleRoomMod(
         })
         .catch(swallow);
     }
-    for (const s of findSocketsByUser(room, targetId)) {
-      send(s, { type: "mod:banned", ...where });
-      // Out of room.sockets too: every broadcast iterates that set, so clearing
-      // s.roomId alone left the removed user receiving the room's chat
-      // (found 2026-09-26).
-      room.sockets.delete(s);
-      try {
-        s.roomId = undefined;
-      } catch (e) {
-        swallow(e);
-      }
-    }
-    // And out of the voice call, which the socket never controlled.
-    void removeFromVoice(room.roomId, targetId);
-    broadcast(room, { type: "presence:leave", roomId, userId: targetId });
+    if (!putOutOfRoom(room, targetId, { type: "mod:banned", ...where }, { send }))
+      broadcast(room, { type: "presence:leave", roomId, userId: targetId });
     audit(room, { type: "mod:ban", actorId, actorName, targetId });
     publishState(room);
     return;
@@ -564,6 +492,7 @@ export async function handleRoomMod(
     }
     audit(room, { type: "mod:promote", actorId, actorName, targetId });
     publishState(room);
+    voiceFollowsRank(room, targetId, send);
     // Lists re-sort and show the badge now, not at their next poll.
     broadcast(room, {
       type: "presence:role",
@@ -589,6 +518,7 @@ export async function handleRoomMod(
     }
     audit(room, { type: "mod:demote", actorId, actorName, targetId });
     publishState(room);
+    voiceFollowsRank(room, targetId, send);
     broadcast(room, {
       type: "presence:role",
       roomId,

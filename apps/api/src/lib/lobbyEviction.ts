@@ -1,5 +1,7 @@
-import { leaveRoom } from "./roomState";
+import { leaveRoom, rooms as liveRooms } from "./roomState";
+import { putOutOfRoom } from "./putOut";
 import { removeFromVoice } from "./livekitAdmin";
+import { isStaffRoomId, mayEnterStaffRoom } from "./staffRooms";
 import { forgetLobbyBan } from "./lobbyBanCache";
 
 /**
@@ -30,9 +32,12 @@ export function evictFromLobbyRooms(opts: {
   forgetLobbyBan(lobbyId, userId);
   let removed = 0;
   for (const [roomId, room] of rooms) {
-    // A lobby's rooms, plus its own chat container (the room whose id IS the lobby id).
-    if (room?.lobbyId !== lobbyId && roomId !== lobbyId) continue;
-    const minLevel = Number(room.minLevel) || 0;
+    // A lobby's rooms, plus its own chat container (the room whose id IS the
+    // lobby id) and its staff chat: someone removed from the staff went on
+    // reading there what was said about them (hardening 2026-12-22).
+    const staffChat = roomId === `@admin-${lobbyId}`;
+    if (room?.lobbyId !== lobbyId && roomId !== lobbyId && !staffChat) continue;
+    const minLevel = staffChat ? 3 : Number(room.minLevel) || 0;
     if (allowedLevel !== null && minLevel <= allowedLevel) continue;
     for (const s of [...room.sockets]) {
       if (s?.user?.id !== userId) continue;
@@ -44,9 +49,22 @@ export function evictFromLobbyRooms(opts: {
       leaveRoom(s);
       removed++;
     }
+    // Nor kept a place on the stage, or in the line for it.
+    room.voiceQueue?.delete(userId);
+    room.voiceSpeakers?.delete(userId);
     // Voice outlives navigation: the user can be in this room's call while their
     // socket is elsewhere, so remove them from every affected room's call.
     void removeFromVoice(roomId, userId);
   }
   return removed;
+}
+
+/** Out of the staff rooms this person may no longer enter: a Weered staff role
+ *  taken away left them reading the ops room and every lobby's staff chat. */
+export async function leaveStaffRooms(userId: string): Promise<void> {
+  for (const [roomId, room] of [...liveRooms]) {
+    if (!isStaffRoomId(roomId) || !room.users.has(userId)) continue;
+    if (await mayEnterStaffRoom(userId, roomId)) continue;
+    putOutOfRoom(room, userId, { type: "room:denied", roomId, reason: "level_required" });
+  }
 }

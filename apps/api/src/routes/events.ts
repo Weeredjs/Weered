@@ -1,6 +1,7 @@
 import { EventStatus } from "@prisma/client";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
+import { roleHere } from "../lib/floorStaff";
 import { randomUUID } from "crypto";
 import { isSafeLink } from "../lib/brandValues";
 import { isRealDate, sizeProblem } from "../lib/fieldSize";
@@ -69,7 +70,7 @@ export default async function eventsRoutes(app: FastifyInstance, opts: Opts) {
         where: { lobbyId_userId: { lobbyId, userId: u.id } },
       });
       if (member && (member.roleLevel ?? 1) >= 4) showAll = true;
-      const gr = await getGlobalRole(u.id);
+      const gr = roleHere(await getGlobalRole(u.id), u.id, lobbyId) as any;
       if (canAccessStaff(gr)) showAll = true;
     }
     const where: any = { lobbyId };
@@ -243,7 +244,9 @@ export default async function eventsRoutes(app: FastifyInstance, opts: Opts) {
             })
           : null;
       const may =
-        !!u && ((member?.roleLevel ?? 1) >= 4 || canAccessStaff(await getGlobalRole(u.id)));
+        !!u &&
+        ((member?.roleLevel ?? 1) >= 4 ||
+          canAccessStaff(roleHere(await getGlobalRole(u.id), u.id, event.lobbyId) as any));
       if (!may) return reply.code(404).send({ ok: false, error: "event_not_found" });
     }
     return reply.send({ ok: true, event });

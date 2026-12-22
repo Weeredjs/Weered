@@ -870,7 +870,7 @@ export async function rankOf(room: RoomState, userId: string, ifUnknown = 6): Pr
       prisma.user.findUnique({ where: { id: userId }, select: { globalRole: true } }),
       room.lobbyId ? lobbyLevelOf(userId, room.lobbyId) : Promise.resolve(0),
     ]);
-    const g = String(u?.globalRole || "").toUpperCase();
+    const g = roleHere(u?.globalRole, userId, room.lobbyId, room.roomId).toUpperCase();
     if (g === "GOD") return 6;
     if (g === "ADMIN" || g === "STAFF") return 5;
     if (isOwner(room, userId) || level >= 5) return 4;
@@ -1099,6 +1099,15 @@ export function leaveRoom(ws: Sock, how: "left" | "dropped" = "left") {
       const existed = room.users.delete(ws.user.id);
       if (existed) announcePresence(room, { type: "presence:leave", roomId, userId: ws.user.id });
       const userId = ws.user.id;
+      // Their raised hand goes with them; the line kept people who had left.
+      if (room.voiceQueue?.delete(userId))
+        broadcast(room, {
+          type: "voice:state",
+          roomId,
+          mode: room.voiceMode || "OPEN",
+          queue: Array.from(room.voiceQueue),
+          speakers: Array.from(room.voiceSpeakers || []),
+        });
       const guest = Boolean((ws.user as any).guest);
       // Out of the office's room, out of its call: the call is a separate
       // connection, and a visitor who walked out stayed in it. One whose

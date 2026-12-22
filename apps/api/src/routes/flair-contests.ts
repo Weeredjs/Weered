@@ -1,7 +1,7 @@
 import { FlairKind } from "@prisma/client";
 import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
-import { isStaffUser as sharedIsStaffUser } from "../lib/isStaffUser";
+import { isStaffUser as sharedIsStaffUser, staffHere } from "../lib/isStaffUser";
 import { isStaffRole } from "../lib/lobbyAuth";
 import { existsSync, mkdirSync, writeFileSync, readFileSync, unlinkSync } from "fs";
 import { join } from "path";
@@ -127,7 +127,7 @@ export default async function flairContestsRoutes(app: FastifyInstance, opts: Op
     userId: string,
     contest: { lobbyId: string | null; createdById: string },
   ): Promise<boolean> {
-    if (await isStaffUser(userId)) return true;
+    if (await staffHere(userId, contest.lobbyId)) return true;
     if (contest.createdById === userId) return true;
     if (contest.lobbyId && getLobbyRole) {
       const r = await getLobbyRole(userId, contest.lobbyId);
@@ -264,7 +264,7 @@ export default async function flairContestsRoutes(app: FastifyInstance, opts: Op
     const body: any = (req as any).body || {};
     const lobbyId = body.lobbyId ? String(body.lobbyId) : null;
 
-    let allowed = await isStaffUser(u.id);
+    let allowed = await staffHere(u.id, lobbyId);
     if (!allowed && lobbyId && getLobbyRole) {
       const r = await getLobbyRole(u.id, lobbyId);
       if (r === "OWNER" || r === "MOD") allowed = true;

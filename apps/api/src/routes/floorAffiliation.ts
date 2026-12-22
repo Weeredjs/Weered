@@ -23,7 +23,7 @@ import {
   readAff,
   writeAff,
 } from "../lib/floorAffiliation";
-import { isStaffUser } from "../lib/isStaffUser";
+import { staffHere } from "../lib/isStaffUser";
 
 const ORIGIN = "https://replyall.group";
 type Opts = { authFromHeader: (h?: string) => any };
@@ -201,7 +201,7 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
     // domain already on this floor's list stays. Looked up before the read
     // below, so nothing awaits between it and the write.
     const ownEmail = await verifiedEmailOf(u.id);
-    const staff = await isStaffUser(u.id);
+    const staff = await staffHere(u.id, f.id);
     const a = readAff();
     const fp = floorPeople(a, f.id);
     const takenBy = new Set(

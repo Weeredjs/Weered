@@ -49,6 +49,52 @@ export async function removeFromVoice(roomName: string, userId: string): Promise
 }
 
 /**
+ * Take a Weered user out of every call there is (a site ban or kick, a session
+ * that ended). A call can outlast the room it belongs to, so the voice server
+ * is asked which calls are running, not our own list.
+ */
+export async function removeFromAllVoice(userId: string): Promise<void> {
+  const c = serviceClient();
+  if (!c || !userId) return;
+  try {
+    const calls = await c.listRooms();
+    await Promise.all(calls.map((r) => removeFromVoice(r.name, userId)));
+  } catch (e) {
+    swallow(e);
+  }
+}
+
+/** End a room's call for everyone in it: the room itself has closed. */
+export async function endCall(roomName: string): Promise<void> {
+  const c = serviceClient();
+  if (!c || !roomName) return;
+  // "No such room" is the common case: nobody was in the call.
+  await c.deleteRoom(roomName).catch(swallow);
+}
+
+/** Who is in which call right now, as Weered ids. */
+export async function peopleInCalls(): Promise<{ roomId: string; userIds: string[] }[]> {
+  const c = serviceClient();
+  if (!c) return [];
+  try {
+    const calls = (await c.listRooms()).filter((r) => r.numParticipants > 0);
+    return await Promise.all(
+      calls.map(async (r) => ({
+        roomId: r.name,
+        userIds: [
+          ...new Set(
+            (await c.listParticipants(r.name).catch(() => [])).map((p) => userOf(p.identity)),
+          ),
+        ].filter(Boolean) as string[],
+      })),
+    );
+  } catch (e) {
+    swallow(e);
+    return [];
+  }
+}
+
+/**
  * Who may share a screen in a call (James 2026-12-12): anyone, or only the
  * room's hosts (its owner, moderators and staff; the office's host). Kept in
  * the voice server's own room, so it lasts the meeting, every device in the

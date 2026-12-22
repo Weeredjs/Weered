@@ -24,6 +24,7 @@ import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { sendMail } from "../lib/email";
 import { swallow } from "../lib/logger";
+import { refusedHere } from "../lib/lobbyBanGate";
 import { isOfficeFloor } from "../lib/officeFloors";
 import { active, book, icsCalendar, icsEvent, openSlots, type Booking } from "../lib/officeBooking";
 import {
@@ -661,6 +662,7 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
       const u = userOf(req);
       let who: { userId?: string; name: unknown; email: unknown };
       if (u) {
+        if (await refusedHere(reply, e.lobbyId, u.id)) return reply;
         const acct = await prisma.user.findUnique({
           where: { id: u.id },
           select: { email: true, name: true },

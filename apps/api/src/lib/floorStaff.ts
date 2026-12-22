@@ -1,4 +1,5 @@
 import { isOfficeFloor } from "./officeFloors";
+import { isMyOfficeRoom } from "./myOffice";
 import { isOfficeRoom } from "./officeRooms";
 
 // Reply All's floors are firms' paid spaces. Weered's own staff roles (STAFF,
@@ -25,9 +26,12 @@ export function floorStaff(userId: string | null | undefined, globalRole: unknow
 }
 
 /** A room or lobby on Reply All: a floor (its lobby, or the floor's own chat),
- *  or an office room. */
+ *  or an office room, a member's own one included wherever it stands. */
 export function onFloor(lobbyId?: string | null, roomId?: string | null): boolean {
-  return isOfficeFloor(lobbyId) || isOfficeFloor(roomId) || isOfficeRoom(String(roomId || ""));
+  const room = String(roomId || "");
+  return (
+    isOfficeFloor(lobbyId) || isOfficeFloor(roomId) || isOfficeRoom(room) || isMyOfficeRoom(room)
+  );
 }
 
 /**

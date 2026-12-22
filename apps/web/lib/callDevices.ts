@@ -122,6 +122,8 @@ export function soundOnTwinLeft(o: {
 }): "stay" | "back" | "claim" {
   if (!o.away) return "stay";
   if (o.others === 0) return "back";
-  if (o.holder && o.left === o.holder && o.micOpen) return "claim";
+  // The one with the sound left. A device with a mic takes it and says so; with
+  // none, each hears again (they all stayed silent), until one with a mic claims.
+  if (o.holder && o.left === o.holder) return o.micOpen ? "claim" : "back";
   return "stay";
 }

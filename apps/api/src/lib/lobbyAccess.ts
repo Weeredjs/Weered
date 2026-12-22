@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { isStaffUser } from "./isStaffUser";
+import { staffHere } from "./isStaffUser";
 import { swallow } from "./logger";
 
 /**
@@ -52,7 +52,7 @@ export async function canEnterGatedRoom(
   if (!minLevel || minLevel <= 0) return true;
   if (!user?.id || user.guest || user.host || !lobbyId) return false;
   try {
-    if (await isStaffUser(user.id)) return true;
+    if (await staffHere(user.id, lobbyId)) return true;
     return (await lobbyLevelOf(user.id, lobbyId)) >= minLevel;
   } catch (e) {
     swallow(e);
@@ -64,7 +64,7 @@ export async function canEnterGatedRoom(
  *  at Moderator (3) or above. The same test the RCON link uses. */
 export async function canManageLobby(userId: string, lobbyId: string): Promise<boolean> {
   try {
-    if (await isStaffUser(userId)) return true;
+    if (await staffHere(userId, lobbyId)) return true;
     const lobby = await prisma.lobby.findUnique({
       where: { id: lobbyId },
       select: { ownerId: true },

@@ -13,6 +13,9 @@ import { loginFailed, loginPaused, loginSucceeded } from "../lib/loginGuard";
 import bcrypt from "bcryptjs";
 import { tellOwnerOfJoin } from "../lib/growthSignals";
 import { endLobbyTier } from "../lib/lobbyTierEnd";
+import { grantLobbyTier, liveTierSub } from "../lib/lobbyTierGrant";
+import { swallow } from "../lib/logger";
+import { applyLobbyRank } from "../lib/lobbyRankLive";
 
 /** Lobby passwords are kept like any other password: hashed, so nobody can
  *  read one back (James 2026-11-01, red team finding 21). One saved before
@@ -84,8 +87,11 @@ export function registerLobbyJoin(
           ? await usableInvite(body.invite, "LOBBY", lobbyId)
           : null;
 
+      // They're paying for a tier here (they left and came back): the lock is
+      // open to them, and their rank comes back below.
+      const paying = await liveTierSub(lobbyId, u.id);
       // A member's place (routes/places.ts): its owner's gate decides.
-      if (invited) mode = "OPEN";
+      if (invited || paying) mode = "OPEN";
       else if (isPlaceId(lobbyId)) {
         const gate = gateOf(lobby);
         if (gate === "me")
@@ -154,21 +160,22 @@ export function registerLobbyJoin(
         });
         if (existingReq) {
           if (existingReq.status === "PENDING") return reply.send({ ok: true, pending: true });
-          if (existingReq.status === "DENIED") {
-            await prisma.lobbyJoinRequest.update({
-              where: { id: existingReq.id },
-              data: {
-                status: "PENDING",
-                message: String(body.message || "").slice(0, 500),
-                answers: (doorEntry as any) ?? Prisma.DbNull,
-                reviewedAt: null,
-                reviewedById: null,
-                reviewedByName: null,
-                denyReason: null,
-              },
-            });
-            return reply.send({ ok: true, pending: true, resubmitted: true });
-          }
+          // Turned down before, or let in once and since gone: they ask again
+          // on the same row (there is one per person). Someone approved who had
+          // left could never ask again (hardening 2026-12-22).
+          await prisma.lobbyJoinRequest.update({
+            where: { id: existingReq.id },
+            data: {
+              status: "PENDING",
+              message: String(body.message || "").slice(0, 500),
+              answers: (doorEntry as any) ?? Prisma.DbNull,
+              reviewedAt: null,
+              reviewedById: null,
+              reviewedByName: null,
+              denyReason: null,
+            },
+          });
+          return reply.send({ ok: true, pending: true, resubmitted: true });
         }
         const user = await prisma.user.findUnique({ where: { id: u.id }, select: { name: true } });
         await prisma.lobbyJoinRequest.create({
@@ -210,7 +217,15 @@ export function registerLobbyJoin(
       // The owner hears someone walked in (lib/growthSignals.ts).
       void tellOwnerOfJoin({ lobbyId, joinerId: u.id, joinerName: user?.name || u.name || "" });
 
-      return reply.send({ ok: true, role: member.role, roleLevel: member.roleLevel });
+      if (paying) await grantLobbyTier(paying, 0).catch(swallow);
+      const now = paying
+        ? await prisma.lobbyMember.findUnique({ where: { id: member.id } }).catch(() => null)
+        : null;
+      return reply.send({
+        ok: true,
+        role: (now || member).role,
+        roleLevel: (now || member).roleLevel,
+      });
     },
   );
 
@@ -239,6 +254,9 @@ export function registerLobbyJoin(
       }
 
       await prisma.lobbyMember.delete({ where: { id: member.id } });
+
+      // Out of the rooms that need a rank here, the staff chat among them.
+      applyLobbyRank(lobbyId, u.id, 0);
 
       // Stripe stops billing at the period's end; its webhook ends the tier.
       await endLobbyTier(lobbyId, u.id);
@@ -288,26 +306,46 @@ export function registerLobbyJoin(
       // Staff reviewing a lobby they don't belong to have no membership row.
       const reviewerId = ctx.member?.userId ?? ctx.user.id;
       const reviewerName = ctx.member?.name ?? ctx.user.name ?? "Staff";
-      await prisma.lobbyJoinRequest.update({
-        where: { id: reqId },
-        data: {
-          status: "APPROVED",
-          reviewedById: reviewerId,
-          reviewedByName: reviewerName,
-          reviewedAt: new Date(),
-        },
+      // Banned since they asked: nobody is let in past a ban.
+      const banned = await prisma.lobbyBan.findUnique({
+        where: { lobbyId_userId: { lobbyId: ctx.lobby.id, userId: jr.userId } },
+        select: { id: true },
       });
-      await prisma.lobbyMember.create({
-        data: {
-          lobbyId: ctx.lobby.id,
-          userId: jr.userId,
-          name: jr.userName,
-          role: "MEMBER",
-          roleLevel: 1,
-          // What they told the front door comes with them.
-          ...(jr.answers ? { door: jr.answers as any } : {}),
-        },
+      if (banned)
+        return reply.code(409).send({
+          ok: false,
+          error: "banned",
+          message: "They're banned here. Lift the ban first.",
+        });
+      // One reviewer wins, and the answer and the membership land together. A
+      // person who got in another way meanwhile keeps the rank they have.
+      const mine = await prisma.$transaction(async (tx) => {
+        const won = await tx.lobbyJoinRequest.updateMany({
+          where: { id: reqId, status: "PENDING" },
+          data: {
+            status: "APPROVED",
+            reviewedById: reviewerId,
+            reviewedByName: reviewerName,
+            reviewedAt: new Date(),
+          },
+        });
+        if (!won.count) return false;
+        await tx.lobbyMember.upsert({
+          where: { lobbyId_userId: { lobbyId: ctx.lobby.id, userId: jr.userId } },
+          update: {},
+          create: {
+            lobbyId: ctx.lobby.id,
+            userId: jr.userId,
+            name: jr.userName,
+            role: "MEMBER",
+            roleLevel: 1,
+            // What they told the front door comes with them.
+            ...(jr.answers ? { door: jr.answers as any } : {}),
+          },
+        });
+        return true;
       });
+      if (!mine) return reply.code(400).send({ ok: false, error: "already_reviewed" });
 
       await logLobbyAudit({
         lobbyId: ctx.lobby.id,
@@ -341,8 +379,10 @@ export function registerLobbyJoin(
         return reply.code(400).send({ ok: false, error: "already_reviewed" });
 
       const body = (req.body || {}) as any;
-      await prisma.lobbyJoinRequest.update({
-        where: { id: reqId },
+      // Only while it's still open: a no sent as another reviewer said yes left
+      // a member with a refused request.
+      const won = await prisma.lobbyJoinRequest.updateMany({
+        where: { id: reqId, status: "PENDING" },
         data: {
           status: "DENIED",
           reviewedById: ctx.member?.userId ?? ctx.user.id,
@@ -351,6 +391,7 @@ export function registerLobbyJoin(
           denyReason: String(body.reason || "").slice(0, 500) || null,
         },
       });
+      if (!won.count) return reply.code(400).send({ ok: false, error: "already_reviewed" });
 
       await logLobbyAudit({
         lobbyId: ctx.lobby.id,
@@ -397,6 +438,13 @@ export function registerLobbyJoin(
             joinPassword: null,
             moduleConfig: { ...cfg, gate: mode === "OPEN" ? "anyone" : "ask" },
           },
+        });
+        await logLobbyAudit({
+          lobbyId: ctx.lobby.id,
+          type: "join_mode_changed",
+          actorId: ctx.member?.userId ?? ctx.user.id,
+          actorName: ctx.member?.name ?? ctx.user.name ?? "Staff",
+          note: `Join mode set to ${mode}`,
         });
         return reply.send({ ok: true, joinMode: mode });
       }

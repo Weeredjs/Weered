@@ -24,7 +24,9 @@ import {
 } from "../lib/lobbyRoles";
 import { LEVEL_PERMS, hasLobbyPerm } from "../lib/lobbyPerms";
 import { evictFromLobbyRooms } from "../lib/lobbyEviction";
-import { broadcast as broadcastRoom, publishState, roleOf } from "../lib/roomState";
+import { closeLiveRoom } from "../lib/putOut";
+import { forgetLobbyBan } from "../lib/lobbyBanCache";
+import { applyLobbyRank } from "../lib/lobbyRankLive";
 import { registerLobbyPresence } from "./lobbyPresence";
 import { registerMeHome } from "./meHome";
 
@@ -450,7 +452,13 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
             .code(429)
             .send({ ok: false, error: "busy", message: "One lobby at a time." });
         creatingLobby.add(u.id);
-        setTimeout(() => creatingLobby.delete(u.id), 15_000);
+        const free = setTimeout(() => creatingLobby.delete(u.id), 15_000);
+        // Answered, whatever the answer: a name that was taken shouldn't hold
+        // up the next try (hardening 2026-12-22).
+        reply.raw.once("finish", () => {
+          clearTimeout(free);
+          creatingLobby.delete(u.id);
+        });
         // A member's place (routes/places.ts) never counts toward the limit.
         const ownedCount = await prisma.lobby.count({
           // A deleted lobby gives its slot back (lib/lobbyDelete.ts).
@@ -1179,32 +1187,8 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         targetId: targetUserId,
         note: `level ${newLevel}`,
       });
-      // A demotion takes effect in rooms they are already in, not just at next join.
-      evictFromLobbyRooms({
-        rooms,
-        send,
-        lobbyId: ctx.lobby.id,
-        userId: targetUserId,
-        allowedLevel: newLevel,
-        reason: "level_required",
-      });
-      // The new rank shows, and works, in the rooms they are in right now: it
-      // was read only at join, so a promoted moderator had no powers and no
-      // badge until they rejoined (2026-10-31).
-      for (const r of rooms.values()) {
-        if (r.lobbyId !== ctx.lobby.id) continue;
-        const entry = r.users.get(targetUserId);
-        if (!entry) continue;
-        entry.lobbyRoleLevel = newLevel;
-        broadcastRoom(r, {
-          type: "presence:role",
-          roomId: r.roomId,
-          userId: targetUserId,
-          role: roleOf(r, targetUserId),
-          lobbyRoleLevel: newLevel,
-        });
-        publishState(r);
-      }
+      // In the rooms they are in right now too, not just at next join.
+      applyLobbyRank(ctx.lobby.id, targetUserId, newLevel);
       return reply.send({ ok: true, userId: targetUserId, roleLevel: newLevel });
     },
   );
@@ -1295,6 +1279,13 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         update: { reason },
         create: { lobbyId: ctx.lobby.id, userId: targetUserId, reason },
       });
+      // A request of theirs still waiting is answered by the ban.
+      await prisma.lobbyJoinRequest
+        .updateMany({
+          where: { lobbyId: ctx.lobby.id, userId: targetUserId, status: "PENDING" },
+          data: { status: "DENIED", reviewedById: ctx.user.id, reviewedAt: new Date() },
+        })
+        .catch(swallow);
       await logLobbyAudit({
         lobbyId: ctx.lobby.id,
         type: "member_banned",
@@ -1333,6 +1324,7 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
       await prisma.lobbyBan.deleteMany({
         where: { lobbyId: ctx.lobby.id, userId: targetUserId },
       });
+      forgetLobbyBan(ctx.lobby.id, targetUserId); // now, not in half a minute
       await logLobbyAudit({
         lobbyId: ctx.lobby.id,
         type: "member_unbanned",
@@ -1459,18 +1451,11 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         });
       if (isMyOfficeRoom(roomId))
         return reply.code(403).send({ ok: false, error: "members_office" });
-      const liveRoom = rooms.get(roomId);
-      if (liveRoom) {
-        for (const s of liveRoom.sockets) {
-          send(s, { type: "room:deleted", roomId });
-          try {
-            s.close(4000, "room:deleted");
-          } catch (e) {
-            swallow(e);
-          }
-        }
-        rooms.delete(roomId);
-      }
+      closeLiveRoom(
+        roomId,
+        { type: "room:deleted", roomId },
+        { code: 4000, reason: "room:deleted" },
+      );
       await prisma.room.delete({ where: { id: roomId } });
       await logLobbyAudit({
         lobbyId: ctx.lobby.id,

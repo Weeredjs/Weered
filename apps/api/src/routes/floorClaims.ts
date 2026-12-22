@@ -12,7 +12,7 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { log, swallow } from "../lib/logger";
-import { isStaffUser } from "../lib/isStaffUser";
+import { staffHere } from "../lib/isStaffUser";
 import { isOfficeFloor } from "../lib/officeFloors";
 import { readTenants, writeTenants } from "../lib/officeTenants";
 import { floorPeople, readAff, writeAff } from "../lib/floorAffiliation";
@@ -39,13 +39,13 @@ export default async function floorClaimRoutes(app: FastifyInstance, opts: Opts)
   };
   const staff = async (req: any) => {
     const u = member(req);
-    return u && (await isStaffUser(u.id)) ? u : null;
+    return u && (await staffHere(u.id, String(req.params?.id || ""))) ? u : null;
   };
   /** Someone who already runs the floor (its admins) or Reply All's staff: a
    *  hand-over link is for the person it names, never spent by them (James
    *  12-06 opened Canadian Shield's while changing its logo). */
   const runsIt = async (userId: string, floorId: string) => {
-    if (await isStaffUser(userId)) return true;
+    if (await staffHere(userId, floorId)) return true;
     const m = await prisma.lobbyMember
       .findUnique({
         where: { lobbyId_userId: { lobbyId: floorId, userId } },

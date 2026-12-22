@@ -144,7 +144,9 @@ describe("soundOnTwinLeft", () => {
   });
   it("the holder left and two remain: one with a mic takes it and says so", () => {
     expect(soundOnTwinLeft({ ...base, others: 1, micOpen: true })).toBe("claim");
-    expect(soundOnTwinLeft({ ...base, others: 1, micOpen: false })).toBe("stay");
+    // Without a mic it hears again; one with a mic claims it straight after. Two
+    // with none both stayed silent (hardening 2026-12-22).
+    expect(soundOnTwinLeft({ ...base, others: 1, micOpen: false })).toBe("back");
   });
   it("a device that didn't hold the sound left: nothing changes", () => {
     expect(soundOnTwinLeft({ ...base, left: "u~laptop", others: 1, micOpen: true })).toBe("stay");

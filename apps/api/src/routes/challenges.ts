@@ -1,11 +1,12 @@
 import { isStaffRole } from "../lib/lobbyAuth";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
+import { roleHere } from "../lib/floorStaff";
 import { z } from "zod";
 import { LobbyRole, GlobalRole } from "@prisma/client";
 import { isRealDate, sizeProblem } from "../lib/fieldSize";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
-import { lobbyBanGate } from "../lib/lobbyBanGate";
+import { lobbyBanGate, refusedHere } from "../lib/lobbyBanGate";
 
 // What a challenge may hold (lib/fieldSize.ts). The longest live title is 74
 // characters, description 239, and objectives 750 as JSON.
@@ -89,6 +90,7 @@ export default async function challengesRoutes(app: FastifyInstance, opts: Opts)
       });
       if (!instance || instance.status !== "ACTIVE")
         return reply.code(400).send({ ok: false, error: "challenge_not_active" });
+      if (await refusedHere(reply, instance.definition.lobbyId, u.id)) return reply;
       if (instance.endsAt && new Date() > instance.endsAt)
         return reply.code(400).send({ ok: false, error: "challenge_expired" });
 
@@ -200,7 +202,7 @@ export default async function challengesRoutes(app: FastifyInstance, opts: Opts)
     userId: string,
     def: { lobbyId: string | null; createdById: string },
   ): Promise<boolean> {
-    const role = await getGlobalRole(userId);
+    const role = roleHere(await getGlobalRole(userId), userId, def.lobbyId) as GlobalRole;
     if (canAccessStaff(role)) return true;
     if (def.createdById === userId) return true;
     if (def.lobbyId) {
@@ -223,7 +225,7 @@ export default async function challengesRoutes(app: FastifyInstance, opts: Opts)
       // Sizes first (lib/fieldSize.ts): this stored whatever it was sent.
       const big = sizeProblem(body, CHALLENGE_LIMITS);
       if (big) return reply.code(400).send({ ok: false, ...big });
-      const role = await getGlobalRole(u.id);
+      const role = roleHere(await getGlobalRole(u.id), u.id, String(body.lobbyId || ""));
       const isStaff = isStaffRole(role);
       if (!isStaff) {
         if (!body.lobbyId) return reply.code(403).send({ ok: false, error: "forbidden" });
@@ -293,7 +295,7 @@ export default async function challengesRoutes(app: FastifyInstance, opts: Opts)
           message: "Create challenges from inside a lobby.",
         });
 
-      const role = await getGlobalRole(u.id);
+      const role = roleHere(await getGlobalRole(u.id), u.id, lobbyId);
       const isStaff = isStaffRole(role);
       if (!isStaff) {
         const lobby = await prisma.lobby.findUnique({

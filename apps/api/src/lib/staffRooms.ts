@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import { roleHere } from "./floorStaff";
 import { lobbyLevelOf } from "./lobbyAccess";
 
 /**
@@ -8,7 +9,7 @@ import { lobbyLevelOf } from "./lobbyAccess";
  *
  * - `@ops`: Weered's own staff, SUPPORT and up.
  * - `@admin-<lobby>`: that lobby's moderators and up (level 3+), or Weered's
- *   staff, who moderate everywhere.
+ *   staff, who moderate everywhere but on Reply All's floors (lib/floorStaff.ts).
  *
  * The role is read from the database, not the socket's copy, so a demotion
  * takes effect at once.
@@ -28,9 +29,10 @@ export async function mayEnterStaffRoom(
   const u = await prisma.user
     .findUnique({ where: { id: userId }, select: { globalRole: true } })
     .catch(() => null);
-  if (GLOBAL_STAFF.includes(String(u?.globalRole || ""))) return true;
-  if (roomId === "@ops") return false;
+  const role = String(u?.globalRole || "");
+  if (roomId === "@ops") return GLOBAL_STAFF.includes(role);
   const lobbyId = roomId.slice("@admin-".length);
   if (!lobbyId) return false;
+  if (GLOBAL_STAFF.includes(roleHere(role, userId, lobbyId))) return true;
   return (await lobbyLevelOf(userId, lobbyId).catch(() => 0)) >= 3;
 }

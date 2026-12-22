@@ -2,7 +2,8 @@ import { swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
-import { lobbyBanGate } from "../lib/lobbyBanGate";
+import { roleHere } from "../lib/floorStaff";
+import { lobbyBanGate, refusedHere } from "../lib/lobbyBanGate";
 
 /**
  * LFG metadata was stored as sent, any shape and any size, and served back in
@@ -171,6 +172,7 @@ export default async function lfgRoutes(app: FastifyInstance, opts: Opts) {
 
       const post = await prisma.lfgPost.findUnique({ where: { id: postId } });
       if (!post) return reply.code(404).send({ ok: false, error: "not_found" });
+      if (await refusedHere(reply, post.lobbyId, u.id)) return reply;
       if (post.status !== "OPEN")
         return reply
           .code(400)
@@ -240,7 +242,7 @@ export default async function lfgRoutes(app: FastifyInstance, opts: Opts) {
       const post = await prisma.lfgPost.findUnique({ where: { id: postId } });
       if (!post) return reply.code(404).send({ ok: false, error: "not_found" });
 
-      const gr = await getGlobalRole(u.id);
+      const gr = roleHere(await getGlobalRole(u.id), u.id, post.lobbyId);
       if (post.userId !== u.id && !canAccessStaff(gr)) {
         return reply.code(403).send({ ok: false, error: "not_owner" });
       }
@@ -265,6 +267,7 @@ export default async function lfgRoutes(app: FastifyInstance, opts: Opts) {
       const index = Number((req as any).params?.index);
       const post = await prisma.lfgPost.findUnique({ where: { id: postId } });
       if (!post) return reply.code(404).send({ ok: false, error: "not_found" });
+      if (await refusedHere(reply, post.lobbyId, u.id)) return reply;
       if (!Array.isArray(post.roleSlots) || post.roleSlots.length === 0)
         return reply.code(400).send({ ok: false, error: "not_a_role_post" });
       if (post.status === "CLOSED" || post.status === "COMPLETED")

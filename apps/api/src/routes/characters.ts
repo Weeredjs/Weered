@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
+import { roleHere } from "../lib/floorStaff";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -106,9 +107,12 @@ async function isDMForCharacter(
   canAccessStaff: Opts["canAccessStaff"],
 ): Promise<boolean> {
   if (!c.roomId) return false;
-  const role = await getGlobalRole(userId);
+  const room = await prisma.room.findUnique({
+    where: { id: c.roomId },
+    select: { ownerId: true, lobbyId: true },
+  });
+  const role = roleHere(await getGlobalRole(userId), userId, room?.lobbyId, c.roomId);
   if (canAccessStaff(role)) return true;
-  const room = await prisma.room.findUnique({ where: { id: c.roomId }, select: { ownerId: true } });
   return !!room && room.ownerId === userId;
 }
 
@@ -176,11 +180,11 @@ export default async function characterRoutes(app: FastifyInstance, opts: Opts) 
     const mineOnly = q.mine === "1" || q.mine === "true";
 
     if (roomId && !mineOnly) {
-      const role = await getGlobalRole(u.id);
       const room = await prisma.room.findUnique({
         where: { id: roomId },
-        select: { ownerId: true },
+        select: { ownerId: true, lobbyId: true },
       });
+      const role = roleHere(await getGlobalRole(u.id), u.id, room?.lobbyId, roomId);
       const isDM = canAccessStaff(role) || room?.ownerId === u.id;
       if (isDM) {
         const chars = await prisma.character.findMany({

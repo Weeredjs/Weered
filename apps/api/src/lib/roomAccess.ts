@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { isStaffUser } from "./isStaffUser";
+import { staffHere } from "./isStaffUser";
 import { canEnterGatedRoom, canManageLobby } from "./lobbyAccess";
 import { swallow } from "./logger";
 
@@ -40,18 +40,18 @@ export async function roomIfEnterable(
   try {
     const room = await prisma.room.findUnique({ where: { id: roomId }, select: ROOM_SELECT });
     if (!room) return null;
-    if (room.lobbyId) {
+    const staff = await staffHere(user.id, room.lobbyId, roomId);
+    if (room.lobbyId && !staff) {
       const ban = await prisma.lobbyBan.findUnique({
         where: { lobbyId_userId: { lobbyId: room.lobbyId, userId: user.id } },
         select: { id: true },
       });
-      if (ban && !(await isStaffUser(user.id))) return null;
+      if (ban) return null;
     }
     if (!(await canEnterGatedRoom(user, room.lobbyId, room.minLevel || 0))) return null;
     // The room's own door too (fan-out audit, 2026-11-13): someone banned from
     // the room, or a room with a password or a lock that this person never
     // got through, is not entered by asking a route instead of the socket.
-    const staff = await isStaffUser(user.id);
     if (!staff) {
       const [ban, door] = await Promise.all([
         prisma.roomBan.findUnique({
@@ -104,7 +104,7 @@ export async function mayReadRoom(
 export async function managesRoom(room: AccessRoom, userId: string): Promise<boolean> {
   if (room.ownerId && room.ownerId === userId) return true;
   if (room.lobbyId) return canManageLobby(userId, room.lobbyId); // staff included
-  return isStaffUser(userId);
+  return staffHere(userId, null, room.id);
 }
 
 /** Is this user the DM of the campaign bound to the room? */

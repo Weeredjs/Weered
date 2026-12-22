@@ -385,7 +385,7 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
       const r: any = await prisma.room.findUnique({ where: { id: roomId } });
       if (!r) return reply.code(404).send({ ok: false, error: "not_found" });
 
-      const globalRole = String((await getGlobalRole(u.id)) || "USER").toUpperCase();
+      const globalRole = roleHere(await getGlobalRole(u.id), u.id, r.lobbyId, roomId).toUpperCase();
       const isStaff = ["GOD", "ADMIN", "STAFF", "SUPPORT"].includes(globalRole);
       // A room's owner who is banned from its community owns nothing there.
       const isOwner = r.ownerId && r.ownerId === u.id && !(await isLobbyBanned(r.lobbyId, u.id));

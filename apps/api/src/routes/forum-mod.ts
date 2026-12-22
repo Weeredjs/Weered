@@ -1,8 +1,11 @@
 import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
+import { roleHere } from "../lib/floorStaff";
+import { logLobbyAudit } from "../lib/lobbyAudit";
 import { MEMBER_FLAGS, patternIsSlow, regexAllowance, testWithin } from "../lib/timedRegex";
 import {
+  type GlobalRole,
   LobbyRole,
   ForumReportReason,
   ForumReportStatus,
@@ -69,7 +72,7 @@ async function isLobbyModOrStaff(
   lobbyId: string | null,
   opts: Opts,
 ): Promise<{ ok: boolean; isOwner: boolean; isStaff: boolean }> {
-  const role = await opts.getGlobalRole(userId);
+  const role = roleHere(await opts.getGlobalRole(userId), userId, lobbyId) as GlobalRole;
   if (opts.canAccessStaff(role)) return { ok: true, isOwner: false, isStaff: true };
   if (!lobbyId) return { ok: false, isOwner: false, isStaff: false };
   const lr = await opts.getLobbyRole(userId, lobbyId);
@@ -78,7 +81,7 @@ async function isLobbyModOrStaff(
   return { ok: isMod, isOwner, isStaff: false };
 }
 async function isLobbyOwnerOrStaff(userId: string, lobbyId: string, opts: Opts): Promise<boolean> {
-  const role = await opts.getGlobalRole(userId);
+  const role = roleHere(await opts.getGlobalRole(userId), userId, lobbyId) as GlobalRole;
   if (opts.canAccessStaff(role)) return true;
   const lr = await opts.getLobbyRole(userId, lobbyId);
   return lr === LobbyRole.OWNER;
@@ -263,16 +266,20 @@ export async function autoModTick() {
     const now = new Date();
     const locked = await prisma.forumPost.findMany({
       where: { locked: true },
-      select: { id: true, lobbyId: true, tags: true },
+      select: { id: true, lobbyId: true },
     });
     for (const p of locked) {
-      const t: any = p.tags;
-      const ua = t && typeof t === "object" ? t.unlockAt : null;
+      // The moment is kept on the lock's own record. It used to be put into the
+      // post's tags, which turned the list into something no page could show:
+      // locking a post took its tags off for good (hardening 2026-12-22).
+      const lock = await prisma.forumModAction.findFirst({
+        where: { targetType: "POST", targetId: p.id, kind: "POST_LOCK" },
+        orderBy: { createdAt: "desc" },
+        select: { meta: true },
+      });
+      const ua = (lock?.meta as any)?.unlockAt;
       if (ua && new Date(ua).getTime() <= now.getTime()) {
-        await prisma.forumPost.update({
-          where: { id: p.id },
-          data: { locked: false, tags: { ...t, unlockAt: null } },
-        });
+        await prisma.forumPost.update({ where: { id: p.id }, data: { locked: false } });
         await recordModAction(
           p.lobbyId || null,
           "system",
@@ -287,6 +294,23 @@ export async function autoModTick() {
   } catch (e) {
     swallow(e);
   }
+}
+
+/** A change to a lobby's rules goes in its log, like every other setting. */
+function ruleAudit(
+  by: { id: string; name?: string },
+  lobbyId: string,
+  type: string,
+  rule: { id: string; name: string; kind: unknown; action: unknown; enabled: boolean },
+) {
+  void logLobbyAudit({
+    lobbyId,
+    type,
+    actorId: by.id,
+    actorName: by.name || "",
+    targetId: rule.id,
+    note: `${rule.name} (${rule.kind}, ${rule.action}${rule.enabled ? "" : ", off"})`,
+  }).catch(swallow);
 }
 
 export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
@@ -475,16 +499,14 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
     }
     const post = await prisma.forumPost.findUnique({
       where: { id },
-      select: { id: true, lobbyId: true, tags: true },
+      select: { id: true, lobbyId: true },
     });
     if (!post) return reply.code(404).send({ error: "not_found" });
     const perm = await isLobbyModOrStaff(u.id, post.lobbyId, opts);
     if (!perm.ok) return reply.code(403).send({ error: "forbidden" });
-    const tags = (post.tags && typeof post.tags === "object" ? post.tags : {}) as any;
-    const newTags = { ...tags, unlockAt: unlockAt ? unlockAt.toISOString() : null };
-    await prisma.forumPost.update({ where: { id }, data: { locked: true, tags: newTags } });
+    await prisma.forumPost.update({ where: { id }, data: { locked: true } });
     await recordModAction(post.lobbyId, u.id, "POST_LOCK", "POST", id, reason, {
-      unlockAt: newTags.unlockAt,
+      unlockAt: unlockAt ? unlockAt.toISOString() : null,
     });
     return reply.send({ ok: true });
   });
@@ -495,16 +517,12 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
     const id = String((req as any).params?.id || "");
     const post = await prisma.forumPost.findUnique({
       where: { id },
-      select: { id: true, lobbyId: true, tags: true },
+      select: { id: true, lobbyId: true },
     });
     if (!post) return reply.code(404).send({ error: "not_found" });
     const perm = await isLobbyModOrStaff(u.id, post.lobbyId, opts);
     if (!perm.ok) return reply.code(403).send({ error: "forbidden" });
-    const tags = (post.tags && typeof post.tags === "object" ? post.tags : {}) as any;
-    await prisma.forumPost.update({
-      where: { id },
-      data: { locked: false, tags: { ...tags, unlockAt: null } },
-    });
+    await prisma.forumPost.update({ where: { id }, data: { locked: false } });
     await recordModAction(post.lobbyId, u.id, "POST_UNLOCK", "POST", id, "");
     return reply.send({ ok: true });
   });
@@ -663,6 +681,7 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
           createdById: u.id,
         },
       });
+      ruleAudit(u, lobbyId, "automod_rule_add", rule);
       return reply.send({ ok: true, rule });
     },
   );
@@ -705,6 +724,7 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
         if (cfg.error) return reply.code(400).send({ error: cfg.error, message: cfg.message });
       }
       const rule = await prisma.forumAutoModRule.update({ where: { id }, data });
+      ruleAudit(u, existing.lobbyId, "automod_rule_edit", rule);
       return reply.send({ ok: true, rule });
     },
   );
@@ -718,6 +738,7 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
     const isOwner = await isLobbyOwnerOrStaff(u.id, existing.lobbyId, opts);
     if (!isOwner) return reply.code(403).send({ error: "forbidden" });
     await prisma.forumAutoModRule.delete({ where: { id } });
+    ruleAudit(u, existing.lobbyId, "automod_rule_remove", existing);
     return reply.send({ ok: true });
   });
 }

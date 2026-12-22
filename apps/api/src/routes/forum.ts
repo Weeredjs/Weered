@@ -1,5 +1,6 @@
 import { indexable } from "../lib/discoverability";
 import { swallow } from "../lib/logger";
+import { roleHere } from "../lib/floorStaff";
 import type { FastifyInstance } from "fastify";
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from "fs";
 import { join } from "path";
@@ -10,7 +11,7 @@ import { screenUpload } from "../lib/imageModeration";
 import { prisma } from "../lib/prisma";
 import { canManageLobby } from "../lib/lobbyAccess";
 import { z } from "zod";
-import { LobbyRole } from "@prisma/client";
+import { GlobalRole, LobbyRole } from "@prisma/client";
 import { applyAutoModSideEffects, fileAutoModReport } from "./forum-mod";
 import { listedBody } from "../lib/forumPreview";
 import { safeFileName } from "../lib/safeFileName";
@@ -86,7 +87,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     userId: string,
     post: { lobbyId: string | null; authorId: string },
   ): Promise<{ canDelete: boolean; canLock: boolean; canPin: boolean; canAnnounce: boolean }> {
-    const globalRole = await getGlobalRole(userId);
+    const globalRole = roleHere(await getGlobalRole(userId), userId, post.lobbyId) as GlobalRole;
     if (canAccessStaff(globalRole))
       return { canDelete: true, canLock: true, canPin: true, canAnnounce: true };
     const isAuthor = post.authorId === userId;
@@ -128,7 +129,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
 
     let viewerIsMod = false;
     if (u) {
-      const role = await getGlobalRole(u.id);
+      const role = roleHere(await getGlobalRole(u.id), u.id, lobbyId) as GlobalRole;
       if (canAccessStaff(role)) viewerIsMod = true;
       else if (lobbyId) {
         const lr = await getLobbyRole(u.id, lobbyId);
@@ -284,7 +285,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
         if (lobbyId && sec.lobbyId !== String(lobbyId).trim())
           return reply.code(400).send({ error: "Section does not belong to lobby" });
         if (sec.postsOnly) {
-          const gr = await getGlobalRole(u.id);
+          const gr = roleHere(await getGlobalRole(u.id), u.id, sec.lobbyId) as GlobalRole;
           let allowed = canAccessStaff(gr);
           if (!allowed) {
             const lr = await getLobbyRole(u.id, sec.lobbyId);
@@ -299,7 +300,11 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       if (!["BUG_REPORT", "FEATURE_REQUEST", "DISCUSSION", "ANNOUNCEMENT"].includes(cat))
         cat = "DISCUSSION";
       if (cat === "ANNOUNCEMENT") {
-        const globalRole = await getGlobalRole(u.id);
+        const globalRole = roleHere(
+          await getGlobalRole(u.id),
+          u.id,
+          lobbyId ? String(lobbyId).trim() : null,
+        ) as GlobalRole;
         let canAnnounce = canAccessStaff(globalRole);
         if (!canAnnounce && lobbyId) {
           const lr = await getLobbyRole(u.id, String(lobbyId).trim());
@@ -1097,7 +1102,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
   const SLUG_RE = /^[a-z0-9-]{1,30}$/;
 
   async function canModSectionLobby(userId: string, lobbyId: string): Promise<boolean> {
-    const gr = await getGlobalRole(userId);
+    const gr = roleHere(await getGlobalRole(userId), userId, lobbyId) as GlobalRole;
     if (canAccessStaff(gr)) return true;
     const lr = await getLobbyRole(userId, lobbyId);
     return lr === LobbyRole.OWNER || lr === LobbyRole.MOD;

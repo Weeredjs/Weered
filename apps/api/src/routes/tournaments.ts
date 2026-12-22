@@ -2,7 +2,7 @@ import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { z } from "zod";
-import { isStaffUser as sharedIsStaffUser } from "../lib/isStaffUser";
+import { isStaffUser as sharedIsStaffUser, staffHere } from "../lib/isStaffUser";
 import { isStaffRole } from "../lib/lobbyAuth";
 import { isRealDate, sizeProblem } from "../lib/fieldSize";
 import { lobbyBanGate } from "../lib/lobbyBanGate";
@@ -140,7 +140,7 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
           message: "A tournament needs a start and an end.",
         });
       const lobbyId = body.lobbyId || null;
-      const staff = await isStaffUser(u.id);
+      const staff = await staffHere(u.id, lobbyId);
 
       if (!staff) {
         if (!lobbyId) {

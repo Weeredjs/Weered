@@ -18,6 +18,37 @@ type Opts = {
   isModOrOwner: (room: any, userId?: string, globalRole?: string) => boolean;
 };
 
+/**
+ * The voice server holds the same rule the pass does (routes/voice.ts): open
+ * rooms let anyone speak; otherwise the owner, moderators and staff, and
+ * whoever is on the stage. Staff are known by their socket's role.
+ */
+export function enforceVoice(room: any, isModOrOwner: Opts["isModOrOwner"], only?: string) {
+  const roleOf = new Map<string, string>();
+  for (const sock of room.sockets || [])
+    if (sock.user?.id) roleOf.set(sock.user.id, sock.user.globalRole || "");
+  const mode = room.voiceMode || "OPEN";
+  const host = (uid: string) => isModOrOwner(room, uid, roleOf.get(uid));
+  void applyVoicePublish(
+    room.roomId,
+    (uid) => mode === "OPEN" || host(uid) || (mode === "QUEUED" && !!room.voiceSpeakers?.has(uid)),
+    only,
+    host,
+  );
+}
+
+/** Their page asks again what they may do in the call. */
+export function tellVoiceChanged(room: any, userId: string, send: Opts["send"]) {
+  for (const sock of room.sockets) {
+    if (sock.user?.id !== userId) continue;
+    try {
+      send(sock, { type: "voice:permission", roomId: room.roomId, userId });
+    } catch (e) {
+      swallow(e);
+    }
+  }
+}
+
 export function handleVoice(ws: any, msg: any, opts: Opts): void {
   const { broadcast, send, normalizeRoomId, rooms, isModOrOwner } = opts;
   function broadcastVoiceState(room: any) {
@@ -29,34 +60,8 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
       speakers: Array.from(room.voiceSpeakers || []),
     });
   }
-  // The voice server holds the same rule the pass does (routes/voice.ts): open
-  // rooms let anyone speak; otherwise the owner, moderators and staff, and
-  // whoever is on the stage. Staff are known by their socket's role.
-  function enforce(room: any, only?: string) {
-    const roleOf = new Map<string, string>();
-    for (const sock of room.sockets || [])
-      if (sock.user?.id) roleOf.set(sock.user.id, sock.user.globalRole || "");
-    const mode = room.voiceMode || "OPEN";
-    const host = (uid: string) => isModOrOwner(room, uid, roleOf.get(uid));
-    void applyVoicePublish(
-      room.roomId,
-      (uid) =>
-        mode === "OPEN" || host(uid) || (mode === "QUEUED" && !!room.voiceSpeakers?.has(uid)),
-      only,
-      host,
-    );
-  }
-  function pushVoicePermission(room: any, userId: string) {
-    for (const sock of room.sockets) {
-      if (sock.user?.id === userId) {
-        try {
-          send(sock, { type: "voice:permission", roomId: room.roomId, userId });
-        } catch (e) {
-          swallow(e);
-        }
-      }
-    }
-  }
+  const enforce = (room: any, only?: string) => enforceVoice(room, isModOrOwner, only);
+  const pushVoicePermission = (room: any, userId: string) => tellVoiceChanged(room, userId, send);
 
   if (msg.type === "voice:mode") {
     const roomId = normalizeRoomId(String(msg.roomId || ws.roomId || ""));

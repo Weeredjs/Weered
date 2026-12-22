@@ -1,6 +1,10 @@
 import { prisma } from "./prisma";
 import { log, swallow } from "./logger";
 import { rooms } from "./roomState";
+import { deletedLobbyIds } from "./lobbyDelete";
+import { staffHere } from "./isStaffUser";
+import { isLobbyBanned } from "./lobbyBanCache";
+import { lobbyLevelOf } from "./lobbyAccess";
 import { fetchSafe } from "./ssrfGuard";
 import { decodeEntities, stripTags } from "./htmlText";
 import { elementBlocks, findTags, firstInner, readCapped, tagAttrs } from "./htmlScan";
@@ -112,12 +116,16 @@ async function lobbyVoice(lobbyId: string) {
 
 // ── Scheduled posts ─────────────────────────────────────────────────────────
 
+/** A deleted lobby is quiet: its schedules, feeds and alerts went on pinging
+ *  people about a page that no longer opened. A restore brings them back. */
+const notDeleted = () => ({ lobbyId: { notIn: deletedLobbyIds() } });
+
 /** A post more than this late (the server was down) is skipped, not sent. */
 const LATE_MS = 30 * 60_000;
 
 async function runPosts(now: number) {
   const due = await prisma.lobbyAutomation.findMany({
-    where: { kind: "post", active: true, nextRunAt: { lte: new Date(now) } },
+    where: { kind: "post", active: true, nextRunAt: { lte: new Date(now) }, ...notDeleted() },
     take: 50,
   });
   for (const a of due) {
@@ -169,9 +177,20 @@ async function runPosts(now: number) {
 
 const ALERT_GAP_MS = 30 * 60_000;
 
+async function mayHearOf(userId: string, lobbyId: string, minLevel: number): Promise<boolean> {
+  try {
+    if (await staffHere(userId, lobbyId)) return true;
+    if (await isLobbyBanned(lobbyId, userId)) return false;
+    return (await lobbyLevelOf(userId, lobbyId)) >= Math.max(1, minLevel);
+  } catch (e) {
+    swallow(e);
+    return true; // a failed lookup never deletes someone's alert
+  }
+}
+
 async function runAlerts(now: number) {
   const alerts = await prisma.lobbyAutomation.findMany({
-    where: { kind: "alert", active: true },
+    where: { kind: "alert", active: true, ...notDeleted() },
     take: 5000,
   });
   for (const a of alerts) {
@@ -185,6 +204,12 @@ async function runAlerts(now: number) {
     // Someone already in the room doesn't need telling.
     const there = !!room?.users.has(a.createdById);
     if (ping && !there) {
+      // Still someone who may be told: a member who left, was banned or lost
+      // the rank a room needs kept hearing who was in it.
+      if (!(await mayHearOf(a.createdById, a.lobbyId, Number((room as any)?.minLevel) || 0))) {
+        await prisma.lobbyAutomation.deleteMany({ where: { id: a.id } }).catch(swallow);
+        continue;
+      }
       const link =
         spec.roomId === a.lobbyId
           ? `/lobby/${encodeURIComponent(a.lobbyId)}`
@@ -303,7 +328,7 @@ const FEED_EVERY_MS = { youtube: 10 * 60_000, rss: 10 * 60_000, twitch: 2 * 60_0
 
 async function runFeeds(now: number) {
   const due = await prisma.lobbyAutomation.findMany({
-    where: { kind: "feed", active: true, nextRunAt: { lte: new Date(now) } },
+    where: { kind: "feed", active: true, nextRunAt: { lte: new Date(now) }, ...notDeleted() },
     take: 100,
   });
   if (!due.length) return;

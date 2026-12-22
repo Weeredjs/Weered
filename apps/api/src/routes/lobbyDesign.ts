@@ -159,6 +159,15 @@ async function lobbyForHost(host: string): Promise<string | null> {
 export default async function lobbyDesignRoutes(app: FastifyInstance, opts: Opts) {
   const { authFromHeader, getGlobalRole, lobbyAdminAccess } = opts;
 
+  const domainAudit = (ctx: any, type: string, note: string) =>
+    void logLobbyAudit({
+      lobbyId: ctx.lobby.id,
+      type,
+      actorId: ctx.user.id,
+      actorName: ctx.user.name || "",
+      note,
+    }).catch(() => {});
+
   async function designer(req: any, reply: any) {
     const ctx = await lobbyAdminAccess(req, reply, 4);
     if (!ctx) return null;
@@ -324,6 +333,7 @@ export default async function lobbyDesignRoutes(app: FastifyInstance, opts: Opts
     });
     hostCache.delete(host);
     if (ctx.lobby.customDomain) hostCache.delete(ctx.lobby.customDomain);
+    domainAudit(ctx, "domain_set", `${ctx.lobby.customDomain || "none"} -> ${host}`);
     const origin = await addressesOf(ORIGIN_HOST);
     return reply.send({
       ok: true,
@@ -369,6 +379,8 @@ export default async function lobbyDesignRoutes(app: FastifyInstance, opts: Opts
         ? { domainStatus: "live", domainVerifiedAt: new Date() }
         : { domainStatus: "pending" },
     });
+    if (live !== (ctx.lobby.domainStatus === "live"))
+      domainAudit(ctx, live ? "domain_live" : "domain_down", host);
     hostCache.delete(host);
     return reply.send({
       ok: true,
@@ -391,6 +403,7 @@ export default async function lobbyDesignRoutes(app: FastifyInstance, opts: Opts
       where: { id: ctx.lobby.id },
       data: { customDomain: null, domainStatus: null, domainVerifiedAt: null },
     });
+    if (ctx.lobby.customDomain) domainAudit(ctx, "domain_removed", ctx.lobby.customDomain);
     return reply.send({ ok: true });
   });
 

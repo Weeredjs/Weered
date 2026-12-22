@@ -143,7 +143,7 @@ export default async function voiceRoutes(app: FastifyInstance, opts: Opts) {
       // (red team 2026-11-01, finding 8).
       {
         const g = String(globalRole || "").toUpperCase();
-        if (!(u as any).guest && !["STAFF", "ADMIN", "GOD"].includes(g)) {
+        if (!(u as any).guest && !isStaffRole(roleHere(g, u.id, room.lobbyId, room.roomId))) {
           const ban = await prisma.lobbyBan
             .findUnique({
               where: { lobbyId_userId: { lobbyId: room.lobbyId || room.roomId, userId: u.id } },

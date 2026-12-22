@@ -360,7 +360,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       audioRefs.current.forEach((el) => {
         el.muted = true;
       });
-      if (!mutedRef.current) {
+      // The mic itself is asked, not the button: one open while the button said
+      // Muted stayed open here, and the call heard both devices.
+      if (!mutedRef.current || room.localParticipant.isMicrophoneEnabled) {
         void room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
         mutedRef.current = true;
         setMuted(true);
@@ -448,7 +450,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({ roomId, device: callDeviceId() }),
         });
         if (!res.ok) throw new Error(`Token error ${res.status}`);
-        const { url, token, quality } = await res.json();
+        const { url, token, quality, canPublish } = await res.json();
         if (!token) throw new Error("No token returned");
         if (stale()) return;
         const q = streamSettings(quality);
@@ -642,10 +644,24 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         }
         readScreenRule();
         micOpenRef.current = false;
-        if (enableMic) {
+        // Not where only the hosts speak: asking for a mic there ended in "your
+        // mic didn't start", with nothing wrong with it.
+        if (enableMic && canPublish !== false) {
           try {
             await room.localParticipant.setMicrophoneEnabled(true);
             micOpenRef.current = true;
+            // The buttons say what the mic is doing. They kept the last call's
+            // Muted, so someone who joined with it on was heard and didn't know
+            // (hardening 2026-12-22).
+            mutedRef.current = false;
+            setMuted(false);
+            if (deafenedRef.current && !soundAwayRef.current) {
+              deafenedRef.current = false;
+              setDeafened(false);
+              audioRefs.current.forEach((el) => {
+                el.muted = false;
+              });
+            }
             // Push to talk: the mic is ready (and permitted) but closed until
             // the key is held.
             if (!pttAllows()) await room.localParticipant.setMicrophoneEnabled(false);
@@ -754,14 +770,42 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("weered:voice:permission", handler as any);
   }, [activeRoomId, muted, connect]);
 
+  // Banned from the site: the call ends here too, not only on the server.
+  useEffect(() => {
+    window.addEventListener("weered:staff:banned", disconnect);
+    return () => window.removeEventListener("weered:staff:banned", disconnect);
+  }, [disconnect]);
+
   const toggleMute = useCallback(() => {
     const room = roomRef.current;
     if (!room) return;
     const next = !muted;
-    // Unmuting here, while another device of theirs has the sound, moves it here.
+    const open = !next && pttAllows();
+    // Unmuting here, while another device of theirs has the sound, moves it
+    // here, once this mic is really open. The other device used to go quiet
+    // first, and when this one had no mic the call lost their voice altogether.
+    if (open && soundAwayRef.current) {
+      void room.localParticipant
+        .setMicrophoneEnabled(true)
+        .then(() => {
+          if (roomRef.current !== room) return;
+          micOpenRef.current = true;
+          takeSound(room);
+          mutedRef.current = false;
+          setMuted(false);
+          deafenedRef.current = false;
+          setDeafened(false);
+          audioRefs.current.forEach((el) => {
+            el.muted = false;
+          });
+          setTimeout(() => startLevelMeter(room), 200);
+          rebuildTiles(room);
+        })
+        .catch((e: any) => noteFor("mic", e));
+      return;
+    }
     if (!next) takeSound(room);
     mutedRef.current = next;
-    const open = !next && pttAllows();
     void room.localParticipant
       .setMicrophoneEnabled(open)
       .then(() => {

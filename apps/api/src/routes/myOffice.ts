@@ -17,7 +17,7 @@ import { rooms, broadcast, officeDoorWant, publishState, pingFloorsOf } from "..
 import { commonsLobbyId, isOfficeFloor } from "../lib/officeFloors";
 import { lobbyLevelOf } from "../lib/lobbyAccess";
 import { listedFor } from "../lib/officeRoomAccess";
-import { createOfficeRow, restoreOfficeRow } from "../lib/officeRows";
+import { createOfficeRow, moveOfficeRow, restoreOfficeRow } from "../lib/officeRows";
 import {
   DOORS,
   STATUS_MODES,
@@ -63,22 +63,15 @@ async function mayPinTo(userId: string, lobbyId: string): Promise<boolean> {
 
 /** The room follows the office: its floor and its door. Turning the door to
  *  Open with a client inside leaves it shut until they've gone (lib/officeDoor.ts). */
-async function applyToRoom(o: MyOffice) {
+async function applyToRoom(o: MyOffice, ownerName: string) {
   await restoreOfficeRow(o.roomId).catch(swallow);
   const live: any = rooms.get(o.roomId);
   const locked = officeDoorWant(o.roomId, live);
-  // The door first and by itself: a floor that already has a room of this name
-  // refuses the move, and must not leave the door open with it.
+  // The door first and by itself, so a floor that refuses the move can't leave
+  // it open.
   await prisma.room.update({ where: { id: o.roomId }, data: { locked } }).catch(swallow);
-  const moved = await prisma.room
-    .update({ where: { id: o.roomId }, data: { lobbyId: o.lobbyId } })
-    .then(() => true)
-    .catch((e) => {
-      swallow(e);
-      return false;
-    });
+  await moveOfficeRow(o, ownerName);
   if (!live) return;
-  if (moved) live.lobbyId = o.lobbyId;
   if (live.locked !== locked) {
     live.locked = locked;
     broadcast(live, { type: "room:locked", roomId: o.roomId, locked });
@@ -152,7 +145,7 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
       };
       await createOfficeRow(u.id, o, String(u.name || ""));
       saveOffice(u.id, o);
-      await applyToRoom(o);
+      await applyToRoom(o, String(u.name || ""));
       log.info("[my-office] opened", { pinned });
       return reply.send(await view(u.id, o));
     },
@@ -206,7 +199,8 @@ export default async function myOfficeRoutes(app: FastifyInstance, opts: Opts) {
         const live = rooms.get(next.roomId);
         if (live) live.lockHeld = false; // the door they just chose is the one that counts
       }
-      if (next.door !== cur.door || next.lobbyId !== cur.lobbyId) await applyToRoom(next);
+      if (next.door !== cur.door || next.lobbyId !== cur.lobbyId)
+        await applyToRoom(next, String(u.name || ""));
       else {
         const live: any = rooms.get(next.roomId);
         if (live) publishState(live);

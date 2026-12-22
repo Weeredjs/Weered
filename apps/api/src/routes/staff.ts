@@ -2,12 +2,15 @@ import { log, swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { accountCount } from "../lib/registration";
-import { paidThroughStripe } from "../lib/stripeTier";
+import { paidThroughStripe, setPlanByHand } from "../lib/stripeTier";
+import { endAllBillingFor } from "../lib/lobbyTierEnd";
 import { mayActOn, mayGiveRole } from "../lib/roleLadder";
 import { isProtectedRoom } from "../lib/roomKinds";
 import { floorKeeps } from "../lib/officeKeeps";
 import { restoreOfficeRow } from "../lib/officeRows";
 import { roleHere } from "../lib/floorStaff";
+import { leaveStaffRooms } from "../lib/lobbyEviction";
+import { closeLiveRoom, putOutEverywhere } from "../lib/putOut";
 import { sendToEveryone } from "../lib/notifications";
 import { cutoffNow, forgetAccount } from "../lib/sessionCutoff";
 import { refreshFlood } from "../lib/flood";
@@ -143,6 +146,8 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
         broadcast(room, { type: "presence:join", roomId: room.roomId, user: entry });
       }
     }
+    // Out of the staff rooms their new role doesn't open.
+    await leaveStaffRooms(targetId);
     return reply.send({ ok: true, userId: targetId, globalRole: newRole });
   });
 
@@ -318,24 +323,14 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
       return reply.code(403).send({ ok: false, error: "cannot_kick_god" });
     if (!mayActOn(role, target.globalRole))
       return reply.code(403).send({ ok: false, error: "insufficient_rank" });
-    for (const room of rooms.values()) {
-      if (room.users.has(targetId) || room.mods.has(targetId)) {
-        // Kept out of these rooms for ten minutes, as a room kick does.
-        (room.kickedUntil ||= new Map()).set(targetId, Date.now() + 10 * 60_000);
-        room.users.delete(targetId);
-        room.mods.delete(targetId);
-        for (const s of findSocketsByUser(room, targetId)) {
-          send(s, { type: "staff:kicked", roomId: room.roomId });
-          try {
-            s.close(4001, "staff:kick");
-          } catch (e) {
-            swallow(e);
-          }
-        }
-        broadcast(room, { type: "presence:leave", roomId: room.roomId, userId: targetId });
-        publishState(room);
-      }
-    }
+    // Kept out of these rooms for ten minutes, as a room kick does.
+    putOutEverywhere(targetId, {
+      clients: getWss()?.clients ?? [],
+      notice: { type: "staff:kicked" },
+      close: { code: 4001, reason: "staff:kick" },
+      keepOutMs: 10 * 60_000,
+      after: publishState,
+    });
     await globalAudit(u.id, u.name, "global_kick", targetId, target.name);
     return reply.send({ ok: true });
   });
@@ -375,35 +370,18 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
       },
     });
     forgetAccount(targetId);
+    // They can't sign in to cancel, so nothing of theirs renews (hardening 2026-12-22).
+    void endAllBillingFor(targetId);
 
-    for (const room of rooms.values()) {
-      if (room.users.has(targetId) || room.mods.has(targetId)) {
-        room.users.delete(targetId);
-        room.mods.delete(targetId);
-        for (const s of findSocketsByUser(room, targetId)) {
-          send(s, { type: "staff:banned", roomId: room.roomId, reason });
-          try {
-            s.close(4002, "staff:ban");
-          } catch (e) {
-            swallow(e);
-          }
-        }
-        broadcast(room, { type: "presence:leave", roomId: room.roomId, userId: targetId });
-        publishState(room);
-      }
-    }
-    // Every connection, not only those inside a room: a banned member sitting on
+    // Every room, every connection and every call: a banned member sitting on
     // /home with the dock open kept a live socket and could still DM.
-    for (const sock of getWss()?.clients ?? []) {
-      if ((sock as any).user?.id !== targetId) continue;
-      (sock as any).user = undefined;
-      try {
-        send(sock, { type: "staff:banned", reason });
-        sock.close(4002, "staff:ban");
-      } catch (e) {
-        swallow(e);
-      }
-    }
+    putOutEverywhere(targetId, {
+      clients: getWss()?.clients ?? [],
+      notice: { type: "staff:banned", reason },
+      close: { code: 4002, reason: "staff:ban" },
+      forget: true,
+      after: publishState,
+    });
 
     await globalAudit(u.id, u.name, "global_ban", targetId, target.name, { reason });
     return reply.send({ ok: true });
@@ -451,18 +429,7 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     const room = await prisma.room.findUnique({ where: { id: roomId }, select: { name: true } });
     if (!room) return reply.code(404).send({ ok: false, error: "not_found" });
 
-    const liveRoom = rooms.get(roomId);
-    if (liveRoom) {
-      for (const s of liveRoom.sockets) {
-        send(s, { type: "room:deleted", roomId });
-        try {
-          s.close(4000, "room:deleted");
-        } catch (e) {
-          swallow(e);
-        }
-      }
-      rooms.delete(roomId);
-    }
+    closeLiveRoom(roomId, { type: "room:deleted", roomId }, { code: 4000, reason: "room:deleted" });
 
     await prisma.room.delete({ where: { id: roomId } });
     await restoreOfficeRow(roomId).catch(swallow); // a member's office stays theirs, emptied
@@ -562,21 +529,11 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
       return reply.code(403).send({ ok: false, error: "office_room" });
     if (await isProtectedRoom(roomId))
       return reply.code(400).send({ ok: false, error: "protected_room" });
-    const room = rooms.get(roomId);
-
-    if (room) {
-      for (const s of room.sockets) {
-        send(s, { type: "room:closed", roomId, by: u.name });
-        try {
-          s.close(4004, "room:closed");
-        } catch (e) {
-          swallow(e);
-        }
-      }
-      room.users.clear();
-      room.sockets.clear();
-      rooms.delete(roomId);
-    }
+    closeLiveRoom(
+      roomId,
+      { type: "room:closed", roomId, by: u.name },
+      { code: 4004, reason: "room:closed" },
+    );
 
     try {
       await prisma.roomMessage.deleteMany({ where: { roomId } }).catch(swallow);
@@ -1019,10 +976,12 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     if (!canAssignRoles(role)) return reply.code(403).send({ ok: false, error: "forbidden" });
     const lobbyId = (req.params as any).id;
     const { pinned } = req.body as any;
-    await prisma.lobby.update({
-      where: { id: lobbyId },
+    const { count } = await prisma.lobby.updateMany({
+      where: { id: String(lobbyId || ""), deletedAt: null },
       data: { pinned: Boolean(pinned) },
     });
+    if (!count) return reply.code(404).send({ ok: false, error: "lobby_not_found" });
+    await globalAudit(u.id, u.name, pinned ? "lobby_pin" : "lobby_unpin", String(lobbyId));
     return reply.send({ ok: true, pinned: Boolean(pinned) });
   });
 
@@ -1191,15 +1150,7 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     await prisma.user.update({ where: { id: targetId }, data: { tier: userTier } });
 
     const subTier = tier === "INNOCENT" ? "FREE" : tier;
-    await prisma.subscription.upsert({
-      where: { userId: targetId },
-      update: { tier: subTier as SubTier, status: tier === "INNOCENT" ? "inactive" : "active" },
-      create: {
-        userId: targetId,
-        tier: subTier as SubTier,
-        status: tier === "INNOCENT" ? "inactive" : "active",
-      },
-    });
+    await setPlanByHand(targetId, subTier as SubTier);
 
     await globalAudit(u.id, u.name, "tier_change", targetId, undefined, { tier });
     return reply.send({ ok: true, tier });

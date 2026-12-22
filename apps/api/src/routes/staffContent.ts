@@ -176,6 +176,7 @@ export default async function staffContentRoutes(app: FastifyInstance, opts: Opt
         where: { pinned: true },
         data: { pinned: false, sticky: false },
       });
+      await globalAudit(u.id, u.name, "site_banner_clear");
       return reply.send({ ok: true, banner: null });
     }
     if (!message) return reply.code(400).send({ ok: false, error: "message required" });
@@ -189,6 +190,7 @@ export default async function staffContentRoutes(app: FastifyInstance, opts: Opt
         createdByName: u.name,
       },
     });
+    await globalAudit(u.id, u.name, "site_banner", a.id, undefined, { message: a.message });
     return reply.send({
       ok: true,
       banner: { id: a.id, message: a.message, level: a.level, sticky: true, from: u.name, ts: 1 },

@@ -1,6 +1,8 @@
 import { isStaffRole } from "../lib/lobbyAuth";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
+import { roleHere } from "../lib/floorStaff";
+import { isLobbyBanned } from "../lib/lobbyBanCache";
 import { ownerBuildsModules } from "../lib/moduleGate";
 import { swallow } from "../lib/logger";
 import { hasLobbyPerm } from "../lib/lobbyPerms";
@@ -230,6 +232,14 @@ export default async function lobbyExtrasRoutes(app: FastifyInstance, opts: Opts
     }
     if (row.kind === "feed" && (data.spec || data.active === true)) data.nextRunAt = new Date();
     const out = await prisma.lobbyAutomation.update({ where: { id: row.id }, data });
+    void audit(
+      ctx,
+      "automation_edit",
+      `${row.kind}${data.active === undefined ? "" : data.active ? " on" : " off"}: ${
+        row.kind === "post" ? (out.spec as any)?.message : (out.spec as any)?.target
+      }`,
+      row.id,
+    );
     return reply.send({ ok: true, automation: view(out) });
   });
 
@@ -537,10 +547,14 @@ export default async function lobbyExtrasRoutes(app: FastifyInstance, opts: Opts
       if (!u?.id || u.guest) return reply.code(401).send({ ok: false, error: "sign_in" });
       const b = await blockFor(req, reply);
       if (!b) return;
+      // The address names the block, not its lobby, so the file's own ban check
+      // (lib/lobbyBanGate.ts) can't see which lobby this is.
+      if (await isLobbyBanned(b.lobbyId, u.id))
+        return reply.code(403).send({ ok: false, error: "lobby_banned" });
       let key = String((req.params as any).key || "");
       if (!KEY_RE.test(key)) return reply.code(400).send({ ok: false, error: "bad_key" });
       if (key.startsWith("staff:")) {
-        const gr = await getGlobalRole(u.id).catch(() => "USER");
+        const gr = roleHere(await getGlobalRole(u.id).catch(() => "USER"), u.id, b.lobbyId);
         const m = isStaffRole(gr)
           ? { roleLevel: 5 }
           : await prisma.lobbyMember.findUnique({

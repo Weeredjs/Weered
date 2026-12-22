@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { isAIAvailable, OPERATOR_PRESENCE, roleOf } from "../lib/roomState";
 import { FATHOM_PRESENCE } from "../lib/fathomAgent";
 import { lobbyLevelOf } from "../lib/lobbyAccess";
+import { roleHere } from "../lib/floorStaff";
 import { isOfficeFloor } from "../lib/officeFloors";
 
 // GET /lobbies/:lobbyId/presence: who is online in a lobby, for its member
@@ -27,7 +28,7 @@ export function registerLobbyPresence(app: FastifyInstance, deps: Deps) {
     const viewer = authFromHeader((req as any).headers?.authorization);
     const viewerLevel = !viewer
       ? 0
-      : canAccessStaff(await getGlobalRole(viewer.id))
+      : canAccessStaff(roleHere(await getGlobalRole(viewer.id), viewer.id, lobbyId))
         ? Number.POSITIVE_INFINITY
         : await lobbyLevelOf(viewer.id, lobbyId).catch(() => 0);
     const seen = new Map<string, any>();

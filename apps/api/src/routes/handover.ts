@@ -5,9 +5,10 @@ import { prisma } from "../lib/prisma";
 import { log, swallow } from "../lib/logger";
 import { isStaffRole } from "../lib/lobbyAuth";
 import { roleHere } from "../lib/floorStaff";
+import { applyLobbyRank } from "../lib/lobbyRankLive";
 import { sendMail } from "../lib/email";
 import { tierAtLeast } from "../lib/tiers";
-import { paidThroughStripe } from "../lib/stripeTier";
+import { paidThroughStripe, setPlanByHand } from "../lib/stripeTier";
 
 /** The plan a taken lobby comes with (the $14 Felon: its own <lobby>.weered.ca and
  *  AI-built blocks), free while they stream on it. Someone already on Felon or above,
@@ -16,11 +17,7 @@ async function grantStreamerPlan(userId: string, tier: unknown): Promise<boolean
   if (tierAtLeast(tier, "FELON")) return false;
   if (await paidThroughStripe(userId)) return false;
   await prisma.user.update({ where: { id: userId }, data: { tier: "FELON" } });
-  await prisma.subscription.upsert({
-    where: { userId },
-    update: { tier: "FELON", status: "active" },
-    create: { userId, tier: "FELON", status: "active" },
-  });
+  await setPlanByHand(userId, "FELON");
   return true;
 }
 
@@ -200,6 +197,10 @@ export default async function handoverRoutes(
     if (prev && prev !== u.id)
       for (const r of rooms.values())
         if (r?.lobbyId === lobby.id && r.ownerId === prev) r.ownerId = u.id;
+    // And the ranks: the builder went on running its rooms, and the new owner
+    // had none, until each of them left and came back.
+    if (prev && prev !== u.id) applyLobbyRank(lobby.id, prev, 0);
+    applyLobbyRank(lobby.id, u.id, 5);
 
     // The email promised it: the paid plan, free while they stream on it.
     const planGranted = await grantStreamerPlan(u.id, me.tier).catch((e: any) => {
