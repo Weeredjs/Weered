@@ -14,6 +14,7 @@ import {
   parseLayer,
 } from "../lib/hllVocab";
 import { BoundedMap } from "../lib/boundedMap";
+import { oneRead } from "../lib/sharedRead";
 
 // Hell Let Loose, linked over RCON — both games.
 //
@@ -146,8 +147,10 @@ type RosterPlayer = {
 
 /** Names, roles and scores only. Player ids (EOS / Steam) never leave here —
  *  a roster board does not need them and a public page must not carry them. */
-function normRoster(game: Game, r: any, session: Session | null) {
-  const rows: any[] = Array.isArray(r?.players) ? r.players : [];
+export function normRoster(game: Game, r: any, session: Session | null) {
+  // A server holds a hundred players. One that claims a million made us keep a
+  // row for each, as routes/muster.ts already knew (hardening 2026-12-22).
+  const rows: any[] = (Array.isArray(r?.players) ? r.players : []).slice(0, 200);
   const commanderId = COMMANDER_ROLE[game];
   const players: RosterPlayer[] = rows.map((p: any) => {
     const roleId = Number(p?.role);
@@ -319,6 +322,9 @@ export default async function hllvRoutes(app: FastifyInstance, opts: Opts = {}) 
       const rows = await prisma.communityServer.findMany({
         where: {
           framework: game ? FRAMEWORKS[game] : { in: Object.values(FRAMEWORKS) },
+          // Linking always saves the server's own password; a row without one
+          // never came through here, and isn't ours to call.
+          apiKey: { not: null },
           ...(lobbyId ? { lobbyId } : {}),
         },
         orderBy: { createdAt: "asc" },
@@ -333,12 +339,14 @@ export default async function hllvRoutes(app: FastifyInstance, opts: Opts = {}) 
 
   /** Session + rotation for one linked box, cached briefly. `null` session
    *  means unreachable this time; the caller shows the last known state. */
-  async function liveOf(
-    l: Linked,
-  ): Promise<{ session: Session | null; rotation: any; error: string | null }> {
+  type Live = { session: Session | null; rotation: any; error: string | null };
+  // However many are looking at a server, it is asked once.
+  const once = oneRead();
+  async function liveOf(l: Linked): Promise<Live> {
+    return cacheGet(`live:${l.id}`) || once(`live:${l.id}`, () => readLive(l));
+  }
+  async function readLive(l: Linked): Promise<Live> {
     const key = `live:${l.id}`;
-    const hit = cacheGet(key);
-    if (hit) return hit;
     let out: { session: Session | null; rotation: any; error: string | null };
     try {
       out = await rconRead(
@@ -546,30 +554,38 @@ export default async function hllvRoutes(app: FastifyInstance, opts: Opts = {}) 
       const key = `roster:${l.id}`;
       const hit = cacheGet(key);
       if (hit) return reply.send(hit);
-      try {
-        const out = await rconRead(
-          l.host,
-          l.port,
-          l.password,
-          async (c) => {
-            const [sessionRaw, players] = await Promise.all([c.info("session"), c.info("players")]);
-            const session = normSession(l.game, sessionRaw);
-            return {
-              ok: true,
-              game: l.game,
-              session,
-              roster: normRoster(l.game, players, session),
-              fetchedAt: Date.now(),
-            };
-          },
-          RCON_TIMEOUT,
-        );
-        cacheSet(key, out, ROSTER_TTL);
-        return reply.send(out);
-      } catch (e: any) {
-        const code = e instanceof HllvRconError ? e.code : "error";
-        return reply.send({ ok: false, error: code });
-      }
+      const out = await once<any>(key, async () => {
+        try {
+          const out = await rconRead(
+            l.host,
+            l.port,
+            l.password,
+            async (c) => {
+              const [sessionRaw, players] = await Promise.all([
+                c.info("session"),
+                c.info("players"),
+              ]);
+              const session = normSession(l.game, sessionRaw);
+              return {
+                ok: true,
+                game: l.game,
+                session,
+                roster: normRoster(l.game, players, session),
+                fetchedAt: Date.now(),
+              };
+            },
+            RCON_TIMEOUT,
+          );
+          cacheSet(key, out, ROSTER_TTL);
+          return out;
+        } catch (e: any) {
+          // Kept as well: a server that's down was dialled again by every visitor.
+          const out = { ok: false, error: e instanceof HllvRconError ? e.code : "error" };
+          cacheSet(key, out, ROSTER_TTL);
+          return out;
+        }
+      });
+      return reply.send(out);
     },
   );
 

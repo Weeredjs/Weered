@@ -26,8 +26,9 @@ import { resolveSafeHost } from "./ssrfGuard";
 const MAGIC = 0xde450508;
 const MAGIC_BYTES = Buffer.from([0x08, 0x05, 0x45, 0xde]);
 const HEADER_LEN = 12;
-/** A response larger than this is not a game server talking to us. */
-const MAX_BODY = 4 * 1024 * 1024;
+/** A response larger than this is not a game server talking to us: a full
+ *  hundred-player roster is about a fifth of it. */
+export const MAX_BODY = 512 * 1024;
 
 export type RconResponse = {
   name: string;

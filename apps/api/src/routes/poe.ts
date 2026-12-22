@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import { BoundedMap } from "../lib/boundedMap";
 import { linkCookie, linkCookieName } from "../lib/oauthState";
 import { readCookie } from "../lib/authCookie";
+import { sharedReads } from "../lib/sharedRead";
 
 const POE_CLIENT_ID = process.env.POE_CLIENT_ID || "";
 const POE_CLIENT_SECRET = process.env.POE_CLIENT_SECRET || "";
@@ -169,46 +170,109 @@ async function serviceGet(path: string): Promise<{ status: number; body: any }> 
   }
 }
 
-const _leaguesCache = new BoundedMap<string, { data: any[]; exp: number }>(50);
-const _ladderCache = new BoundedMap<string, { data: any; exp: number }>(60);
-const _cxCache = new BoundedMap<string, { data: any; exp: number }>(100);
-let _cxStatic: {
-  map: Record<string, { name: string; icon: string; cat: string }>;
-  exp: number;
-} | null = null;
+const read = sharedReads(200);
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const most = (max: number) => ({ config: { rateLimit: { max, timeWindow: "1 minute" } } });
+
+/** The leagues a list we've read holds, in lower case. Empty until it's read. */
+const knownLeagues: Record<string, Set<string>> = {};
+/** Standard and Hardcore are always there; anything else is checked against the
+ *  list, once there is one, before we go and ask about it. */
+export function leagueUnknown(list: string, league: string): boolean {
+  const l = league.toLowerCase();
+  if (l === "standard" || l === "hardcore") return false;
+  const known = knownLeagues[list];
+  return !!known?.size && !known.has(l);
+}
+const learnLeagues = (list: string, names: unknown[]) => {
+  knownLeagues[list] = new Set(names.map((n) => String(n || "").toLowerCase()).filter(Boolean));
+};
+
+type CurrencyNames = Record<string, { name: string; icon: string; cat: string }>;
 
 // GGG public trade static data: maps currency codes (chaos/divine/...) -> name + icon.
-async function currencyStatic(): Promise<
-  Record<string, { name: string; icon: string; cat: string }>
-> {
-  if (_cxStatic && _cxStatic.exp > Date.now()) return _cxStatic.map;
-  const map: Record<string, { name: string; icon: string; cat: string }> = {};
-  try {
-    const r = await fetchWithTimeout("https://www.pathofexile.com/api/trade/data/static", {
-      headers: { "User-Agent": userAgent(), Accept: "application/json" },
-    });
-    const j: any = await r.json().catch(() => null);
-    for (const cat of j?.result || []) {
-      for (const e of cat.entries || []) {
-        if (e && e.id && e.text) {
-          // Divination cards carry no image in trade-static; fall back to the card back.
-          const isCard = cat.id === "Cards";
-          let img = e.image
-            ? String(e.image).startsWith("http")
-              ? String(e.image)
-              : "https://web.poecdn.com" + e.image
-            : "";
-          if (!img && isCard)
-            img = "https://web.poecdn.com/image/Art/2DItems/Divination/InventoryIcon.png";
-          map[e.id] = { name: e.text, icon: img, cat: cat.id };
-        }
+// An empty one is never kept: every currency went without a name or picture for
+// a day after one failed call.
+const currencyStatic = (): Promise<CurrencyNames> =>
+  read<CurrencyNames>(
+    "currency-names",
+    {
+      freshMs: 24 * HOUR,
+      behindMs: 7 * 24 * HOUR,
+      staleMs: 30 * 24 * HOUR,
+      retryMs: MIN,
+      good: (m) => Object.keys(m).length > 0,
+    },
+    loadCurrencyStatic,
+  ).catch(() => ({}));
+
+async function loadCurrencyStatic(): Promise<CurrencyNames> {
+  const map: CurrencyNames = {};
+  const r = await fetchWithTimeout("https://www.pathofexile.com/api/trade/data/static", {
+    headers: { "User-Agent": userAgent(), Accept: "application/json" },
+  });
+  if (!r.ok) throw new Error(`trade data answered ${r.status}`);
+  const j: any = await r.json();
+  for (const cat of j?.result || []) {
+    for (const e of cat.entries || []) {
+      if (e && e.id && e.text) {
+        // Divination cards carry no image in trade-static; fall back to the card back.
+        const isCard = cat.id === "Cards";
+        let img = e.image
+          ? String(e.image).startsWith("http")
+            ? String(e.image)
+            : "https://web.poecdn.com" + e.image
+          : "";
+        if (!img && isCard)
+          img = "https://web.poecdn.com/image/Art/2DItems/Divination/InventoryIcon.png";
+        map[e.id] = { name: e.text, icon: img, cat: cat.id };
       }
     }
-  } catch (e) {
-    swallow(e);
   }
-  _cxStatic = { map, exp: Date.now() + 24 * 3600_000 };
   return map;
+}
+
+type Priced = { id: string; chaos: number; volume: number };
+
+/** The latest hour of the currency exchange, worked out for every league at
+ *  once. It's one download for them all, so a league's name never causes
+ *  another (hardening 2026-12-22). */
+const exchange = () =>
+  read(
+    "exchange",
+    { freshMs: 30 * MIN, behindMs: 3 * HOUR, staleMs: 12 * HOUR, retryMs: 2 * MIN },
+    async () => {
+      const baseHour = Math.floor(Date.now() / 3600000) * 3600;
+      for (const h of [baseHour - 3600, baseHour - 7200, baseHour - 10800]) {
+        const res = await serviceGet(`/currency-exchange/${h}`);
+        if (res.status === 200 && Array.isArray(res.body?.markets))
+          return { asOf: h, leagues: byLeague(res.body.markets) };
+      }
+      throw new Error("exchange_unavailable");
+    },
+  );
+
+export function byLeague(markets: any[]): Map<string, Map<string, Priced>> {
+  const mid = (lo: any, hi: any, k: string) =>
+    ((Number(lo && lo[k]) || 0) + (Number(hi && hi[k]) || 0)) / 2;
+  const leagues = new Map<string, Map<string, Priced>>();
+  for (const m of markets) {
+    const parts = String(m.market_id || "").split("|");
+    if (parts.length !== 2 || parts.indexOf("chaos") === -1) continue;
+    const other = parts[0] === "chaos" ? parts[1] : parts[0];
+    if (other === "chaos") continue;
+    const rc = mid(m.lowest_ratio, m.highest_ratio, "chaos");
+    const ro = mid(m.lowest_ratio, m.highest_ratio, other);
+    if (!rc || !ro) continue;
+    const volume = Number(m.volume_traded && m.volume_traded.chaos) || 0;
+    const league = String(m.league || "");
+    if (!leagues.has(league)) leagues.set(league, new Map());
+    const table = leagues.get(league)!;
+    const have = table.get(other);
+    if (!have || volume > have.volume) table.set(other, { id: other, chaos: rc / ro, volume });
+  }
+  return leagues;
 }
 
 // ── Passive Skill Tree (GGG official export) ────────────────────────────────
@@ -219,16 +283,21 @@ const ANGLES_40 = [
   0, 10, 20, 30, 40, 45, 50, 60, 70, 80, 90, 100, 110, 120, 130, 135, 140, 150, 160, 170, 180, 190,
   200, 210, 220, 225, 230, 240, 250, 260, 270, 280, 290, 300, 310, 315, 320, 330, 340, 350,
 ];
-let _treeCache: { data: any; exp: number } | null = null;
+const passiveTree = () =>
+  read(
+    "tree",
+    { freshMs: 7 * 24 * HOUR, behindMs: 14 * 24 * HOUR, staleMs: 60 * 24 * HOUR },
+    buildPassiveTree,
+  );
 
 async function buildPassiveTree(): Promise<any> {
-  if (_treeCache && _treeCache.exp > Date.now()) return _treeCache.data;
   const r = await fetchWithTimeout(
     "https://raw.githubusercontent.com/grindinggear/skilltree-export/master/data.json",
     {
       headers: { "User-Agent": userAgent(), Accept: "application/json" },
     },
   );
+  if (!r.ok) throw new Error(`the tree answered ${r.status}`);
   const t: any = await r.json();
   const groups = t.groups || {};
   const spo: number[] = (t.constants && t.constants.skillsPerOrbit) || [1, 6, 16, 16, 40, 72, 72];
@@ -326,7 +395,7 @@ async function buildPassiveTree(): Promise<any> {
     masteryInactive: mergeSprite("masteryInactive"),
   };
 
-  const data = {
+  return {
     nodes,
     bounds: {
       minX: Math.round(minX),
@@ -339,8 +408,6 @@ async function buildPassiveTree(): Promise<any> {
     orbitRadii: radii,
     ver: t.tree || "",
   };
-  _treeCache = { data, exp: Date.now() + 7 * 24 * 3600_000 };
-  return data;
 }
 const _charCache = new BoundedMap<string, { data: any; exp: number }>(300);
 
@@ -348,35 +415,50 @@ const _charCache = new BoundedMap<string, { data: any; exp: number }>(300);
 // Prices are denominated in Exalted Orbs (PoE2's base currency); we also pull the
 // exalted-per-divine cross-rate so the UI shows a Divine banner + divine column,
 // matching the PoE1 economy response shape. Cached 15 min.
-const _poe2EcoCache = new BoundedMap<string, { data: any; exp: number }>(100);
+const POE2_BASE = "https://api.poe2scout.com/poe2";
+const poe2Leagues = (): Promise<any[]> =>
+  read<any[]>(
+    "poe2:leagues",
+    { freshMs: 15 * MIN, behindMs: 2 * HOUR, staleMs: 24 * HOUR, good: (l) => l.length > 0 },
+    async () => {
+      const r = await fetchWithTimeout(`${POE2_BASE}/Leagues`, {
+        headers: { "User-Agent": userAgent(), Accept: "application/json" },
+      });
+      if (!r.ok) throw new Error(`poe2scout ${r.status}`);
+      const j: any = await r.json();
+      const list: any[] = Array.isArray(j) ? j : j?.Leagues || j?.leagues || [];
+      learnLeagues(
+        "poe2scout",
+        list.map((l) => l?.Value || l?.value),
+      );
+      return list;
+    },
+  ).catch(() => []);
+
 async function poe2Economy(league: string): Promise<any> {
-  const hit = _poe2EcoCache.get(league);
-  if (hit && hit.exp > Date.now()) return hit.data;
+  const list = await poe2Leagues();
+  if (leagueUnknown("poe2scout", league)) throw new Error("no_league");
+  return read(`poe2:${league}`, { freshMs: 15 * MIN, behindMs: 2 * HOUR, staleMs: 12 * HOUR }, () =>
+    loadPoe2Economy(league, list),
+  );
+}
+
+async function loadPoe2Economy(league: string, list: any[]): Promise<any> {
   const ua = userAgent();
-  const base = "https://api.poe2scout.com/poe2";
+  const base = POE2_BASE;
   const cleanIcon = (it: any): string =>
     (it && it.ItemMetadata && it.ItemMetadata.icon) ||
     String((it && it.IconUrl) || "").replace("//gen", "/gen") ||
     "";
   // exalted-per-divine cross rate, from the league list.
-  let divinePrice = 0;
-  try {
-    const lr = await fetchWithTimeout(`${base}/Leagues`, {
-      headers: { "User-Agent": ua, Accept: "application/json" },
-    });
-    const lj: any = await lr.json().catch(() => null);
-    const list: any[] = Array.isArray(lj) ? lj : lj?.Leagues || lj?.leagues || [];
-    const row = list.find((l: any) => (l.Value || l.value) === league);
-    divinePrice = Number(row && row.DivinePrice) || 0;
-  } catch (e) {
-    swallow(e);
-  }
+  const row = list.find((l: any) => (l.Value || l.value) === league);
+  const divinePrice = Number(row && row.DivinePrice) || 0;
   const url = `${base}/Leagues/${encodeURIComponent(league)}/Currencies/ByCategory?category=currency&perPage=250&referenceCurrency=exalted`;
   const r = await fetchWithTimeout(url, {
     headers: { "User-Agent": ua, Accept: "application/json" },
   });
   if (!r.ok) throw new Error(`poe2scout ${r.status}`);
-  const j: any = await r.json().catch(() => null);
+  const j: any = await r.json();
   const items: any[] = (j && j.Items) || [];
   const exIcon = cleanIcon(items.find((it) => it.ApiId === "exalted"));
   const divIcon = cleanIcon(items.find((it) => it.ApiId === "divine"));
@@ -395,7 +477,7 @@ async function poe2Economy(league: string): Promise<any> {
       };
     })
     .sort((a, b) => b.chaos - a.chaos);
-  const data = {
+  return {
     asOf: new Date().toISOString(),
     divineChaos: Math.round(divinePrice * 100) / 100, // 1 Divine = divinePrice exalted
     chaosIcon: exIcon, // quote-currency icon = Exalted Orb
@@ -404,8 +486,6 @@ async function poe2Economy(league: string): Promise<any> {
     quoteSymbol: "ex",
     currencies,
   };
-  _poe2EcoCache.set(league, { data, exp: Date.now() + 15 * 60_000 });
-  return data;
 }
 
 type Opts = {
@@ -417,7 +497,9 @@ export default async function poeRoutes(app: FastifyInstance, opts: Opts) {
   const { authFromHeader, awardNotoriety } = opts;
 
   app.get("/auth/poe", async (req, reply) => {
-    const u = authFromHeader((req as any).headers?.authorization || (req as any).query?.token);
+    // The browser's own cookie says who this is. A sign-in in the address would
+    // stay in the history, and in the logs of anything on the way.
+    const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ error: "unauthorized" });
     if (!POE_CLIENT_ID || !POE_CLIENT_SECRET)
       return reply.code(500).send({ error: "PoE OAuth not configured" });
@@ -624,43 +706,56 @@ export default async function poeRoutes(app: FastifyInstance, opts: Opts) {
 
   app.get("/poe/leagues", async (req, reply) => {
     const realm = gameRealm((req as any).query?.game);
-    const cached = _leaguesCache.get(realm);
-    if (cached && cached.exp > Date.now()) {
-      return reply.send({ ok: true, leagues: cached.data, cached: true });
-    }
-    const { status, body } = await serviceGet(`/league?type=main&realm=${realm}`);
-    if (status !== 200)
-      return reply.send({ ok: true, leagues: _leaguesCache.get(realm)?.data || [] });
-    const arr: any[] = Array.isArray(body) ? body : body?.leagues || [];
-    const leagues = arr.map((l: any) => ({
-      id: l.id,
-      realm: l.realm || realm,
-      description: l.description || "",
-      current: !!(l.category && l.category.current),
-    }));
-    _leaguesCache.set(realm, { data: leagues, exp: Date.now() + 60 * 60_000 });
+    const leagues = await read(
+      `leagues:${realm}`,
+      { freshMs: HOUR, behindMs: 24 * HOUR, staleMs: 7 * 24 * HOUR },
+      async () => {
+        const { status, body } = await serviceGet(`/league?type=main&realm=${realm}`);
+        if (status !== 200) throw new Error("leagues_unavailable");
+        const arr: any[] = Array.isArray(body) ? body : body?.leagues || [];
+        learnLeagues(
+          realm,
+          arr.map((l) => l?.id),
+        );
+        return arr.map((l: any) => ({
+          id: l.id,
+          realm: l.realm || realm,
+          description: l.description || "",
+          current: !!(l.category && l.category.current),
+        }));
+      },
+    ).catch(() => []);
     return reply.send({ ok: true, leagues });
   });
 
-  app.get("/poe/ladder", async (req, reply) => {
+  app.get("/poe/ladder", most(30), async (req, reply) => {
     const league = String((req as any).query?.league || "Standard").slice(0, 60);
     const realm = gameRealm((req as any).query?.game);
-    const cacheKey = `${realm}|${league}`;
-    const hit = _ladderCache.get(cacheKey);
-    if (hit && hit.exp > Date.now())
-      return reply.send({ ok: true, league, cached: true, ...hit.data });
+    const none = (error: string) => ({ ok: true, league, total: 0, entries: [], error });
+    if (leagueUnknown(realm, league)) return reply.send(none("no_ladder"));
+    try {
+      const data = await read<any>(
+        `ladder:${realm}|${league}`,
+        {
+          // "No such league" is remembered too: it used to be asked every time.
+          freshMs: (d) => (d ? 5 * MIN : HOUR),
+          behindMs: 30 * MIN,
+          staleMs: 6 * HOUR,
+        },
+        () => loadLadder(realm, league),
+      );
+      return reply.send(data ? { ok: true, league, ...data } : none("no_ladder"));
+    } catch {
+      return reply.send(none("unavailable"));
+    }
+  });
+
+  async function loadLadder(realm: string, league: string) {
     const { status, body } = await serviceGet(
       `/league/${encodeURIComponent(league)}/ladder?realm=${realm}&limit=50`,
     );
-    if (status !== 200) {
-      return reply.send({
-        ok: true,
-        league,
-        total: 0,
-        entries: [],
-        error: status === 404 ? "no_ladder" : "unavailable",
-      });
-    }
+    if (status === 404) return null;
+    if (status !== 200) throw new Error("ladder_unavailable");
     const entriesRaw: any[] = (body && body.ladder && body.ladder.entries) || [];
     const entries = entriesRaw.map((e: any) => ({
       rank: e.rank,
@@ -673,15 +768,13 @@ export default async function poeRoutes(app: FastifyInstance, opts: Opts) {
       challenges: e.account?.challenges?.completed ?? null,
       twitch: e.account?.twitch?.name || null,
     }));
-    const data = { total: (body && body.ladder && body.ladder.total) ?? entries.length, entries };
-    _ladderCache.set(cacheKey, { data, exp: Date.now() + 5 * 60_000 });
-    return reply.send({ ok: true, league, ...data });
-  });
+    return { total: (body && body.ladder && body.ladder.total) ?? entries.length, entries };
+  }
 
   // Official Currency Exchange economy (service:cxapi). Pulls the latest
   // completed hourly digest, normalizes every chaos-paired market to a chaos
   // price + volume, enriches names/icons. Cached 30 min (data is hourly).
-  app.get("/poe/economy", async (req, reply) => {
+  app.get("/poe/economy", most(60), async (req, reply) => {
     const league = String((req as any).query?.league || "Standard").slice(0, 60);
     // PoE2 economy is sourced from poe2scout (GGG's cxapi feed is PoE1-only).
     if (gameRealm((req as any).query?.game) === "poe2") {
@@ -698,44 +791,14 @@ export default async function poeRoutes(app: FastifyInstance, opts: Opts) {
         });
       }
     }
-    const hit = _cxCache.get(league);
-    if (hit && hit.exp > Date.now())
-      return reply.send({ ok: true, league, cached: true, ...hit.data });
-
-    const baseHour = Math.floor(Date.now() / 3600000) * 3600;
-    let body: any = null,
-      asOf = 0;
-    for (const h of [baseHour - 3600, baseHour - 7200, baseHour - 10800]) {
-      const res = await serviceGet(`/currency-exchange/${h}`);
-      if (res.status === 200 && res.body && res.body.markets) {
-        body = res.body;
-        asOf = h;
-        break;
-      }
-    }
-    if (!body)
+    const latest = await exchange().catch(() => null);
+    if (!latest)
       return reply.send({ ok: true, league, currencies: [], divineChaos: 0, error: "unavailable" });
 
     const statics = await currencyStatic();
-    const mid = (lo: any, hi: any, k: string) =>
-      ((Number(lo && lo[k]) || 0) + (Number(hi && hi[k]) || 0)) / 2;
-    const byCur: Record<string, { id: string; chaos: number; volume: number }> = {};
-    for (const m of body.markets) {
-      if (m.league !== league) continue;
-      const parts = String(m.market_id || "").split("|");
-      if (parts.length !== 2 || parts.indexOf("chaos") === -1) continue;
-      const other = parts[0] === "chaos" ? parts[1] : parts[0];
-      if (other === "chaos") continue;
-      const rc = mid(m.lowest_ratio, m.highest_ratio, "chaos");
-      const ro = mid(m.lowest_ratio, m.highest_ratio, other);
-      if (!rc || !ro) continue;
-      const chaos = rc / ro;
-      const volume = Number(m.volume_traded && m.volume_traded.chaos) || 0;
-      if (!byCur[other] || volume > byCur[other].volume)
-        byCur[other] = { id: other, chaos, volume };
-    }
-    const divineChaos = byCur["divine"] ? byCur["divine"].chaos : 0;
-    const currencies = Object.values(byCur)
+    const prices = latest.leagues.get(league) || new Map<string, Priced>();
+    const divineChaos = prices.get("divine")?.chaos || 0;
+    const currencies = [...prices.values()]
       .map((c) => ({
         id: c.id,
         name: (statics[c.id] && statics[c.id].name) || c.id.charAt(0).toUpperCase() + c.id.slice(1),
@@ -747,20 +810,19 @@ export default async function poeRoutes(app: FastifyInstance, opts: Opts) {
       }))
       .sort((a, b) => b.chaos - a.chaos);
     const data = {
-      asOf: new Date(asOf * 1000).toISOString(),
+      asOf: new Date(latest.asOf * 1000).toISOString(),
       divineChaos: Math.round(divineChaos * 100) / 100,
       chaosIcon: (statics["chaos"] && statics["chaos"].icon) || "",
       divineIcon: (statics["divine"] && statics["divine"].icon) || "",
       currencies,
     };
-    _cxCache.set(league, { data, exp: Date.now() + 30 * 60_000 });
     return reply.send({ ok: true, league, ...data });
   });
 
   // Full passive tree geometry (cached 7d; GGG changes it ~per league).
   app.get("/poe/tree", async (_req, reply) => {
     try {
-      const d = await buildPassiveTree();
+      const d = await passiveTree();
       reply.header("Cache-Control", "public, max-age=3600");
       return reply.send({ ok: true, ...d });
     } catch (e: any) {

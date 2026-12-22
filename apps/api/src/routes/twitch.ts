@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { prisma } from "../lib/prisma";
 import { isOfficeRoom } from "../lib/officeRooms";
+import { sharedReads } from "../lib/sharedRead";
 
 type Opts = {
   rooms?: Map<string, any>;
@@ -68,18 +69,29 @@ export default async function twitchRoutes(app: FastifyInstance, opts: Opts = {}
     };
   }
 
-  app.get("/twitch/streams", async (req, reply) => {
+  const read = sharedReads(200);
+  const mostStreams = { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } };
+  app.get("/twitch/streams", mostStreams, async (req, reply) => {
     const token = await getTwitchAppToken();
     if (!token) return reply.send({ ok: true, streams: [], error: "twitch_not_configured" });
 
-    const gameName = String((req as any).query?.game || "Destiny 2");
-    const game = await helixGet(`games?name=${encodeURIComponent(gameName)}`);
-    const gameId = game?.data?.[0]?.id;
-    if (!gameId) return reply.send({ ok: true, streams: [] });
-
-    const streamData = await helixGet(`streams?game_id=${gameId}&first=12&sort=viewers`);
-    const streams = (streamData?.data || []).map(shapeStream);
-    return reply.send({ ok: true, streams, gameId, gameName });
+    const gameName = String((req as any).query?.game || "Destiny 2")
+      .trim()
+      .slice(0, 80);
+    const found = await read<any>(
+      gameName.toLowerCase(),
+      { freshMs: 60_000, behindMs: 5 * 60_000, staleMs: 30 * 60_000 },
+      async () => {
+        const game = await helixGet(`games?name=${encodeURIComponent(gameName)}`);
+        if (!game) throw new Error("twitch_unavailable");
+        const gameId = game.data?.[0]?.id;
+        if (!gameId) return { streams: [] };
+        const streamData = await helixGet(`streams?game_id=${gameId}&first=12&sort=viewers`);
+        if (!streamData) throw new Error("twitch_unavailable");
+        return { streams: (streamData.data || []).map(shapeStream), gameId, gameName };
+      },
+    ).catch(() => ({ streams: [] }));
+    return reply.send({ ok: true, ...found });
   });
 
   type FeaturedCache = { ts: number; payload: any };

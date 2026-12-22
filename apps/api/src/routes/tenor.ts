@@ -1,10 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
-import { BoundedMap } from "../lib/boundedMap";
+import { sharedReads } from "../lib/sharedRead";
 
 export default async function tenorRoutes(app: FastifyInstance) {
   const GIPHY_KEY = process.env.GIPHY_API_KEY || "";
-  const gifCache = new BoundedMap<string, { data: any; expiresAt: number }>(200);
+  const read = sharedReads(200);
 
   async function giphyFetch(endpoint: "trending" | "search", params: Record<string, string>) {
     if (!GIPHY_KEY) return { data: [] };
@@ -14,17 +14,22 @@ export default async function tenorRoutes(app: FastifyInstance) {
       rating: "pg-13",
       ...params,
     }).toString();
-    const cacheKey = `${endpoint}?${qs}`;
-    const hit = gifCache.get(cacheKey);
-    if (hit && hit.expiresAt > Date.now()) return hit.data;
-    try {
-      const res = await fetchWithTimeout(`https://api.giphy.com/v1/gifs/${endpoint}?${qs}`);
-      const j = await res.json();
-      gifCache.set(cacheKey, { data: j, expiresAt: Date.now() + 10 * 60 * 1000 });
-      return j;
-    } catch (_e) {
-      return { data: [] };
-    }
+    // "Slow down" isn't a list of GIFs: it was kept for ten minutes, and the
+    // picker was empty for everyone (hardening 2026-12-22).
+    return read<any>(
+      `${endpoint}?${JSON.stringify(params)}`,
+      {
+        freshMs: 10 * 60_000,
+        behindMs: 3600_000,
+        staleMs: 24 * 3600_000,
+        good: (j) => Array.isArray(j?.data) && (endpoint === "search" || j.data.length > 0),
+      },
+      async () => {
+        const res = await fetchWithTimeout(`https://api.giphy.com/v1/gifs/${endpoint}?${qs}`);
+        if (!res.ok) throw new Error(`giphy answered ${res.status}`);
+        return res.json();
+      },
+    ).catch(() => ({ data: [] }));
   }
 
   function normalizeGiphy(items: any[]) {
@@ -56,7 +61,10 @@ export default async function tenorRoutes(app: FastifyInstance) {
       config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
     },
     async (req, reply) => {
-      const q = String((req as any).query?.q || "").trim();
+      const q = String((req as any).query?.q || "")
+        .trim()
+        .toLowerCase()
+        .slice(0, 60);
       if (!q) return reply.send({ ok: true, results: [] });
       const data = await giphyFetch("search", { q });
       return reply.send({ ok: true, results: normalizeGiphy(data.data || []) });

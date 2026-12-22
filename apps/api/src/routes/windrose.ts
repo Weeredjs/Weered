@@ -48,6 +48,40 @@ function linkUrl(raw: unknown): string | null {
   }
 }
 
+/** What anyone may read about a listed server. The row also holds what only the
+ *  API may, so every reply names its fields. */
+const SERVER_FIELDS = {
+  id: true,
+  name: true,
+  host: true,
+  dashboardUrl: true,
+  queryUrl: true,
+  region: true,
+  description: true,
+  tags: true,
+  maxSlots: true,
+  framework: true,
+  status: true,
+  lastSeenAt: true,
+  lastState: true,
+  createdAt: true,
+  owner: { select: { id: true, name: true, avatar: true, avatarColor: true } },
+} as const;
+
+/** Names another lobby's linked servers go by (routes/hll.ts, routes/hllv.ts):
+ *  those are linked over there, by that lobby's mods, with a password. */
+const LINKED_ELSEWHERE = new Set(["hll-rcon", "hllv-rcon", "crcon"]);
+const FRAMEWORK_REFUSED = {
+  ok: false,
+  error: "bad_framework",
+  message: "That kind of server is linked from its own lobby.",
+};
+const frameworkName = (raw: unknown) =>
+  String(raw || "")
+    .trim()
+    .slice(0, 40) || null;
+const linkedElsewhere = (name: string | null) => !!name && LINKED_ELSEWHERE.has(name.toLowerCase());
+
 /** A status reply is a few hundred bytes; anything past this is not one. */
 const STATE_MAX_CHARS = 64_000;
 
@@ -636,23 +670,7 @@ Rules:
       const servers = await prisma.communityServer.findMany({
         where: { lobbyId: "windrose" },
         orderBy: [{ status: "desc" }, { lastSeenAt: "desc" }, { createdAt: "desc" }],
-        select: {
-          id: true,
-          name: true,
-          host: true,
-          dashboardUrl: true,
-          queryUrl: true,
-          region: true,
-          description: true,
-          tags: true,
-          maxSlots: true,
-          framework: true,
-          status: true,
-          lastSeenAt: true,
-          lastState: true,
-          createdAt: true,
-          owner: { select: { id: true, name: true, avatar: true, avatarColor: true } },
-        },
+        select: SERVER_FIELDS,
         take: 100,
       });
       return reply.send({ ok: true, servers });
@@ -688,7 +706,8 @@ Rules:
       }
       const region = body.region ? String(body.region).trim().slice(0, 24) : null;
       const description = body.description ? String(body.description).trim().slice(0, 500) : null;
-      const framework = body.framework ? String(body.framework).trim().slice(0, 40) : null;
+      const framework = frameworkName(body.framework);
+      if (linkedElsewhere(framework)) return reply.code(400).send(FRAMEWORK_REFUSED);
       const maxSlots = body.maxSlots ? Math.max(1, Math.min(64, Number(body.maxSlots) || 8)) : null;
       const tags = Array.isArray(body.tags)
         ? body.tags.map((t: any) => String(t).slice(0, 24)).slice(0, 10)
@@ -716,6 +735,7 @@ Rules:
             tags,
             status: "pending",
           },
+          select: SERVER_FIELDS,
         });
         return reply.send({ ok: true, server: created });
       } catch (e) {
@@ -734,7 +754,10 @@ Rules:
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
       const id = (req.params as any).id as string;
-      const existing = await prisma.communityServer.findUnique({ where: { id } });
+      // Servers other lobbies linked share this table: theirs aren't changed here.
+      const existing = await prisma.communityServer.findFirst({
+        where: { id, lobbyId: "windrose" },
+      });
       if (!existing) return reply.code(404).send({ ok: false, error: "not_found" });
       const isOwner = existing.ownerId === u.id;
       // By the account's role: a session never carried one, so staff were refused.
@@ -755,14 +778,20 @@ Rules:
       if (typeof body.region === "string") data.region = body.region.trim().slice(0, 24) || null;
       if (typeof body.description === "string")
         data.description = body.description.trim().slice(0, 500) || null;
-      if (typeof body.framework === "string")
-        data.framework = body.framework.trim().slice(0, 40) || null;
+      if (typeof body.framework === "string") {
+        data.framework = frameworkName(body.framework);
+        if (linkedElsewhere(data.framework)) return reply.code(400).send(FRAMEWORK_REFUSED);
+      }
       if (body.maxSlots != null)
         data.maxSlots = Math.max(1, Math.min(64, Number(body.maxSlots) || 8));
       if (Array.isArray(body.tags))
         data.tags = body.tags.map((t: any) => String(t).slice(0, 24)).slice(0, 10);
       try {
-        const updated = await prisma.communityServer.update({ where: { id }, data });
+        const updated = await prisma.communityServer.update({
+          where: { id },
+          data,
+          select: SERVER_FIELDS,
+        });
         return reply.send({ ok: true, server: updated });
       } catch (e) {
         log.error("[windrose/servers PATCH]", e);
@@ -780,7 +809,10 @@ Rules:
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
       const id = (req.params as any).id as string;
-      const existing = await prisma.communityServer.findUnique({ where: { id } });
+      // Servers other lobbies linked share this table: theirs aren't changed here.
+      const existing = await prisma.communityServer.findFirst({
+        where: { id, lobbyId: "windrose" },
+      });
       if (!existing) return reply.code(404).send({ ok: false, error: "not_found" });
       const isOwner = existing.ownerId === u.id;
       // By the account's role: a session never carried one, so staff were refused.

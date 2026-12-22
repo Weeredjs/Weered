@@ -44,7 +44,9 @@ export default async function fortniteRoutes(app: FastifyInstance, opts: Opts) {
     return res.json();
   }
 
-  app.get("/fortnite/stats/:name", async (req, reply) => {
+  // A made-up name is a new request on the site's own key every time.
+  const lookups = { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } };
+  app.get("/fortnite/stats/:name", lookups, async (req, reply) => {
     const name = String((req as any).params?.name || "").trim();
     if (!name) return reply.code(400).send({ ok: false, error: "name_required" });
     const q = (req as any).query || {};
@@ -430,7 +432,7 @@ export default async function fortniteRoutes(app: FastifyInstance, opts: Opts) {
     void checkFortniteShopWishlist();
   }, 60_000);
 
-  app.get("/fortnite/stats/:name/ranked", async (req, reply) => {
+  app.get("/fortnite/stats/:name/ranked", lookups, async (req, reply) => {
     const name = String((req as any).params?.name || "").trim();
     if (!name) return reply.code(400).send({ ok: false, error: "name_required" });
 

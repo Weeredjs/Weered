@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { prisma } from "../lib/prisma";
 import { lobbyBanGate } from "../lib/lobbyBanGate";
+import { sharedReads } from "../lib/sharedRead";
 
 type Opts = {
   authFromHeader: (h?: string) => any;
@@ -206,39 +207,58 @@ export default async function chessRoutes(app: FastifyInstance, opts: Opts) {
     return reply.send({ ok: true, activities: rows });
   });
 
-  app.get("/chess/leaderboard", async (req, reply) => {
-    const q: any = (req as any).query || {};
-    const perf = String(q.perf || "blitz");
-    const limit = Math.max(1, Math.min(50, Number(q.limit) || 20));
-
-    const users = await prisma.user.findMany({
-      where: { lichessUsername: { not: null } },
+  const linkedPlayers = () =>
+    prisma.user.findMany({
+      where: { lichessUsername: { not: null }, deletedAt: null },
       select: { id: true, name: true, lichessUsername: true, usernameKey: true },
+      orderBy: { createdAt: "asc" },
       take: 200,
     });
 
+  type Perfs = Record<string, { rating?: number; games?: number }>;
+  const read = sharedReads(1);
+  /** Everyone's Lichess ratings, by their name there. Lichess wants one request
+   *  at a time, and every visit made one per player: read once a quarter of an
+   *  hour, behind whoever is looking (hardening 2026-12-22). */
+  const ratings = () =>
+    read<Map<string, Perfs>>(
+      "ratings",
+      { freshMs: 15 * 60_000, behindMs: 24 * 3600_000, staleMs: 3 * 24 * 3600_000 },
+      async () => {
+        const out = new Map<string, Perfs>();
+        const players = await linkedPlayers();
+        for (const p of players) {
+          const r = await fetchWithTimeout(
+            `https://lichess.org/api/user/${encodeURIComponent(p.lichessUsername!)}`,
+          ).catch(() => null);
+          if (r?.status === 429) break; // asked to slow down: what we have will do
+          if (!r?.ok) continue;
+          const d: any = await r.json().catch(() => null);
+          if (d?.perfs) out.set(p.lichessUsername!, d.perfs);
+        }
+        if (players.length && !out.size) throw new Error("lichess_unavailable");
+        return out;
+      },
+    ).catch(() => new Map<string, Perfs>());
+
+  app.get("/chess/leaderboard", async (req, reply) => {
+    const q: any = (req as any).query || {};
+    const perf = String(q.perf || "blitz").slice(0, 20);
+    const limit = Math.max(1, Math.min(50, Number(q.limit) || 20));
+
+    const [users, rated] = await Promise.all([linkedPlayers(), ratings()]);
     const rows: any[] = [];
     for (const u of users) {
-      try {
-        const r = await fetchWithTimeout(
-          `https://lichess.org/api/user/${encodeURIComponent(u.lichessUsername!)}`,
-        );
-        if (!r.ok) continue;
-        const d = await r.json();
-        const rating = d?.perfs?.[perf]?.rating;
-        if (typeof rating === "number") {
-          rows.push({
-            userId: u.id,
-            name: u.name,
-            usernameKey: u.usernameKey,
-            lichessUsername: u.lichessUsername,
-            rating,
-            games: d?.perfs?.[perf]?.games || 0,
-          });
-        }
-      } catch (e) {
-        swallow(e);
-      }
+      const p = rated.get(u.lichessUsername!)?.[perf];
+      if (typeof p?.rating !== "number") continue;
+      rows.push({
+        userId: u.id,
+        name: u.name,
+        usernameKey: u.usernameKey,
+        lichessUsername: u.lichessUsername,
+        rating: p.rating,
+        games: p.games || 0,
+      });
     }
 
     rows.sort((a, b) => b.rating - a.rating);

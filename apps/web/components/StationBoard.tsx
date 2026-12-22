@@ -461,6 +461,9 @@ export default function StationBoard({
                     onClick={() =>
                       act(`/lobbies/${encodeURIComponent(lobbyId)}/stations/${s.id}/advance`, {
                         method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        // Which set is over: pressed twice, the next one stays.
+                        body: JSON.stringify({ setId: s.now?.setId }),
                       })
                     }
                     disabled={busy}

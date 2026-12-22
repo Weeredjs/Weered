@@ -27,6 +27,13 @@ import {
   signOAuthState,
 } from "../lib/oauthState";
 import { readCookie } from "../lib/authCookie";
+import { sharedReads } from "../lib/sharedRead";
+
+/** Did Bungie answer? While it's down for maintenance it sends a tidy reply
+ *  that says so, which used to be kept as the week's news (hardening
+ *  2026-12-22). */
+export const answered = (j: any): boolean =>
+  !!j && j.Response != null && (j.ErrorCode === undefined || j.ErrorCode === 1);
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name?: string } | null;
@@ -50,53 +57,46 @@ export default async function bungieRoutes(app: FastifyInstance, opts: Opts) {
     return j;
   }
 
-  async function bungieGetCached(key: string, path: string, ttlMinutes: number) {
-    try {
-      const cached = await prisma.bungieCache.findUnique({ where: { key } });
-      if (cached && new Date(cached.expiresAt) > new Date()) return cached.data;
-    } catch (e) {
-      swallow(e);
-    }
-    if (!BUNGIE_API_KEY) return null;
-    try {
-      const data = await bungieGet(path);
-      const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
-      await prisma.bungieCache.upsert({
-        where: { key },
-        update: { data, fetchedAt: new Date(), expiresAt },
-        create: { key, data, fetchedAt: new Date(), expiresAt },
-      });
-      return data;
-    } catch (e) {
-      log.error(`[bungie cache] ${key}`, e);
-      return null;
-    }
-  }
+  const read = sharedReads(300);
 
-  async function bungieGetCachedAuth(
+  /** Kept in the database for `ttlMinutes`. When Bungie doesn't answer, the
+   *  last good one stands until it's `lastMinutes` old, and Bungie is asked
+   *  again a minute later. */
+  async function bungieGetCached(
     key: string,
     path: string,
     ttlMinutes: number,
-    accessToken: string,
-  ) {
+    lastMinutes: number,
+  ): Promise<any> {
+    let last: any = null;
     try {
       const cached = await prisma.bungieCache.findUnique({ where: { key } });
-      if (cached && new Date(cached.expiresAt) > new Date()) return cached.data;
+      if (cached && answered(cached.data)) {
+        if (new Date(cached.expiresAt) > new Date()) return cached.data;
+        if (Date.now() - new Date(cached.fetchedAt).getTime() < lastMinutes * 60_000)
+          last = cached.data;
+      }
     } catch (e) {
       swallow(e);
     }
+    if (!BUNGIE_API_KEY) return last;
     try {
-      const data = await bungieGet(path, accessToken);
-      const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
-      await prisma.bungieCache.upsert({
-        where: { key },
-        update: { data, fetchedAt: new Date(), expiresAt },
-        create: { key, data, fetchedAt: new Date(), expiresAt },
+      return await read(key, { freshMs: 5_000, retryMs: 60_000, good: answered }, async () => {
+        const data = await bungieGet(path);
+        if (!answered(data)) return data;
+        const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000);
+        await prisma.bungieCache
+          .upsert({
+            where: { key },
+            update: { data, fetchedAt: new Date(), expiresAt },
+            create: { key, data, fetchedAt: new Date(), expiresAt },
+          })
+          .catch(swallow);
+        return data;
       });
-      return data;
     } catch (e) {
-      log.error(`[bungie cache auth] ${key}`, e);
-      return null;
+      log.warn(`[bungie cache] ${key}`, String(e).slice(0, 120));
+      return last;
     }
   }
 
@@ -149,8 +149,11 @@ export default async function bungieRoutes(app: FastifyInstance, opts: Opts) {
     if (!BUNGIE_API_KEY)
       return reply.send({ ok: true, available: false, error: "bungie_not_configured" });
 
-    const milestoneData = await bungieGetCached("xur_milestone", "/Destiny2/Milestones/", 30);
-    const xurMilestone = milestoneData?.Response?.["534869653"];
+    // Three hours at most: any longer and he'd be shown after he has gone.
+    const milestoneData = await bungieGetCached("xur_milestone", "/Destiny2/Milestones/", 30, 180);
+    if (!milestoneData)
+      return reply.send({ ok: true, available: false, error: "bungie_unavailable" });
+    const xurMilestone = milestoneData.Response?.["534869653"];
     if (!xurMilestone) return reply.send({ ok: true, available: false });
 
     try {
@@ -202,6 +205,7 @@ export default async function bungieRoutes(app: FastifyInstance, opts: Opts) {
         `/Destiny2/${account.platform}/Profile/${account.externalId}/?components=200`,
         accessToken,
       );
+      if (!answered(profileRes)) throw new Error("bungie_unavailable");
       const chars = profileRes?.Response?.characters?.data || {};
       const charIds = Object.keys(chars);
       if (charIds.length === 0)
@@ -213,12 +217,14 @@ export default async function bungieRoutes(app: FastifyInstance, opts: Opts) {
       );
       const charId = sortedChars[0];
 
-      const vendorData = await bungieGetCachedAuth(
-        "xur_vendor_inventory",
+      // One member's answer, so it stays theirs: only the finished list below is
+      // shared. Kept raw under the shared name, one member's failure was
+      // everyone's empty shop for an hour.
+      const vendorData = await bungieGet(
         `/Destiny2/${account.platform}/Profile/${account.externalId}/Character/${charId}/Vendors/2190858386/?components=402,304`,
-        60,
         accessToken,
       );
+      if (!answered(vendorData)) throw new Error("bungie_unavailable");
 
       const sales = vendorData?.Response?.sales?.data || {};
       const sockets = vendorData?.Response?.itemComponents?.sockets?.data || {};
@@ -491,7 +497,7 @@ export default async function bungieRoutes(app: FastifyInstance, opts: Opts) {
   });
 
   app.get("/bungie/weekly", async (_req, reply) => {
-    const data = await bungieGetCached("weekly_reset", "/Destiny2/Milestones/", 15);
+    const data = await bungieGetCached("weekly_reset", "/Destiny2/Milestones/", 15, 12 * 60);
     if (!data) return reply.send({ ok: true, milestones: [], error: "bungie_unavailable" });
 
     const milestonesRaw = data?.Response || {};
@@ -539,158 +545,172 @@ export default async function bungieRoutes(app: FastifyInstance, opts: Opts) {
     });
   });
 
-  app.get("/bungie/player/:name", async (req, reply) => {
+  const twentyAMinute = { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } };
+  app.get("/bungie/player/:name", twentyAMinute, async (req, reply) => {
     if (!BUNGIE_API_KEY) return reply.send({ ok: false, error: "bungie_not_configured" });
 
-    const displayName = String((req as any).params?.name || "");
+    const displayName = String((req as any).params?.name || "")
+      .trim()
+      .slice(0, 60);
     if (!displayName) return reply.code(400).send({ ok: false, error: "name_required" });
 
     try {
-      const parts = displayName.split("#");
-      const name = parts[0];
-      const code = parts[1] || "0";
-
-      const searchRes = await fetchWithTimeout(
-        `${BUNGIE_ROOT}/Destiny2/SearchDestinyPlayerByBungieName/-1/`,
-        {
-          method: "POST",
-          headers: { "X-API-Key": BUNGIE_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({ displayName: name, displayNameCode: Number(code) }),
-        },
+      const found = await read(
+        `player:${displayName.toLowerCase()}`,
+        { freshMs: 5 * 60_000, staleMs: 3600_000 },
+        () => lookUpPlayer(displayName),
       );
-      const searchResult = await searchRes.json();
-      const players = searchResult?.Response || [];
-
-      if (players.length === 0) return reply.send({ ok: true, found: false, players: [] });
-
-      const player = players[0];
-      const memberType = player.membershipType;
-      const memberId = player.membershipId;
-
-      const profile = await bungieGet(
-        `/Destiny2/${memberType}/Profile/${memberId}/?components=100,200,205,300,302,304`,
-      );
-
-      const profileData = profile?.Response;
-      const characters = profileData?.characters?.data || {};
-      const equipment = profileData?.characterEquipment?.data || {};
-      const instances = profileData?.itemComponents?.instances?.data || {};
-      const socketData = profileData?.itemComponents?.sockets?.data || {};
-      const statData = profileData?.itemComponents?.stats?.data || {};
-
-      const privacyRestricted = profileData?.characterEquipment?.privacy === 2;
-
-      const charSummary = Object.values(characters).map((c: any) => {
-        const charId = c.characterId;
-        const base: any = {
-          characterId: charId,
-          classType: c.classType,
-          className: ["Titan", "Hunter", "Warlock"][c.classType] || "Unknown",
-          light: c.light,
-          raceType: c.raceType,
-          raceName: ["Human", "Awoken", "Exo"][c.raceType] || "Unknown",
-          emblemPath: c.emblemPath ? `https://www.bungie.net${c.emblemPath}` : null,
-          emblemBackgroundPath: c.emblemBackgroundPath
-            ? `https://www.bungie.net${c.emblemBackgroundPath}`
-            : null,
-          dateLastPlayed: c.dateLastPlayed,
-          minutesPlayedTotal: c.minutesPlayedTotal,
-          titleRecordHash: c.titleRecordHash,
-        };
-
-        if (!privacyRestricted && manifestLoaded()) {
-          const equippedItems = (equipment[charId]?.items || []).map((item: any) => {
-            const def = resolveItem(item.itemHash);
-            const inst = instances[item.itemInstanceId] || {};
-            const bucket = resolveBucket(item.bucketHash || def?.bucketHash || 0);
-            const damage = resolveDamageType(inst.damageTypeHash || def?.damageTypeHash || 0);
-            const bHash = item.bucketHash || def?.bucketHash || 0;
-
-            let perks: any[] = [];
-            const itemSockets = socketData[item.itemInstanceId]?.sockets;
-            if (itemSockets && Array.isArray(itemSockets)) {
-              perks = itemSockets
-                .filter((s: any) => s.plugHash && s.plugHash !== 0)
-                .map((s: any) => {
-                  const pd = resolveItem(s.plugHash);
-                  return pd
-                    ? {
-                        hash: s.plugHash,
-                        name: pd.name,
-                        icon: pd.icon ? `https://www.bungie.net${pd.icon}` : "",
-                      }
-                    : null;
-                })
-                .filter(Boolean);
-            }
-
-            let armorStats: any = undefined;
-            if (ARMOR_BUCKETS.has(bHash) && statData[item.itemInstanceId]?.stats) {
-              const stats = statData[item.itemInstanceId].stats;
-              const m = Number(stats[ARMOR_STAT_HASHES.MOBILITY]?.value || 0);
-              const r = Number(stats[ARMOR_STAT_HASHES.RESILIENCE]?.value || 0);
-              const rc = Number(stats[ARMOR_STAT_HASHES.RECOVERY]?.value || 0);
-              const d = Number(stats[ARMOR_STAT_HASHES.DISCIPLINE]?.value || 0);
-              const i = Number(stats[ARMOR_STAT_HASHES.INTELLECT]?.value || 0);
-              const s = Number(stats[ARMOR_STAT_HASHES.STRENGTH]?.value || 0);
-              armorStats = {
-                mobility: m,
-                resilience: r,
-                recovery: rc,
-                discipline: d,
-                intellect: i,
-                strength: s,
-                total: m + r + rc + d + i + s,
-              };
-            }
-
-            return {
-              itemHash: item.itemHash,
-              itemInstanceId: item.itemInstanceId,
-              bucketHash: bHash,
-              name: def?.name || `Unknown`,
-              icon: def?.icon ? `https://www.bungie.net${def.icon}` : "",
-              tierName: def?.tierName || "Unknown",
-              tierType: def?.tierType || 0,
-              watermark: def?.watermark ? `https://www.bungie.net${def.watermark}` : "",
-              primaryStat: inst.primaryStat?.value || null,
-              damageType: damage?.name || null,
-              damageIcon: damage?.icon ? `https://www.bungie.net${damage.icon}` : null,
-              slotName: bucket?.name || "",
-              perks,
-              armorStats,
-            };
-          });
-
-          const weapons = equippedItems.filter((i: any) => WEAPON_BUCKETS.has(i.bucketHash));
-          const armor = equippedItems.filter((i: any) => ARMOR_BUCKETS.has(i.bucketHash));
-          base.equipped = equippedItems;
-          base.weapons = weapons;
-          base.armor = armor;
-        }
-
-        return base;
-      });
-
-      return reply.send({
-        ok: true,
-        found: true,
-        privacyRestricted,
-        player: {
-          membershipId: memberId,
-          membershipType: memberType,
-          displayName: player.bungieGlobalDisplayName || player.displayName,
-          displayNameCode: player.bungieGlobalDisplayNameCode,
-          iconPath: player.iconPath ? `https://www.bungie.net${player.iconPath}` : null,
-        },
-        characters: charSummary,
-        totalCharacters: charSummary.length,
-      });
+      return reply.send(found);
     } catch (e) {
       log.error("[bungie player lookup]", e);
       return reply.code(500).send({ ok: false, error: "lookup_failed" });
     }
   });
+
+  async function lookUpPlayer(displayName: string): Promise<any> {
+    const parts = displayName.split("#");
+    const name = parts[0];
+    const code = parts[1] || "0";
+
+    const searchRes = await fetchWithTimeout(
+      `${BUNGIE_ROOT}/Destiny2/SearchDestinyPlayerByBungieName/-1/`,
+      {
+        method: "POST",
+        headers: { "X-API-Key": BUNGIE_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName: name, displayNameCode: Number(code) }),
+      },
+    );
+    const searchResult = await searchRes.json();
+    if (!answered(searchResult)) throw new Error("bungie_unavailable");
+    const players = searchResult.Response;
+
+    if (players.length === 0) return { ok: true, found: false, players: [] };
+
+    const player = players[0];
+    const memberType = player.membershipType;
+    const memberId = player.membershipId;
+
+    const profile = await bungieGet(
+      `/Destiny2/${memberType}/Profile/${memberId}/?components=100,200,205,300,302,304`,
+    );
+    if (!answered(profile)) throw new Error("bungie_unavailable");
+
+    const profileData = profile?.Response;
+    const characters = profileData?.characters?.data || {};
+    const equipment = profileData?.characterEquipment?.data || {};
+    const instances = profileData?.itemComponents?.instances?.data || {};
+    const socketData = profileData?.itemComponents?.sockets?.data || {};
+    const statData = profileData?.itemComponents?.stats?.data || {};
+
+    const privacyRestricted = profileData?.characterEquipment?.privacy === 2;
+
+    const charSummary = Object.values(characters).map((c: any) => {
+      const charId = c.characterId;
+      const base: any = {
+        characterId: charId,
+        classType: c.classType,
+        className: ["Titan", "Hunter", "Warlock"][c.classType] || "Unknown",
+        light: c.light,
+        raceType: c.raceType,
+        raceName: ["Human", "Awoken", "Exo"][c.raceType] || "Unknown",
+        emblemPath: c.emblemPath ? `https://www.bungie.net${c.emblemPath}` : null,
+        emblemBackgroundPath: c.emblemBackgroundPath
+          ? `https://www.bungie.net${c.emblemBackgroundPath}`
+          : null,
+        dateLastPlayed: c.dateLastPlayed,
+        minutesPlayedTotal: c.minutesPlayedTotal,
+        titleRecordHash: c.titleRecordHash,
+      };
+
+      if (!privacyRestricted && manifestLoaded()) {
+        const equippedItems = (equipment[charId]?.items || []).map((item: any) => {
+          const def = resolveItem(item.itemHash);
+          const inst = instances[item.itemInstanceId] || {};
+          const bucket = resolveBucket(item.bucketHash || def?.bucketHash || 0);
+          const damage = resolveDamageType(inst.damageTypeHash || def?.damageTypeHash || 0);
+          const bHash = item.bucketHash || def?.bucketHash || 0;
+
+          let perks: any[] = [];
+          const itemSockets = socketData[item.itemInstanceId]?.sockets;
+          if (itemSockets && Array.isArray(itemSockets)) {
+            perks = itemSockets
+              .filter((s: any) => s.plugHash && s.plugHash !== 0)
+              .map((s: any) => {
+                const pd = resolveItem(s.plugHash);
+                return pd
+                  ? {
+                      hash: s.plugHash,
+                      name: pd.name,
+                      icon: pd.icon ? `https://www.bungie.net${pd.icon}` : "",
+                    }
+                  : null;
+              })
+              .filter(Boolean);
+          }
+
+          let armorStats: any = undefined;
+          if (ARMOR_BUCKETS.has(bHash) && statData[item.itemInstanceId]?.stats) {
+            const stats = statData[item.itemInstanceId].stats;
+            const m = Number(stats[ARMOR_STAT_HASHES.MOBILITY]?.value || 0);
+            const r = Number(stats[ARMOR_STAT_HASHES.RESILIENCE]?.value || 0);
+            const rc = Number(stats[ARMOR_STAT_HASHES.RECOVERY]?.value || 0);
+            const d = Number(stats[ARMOR_STAT_HASHES.DISCIPLINE]?.value || 0);
+            const i = Number(stats[ARMOR_STAT_HASHES.INTELLECT]?.value || 0);
+            const s = Number(stats[ARMOR_STAT_HASHES.STRENGTH]?.value || 0);
+            armorStats = {
+              mobility: m,
+              resilience: r,
+              recovery: rc,
+              discipline: d,
+              intellect: i,
+              strength: s,
+              total: m + r + rc + d + i + s,
+            };
+          }
+
+          return {
+            itemHash: item.itemHash,
+            itemInstanceId: item.itemInstanceId,
+            bucketHash: bHash,
+            name: def?.name || `Unknown`,
+            icon: def?.icon ? `https://www.bungie.net${def.icon}` : "",
+            tierName: def?.tierName || "Unknown",
+            tierType: def?.tierType || 0,
+            watermark: def?.watermark ? `https://www.bungie.net${def.watermark}` : "",
+            primaryStat: inst.primaryStat?.value || null,
+            damageType: damage?.name || null,
+            damageIcon: damage?.icon ? `https://www.bungie.net${damage.icon}` : null,
+            slotName: bucket?.name || "",
+            perks,
+            armorStats,
+          };
+        });
+
+        const weapons = equippedItems.filter((i: any) => WEAPON_BUCKETS.has(i.bucketHash));
+        const armor = equippedItems.filter((i: any) => ARMOR_BUCKETS.has(i.bucketHash));
+        base.equipped = equippedItems;
+        base.weapons = weapons;
+        base.armor = armor;
+      }
+
+      return base;
+    });
+
+    return {
+      ok: true,
+      found: true,
+      privacyRestricted,
+      player: {
+        membershipId: memberId,
+        membershipType: memberType,
+        displayName: player.bungieGlobalDisplayName || player.displayName,
+        displayNameCode: player.bungieGlobalDisplayNameCode,
+        iconPath: player.iconPath ? `https://www.bungie.net${player.iconPath}` : null,
+      },
+      characters: charSummary,
+      totalCharacters: charSummary.length,
+    };
+  }
 
   app.get("/bungie/card/:userId", async (req, reply) => {
     if (!BUNGIE_API_KEY) return reply.send({ ok: false });
@@ -722,9 +742,14 @@ export default async function bungieRoutes(app: FastifyInstance, opts: Opts) {
       const memberType = acct.platform;
       const memberId = acct.externalId;
 
-      const profileRes = await bungieGet(
-        `/Destiny2/${memberType}/Profile/${memberId}/?components=100,200,1400`,
-      );
+      const profileRes = await read(
+        `card:${memberType}:${memberId}`,
+        { freshMs: 60_000, retryMs: 60_000, good: answered },
+        () => bungieGet(`/Destiny2/${memberType}/Profile/${memberId}/?components=100,200,1400`),
+      ).catch(() => null);
+      // Bungie is away: the card we have, and not an empty one saved over it.
+      if (!profileRes)
+        return reply.send(acct.cardData ? { ok: true, ...(acct.cardData as any) } : { ok: false });
       const profileData = profileRes?.Response?.profile?.data;
       const chars = profileRes?.Response?.characters?.data || {};
       const commendations = profileRes?.Response?.profileCommendations?.data;

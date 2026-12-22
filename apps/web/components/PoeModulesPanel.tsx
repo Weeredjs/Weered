@@ -598,8 +598,8 @@ function PoeAccountTab({ accent, game }: { accent: string; game: PoeGame }) {
     } catch {}
   }, []);
 
-  const token = typeof window !== "undefined" ? (localStorage.getItem("weered_token") || "") : "";
-  const linkHref = `${API}/auth/poe?token=${encodeURIComponent(token)}`;
+  // The cookie says who's linking: a sign-in never goes in an address.
+  const linkHref = `${API}/auth/poe`;
 
   async function unlink() {
     setUnlinking(true);

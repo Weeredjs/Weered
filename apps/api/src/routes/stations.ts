@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { canManageLobby } from "../lib/lobbyAccess";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
@@ -27,6 +28,7 @@ import { BoundedMap } from "../lib/boundedMap";
  */
 
 type Opts = { authFromHeader?: (h?: string) => { id: string; name?: string } | null };
+type Tx = Prisma.TransactionClient;
 
 const GQL = "https://api.start.gg/gql/alpha";
 const CALLABLE_TTL_MS = 30_000;
@@ -141,6 +143,29 @@ function shapeStation(st: any) {
 
 export default async function stationRoutes(app: FastifyInstance, opts: Opts = {}) {
   const authFromHeader = opts.authFromHeader;
+
+  /** One change to a setup's queue at a time. Writing the setup's own row holds
+   *  it until the change is saved, so two organisers can't both find it free
+   *  and both put a set on it. */
+  const onStation = <T>(stationId: string, change: (tx: Tx) => Promise<T>): Promise<T> =>
+    prisma.$transaction(async (tx) => {
+      await tx.station.updateMany({ where: { id: stationId }, data: { number: { increment: 0 } } });
+      return change(tx);
+    });
+
+  /** The queue closed up, and whoever is first called to the setup. */
+  async function closeUp(tx: Tx, stationId: string): Promise<number> {
+    const queue = await tx.stationAssignment.findMany({
+      where: { stationId },
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    });
+    for (let i = 0; i < queue.length; i++)
+      await tx.stationAssignment.update({
+        where: { id: queue[i].id },
+        data: { position: i, calledAt: i === 0 ? queue[i].calledAt || new Date() : null },
+      });
+    return queue.length;
+  }
 
   /** Whoever is reading, plus whether they may drive the board. */
   async function ctx(req: any, lobbyId: string) {
@@ -279,40 +304,53 @@ export default async function stationRoutes(app: FastifyInstance, opts: Opts = {
       ? b.players.map((p: any) => String(p).slice(0, 80)).slice(0, 8)
       : [];
 
-    const existing = await prisma.stationAssignment.findUnique({
-      where: { lobbyId_setId: { lobbyId, setId } },
-      select: { id: true, stationId: true },
-    });
-    if (existing && existing.stationId !== stationId) {
-      return reply
+    const elsewhere = () =>
+      reply
         .code(409)
         .send({ ok: false, error: "already_queued", message: "That set is on another setup." });
+    let placed: boolean;
+    try {
+      placed = await onStation(stationId, async (tx) => {
+        const existing = await tx.stationAssignment.findUnique({
+          where: { lobbyId_setId: { lobbyId, setId } },
+          select: { stationId: true },
+        });
+        // Already here (two organisers picked it): it keeps its place. It used
+        // to count itself as the set in the way, and went to the back.
+        if (existing) return existing.stationId === stationId;
+
+        const last = await tx.stationAssignment.findFirst({
+          where: { stationId },
+          orderBy: { position: "desc" },
+          select: { position: true },
+        });
+        const position = last ? last.position + 1 : 0;
+        await tx.stationAssignment.create({
+          data: {
+            stationId,
+            lobbyId,
+            setId,
+            identifier: String(b.identifier || "").slice(0, 12),
+            roundText: String(b.roundText || "").slice(0, 60),
+            eventName: String(b.eventName || "").slice(0, 60),
+            players,
+            position,
+            calledAt: position === 0 ? new Date() : null,
+          },
+        });
+        if (position === 0)
+          await tx.station.updateMany({
+            where: { id: stationId, state: "OPEN" },
+            data: { state: "PLAYING" },
+          });
+        return true;
+      });
+    } catch (e: any) {
+      // Put on another setup at the same moment.
+      if (e?.code === "P2002") return elsewhere();
+      throw e;
     }
-
-    const occupied = await prisma.stationAssignment.findFirst({
-      where: { stationId, position: 0 },
-      select: { id: true },
-    });
-    const depth = await prisma.stationAssignment.count({ where: { stationId } });
-    const position = occupied ? Math.max(1, depth) : 0;
-
-    const data = {
-      stationId,
-      lobbyId,
-      setId,
-      identifier: String(b.identifier || "").slice(0, 12),
-      roundText: String(b.roundText || "").slice(0, 60),
-      eventName: String(b.eventName || "").slice(0, 60),
-      players,
-      position,
-      calledAt: position === 0 ? new Date() : null,
-    };
-    if (existing) await prisma.stationAssignment.update({ where: { id: existing.id }, data });
-    else await prisma.stationAssignment.create({ data });
-
-    if (position === 0 && station.state === "OPEN") {
-      await prisma.station.update({ where: { id: stationId }, data: { state: "PLAYING" } });
-    }
+    if (!placed) return elsewhere();
     const after = await prisma.station.findFirst({
       where: { id: stationId },
       include: { assignments: true },
@@ -331,21 +369,24 @@ export default async function stationRoutes(app: FastifyInstance, opts: Opts = {
     const station = await prisma.station.findFirst({ where: { id: stationId, lobbyId } });
     if (!station) return reply.code(404).send({ ok: false, error: "station_not_found" });
 
-    await prisma.stationAssignment.deleteMany({ where: { stationId, position: 0 } });
-    const queue = await prisma.stationAssignment.findMany({
-      where: { stationId },
-      orderBy: { position: "asc" },
-    });
-    // Close the gap: whatever was next becomes position 0 and is called now.
-    for (let i = 0; i < queue.length; i++) {
-      await prisma.stationAssignment.update({
-        where: { id: queue[i].id },
-        data: { position: i, calledAt: i === 0 ? queue[i].calledAt || new Date() : null },
+    // The board says which set it is finishing. If two organisers press Done,
+    // the second one's is over already, and the match just called stays.
+    const done = String((req as any).body?.setId || "").slice(0, 60);
+    await onStation(stationId, async (tx) => {
+      const gone = await tx.stationAssignment.deleteMany({
+        where: { stationId, position: 0, ...(done ? { setId: done } : {}) },
       });
-    }
-    await prisma.station.update({
-      where: { id: stationId },
-      data: { state: queue.length ? "PLAYING" : station.state === "DOWN" ? "DOWN" : "OPEN" },
+      if (done && !gone.count) return;
+      // Whatever was next is called now.
+      const left = await closeUp(tx, stationId);
+      const now = await tx.station.findUnique({
+        where: { id: stationId },
+        select: { state: true },
+      });
+      await tx.station.update({
+        where: { id: stationId },
+        data: { state: left ? "PLAYING" : now?.state === "DOWN" ? "DOWN" : "OPEN" },
+      });
     });
     const after = await prisma.station.findFirst({
       where: { id: stationId },
@@ -367,24 +408,14 @@ export default async function stationRoutes(app: FastifyInstance, opts: Opts = {
       select: { id: true, stationId: true },
     });
     if (!row) return reply.code(404).send({ ok: false, error: "not_found" });
-    await prisma.stationAssignment.delete({ where: { id: row.id } });
-
-    const queue = await prisma.stationAssignment.findMany({
-      where: { stationId: row.stationId },
-      orderBy: { position: "asc" },
-    });
-    for (let i = 0; i < queue.length; i++) {
-      if (queue[i].position !== i)
-        await prisma.stationAssignment.update({
-          where: { id: queue[i].id },
-          data: { position: i },
+    await onStation(row.stationId, async (tx) => {
+      await tx.stationAssignment.deleteMany({ where: { id: row.id } });
+      if (!(await closeUp(tx, row.stationId)))
+        await tx.station.updateMany({
+          where: { id: row.stationId, state: "PLAYING" },
+          data: { state: "OPEN" },
         });
-    }
-    if (!queue.length) {
-      await prisma.station
-        .updateMany({ where: { id: row.stationId, state: "PLAYING" }, data: { state: "OPEN" } })
-        .catch(swallow);
-    }
+    });
     const after = await prisma.station.findFirst({
       where: { id: row.stationId },
       include: { assignments: true },

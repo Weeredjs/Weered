@@ -8,6 +8,7 @@ import { readCapped } from "../lib/htmlScan";
 import { steamNewsUrl } from "../lib/steamNews";
 import { awardNotoriety } from "../lib/notoriety";
 import { BoundedMap } from "../lib/boundedMap";
+import { sharedReads } from "../lib/sharedRead";
 
 // Hell Let Loose. There is no official Team17 API (servers are GSP-rented) —
 // the data plane is BattleMetrics (public server list: name/players/map/region)
@@ -175,9 +176,22 @@ export default async function hllRoutes(app: FastifyInstance, opts: Opts = {}) {
   }
 
   // Top HLL servers by population. One upstream call per 60s serves everyone.
-  async function getServers(): Promise<BmServer[]> {
-    const hit = cacheGet("servers");
-    if (hit) return hit;
+  // Steam takes up to 25 seconds to answer: everyone who asks meanwhile shares
+  // that call, and the last list is shown while a new one is fetched.
+  const getServers = (): Promise<BmServer[]> =>
+    readServers(
+      "servers",
+      {
+        freshMs: 60_000,
+        behindMs: 10 * 60_000,
+        staleMs: 30 * 60_000,
+        good: (rows: BmServer[]) => rows.length > 0,
+      },
+      loadServers,
+    ).catch(() => []);
+  const readServers = sharedReads(1);
+
+  async function loadServers(): Promise<BmServer[]> {
     let rows = await fetchSteamServers();
     if (!rows.length) {
       // Fall back to OUR OWN history rather than BattleMetrics, which now 403s
@@ -214,8 +228,7 @@ export default async function hllRoutes(app: FastifyInstance, opts: Opts = {}) {
         swallow(e);
       }
     }
-    if (rows.length) cacheSet("servers", rows, 60_000);
-    return rows.length ? rows : cacheGet("servers-stale") || [];
+    return rows;
   }
 
   // A rally can point at a server outside the cached window: check the live
@@ -470,8 +483,6 @@ export default async function hllRoutes(app: FastifyInstance, opts: Opts = {}) {
 
   app.get("/hll/servers", { schema: { tags: ["hll"] } }, async (_req, reply) => {
     const servers = await getServers();
-    // keep a long-lived stale copy so a BM outage degrades instead of blanks
-    if (servers.length) cacheSet("servers-stale", servers, 30 * 60_000);
     return reply.send({ ok: true, servers, fetchedAt: Date.now() });
   });
 

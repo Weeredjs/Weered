@@ -13,7 +13,7 @@ import { fetchWithTimeout } from "./fetchWithTimeout";
 import { decodeEntities, stripTags } from "./htmlText";
 import { elementBlocks, findTags, firstInner, readCapped, tagAttrs } from "./htmlScan";
 import { swallow } from "./logger";
-import { BoundedMap } from "./boundedMap";
+import { sharedReads } from "./sharedRead";
 
 export type GameNewsItem = {
   title: string;
@@ -220,24 +220,30 @@ async function steamAnnouncements(appId: number): Promise<GameNewsItem[]> {
   }
 }
 
-const games = new BoundedMap<string, { at: number; items: GameNewsItem[] }>(200);
+const read = sharedReads(200);
+const DAY = 24 * 3600_000;
 
-/** A game's stage: its announcements and the press that names it, newest first. */
+/** A game's stage: its announcements and the press that names it, newest first.
+ *  The last mix is given at once and a newer one is read behind it, so one slow
+ *  feed holds nobody up; a run that found nothing keeps what the game had. */
 export async function gameNews(key: string): Promise<GameNewsItem[] | null> {
   const game = NEWS_GAMES[key];
   if (!game) return null;
-  const hit = games.get(key);
-  if (hit && Date.now() - hit.at < GAME_TTL) return hit.items;
+  return read<GameNewsItem[]>(
+    key,
+    { freshMs: GAME_TTL, behindMs: DAY, staleMs: 7 * DAY, good: (items) => items.length > 0 },
+    () => mix(game),
+  ).catch(() => []);
+}
+
+async function mix(game: Game): Promise<GameNewsItem[]> {
   const [official, stories] = await Promise.all([
     game.steam ? steamAnnouncements(game.steam) : Promise.resolve([]),
     pressStories(),
   ]);
   const seen = new Set<string>();
-  const items = [...official, ...stories.filter((s) => namesGame(s, game.words))]
+  return [...official, ...stories.filter((s) => namesGame(s, game.words))]
     .filter((i) => (seen.has(i.url) ? false : (seen.add(i.url), true)))
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, MAX_ITEMS);
-  // A failed run keeps what the game had.
-  if (items.length || !hit) games.set(key, { at: Date.now(), items });
-  return games.get(key)!.items;
 }

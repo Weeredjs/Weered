@@ -1,4 +1,3 @@
-import { lookup } from "node:dns/promises";
 import net from "node:net";
 import os from "node:os";
 import http, { type IncomingMessage } from "node:http";
@@ -6,6 +5,7 @@ import https from "node:https";
 import zlib from "node:zlib";
 import { Readable } from "node:stream";
 import { swallow } from "./logger";
+import { lookupHost } from "./hostLookup";
 
 // Blocks SSRF: rejects non-http(s) URLs and any host that resolves to a
 // private / loopback / link-local / cloud-metadata address. Use before any
@@ -88,7 +88,7 @@ export async function assertSafeUrl(raw: string, opts: SafeUrlOpts = {}): Promis
     if (isOwnAddress(host) && !webPort(port)) throw new Error("private_host");
     return u;
   }
-  const results = await lookup(host, { all: true });
+  const results = await lookupHost(host);
   if (!results.length) throw new Error("dns_empty");
   for (const r of results) {
     if (isPrivateIp(r.address)) throw new Error("private_host");
@@ -115,7 +115,7 @@ export async function resolveSafeHost(host: string): Promise<string> {
     return h;
   }
   if (!/^[a-z0-9.-]+$/i.test(h)) throw new Error("invalid_host");
-  const results = await lookup(h, { all: true });
+  const results = await lookupHost(h);
   if (!results.length) throw new Error("dns_empty");
   for (const r of results)
     if (isPrivateIp(r.address) || isOwnAddress(r.address)) throw new Error("private_host");
@@ -146,7 +146,7 @@ export function pinnedLookup(
       ? cb(null, [{ address: h, family: net.isIP(h) }])
       : cb(null, h, net.isIP(h));
   }
-  lookup(h, { all: true }).then(
+  lookupHost(h).then(
     (rs) => {
       if (!rs.length) return cb(new Error("dns_empty"));
       for (const r of rs) if (inward(r.address)) return cb(new Error("private_host"));

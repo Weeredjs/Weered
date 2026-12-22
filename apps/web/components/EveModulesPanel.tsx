@@ -97,6 +97,7 @@ function CharacterTab() {
   const [linked, setLinked] = useState<boolean | null>(null);
   const [card, setCard] = useState<EveCard | null>(null);
   const [live, setLive] = useState<EveLive | null>(null);
+  const [lapsed, setLapsed] = useState(false);
 
   const load = useCallback(async () => {
     const j = await apiFetch("/eve/me");
@@ -104,7 +105,10 @@ function CharacterTab() {
       setLinked(true);
       setCard(j.character);
       void (apiFetch("/eve/me/live").then(r => {
-        if (r?.ok && r.linked && r.live) setLive(r.live);
+        if (!r?.ok) return;
+        setLapsed(r.error === "token_expired");
+        if (r.live) setLive(r.live);
+        else if (r.error === "token_expired") setLive(null);
       }));
     } else {
       setLinked(false);
@@ -131,7 +135,7 @@ function CharacterTab() {
         <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 16, lineHeight: 1.5 }}>
           We use CCP's official ESI OAuth. Phase 1 scopes are minimal: public character data, current location, skills, killmails. No wallet access, no mail access, no asset access. You can revoke at any time on the EVE Online community page.
         </div>
-        <a href={`${API}/auth/eve?token=${typeof window !== "undefined" ? localStorage.getItem("weered_token") || "" : ""}`} style={{ ...S.btnPri, display: "inline-block", textDecoration: "none" }}>
+        <a href={`${API}/auth/eve`} style={{ ...S.btnPri, display: "inline-block", textDecoration: "none" }}>
           Link with EVE Online
         </a>
       </div>
@@ -167,6 +171,13 @@ function CharacterTab() {
           </div>
         </div>
       </div>
+
+      {lapsed && (
+        <div style={{ ...S.card, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 14 }}>
+          <div style={{ fontSize: 12, opacity: 0.75, lineHeight: 1.5 }}>Your EVE sign-in has run out, so we can't see where you are or what you're flying.</div>
+          <a href={`${API}/auth/eve`} style={{ ...S.btnPri, textDecoration: "none", whiteSpace: "nowrap" }}>Link again</a>
+        </div>
+      )}
 
       {live && (
         <div style={{ ...S.card, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>

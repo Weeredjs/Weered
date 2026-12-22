@@ -2,14 +2,27 @@ import { log } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { listLimit } from "../lib/listLimit";
+import { sharedReads } from "../lib/sharedRead";
+
+async function getJson(url: string): Promise<any> {
+  const res = await fetchWithTimeout(url);
+  if (!res.ok) throw new Error(`espn answered ${res.status}`);
+  return res.json();
+}
 
 export default async function pgaRoutes(app: FastifyInstance) {
   const ESPN_PGA = "https://site.api.espn.com/apis/site/v2/sports/golf/pga";
+  // Each of these went to ESPN for every visitor (hardening 2026-12-22). The
+  // leaderboard and the field are the same reply.
+  const read = sharedReads(60);
+  const scoreboard = () =>
+    read("scoreboard", { freshMs: 60_000, behindMs: 5 * 60_000, staleMs: 30 * 60_000 }, () =>
+      getJson(`${ESPN_PGA}/scoreboard`),
+    );
 
   app.get("/pga/leaderboard", async (req, reply) => {
     try {
-      const res = await fetchWithTimeout(`${ESPN_PGA}/scoreboard`);
-      const data = await res.json();
+      const data = await scoreboard();
       const event = data?.events?.[0];
       if (!event) return reply.send({ ok: true, event: null, players: [] });
 
@@ -60,8 +73,11 @@ export default async function pgaRoutes(app: FastifyInstance) {
   app.get("/pga/news", async (req, reply) => {
     try {
       const limit = listLimit((req as any).query?.limit, 15, 30);
-      const res = await fetchWithTimeout(`${ESPN_PGA}/news?limit=${limit}`);
-      const data = await res.json();
+      const data = await read(
+        `news:${limit}`,
+        { freshMs: 10 * 60_000, behindMs: 3600_000, staleMs: 24 * 3600_000 },
+        () => getJson(`${ESPN_PGA}/news?limit=${limit}`),
+      );
       const articles = (data?.articles || []).map((a: any) => ({
         headline: a.headline,
         description: a.description || "",
@@ -80,10 +96,11 @@ export default async function pgaRoutes(app: FastifyInstance) {
   app.get("/pga/schedule", async (req, reply) => {
     try {
       const year = new Date().getFullYear();
-      const calRes = await fetchWithTimeout(
-        `https://site.api.espn.com/apis/site/v2/sports/golf/pga/calendar?dates=${year}`,
+      const calData = await read(
+        `calendar:${year}`,
+        { freshMs: 3600_000, behindMs: 24 * 3600_000, staleMs: 7 * 24 * 3600_000 },
+        () => getJson(`${ESPN_PGA}/calendar?dates=${year}`),
       );
-      const calData = await calRes.json();
 
       let events: any[] = [];
       if (calData?.events) {
@@ -112,8 +129,7 @@ export default async function pgaRoutes(app: FastifyInstance) {
 
   app.get("/pga/field", async (req, reply) => {
     try {
-      const res = await fetchWithTimeout(`${ESPN_PGA}/scoreboard`);
-      const data = await res.json();
+      const data = await scoreboard();
       const event = data?.events?.[0];
       if (!event) return reply.send({ ok: true, event: null, field: [] });
 
