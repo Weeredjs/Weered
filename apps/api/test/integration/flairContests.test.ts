@@ -19,10 +19,10 @@ function makeApp(staffId: string) {
 
 const contests: string[] = [];
 const users: string[] = [];
-async function newUser(tag: string) {
+async function newUser(tag: string, globalRole: "USER" | "ADMIN" = "USER") {
   const stamp = Date.now() + "_" + Math.floor(performance.now()) + Math.floor(Math.random() * 1e6);
   const u = await prisma.user.create({
-    data: { usernameKey: "itest_flc_" + tag + "_" + stamp, name: tag },
+    data: { usernameKey: "itest_flc_" + tag + "_" + stamp, name: tag, globalRole },
     select: { id: true },
   });
   users.push(u.id);
@@ -53,7 +53,7 @@ describe("flair-contests - create (staff/mod gate + validation)", () => {
   });
 
   it("a staff user creates a contest; the payload persists", async () => {
-    const staff = await newUser("staff");
+    const staff = await newUser("staff", "ADMIN");
     const app = await makeApp(staff);
     const r = await app.inject({
       method: "POST",
@@ -72,7 +72,7 @@ describe("flair-contests - create (staff/mod gate + validation)", () => {
   });
 
   it("blocks no-auth (401) and a non-staff non-mod user (403)", async () => {
-    const staff = await newUser("s2");
+    const staff = await newUser("s2", "ADMIN");
     const app = await makeApp(staff);
     const regular = await newUser("reg");
     expect(
@@ -95,7 +95,7 @@ describe("flair-contests - create (staff/mod gate + validation)", () => {
   });
 
   it("validates title length, kind, and date order (400s)", async () => {
-    const staff = await newUser("s3");
+    const staff = await newUser("s3", "ADMIN");
     const app = await makeApp(staff);
     const auth = { authorization: `Bearer ${testToken(staff)}` };
 
