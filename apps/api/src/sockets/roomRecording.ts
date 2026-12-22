@@ -11,9 +11,13 @@ import { roleHere } from "../lib/floorStaff";
 // a note in the room's audit (with the security records, 12 months).
 //
 //   rec:get    anyone in the room: the state, to this socket
-//   rec:start  the room's host or a moderator, on Reply All's rooms only
+//   rec:start  the room's host or a moderator, on Reply All's rooms only;
+//              again: true, every few seconds from whoever is recording, so a
+//              dropped connection or a restart here doesn't leave the room
+//              told nothing while their computer goes on recording
 //   rec:stop   whoever is recording, or the host or a moderator
-// The recorder leaving the room stops it (recordingLeft, from leaveRoom).
+// The recorder leaving the room stops it (recordingLeft, from leaveRoom); one
+// whose connection only dropped has DROP_MS to say it's still running.
 //
 // Members get it from RECORDING_FROM (an ISO date in the API's environment),
 // after the privacy policy has said so for long enough; staff can try it
@@ -74,9 +78,12 @@ export function recView(room: any) {
   return r ? { on: true, byId: r.byId, byName: r.byName, since: r.since } : { on: false };
 }
 
-function tell(room: any, opts: Out) {
+/** How long a dropped recorder may be gone before the room is told it stopped. */
+export const DROP_MS = 25_000;
+
+function tell(room: any, opts: Out, extra: object = {}) {
   try {
-    opts.broadcast(room, { type: "rec:state", roomId: room.roomId, ...recView(room) });
+    opts.broadcast(room, { type: "rec:state", roomId: room.roomId, ...recView(room), ...extra });
   } catch (e) {
     swallow(e);
   }
@@ -93,7 +100,8 @@ function stop(room: any, opts: Out, actor: { id: string; name: string }, why: st
     actorName: actor.name,
     note: `${why}; recorded by ${r.byName}, ${mins} min`,
   });
-  tell(room, opts);
+  // `ended`: stopped on purpose, so the recorder's own computer stops too.
+  tell(room, opts, { ended: true });
 }
 
 export function handleRecording(ws: any, msg: any, opts: Opts): void {
@@ -121,11 +129,17 @@ export function handleRecording(ws: any, msg: any, opts: Opts): void {
       return;
     case "rec:start": {
       if (!mayRecord(room, ws.user, isModOrOwner)) return;
+      // Still running, on the connection they have now.
+      if (msg.again && room.rec?.byId === me) {
+        room.rec.sock = ws;
+        return;
+      }
       // One recording at a time: the room is told who, and a second host
       // would only make the same file twice.
       if (room.rec) return;
-      const rec: Rec = { byId: me, byName: name, since: Date.now() };
-      Object.defineProperty(rec, "sock", { value: ws, enumerable: false });
+      const ran = msg.again ? Math.min(Math.max(0, Number(msg.ranMs) || 0), 12 * 3600_000) : 0;
+      const rec: Rec = { byId: me, byName: name, since: Date.now() - ran };
+      Object.defineProperty(rec, "sock", { value: ws, enumerable: false, writable: true });
       room.rec = rec;
       opts.audit(room, { type: "recording.start", actorId: me, actorName: name });
       tell(room, opts);
@@ -143,10 +157,22 @@ export function handleRecording(ws: any, msg: any, opts: Opts): void {
   }
 }
 
-/** The recorder's socket left the room (closed the tab, walked out): the
- *  recording in their browser ends with it, so the room stops being told. */
-export function recordingLeft(room: any, ws: any, opts: Out): void {
+/** The recorder's socket left the room: walked out, and the recording in their
+ *  browser ends with it, so the room stops being told. Dropped (a closed tab, or
+ *  a connection that blinked): the room goes on being told for DROP_MS, since
+ *  their computer goes on recording through a blink. */
+export function recordingLeft(
+  room: any,
+  ws: any,
+  opts: Out,
+  how: "left" | "dropped" = "left",
+): void {
   const r: Rec | null = room?.rec || null;
   if (!r || r.sock !== ws) return;
-  stop(room, opts, { id: r.byId, name: r.byName }, "the recorder left");
+  const gone = () => {
+    if (room.rec === r && r.sock === ws)
+      stop(room, opts, { id: r.byId, name: r.byName }, "the recorder left");
+  };
+  if (how === "dropped") setTimeout(gone, DROP_MS).unref();
+  else gone();
 }

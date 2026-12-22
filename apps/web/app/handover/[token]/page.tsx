@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { onAccent, safeAccent, safeImage } from "../../../lib/brandSafe";
+import { hasAccount } from "../../../lib/hasAccount";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -14,14 +15,6 @@ function authHeaders(): Record<string, string> {
     return t ? { Authorization: `Bearer ${t}` } : {};
   } catch {
     return {};
-  }
-}
-
-function hasCachedUser(): boolean {
-  try {
-    return !!JSON.parse(localStorage.getItem("weered_user") || "null")?.id;
-  } catch {
-    return false;
   }
 }
 
@@ -58,7 +51,7 @@ export default function HandoverPage() {
   }, [token]);
 
   async function take() {
-    if (!hasCachedUser()) return signIn();
+    if (!hasAccount()) return signIn();
     setState("taking");
     const r = await fetch(`${API}/handover/${encodeURIComponent(token)}/accept`, {
       method: "POST",
@@ -199,11 +192,7 @@ export default function HandoverPage() {
                 cursor: "pointer",
               }}
             >
-              {state === "taking"
-                ? "One moment…"
-                : hasCachedUser()
-                  ? "Take it"
-                  : "Sign in to take it"}
+              {state === "taking" ? "One moment…" : hasAccount() ? "Take it" : "Sign in to take it"}
             </button>
           )}
           {msg && <div style={{ fontSize: 13, color: "rgb(252,165,165)" }}>{msg}</div>}

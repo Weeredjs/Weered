@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { randomBytes } from "node:crypto";
 import { prisma } from "../lib/prisma";
 import { cleanOverlay } from "../lib/build/jobs/people";
+import { roomKeptFromFriends } from "../lib/roomState";
 import { isPlaceId } from "./places";
 
 type RoomEntry = { users: Map<string, any>; name?: string; lobbyId?: string; thumbnail?: string };
@@ -154,10 +155,11 @@ export default async function overlayRoutes(app: FastifyInstance, opts: Opts) {
     const isLobbyRoot = !!lobby && (lobby.id === roomId || `lobby:${lobby.id}` === roomId);
 
     // Their squad and the room's chat, when they've turned them on, and only
-    // from an open room: never a members-only or staff room, never someone's
-    // place, where the others didn't sign up to be on a stream.
-    const shareable =
-      !((room as any).minLevel > 0) && !isPlaceId(lobbyIdHint || roomId) && !roomId.startsWith("@");
+    // from an open room: never a members-only, locked, password or staff room,
+    // never Reply All's, never someone's place, where the others didn't sign up
+    // to be on a stream. A room friends aren't told about isn't named either.
+    const kept = roomKeptFromFriends(roomId, room);
+    const shareable = !kept && !isPlaceId(lobbyIdHint || roomId) && !roomId.startsWith("@");
     const people =
       config?.show.people && shareable
         ? Array.from(room.users?.values?.() || [])
@@ -196,9 +198,9 @@ export default async function overlayRoutes(app: FastifyInstance, opts: Opts) {
           }
         : null,
       room: {
-        id: roomId,
-        name: room.name || (lobby?.name ?? "a room"),
-        isLobbyRoot,
+        id: kept ? "" : roomId,
+        name: (!kept && room.name) || (lobby?.name ?? "a room"),
+        isLobbyRoot: isLobbyRoot || kept,
         count: roomCount,
       },
       joinUrl,

@@ -1,5 +1,7 @@
 "use client";
 
+import { forgetHere } from "./pushHere";
+
 // A browser that remembers a sign-in the API no longer honours: the 7-day
 // session ran out, the password was reset, the account was deleted, a guest
 // pass ended. The site kept saying "Hey, name" over an empty chat, and Sign in
@@ -33,13 +35,18 @@ export function forgetSession() {
   if (location.pathname !== "/login") ending = true;
   try {
     guest = !!JSON.parse(localStorage.getItem("weered_user") || "null")?.isGuest;
-    localStorage.removeItem("weered_user");
     localStorage.removeItem("weered_token");
-    localStorage.removeItem("weered:role");
+    forgetHere();
     document.documentElement.removeAttribute("data-weered-authed");
     document.documentElement.removeAttribute("data-weered-guest");
   } catch {}
   if (location.pathname === "/login") return;
+  // A guest whose last visit ended, back on a link: the page itself lets them
+  // in by name. It sent them to an account form (hardening 2026-12-22).
+  if (guest && /^\/(invite|claim|handover)\//.test(location.pathname)) {
+    ending = false;
+    return;
+  }
   const why = guest ? "guest_ended" : "session_ended";
   // The office's own host has its own door (app/foyer), which says why. Reply
   // All's own name has none of its own yet: there it's the sign-in page.
@@ -57,6 +64,8 @@ export function forgetSession() {
 /**
  * Checks now, and again whenever an API call is refused (RightRail's
  * "weered:session-expired"); a refused session is forgotten after `onEnded`.
+ * And when another tab signs out, or signs in as someone else, this one starts
+ * again: it went on receiving the last person's messages, and sending as them.
  * Returns the cleanup.
  */
 export function watchSession(api: string, onEnded: () => void): () => void {
@@ -70,10 +79,28 @@ export function watchSession(api: string, onEnded: () => void): () => void {
       forgetSession();
     });
   };
+  const idHere = () => {
+    try {
+      return String(JSON.parse(localStorage.getItem("weered_user") || "null")?.id || "");
+    } catch {
+      return "";
+    }
+  };
+  const who = idHere();
+  const elsewhere = (e: StorageEvent) => {
+    if (done || (e.key !== null && e.key !== "weered_user")) return;
+    const now = idHere();
+    if (!who || now === who) return;
+    done = true;
+    onEnded();
+    location.reload();
+  };
   check();
+  window.addEventListener("storage", elsewhere);
   window.addEventListener("weered:session-expired", check);
   return () => {
     done = true;
+    window.removeEventListener("storage", elsewhere);
     window.removeEventListener("weered:session-expired", check);
   };
 }

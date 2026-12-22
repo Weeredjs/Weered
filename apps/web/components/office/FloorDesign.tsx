@@ -248,7 +248,10 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
       if (fx === "symbol") lay.theme.symbolLogo = true;
       else delete lay.theme.symbolLogo;
     }
-    const des = await call(`/lobbies/${id}/admin/design`, "PATCH", { layout: lay });
+    const des = await call(`/lobbies/${id}/admin/design`, "PATCH", {
+      layout: lay,
+      base: layout ?? null,
+    });
     if (!des.ok) return fail(des.j.message || "The colours and motion weren't saved.");
     setLayout(lay);
     if (host && line.trim() !== String(host.welcomeLines?.[0] || "")) {

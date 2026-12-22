@@ -4,6 +4,7 @@ import React from "react";
 import { openConsentBanner } from "../../CookieConsent";
 import PresenceSection from "./PresenceSection";
 import SignOutEverywhere from "./SignOutEverywhere";
+import AlertsHere from "./AlertsHere";
 import { onActivate } from "@/lib/a11y";
 import { useRouter } from "next/navigation";
 
@@ -39,17 +40,6 @@ type Settings = {
   reduceMotion: boolean;
   keepDefaultTheme: boolean;
 
-  dockDefaultTab: "room" | "dms";
-  enterToSend: boolean;
-  confirmDestructive: boolean;
-
-
-  notifyDMs: boolean;
-  notifyMentions: boolean;
-  notifySound: boolean;
-  notifyDesktop: boolean;
-
-  debugOverlays: boolean;
 };
 
 const KEY = "weered:settings:v0";
@@ -62,17 +52,6 @@ const DEFAULTS: Settings = {
   // in most saved settings (see keepsDefaultTheme in lib/lobbyChrome).
   keepDefaultTheme: false,
 
-  dockDefaultTab: "dms",
-  enterToSend: true,
-  confirmDestructive: true,
-
-
-  notifyDMs: true,
-  notifyMentions: true,
-  notifySound: false,
-  notifyDesktop: false,
-
-  debugOverlays: false,
 };
 
 function loadSettings(): Settings {
@@ -250,7 +229,6 @@ export default function SettingsSheet({ initialTab }: { initialTab?: string } = 
   const TABS = [
     { id: "account",    label: "Account",       icon: "◆" },
     { id: "appearance", label: "Appearance",    icon: "◐" },
-    { id: "behavior",   label: "Behavior",      icon: "▸" },
     { id: "privacy",    label: "Privacy & Safety", icon: "⛉" },
     { id: "notifs",     label: "Notifications", icon: "◔" },
     { id: "developer",  label: "Developer",     icon: "⚙" },
@@ -313,28 +291,12 @@ export default function SettingsSheet({ initialTab }: { initialTab?: string } = 
             </>
           )}
 
-          {tab === "behavior" && (
-            <Section title="Behavior" onReset={() => patch({ dockDefaultTab: DEFAULTS.dockDefaultTab, enterToSend: DEFAULTS.enterToSend, confirmDestructive: DEFAULTS.confirmDestructive })}>
-              <Row label="Phone default tab" hint="Which tab opens first when you open your Phone.">
-                <select style={selectStyle} value={s.dockDefaultTab} onChange={(e) => patch({ dockDefaultTab: e.target.value as any })}>
-                  <option value="dms">Messages</option>
-                  <option value="room">Room</option>
-                </select>
-              </Row>
-              <Row label="Enter sends" hint="Off = Enter adds a newline instead.">
-                <Toggle checked={s.enterToSend} onChange={(v) => patch({ enterToSend: v })} />
-              </Row>
-              <Row label="Confirm destructive actions" hint="Deletes and clears ask before running.">
-                <Toggle checked={s.confirmDestructive} onChange={(v) => patch({ confirmDestructive: v })} />
-              </Row>
-            </Section>
-          )}
-
           {tab === "privacy" && (
             <>
-              {/* "Show online status" and "Allow DMs" were here and did nothing:
-                  nothing ever read them (hardening 2026-12-22). A switch for
-                  either belongs on the account, like the two below. */}
+              {/* "Show online status" and "Allow DMs" were here, and nothing
+                  ever read them; nor the Behavior tab, the four notification
+                  switches or "Debug overlays" (hardening 2026-12-22). A switch
+                  here has to do what it says. */}
               <Section title="Privacy">
                 <JoinPolicyRow />
                 <JoinPolicyRow field="invitePolicy" label="Who can invite you" hint="Controls who can send you room invites from their friends list." />
@@ -352,30 +314,13 @@ export default function SettingsSheet({ initialTab }: { initialTab?: string } = 
           )}
 
           {tab === "notifs" && (
-            <Section title="Notifications" onReset={() => patch({ notifyDMs: DEFAULTS.notifyDMs, notifyMentions: DEFAULTS.notifyMentions, notifySound: DEFAULTS.notifySound, notifyDesktop: DEFAULTS.notifyDesktop })}>
-              <div style={{ fontSize: 11, color: "var(--weered-muted, rgba(148,163,184,.7))", marginBottom: 8 }}>
-                What pings you, and how. These are stored on this device.
-              </div>
-              <Row label="Direct messages" hint="Get notified when someone DMs you.">
-                <Toggle checked={s.notifyDMs} onChange={(v) => patch({ notifyDMs: v })} />
-              </Row>
-              <Row label="Mentions" hint="Get notified when someone @mentions you in a room.">
-                <Toggle checked={s.notifyMentions} onChange={(v) => patch({ notifyMentions: v })} />
-              </Row>
-              <Row label="Notification sound" hint="Play a sound on new pings.">
-                <Toggle checked={s.notifySound} onChange={(v) => patch({ notifySound: v })} />
-              </Row>
-              <Row label="Desktop notifications" hint="Show OS notifications when this tab isn't in front. Requires browser permission.">
-                <DesktopNotifyToggle enabled={s.notifyDesktop} onChange={(v) => patch({ notifyDesktop: v })} />
-              </Row>
+            <Section title="Notifications">
+              <AlertsHere />
             </Section>
           )}
 
           {tab === "developer" && (
             <Section title="Developer">
-              <Row label="Debug overlays" hint="Surface extra diagnostic labels.">
-                <Toggle checked={s.debugOverlays} onChange={(v) => patch({ debugOverlays: v })} />
-              </Row>
               <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                 <button type="button" style={btnStyle} onClick={copyDiagnostics}>
                   {copied ? "Copied" : "Copy diagnostics"}
@@ -401,25 +346,6 @@ export default function SettingsSheet({ initialTab }: { initialTab?: string } = 
           .weered-settings-nav button { white-space: nowrap; min-width: 0; }
         }
       `}</style>
-    </div>
-  );
-}
-
-function DesktopNotifyToggle({ enabled, onChange }: { enabled: boolean; onChange: (v: boolean) => void }) {
-  const [denied, setDenied] = React.useState(false);
-  async function handle(v: boolean) {
-    if (!v) { onChange(false); return; }
-    if (typeof Notification === "undefined") { setDenied(true); return; }
-    if (Notification.permission === "granted") { onChange(true); return; }
-    if (Notification.permission === "denied") { setDenied(true); return; }
-    const res = await Notification.requestPermission();
-    if (res === "granted") { onChange(true); setDenied(false); }
-    else { onChange(false); setDenied(true); }
-  }
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <Toggle checked={enabled} onChange={handle} />
-      {denied && <span style={{ fontSize: 10, color: "rgba(252,165,165,.9)" }}>Blocked in browser</span>}
     </div>
   );
 }

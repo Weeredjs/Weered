@@ -1005,7 +1005,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
       // was set and never drawn anywhere).
       if (msg.type === "room:banned")       { const rid = String(msg.roomId || ""); setDeniedByRoom(prev => ({ ...prev, [rid]: { reason: "banned" } })); setStatusByRoom(prev => ({ ...prev, [rid]: "denied" })); return; }
       if (msg.type === "room:password:required") { setPasswordRoomId(String(msg.roomId || "")); setPasswordError(""); return; }
-      if (msg.type === "room:password:wrong")    { setPasswordError("Wrong password."); return; }
+      if (msg.type === "room:password:wrong")    { setPasswordRoomId(String(msg.roomId || "")); setPasswordError(msg.locked ? "Too many wrong tries. Try again in ten minutes." : "Wrong password."); return; }
       if (msg.type === "room:denied")       { const rid = String(msg.roomId || ""); setDeniedByRoom(prev => ({ ...prev, [rid]: { reason: msg.reason, minLevel: msg.minLevel, minutes: msg.minutes } })); setStatusByRoom(prev => ({ ...prev, [rid]: "denied"   })); return; }
       if (msg.type === "staff:kicked") {
         const rid = String(msg.roomId || "");
@@ -1342,13 +1342,13 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
 
   function sendChat(body: string, opts?: { replyToId?: string; attachmentId?: string }) {
     const b = body.trim();
-    if ((!b && !opts?.attachmentId) || !canChat()) return;
+    if ((!b && !opts?.attachmentId) || !activeRoomId || /idle|knocking|denied|banned/.test(statusByRoom[activeRoomId] || "")) return;
     const ws = wsRef.current;
     let rid = activeRoomId; try { rid = decodeURIComponent(activeRoomId); } catch {}
     const env: any = { type: "chat:send", roomId: rid, body: b };
     if (opts?.replyToId) env.replyToId = opts.replyToId;
     if (opts?.attachmentId) env.attachmentId = opts.attachmentId;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return holdChat(outboxRef, env); // sent when the room is back
+    if (!ws || ws.readyState !== WebSocket.OPEN || !wsReady || !canChat()) return holdChat(outboxRef, env); // sent when the room is back
     ws.send(JSON.stringify(env));
   }
 

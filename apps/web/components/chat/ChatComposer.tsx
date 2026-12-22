@@ -639,7 +639,7 @@ export function ChatComposer({
       {gifOpen && (
         <GifPicker
           onSelect={(url) => {
-            ctx?.sendChat?.(effectiveRoomId, url);
+            ctx?.sendChat?.(url);
           }}
           onClose={() => setGifOpen(false)}
         />

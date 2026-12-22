@@ -2,9 +2,12 @@
 
 // State for Design mode: the published layout, the working draft with undo and
 // redo, and publish/discard. The draft survives a refresh (per lobby, in this
-// browser) so a half-finished design isn't lost.
+// browser) so a half-finished design isn't lost, for as long as what it was
+// made from is still what's live: a draft from before the front door was set
+// used to come back and publish the door away (hardening 2026-12-22).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sanitizeLayout, stockLayout, type LobbyLayout } from "../../lib/lobbyLayout";
+import { weeredToast } from "../../lib/toast";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 const draftKey = (id: string) => `weered:design-draft:${id}`;
@@ -28,6 +31,7 @@ export function useLobbyDesign(
 
   // What members see: the last thing published this session, else the server's.
   const live = savedLayout ?? published;
+  const basedOn = JSON.stringify(live ?? null);
 
   // Enter Design mode from ?design=1 (the composer lands here) once we know the
   // viewer may design.
@@ -45,7 +49,9 @@ export function useLobbyDesign(
     let start: LobbyLayout | null = null;
     try {
       const raw = localStorage.getItem(draftKey(lobbyId));
-      if (raw) start = sanitizeLayout(JSON.parse(raw));
+      const kept = raw ? JSON.parse(raw) : null;
+      if (kept?.basedOn === basedOn) start = sanitizeLayout(kept.layout);
+      else if (raw) localStorage.removeItem(draftKey(lobbyId));
     } catch {}
     setDraftRaw(start ?? live ?? stockLayout());
     past.current = [];
@@ -57,9 +63,12 @@ export function useLobbyDesign(
   useEffect(() => {
     if (!designing) return;
     try {
-      localStorage.setItem(draftKey(lobbyId), JSON.stringify(draft));
+      // Opening the builder and closing it again leaves nothing behind.
+      if (JSON.stringify(draft) === JSON.stringify(live ?? stockLayout()))
+        localStorage.removeItem(draftKey(lobbyId));
+      else localStorage.setItem(draftKey(lobbyId), JSON.stringify({ layout: draft, basedOn }));
     } catch {}
-  }, [draft, designing, lobbyId]);
+  }, [draft, designing, lobbyId, live, basedOn]);
 
   const setDraft = useCallback((fn: (d: LobbyLayout) => LobbyLayout) => {
     setDraftRaw((d) => {
@@ -105,11 +114,14 @@ export function useLobbyDesign(
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             layout: draft,
+            // What this was made from: refused if someone has changed it since.
+            base: savedLayout ?? serverLayout ?? null,
             ...(draft.theme.accent ? { accentColor: draft.theme.accent } : {}),
             ...(extra || {}),
           }),
         });
         const j = await r.json().catch(() => ({}));
+        if (r.status === 409 && j.message) weeredToast.error(j.message);
         if (!r.ok || !j.ok) throw new Error(j.error || "publish_failed");
         setSavedLayout(draft);
         setSaving("saved");
@@ -122,7 +134,7 @@ export function useLobbyDesign(
         return false;
       }
     },
-    [draft, lobbyId],
+    [draft, lobbyId, savedLayout, serverLayout],
   );
 
   const discard = useCallback(() => {

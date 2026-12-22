@@ -548,13 +548,7 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
     const b = body.trim();
     if (!b) return;
     try {
-      if (typeof sendChat === "function") {
-        sendChat(b);
-        return;
-      }
-    } catch {}
-    try {
-      sendChat(viewId || joinedId, b);
+      sendChat?.(b);
     } catch {}
   }
 

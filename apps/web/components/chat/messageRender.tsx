@@ -18,8 +18,8 @@ import {
   WeeredHunterEmbed,
   WeeredCrewEmbed,
   NexusModEmbed,
-  LinkPreviewCard,
 } from "./embeds";
+import LinkPreviewCard from "../LinkPreviewCard";
 import { MTG_DECK_URL_RE, MtgDeckChip, MtgCardChip } from "./mtg";
 import { onActivate } from "@/lib/a11y";
 

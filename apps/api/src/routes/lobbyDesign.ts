@@ -132,6 +132,20 @@ async function addressesOf(host: string): Promise<string[]> {
   }
 }
 
+/** The same JSON, whatever order its keys are in (the database keeps its own). */
+export function sameJson(a: unknown, b: unknown): boolean {
+  const flat = (v: any): any =>
+    Array.isArray(v)
+      ? v.map(flat)
+      : v && typeof v === "object"
+        ? Object.keys(v)
+            .filter((k) => v[k] !== undefined)
+            .sort()
+            .map((k) => [k, flat(v[k])])
+        : v;
+  return JSON.stringify(flat(a)) === JSON.stringify(flat(b));
+}
+
 // Small in-process cache so Caddy's ask and the middleware don't hit the
 // database on every request. Busted on any domain write.
 const hostCache = new BoundedMap<string, { lobbyId: string | null; at: number }>(5_000);
@@ -185,6 +199,21 @@ export default async function lobbyDesignRoutes(app: FastifyInstance, opts: Opts
     if (!ctx) return;
     const body: any = (req as any).body || {};
     const data: any = {};
+    // The whole layout is replaced, from several screens (the builder, the
+    // front door, the pages tab, a floor's own). `base` is what the page was
+    // showing when the change was made: if it isn't what's live any more, this
+    // would undo someone's work without a word (hardening 2026-12-22).
+    if (
+      body.layout !== undefined &&
+      body.base !== undefined &&
+      !sameJson(body.base, ctx.lobby.layout ?? null)
+    )
+      return reply.code(409).send({
+        ok: false,
+        error: "changed_since",
+        message:
+          "The design was changed somewhere else since you opened this. Reload the page to get it, then make your change again.",
+      });
     if (body.layout === null) data.layout = null;
     else if (body.layout !== undefined) {
       if (typeof body.layout !== "object" || Array.isArray(body.layout))

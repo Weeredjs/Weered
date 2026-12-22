@@ -26,6 +26,7 @@ import { CustomizeMenu, MemberChip } from "../office/BarMenus";
 import OfficeSearch from "../office/OfficeSearch";
 import CalendarOverlay from "../office/CalendarOverlay";
 import { isGuestSession } from "../../lib/guestSession";
+import { endSessionHere } from "../../lib/pushHere";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -202,13 +203,8 @@ export default function UniversalBar() {
           title="Keep your name and come back any time. Free."
           onClick={async () => {
             const lobby = guestLobbyId(pathname);
-            await fetch(
-              `${process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca"}/auth/logout`,
-              { method: "POST", credentials: "include" },
-            ).catch(() => {});
+            await endSessionHere();
             try {
-              localStorage.removeItem("weered_user");
-              localStorage.removeItem("weered:role");
               localStorage.removeItem(GUEST_LOBBY_KEY);
             } catch {}
             window.location.assign(lobby ? joinSignupPath(lobby) : "/login?mode=register");
@@ -252,13 +248,8 @@ export default function UniversalBar() {
           onClick={async () => {
             // The session ends first, then a fresh page: nothing of the visit
             // (its socket, its voice) carries on.
-            await fetch(
-              `${process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca"}/auth/logout`,
-              { method: "POST", credentials: "include" },
-            ).catch(() => {});
+            await endSessionHere();
             try {
-              localStorage.removeItem("weered_user");
-              localStorage.removeItem("weered:role");
               localStorage.removeItem(GUEST_LOBBY_KEY);
             } catch {}
             window.location.assign("/");

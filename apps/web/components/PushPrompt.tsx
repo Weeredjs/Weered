@@ -4,9 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { isGuestSession } from "../lib/guestSession";
 import { usePathname } from "next/navigation";
 import { claimNudge, NUDGE_DESKTOP_CSS } from "../lib/nudgeSlot";
-import { savePush } from "../lib/pushHere";
-
-const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
+import { turnOnPush } from "../lib/pushHere";
 
 function isIosSafariNotPwa(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -38,25 +36,7 @@ export default function PushPrompt() {
     })();
     if (!loggedIn) return;
 
-    void (async () => {
-      try {
-        const reg = await navigator.serviceWorker.ready;
-        let sub = await reg.pushManager.getSubscription();
-        if (!sub) {
-          const vapidRes = await fetch(`${API}/push/vapid-key`);
-          const vapidData = await vapidRes.json();
-          if (!vapidData?.ok || !vapidData?.key) return;
-          sub = await reg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: vapidData.key,
-          });
-        }
-        if (!sub) return;
-        await savePush(sub);
-      } catch (e) {
-        console.warn("[push self-heal]", e);
-      }
-    })();
+    void turnOnPush(true).catch((e) => console.warn("[push self-heal]", e));
   }, []);
 
   useEffect(() => {
@@ -109,21 +89,7 @@ export default function PushPrompt() {
   const handleEnable = useCallback(async () => {
     setShow(false);
     try {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") return;
-
-      const reg = await navigator.serviceWorker.ready;
-
-      const vapidRes = await fetch(`${API}/push/vapid-key`);
-      const vapidData = await vapidRes.json();
-      if (!vapidData.ok || !vapidData.key) return;
-
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: vapidData.key,
-      });
-
-      await savePush(sub);
+      await turnOnPush();
     } catch (e) {
       console.error("[push subscribe]", e);
     }

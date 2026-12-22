@@ -2,6 +2,7 @@
 
 import React from "react";
 import { settingsFetch } from "./SettingsSheet";
+import { forgetHere } from "@/lib/pushHere";
 
 // Sign out of every device (James 2026-12-21, after the 12-20 hardening pass).
 // Sign out only clears this browser, and an account that signs in with
@@ -37,11 +38,7 @@ export default function SignOutEverywhere() {
       const r = await settingsFetch(`${API}/auth/logout-everywhere`, { method: "POST" });
       const j = await r.json().catch(() => null);
       if (!r.ok || !j?.ok) throw new Error();
-      try {
-        localStorage.removeItem("weered_user");
-        localStorage.removeItem("weered_token");
-        localStorage.removeItem("weered:role");
-      } catch {}
+      forgetHere();
       window.location.assign("/");
     } catch {
       setBusy(false);

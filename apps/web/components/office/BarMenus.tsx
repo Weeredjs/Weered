@@ -291,10 +291,6 @@ export function MemberChip({ name, avatar }: { name: string; avatar?: string | n
   const safe = typeof avatar === "string" && /^(https:\/\/|\/(?!\/))/.test(avatar) ? avatar : "";
   const signOut = async () => {
     await endSessionHere();
-    try {
-      localStorage.removeItem("weered_user");
-      localStorage.removeItem("weered:role");
-    } catch {}
     // Reply All's own front page; the ECEB office's door on its host.
     window.location.assign(onReplyAll() ? "/" : "/foyer");
   };

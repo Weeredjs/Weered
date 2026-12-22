@@ -52,10 +52,12 @@ export function ModulesTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh: 
     );
     const j = await apiFetch(`/lobbies/${encodeURIComponent(lobby.id)}/admin/design`, {
       method: "PATCH",
-      body: JSON.stringify({ enabledModules: [...mods], layout }),
+      body: JSON.stringify({ enabledModules: [...mods], layout, base: lobby.layout ?? null }),
     });
     setSaving(false);
-    setMsg(j.ok ? "Saved. Rooms and Home have changed to match." : j.error || "Failed.");
+    setMsg(
+      j.ok ? "Saved. Rooms and Home have changed to match." : j.message || j.error || "Failed.",
+    );
     if (j.ok) onRefresh();
   }
 

@@ -368,10 +368,6 @@ function useAccentInk(): "dark" | "light" {
  *  12-06 ruling on Fathom's side, the same here). */
 async function signOutHere() {
   await endSessionHere();
-  try {
-    localStorage.removeItem("weered_user");
-    localStorage.removeItem("weered:role");
-  } catch {}
   window.location.assign(onReplyAll() ? "/" : "/foyer");
 }
 

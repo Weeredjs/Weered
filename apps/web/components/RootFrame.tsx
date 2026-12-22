@@ -22,6 +22,7 @@ import OverlayProvider from "./overlays/OverlayProvider";
 import OverlayHost from "./overlays/OverlayHost";
 import LeftRail from "./LeftRail";
 import RightRailSwitch from "./RightRailSwitch";
+import RecordingKeeper from "./room/RecordingKeeper";
 import DockDrawer from "./DockDrawer";
 import ShellGate from "./ShellGate";
 import ThemeRestore from "./ThemeRestore";
@@ -264,6 +265,7 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
           <DockDrawer />
           <LobbyBrowser />
           <OverlayHost />
+          <RecordingKeeper />
           <ServiceWorkerRegister />
           <PushPrompt />
           <UnreadIndicator />

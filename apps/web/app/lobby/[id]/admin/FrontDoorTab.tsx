@@ -150,7 +150,7 @@ export function FrontDoorTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh
     const layout = { ...(sanitizeLayout(lobby.layout) || stockLayout()), door: built() };
     const j = await apiFetch(`/lobbies/${encodeURIComponent(lobby.id)}/admin/design`, {
       method: "PATCH",
-      body: JSON.stringify({ layout }),
+      body: JSON.stringify({ layout, base: lobby.layout ?? null }),
     });
     setSaving(false);
     setMsg(j.ok ? "Saved. Visitors meet the new door now." : j.message || j.error || "Failed.");

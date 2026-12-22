@@ -1086,7 +1086,7 @@ export function leaveRoom(ws: Sock, how: "left" | "dropped" = "left") {
 
   room.sockets.delete(ws);
   // Whoever was recording here has gone, and their recording with them.
-  recordingLeft(room, ws, { broadcast, audit });
+  recordingLeft(room, ws, { broadcast, audit }, how);
   if (ws.user) {
     let userHasOtherSocket = false;
     for (const s of room.sockets) {
@@ -1199,6 +1199,7 @@ export function roomKeptFromFriends(roomId: string, room: any): boolean {
     privacyOf(roomId) !== "open" ||
     isOfficeRoom(roomId) ||
     isMyOfficeRoom(roomId) ||
-    everOfficeFloor(room.lobbyId)
+    everOfficeFloor(room.lobbyId) ||
+    everOfficeFloor(roomId)
   );
 }

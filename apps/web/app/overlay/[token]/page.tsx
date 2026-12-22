@@ -136,20 +136,9 @@ export default function OverlayPage() {
     };
   }, [token]);
 
-  if (phase === "loading") {
-    return (
-      <div style={shellStyle}>
-        <div style={diagCardStyle}>
-          <div style={{ fontSize: 11, letterSpacing: ".14em", fontWeight: 800, color: "#D9A942" }}>
-            WEERED OVERLAY · LOADING
-          </div>
-          <div style={{ fontSize: 11, marginTop: 6, opacity: 0.7 }}>
-            token: <code>{token || "(empty)"}</code>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // This is on someone's live picture. Nothing shows until there's a card to
+  // show, and never the address, which is the key to it (hardening 2026-12-22).
+  if (phase === "loading") return <div style={shellStyle} />;
   if (phase === "notfound") {
     return (
       <div style={shellStyle}>
@@ -164,7 +153,8 @@ export default function OverlayPage() {
       </div>
     );
   }
-  if (phase === "error" || !state) {
+  // One failed check (a deploy, a blink) keeps the last card.
+  if (!state) {
     return (
       <div style={shellStyle}>
         <div style={diagCardStyle}>

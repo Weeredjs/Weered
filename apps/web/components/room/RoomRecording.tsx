@@ -14,34 +14,17 @@ import { weeredToast } from "@/lib/toast";
 import {
   RoomRecorder,
   canRecordHere,
-  recordingName,
   setRecAsker,
   setRecState,
   type RecState,
-  type Recording,
 } from "@/lib/roomRecorder";
-import { transcribe, transcriptText, type Progress } from "@/lib/transcribe";
+import { holdRecording } from "@/lib/recordingHold";
+import { RECORDING_CSS, clock } from "./recordingLook";
 
 function send(msg: object) {
   try {
     window.dispatchEvent(new CustomEvent("weered:ws:send", { detail: msg }));
   } catch {}
-}
-
-function clock(ms: number): string {
-  const s = Math.floor(ms / 1000);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
-}
-
-function size(bytes: number): string {
-  return bytes >= 1e9
-    ? `${(bytes / 1e9).toFixed(1)} GB`
-    : bytes >= 1e6
-      ? `${Math.round(bytes / 1e6)} MB`
-      : `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 }
 
 export default function RoomRecording({ roomId }: { roomId: string }) {
@@ -58,26 +41,14 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
   const [busy, setBusy] = useState(false);
   const [recorder, setRecorder] = useState<RoomRecorder | null>(null);
   const [tick, setTick] = useState(0);
-  const [result, setResult] = useState<Recording | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [href, setHref] = useState("");
-  // The transcript, made here once the recording has stopped.
-  const [tx, setTx] = useState<{
-    stage: "idle" | "working" | "done" | "error";
-    note: string;
-    text: string;
-  }>({
-    stage: "idle",
-    note: "",
-    text: "",
-  });
-  const [txHref, setTxHref] = useState("");
-  const [discarding, setDiscarding] = useState(false);
   const [asking, setAsking] = useState<{ s: RecState; done: (ok: boolean) => void } | null>(null);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const confirmRef = useRef<((s: RecState) => void) | null>(null);
   const meRef = useRef(meId);
   meRef.current = meId;
+  const nameRef = useRef(roomName);
+  nameRef.current = roomName;
+  const recorderRef = useRef<RoomRecorder | null>(null);
 
   // What the room says: who is recording, and whether I may.
   useEffect(() => {
@@ -97,6 +68,9 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
       });
       setRecState(next);
       if (typeof m.canRecord === "boolean") setCanRecord(m.canRecord);
+      // Another host stopped it for the room: it stops on this computer too.
+      if (!next.on && m.ended && recorderRef.current)
+        window.dispatchEvent(new CustomEvent("weered:rec:ended"));
       confirmRef.current?.(next);
     };
     window.addEventListener("weered:rec:state", onState);
@@ -138,53 +112,6 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
     return () => clearTimeout(t);
   }, [pro, inCall]);
 
-  // A new recording starts with no transcript.
-  useEffect(() => setTx({ stage: "idle", note: "", text: "" }), [result]);
-  useEffect(() => {
-    if (!tx.text) return setTxHref("");
-    const u = URL.createObjectURL(new Blob([tx.text], { type: "text/plain;charset=utf-8" }));
-    setTxHref(u);
-    return () => URL.revokeObjectURL(u);
-  }, [tx.text]);
-
-  const makeTranscript = async () => {
-    if (!result) return;
-    const say = (p: Progress) =>
-      setTx((t) => ({
-        ...t,
-        note:
-          p.stage === "model"
-            ? `Getting the speech model ready, once on this computer (${Math.round((p.loaded / Math.max(1, p.total)) * 100)}%)`
-            : p.stage === "listening"
-              ? `Listening: ${p.done} of ${p.of}`
-              : "Writing it out",
-      }));
-    setTx({ stage: "working", note: "Starting", text: "" });
-    try {
-      const lines = await transcribe(result.voices, say);
-      const title = recordingName(roomName, result.startedAt, "txt").replace(/\.txt$/, "");
-      setTx({
-        stage: "done",
-        note: lines.length ? "" : "No speech was heard in this recording.",
-        text: transcriptText(title, result.startedAt, lines),
-      });
-    } catch {
-      setTx({
-        stage: "error",
-        note: "The transcript couldn't be made on this computer.",
-        text: "",
-      });
-    }
-  };
-
-  // One address for the finished file, let go when it's done with.
-  useEffect(() => {
-    if (!result) return setHref("");
-    const u = URL.createObjectURL(result.file);
-    setHref(u);
-    return () => URL.revokeObjectURL(u);
-  }, [result]);
-
   // The clock while recording.
   useEffect(() => {
     if (!recorder) return;
@@ -192,34 +119,49 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
     return () => clearInterval(i);
   }, [recorder]);
 
-  // Leaving with a recording running, or one not yet saved: say so.
+  // Closing the page with a recording running: say so.
   useEffect(() => {
-    if (!recorder && !(result && !saved)) return;
+    if (!recorder) return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [recorder, result, saved]);
+  }, [recorder]);
+
+  // Still running, said every few seconds: after a dropped connection or a
+  // restart of the server the room had been told it stopped, and people who
+  // joined then weren't asked (hardening 2026-12-22).
+  useEffect(() => {
+    if (!recorder) return;
+    const i = setInterval(
+      () => send({ type: "rec:start", roomId, again: true, ranMs: Math.round(recorder.elapsed()) }),
+      8000,
+    );
+    return () => clearInterval(i);
+  }, [recorder, roomId]);
 
   const stop = useCallback(async () => {
-    const r = recorder;
+    const r = recorderRef.current;
     if (!r) return;
+    recorderRef.current = null;
     setRecorder(null);
     send({ type: "rec:stop", roomId });
     setBusy(true);
     try {
-      const out = await r.stop();
-      setSaved(false);
-      setDiscarding(false);
-      setResult(out);
+      holdRecording({ ...(await r.stop()), roomName: nameRef.current });
     } catch {
       weeredToast.error("The recording couldn't be finished.");
     } finally {
       setBusy(false);
     }
-  }, [recorder, roomId]);
+  }, [roomId]);
+
+  // Leaving the room for another page ends the recording there, and the file is
+  // kept: components/room/RecordingSheet.tsx offers it wherever they went. It
+  // used to be lost with this page (hardening 2026-12-22).
+  useEffect(() => () => void stop(), [stop]);
 
   const start = async (screen: boolean) => {
     setChoosing(false);
@@ -258,6 +200,7 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
       return weeredToast.error("Recording didn't start: the room couldn't be told. Try again.");
     }
     r.onEnded = () => window.dispatchEvent(new CustomEvent("weered:rec:ended"));
+    recorderRef.current = r;
     setRecorder(r);
   };
 
@@ -271,13 +214,6 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
   if (!pro) return null;
   void tick;
   const mine = !!recorder;
-  const fileName = result ? recordingName(roomName, result.startedAt, result.ext) : "";
-  const fileObj = result ? new File([result.file], fileName, { type: result.file.type }) : null;
-  const canShare =
-    !!fileObj &&
-    typeof navigator !== "undefined" &&
-    !!(navigator as any).canShare?.({ files: [fileObj] });
-
   const button =
     slot && (canRecord || mine) && canRecordHere()
       ? createPortal(
@@ -308,7 +244,7 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
 
   return (
     <>
-      <style>{CSS}</style>
+      <style>{RECORDING_CSS}</style>
       {button}
 
       {rec.on && (
@@ -320,8 +256,12 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
               ? `on this computer · ${clock(recorder!.elapsed())}`
               : `${rec.byName || "The host"} is recording this meeting on their computer.`}
           </span>
-          {mine && (
-            <button type="button" className="rec-stop" onClick={() => void stop()}>
+          {(mine || canRecord) && (
+            <button
+              type="button"
+              className="rec-stop"
+              onClick={() => (mine ? void stop() : send({ type: "rec:stop", roomId }))}
+            >
               Stop
             </button>
           )}
@@ -397,140 +337,6 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
           </div>
         </div>
       )}
-
-      {result && (
-        <div className="rec-scrim">
-          <div className="rec-sheet" role="dialog" aria-label="Your recording">
-            <b className="rec-h">Your recording</b>
-            <p className="rec-p">
-              {clock(result.durationMs)} ·{" "}
-              {result.kind === "video" ? "voices and screen" : "voices"} · {size(result.file.size)}
-              <br />
-              <span className="rec-name">{fileName}</span>
-            </p>
-            <div className="rec-row">
-              <a
-                className="rec-go"
-                href={href || undefined}
-                download={fileName}
-                onClick={() => setSaved(true)}
-              >
-                Save to this computer
-              </a>
-              {canShare && (
-                <button
-                  type="button"
-                  className="rec-go"
-                  onClick={async () => {
-                    try {
-                      await (navigator as any).share({ files: [fileObj], title: fileName });
-                      setSaved(true);
-                    } catch {}
-                  }}
-                >
-                  Share…
-                </button>
-              )}
-            </div>
-            {result.voices.length > 0 && (
-              <div className="rec-tx">
-                {tx.stage === "idle" && (
-                  <button type="button" className="rec-go" onClick={() => void makeTranscript()}>
-                    Make a transcript
-                  </button>
-                )}
-                {tx.stage === "working" && (
-                  <p className="rec-small" role="status" aria-live="polite">
-                    {tx.note}… Keep this tab open. Nothing leaves this computer.
-                  </p>
-                )}
-                {tx.stage === "error" && <p className="rec-small">{tx.note}</p>}
-                {tx.stage === "done" && (
-                  <>
-                    {tx.note ? (
-                      <p className="rec-small">{tx.note}</p>
-                    ) : (
-                      <pre className="rec-pre">{tx.text.split("\n").slice(4, 9).join("\n")}</pre>
-                    )}
-                    {!tx.note && (
-                      <div className="rec-row">
-                        <a
-                          className="rec-go"
-                          href={txHref || undefined}
-                          download={recordingName(roomName, result.startedAt, "txt")}
-                        >
-                          Save the transcript
-                        </a>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-            <p className="rec-small">
-              It&apos;s yours to keep or share. Tell the people in it where it&apos;s going, and
-              delete it when you no longer need it.
-            </p>
-            <div className="rec-row">
-              {saved ? (
-                <button type="button" className="rec-link" onClick={() => setResult(null)}>
-                  Done
-                </button>
-              ) : discarding ? (
-                <>
-                  <span className="rec-small">Discard it? It can&apos;t be got back.</span>
-                  <button type="button" className="rec-link is-red" onClick={() => setResult(null)}>
-                    Discard
-                  </button>
-                  <button type="button" className="rec-link" onClick={() => setDiscarding(false)}>
-                    Keep
-                  </button>
-                </>
-              ) : (
-                <button type="button" className="rec-link" onClick={() => setDiscarding(true)}>
-                  Discard
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }
-
-const CSS = `
-.rec-dot{display:inline-block;width:8px;height:8px;border-radius:50%!important;background:#ef4444;box-shadow:0 0 0 0 rgba(239,68,68,.6);animation:recPulse 1.6s infinite;flex-shrink:0}
-@keyframes recPulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}70%{box-shadow:0 0 0 7px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
-@media (prefers-reduced-motion:reduce){.rec-dot{animation:none}}
-.rec-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.08);color:#fecaca;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
-.rec-btn:hover{background:rgba(239,68,68,.16)}
-.rec-btn:disabled{opacity:.45;cursor:not-allowed}
-.rec-btn.is-on{background:rgba(239,68,68,.2);color:#fff;border-color:#ef4444;font-variant-numeric:tabular-nums}
-.rec-banner{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:65;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;
-  background:rgba(40,8,12,.94);border:1px solid rgba(239,68,68,.55);color:#fde2e2;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.4);max-width:calc(100vw - 24px)}
-.rec-banner b{color:#fff;letter-spacing:.04em}
-.rec-by{opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.rec-stop{padding:3px 10px;border:1px solid rgba(255,255,255,.3);background:transparent;color:#fff;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
-.rec-stop:hover{background:rgba(255,255,255,.1)}
-@media (max-width:700px){
-  .weered-center-body>.rec-banner{position:static;transform:none;order:-2;margin:8px 10px 0;max-width:none;flex-wrap:wrap}
-  .rec-by{white-space:normal}
-}
-.rec-scrim{position:fixed;inset:0;z-index:9100;display:flex;align-items:center;justify-content:center;background:rgba(3,10,22,.62);padding:16px}
-.rec-sheet{width:min(440px,100%);display:flex;flex-direction:column;gap:10px;padding:18px;background:#0C1A30;border:1px solid rgba(255,255,255,.12);color:#EEF3F9;box-shadow:0 24px 60px rgba(0,0,0,.5)}
-.rec-h{display:flex;align-items:center;gap:8px;font-size:16px}
-.rec-p{margin:0;font-size:13.5px;line-height:1.5;color:rgba(238,243,249,.86)}
-.rec-name{font-size:12px;color:rgba(163,180,202,.9);word-break:break-all}
-.rec-small{margin:0;font-size:11.5px;line-height:1.45;color:rgba(163,180,202,.85)}
-.rec-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.rec-go{display:inline-flex;align-items:center;justify-content:center;flex:1 1 150px;min-height:38px;padding:8px 12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);
-  color:#EEF3F9;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;text-decoration:none}
-.rec-go:hover{border-color:rgba(239,159,39,.7);background:rgba(239,159,39,.1)}
-.rec-go.is-quiet{color:rgba(238,243,249,.75)}
-.rec-link{align-self:flex-start;padding:4px 0;border:0;background:none;color:rgba(163,180,202,.95);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.rec-link.is-red{color:#fca5a5}
-.rec-tx{display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}
-.rec-pre{margin:0;max-height:120px;overflow:auto;padding:8px 10px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.08);
-  font:12px/1.45 ui-monospace,Consolas,monospace;color:rgba(238,243,249,.85);white-space:pre-wrap}
-`;

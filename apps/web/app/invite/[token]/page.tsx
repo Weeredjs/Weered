@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { onAccent, safeAccent, safeImage } from "../../../lib/brandSafe";
 import { GUEST_LOBBY_KEY } from "../../../lib/guestSession";
+import { hasAccount } from "../../../lib/hasAccount";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -13,17 +14,6 @@ function authHeaders(): Record<string, string> {
     return t ? { Authorization: `Bearer ${t}` } : {};
   } catch {
     return {};
-  }
-}
-
-// Signed-in test: the cached user the login page writes. The session itself is
-// an httpOnly cookie, and the layout boot script deletes weered_token on every
-// load, so the token's presence can no longer mean "signed in".
-function hasCachedUser(): boolean {
-  try {
-    return !!JSON.parse(localStorage.getItem("weered_user") || "null")?.id;
-  } catch {
-    return false;
   }
 }
 
@@ -136,7 +126,7 @@ export default function InvitePage() {
 
   async function accept() {
     setState("accepting");
-    if (!hasCachedUser()) {
+    if (!hasAccount()) {
       signIn();
       return;
     }
@@ -383,8 +373,9 @@ export default function InvitePage() {
 
   const usesLeft = invite.maxUses - invite.uses;
   const expiry = invite.expiresAt ? new Date(invite.expiresAt) : null;
-  // No account yet and a guest link: a name is all it takes.
-  const asGuest = invite.type === "GUEST" && !hasCachedUser();
+  // No account and a guest link: a name is all it takes, on a second visit too
+  // (a pass from an earlier one isn't an account, and may be for another floor).
+  const asGuest = invite.type === "GUEST" && !hasAccount();
   const place = brand?.name || invite.targetName || "the community";
   const joinBtn: React.CSSProperties = {
     width: "100%",

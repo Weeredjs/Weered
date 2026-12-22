@@ -88,18 +88,85 @@ const unescapeXml = (s: string) =>
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
     .replace(/&amp;/g, "&");
 
+type Tag = {
+  name: string;
+  attrs: string;
+  opens: boolean;
+  closes: boolean;
+  at: number;
+  end: number;
+};
+
+/**
+ * Every tag in the part, in order, in one pass over it. The patterns this
+ * replaced looked for a closing tag from every opening one, so a sheet of
+ * unclosed rows froze the tab of everyone it was shown to, and a cell or row
+ * closed inside its own tag (<c r="B3"/>) swallowed the one after it: every
+ * filled-down formula read as blank (hardening 2026-12-22).
+ */
+function* tags(xml: string): Generator<Tag> {
+  let i = 0;
+  for (;;) {
+    const at = xml.indexOf("<", i);
+    if (at < 0) return;
+    if (xml.startsWith("<!--", at)) {
+      const over = xml.indexOf("-->", at + 4);
+      if (over < 0) return;
+      i = over + 3;
+      continue;
+    }
+    const gt = xml.indexOf(">", at + 1);
+    if (gt < 0) return;
+    i = gt + 1;
+    const end = xml.charCodeAt(at + 1) === 47; // </name>
+    const own = !end && xml.charCodeAt(gt - 1) === 47; // <name/>
+    const from = at + (end ? 2 : 1);
+    const to = own ? gt - 1 : gt;
+    let n = from;
+    while (n < to && xml.charCodeAt(n) > 32) n++;
+    const full = xml.slice(from, n);
+    yield {
+      // Some exporters write <x:row>.
+      name: full.slice(full.indexOf(":") + 1),
+      attrs: xml.slice(n, to),
+      opens: !end,
+      closes: end || own,
+      at,
+      end: gt + 1,
+    };
+  }
+}
+
+const attr = (attrs: string, name: string): string =>
+  (attrs.match(new RegExp(`\\s${name}=["']([^"']*)["']`)) || [])[1] || "";
+
 /** Shared strings: each <si> joined from its <t> runs. */
 export function sharedStrings(xml: string): string[] {
   const out: string[] = [];
-  for (const si of xml.match(/<si>[\s\S]*?<\/si>/g) || []) {
-    const ts = si.match(/<t(?:\s[^>]*)?>[\s\S]*?<\/t>/g) || [];
-    out.push(unescapeXml(ts.map((t) => t.replace(/^<t[^>]*>|<\/t>$/g, "")).join("")));
+  let cur: string | null = null;
+  let from = -1; // where the open <t>'s text starts
+  let phonetic = false; // <rPh> is a reading aid beside the text, not the text
+  for (const g of tags(xml)) {
+    if (g.name === "si") {
+      if (g.opens) cur = "";
+      if (g.closes && cur !== null) {
+        out.push(unescapeXml(cur));
+        cur = null;
+      }
+    } else if (g.name === "rPh") phonetic = g.opens && !g.closes;
+    else if (g.name === "t") {
+      if (g.opens) from = g.closes ? -1 : g.end;
+      else if (from >= 0) {
+        if (cur !== null && !phonetic) cur += xml.slice(from, g.at);
+        from = -1;
+      }
+    }
   }
   return out;
 }
 
 const colIndex = (ref: string) => {
-  const letters = (ref.match(/^[A-Z]+/) || ["A"])[0];
+  const letters = (ref.match(/^[A-Z]{1,4}/) || ["A"])[0];
   let n = 0;
   for (const ch of letters) n = n * 26 + (ch.charCodeAt(0) - 64);
   return n - 1;
@@ -108,42 +175,66 @@ const colIndex = (ref: string) => {
 /** A sheet's cells as rows of text. */
 export function sheetRows(xml: string, strings: string[]): string[][] {
   const rows: string[][] = [];
-  for (const rowXml of xml.match(/<row[\s>][\s\S]*?<\/row>/g) || []) {
-    const rAttr = rowXml.match(/^<row[^>]*\sr="(\d+)"/);
-    const rIdx = rAttr ? Number(rAttr[1]) - 1 : rows.length;
-    const row: string[] = [];
-    for (const c of rowXml.match(/<c[\s>][\s\S]*?(?:<\/c>|\/>)/g) || []) {
-      const ref = (c.match(/\sr="([A-Z]+)\d+"/) || [])[1] || "";
-      const t = (c.match(/\st="(\w+)"/) || [])[1] || "";
-      let v = "";
-      if (t === "inlineStr") {
-        const ts = c.match(/<t(?:\s[^>]*)?>[\s\S]*?<\/t>/g) || [];
-        v = unescapeXml(ts.map((x) => x.replace(/^<t[^>]*>|<\/t>$/g, "")).join(""));
-      } else {
-        const raw = (c.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
-        if (raw != null) v = t === "s" ? (strings[Number(raw)] ?? "") : unescapeXml(raw);
-      }
-      const ci = ref ? colIndex(ref) : row.length;
-      if (ci >= XLSX_MAX_COLS) continue;
-      while (row.length < ci) row.push("");
-      row[ci] = v;
-    }
-    if (rIdx >= XLSX_MAX_ROWS) break;
+  let row: string[] | null = null;
+  let rIdx = 0;
+  let cell: { ref: string; type: string; text: string } | null = null;
+  let from = -1; // where the open <v> or <t>'s text starts
+  const endCell = () => {
+    if (!row || !cell) return;
+    const { ref, type, text } = cell;
+    cell = null;
+    const ci = /^[A-Z]/.test(ref) ? colIndex(ref) : row.length;
+    if (ci >= XLSX_MAX_COLS) return;
+    while (row.length < ci) row.push("");
+    row[ci] = type === "s" ? (text ? (strings[Number(text)] ?? "") : "") : unescapeXml(text);
+  };
+  const endRow = () => {
+    endCell();
+    if (!row) return;
     while (rows.length < rIdx) rows.push([]);
     rows[rIdx] = row;
+    row = null;
+  };
+  for (const g of tags(xml)) {
+    if (g.name === "row") {
+      if (g.opens) {
+        endRow();
+        const r = Number(attr(g.attrs, "r"));
+        rIdx = Number.isInteger(r) && r > 0 ? r - 1 : rows.length;
+        if (rIdx >= XLSX_MAX_ROWS) break;
+        row = [];
+      }
+      if (g.closes) endRow();
+    } else if (g.name === "c") {
+      if (g.opens) {
+        endCell();
+        cell = { ref: attr(g.attrs, "r"), type: attr(g.attrs, "t"), text: "" };
+        from = -1;
+      }
+      if (g.closes) endCell();
+    } else if (g.name === "v" || g.name === "t") {
+      if (g.opens) from = g.closes ? -1 : g.end;
+      else if (from >= 0) {
+        if (cell && (g.name === "t") === (cell.type === "inlineStr"))
+          cell.text += xml.slice(from, g.at);
+        from = -1;
+      }
+    }
   }
+  endRow();
   return rows;
 }
 
 /** The first sheet's path inside the zip, from the workbook and its relations. */
 function firstSheetPath(workbook: string, rels: string): string {
-  const rid = (workbook.match(/<sheet\s[^>]*r:id="([^"]+)"/) || [])[1];
+  let rid = "";
+  for (const g of tags(workbook))
+    if (g.name === "sheet" && g.opens && (rid = attr(g.attrs, "r:id"))) break;
   if (rid) {
-    for (const rel of rels.match(/<Relationship\s[^>]*>/g) || []) {
-      if (rel.includes(`Id="${rid}"`)) {
-        const target = (rel.match(/Target="([^"]+)"/) || [])[1] || "";
-        return target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
-      }
+    for (const g of tags(rels)) {
+      if (g.name !== "Relationship" || attr(g.attrs, "Id") !== rid) continue;
+      const target = attr(g.attrs, "Target");
+      return target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`;
     }
   }
   return "xl/worksheets/sheet1.xml";

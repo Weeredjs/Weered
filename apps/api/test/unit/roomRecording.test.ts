@@ -100,6 +100,38 @@ describe("room recording", () => {
     expect(notes.at(-1)?.note).toMatch(/the recorder left/);
   });
 
+  it("goes on through a dropped connection, and comes back after a restart", () => {
+    vi.useFakeTimers();
+    try {
+      const host = sock("host");
+      handleRecording(host, { type: "rec:start", roomId: "r1" }, opts());
+      recordingLeft(room, host, opts(), "dropped");
+      expect(room.rec?.byId).toBe("host");
+      // Back on a new connection, and says so: nobody is told it stopped.
+      const back = sock("host");
+      const before = told.length;
+      handleRecording(back, { type: "rec:start", roomId: "r1", again: true }, opts());
+      vi.advanceTimersByTime(60_000);
+      expect(room.rec?.byId).toBe("host");
+      expect(told).toHaveLength(before);
+      // Gone for good: the room is told.
+      recordingLeft(room, back, opts(), "dropped");
+      vi.advanceTimersByTime(60_000);
+      expect(room.rec).toBeNull();
+      expect(told.at(-1)).toMatchObject({ on: false, ended: true });
+      // A restart here forgot it: their computer says it's running, and for how long.
+      handleRecording(
+        back,
+        { type: "rec:start", roomId: "r1", again: true, ranMs: 90_000 },
+        opts(),
+      );
+      expect(Date.now() - room.rec.since).toBe(90_000);
+      expect(told.at(-1)).toMatchObject({ on: true, byId: "host" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("someone else leaving doesn't stop it", () => {
     const host = sock("host");
     const guest = sock("guest");

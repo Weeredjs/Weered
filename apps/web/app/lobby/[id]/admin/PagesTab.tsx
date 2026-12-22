@@ -110,14 +110,14 @@ export function PagesTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh: ()
     const j = await apiFetch(`/lobbies/${encodeURIComponent(lobby.id)}/admin/design`, {
       method: "PATCH",
       credentials: "include",
-      body: JSON.stringify({ layout: next }),
+      body: JSON.stringify({ layout: next, base: lobby.layout ?? null }),
     });
     setMsg(
       j.ok
         ? show
           ? "The Pages tab is on your community."
           : "The Pages tab is hidden."
-        : "Couldn't change the tab.",
+        : j.message || "Couldn't change the tab.",
     );
     if (j.ok) onRefresh();
   }

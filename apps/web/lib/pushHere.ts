@@ -27,8 +27,54 @@ export async function savePush(sub: PushSubscription): Promise<boolean> {
   return r.ok;
 }
 
+/** Turned off in Settings on this browser: nothing turns them on again by itself. */
+const OFF_KEY = "weered:push:off";
+
+/** Whether this browser gets alerts now, or can't have them. */
+export async function pushState(): Promise<"on" | "off" | "blocked" | "unsupported"> {
+  if (
+    typeof navigator === "undefined" ||
+    !("serviceWorker" in navigator) ||
+    typeof Notification === "undefined" ||
+    typeof PushManager === "undefined"
+  )
+    return "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  if (Notification.permission !== "granted") return "off";
+  const reg = await navigator.serviceWorker.getRegistration();
+  return (await reg?.pushManager?.getSubscription()) ? "on" : "off";
+}
+
+/** Signs this browser up. Call it from a click: the browser asks the person.
+ *  `quietly` is the check on every visit, which leaves a browser alone where
+ *  they were turned off. */
+export async function turnOnPush(quietly = false): Promise<boolean> {
+  if (quietly) {
+    if (localStorage.getItem(OFF_KEY)) return false;
+  } else {
+    if ((await Notification.requestPermission()) !== "granted") return false;
+    localStorage.removeItem(OFF_KEY);
+  }
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const j = await fetch(`${API}/push/vapid-key`).then((r) => r.json());
+    if (!j?.ok || !j?.key) return false;
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: j.key });
+  }
+  return savePush(sub);
+}
+
+/** Off, until they turn them on again here. */
+export async function turnOffPush(): Promise<void> {
+  try {
+    localStorage.setItem(OFF_KEY, "1");
+  } catch {}
+  await dropPush();
+}
+
 /** Turns this browser's alerts off, on the server and here. */
-async function dropPush(): Promise<void> {
+export async function dropPush(): Promise<void> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager?.getSubscription();
@@ -42,6 +88,23 @@ async function dropPush(): Promise<void> {
   await sub.unsubscribe().catch(() => {});
 }
 
+/** What this browser remembers of whoever is signed in. Their favourites went
+ *  to the next account to sign in here, and stayed on it; their recent floors
+ *  and rooms were shown to them (hardening 2026-12-22). The account has its own
+ *  copy of the favourites. */
+export function forgetHere(): void {
+  try {
+    for (const k of [
+      "weered_user",
+      "weered:role",
+      "weered:favs:v1",
+      "office:recent:v1",
+      "office:recent:v1:seeded",
+    ])
+      localStorage.removeItem(k);
+  } catch {}
+}
+
 /** Ends the session here. This browser's alerts go first: they went on showing
  *  the last person's messages to whoever sat down next. It never holds the
  *  sign-out up for more than a moment. */
@@ -51,4 +114,5 @@ export async function endSessionHere(): Promise<void> {
     new Promise<void>((done) => setTimeout(done, 1500)),
   ]);
   await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
+  forgetHere();
 }
