@@ -24,6 +24,16 @@ export function socketAddress(req?: IncomingMessage): string | null {
   return /^(127\.|::1$|::ffff:127\.)/.test(remote) ? null : remote || null;
 }
 
+/**
+ * The first thing a new socket gets. The library closes a connection it can't
+ * read by itself and then says so with an "error"; with nobody listening for
+ * it, that counts as a fault of the whole program (hardening 2026-12-22). It
+ * goes on before anything can refuse the socket: a refused one can still send.
+ */
+export function minorSocketErrors(ws: { on(event: "error", fn: (e: Error) => void): unknown }) {
+  ws.on("error", (e) => swallow(e));
+}
+
 /** Let this socket in, or close it (4029) when its address has too many. */
 export function admitSocket(ws: any, req?: IncomingMessage): boolean {
   const addr = socketAddress(req);

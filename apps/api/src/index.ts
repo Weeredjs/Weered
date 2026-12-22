@@ -196,7 +196,7 @@ import {
   startFloodWatch,
 } from "./lib/flood";
 import { startPressureWatch } from "./lib/pressure";
-import { admitSocket } from "./lib/socketGate";
+import { admitSocket, minorSocketErrors } from "./lib/socketGate";
 import { siteOf } from "./lib/messageSite";
 import { isLobbyDeleted, startLobbyPurgeSweep } from "./lib/lobbyDelete";
 import lobbyDeleteRoutes from "./routes/lobbyDelete";
@@ -1827,6 +1827,7 @@ async function main() {
 
   wss.on("connection", (rawWs, req) => {
     const ws = rawWs as Sock;
+    minorSocketErrors(ws);
     (ws as any).isAlive = true;
     ws.on("pong", () => {
       (ws as any).isAlive = true;
