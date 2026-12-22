@@ -19,6 +19,7 @@ import { frameFx, nameFx } from "@/lib/looks";
 import { usePaperBalance } from "@/lib/paperBalance";
 import { weeredToast } from "@/lib/toast";
 import { onReplyAll } from "@/lib/officeFloors";
+import { endSessionHere } from "@/lib/pushHere";
 import { avatarFill, MY_COLOR_KEY } from "@/lib/avatarColor";
 import { readUiPrefs, PREFS_EVENT } from "@/lib/uiPrefs";
 import { useFloors } from "./useOffice";
@@ -366,7 +367,7 @@ function useAccentInk(): "dark" | "light" {
 /** Sign out here: this site, this browser. Never unlinks Fathom (James's
  *  12-06 ruling on Fathom's side, the same here). */
 async function signOutHere() {
-  await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
+  await endSessionHere();
   try {
     localStorage.removeItem("weered_user");
     localStorage.removeItem("weered:role");

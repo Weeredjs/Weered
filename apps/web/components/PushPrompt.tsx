@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { isGuestSession } from "../lib/guestSession";
 import { usePathname } from "next/navigation";
 import { claimNudge, NUDGE_DESKTOP_CSS } from "../lib/nudgeSlot";
+import { savePush } from "../lib/pushHere";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -51,18 +52,7 @@ export default function PushPrompt() {
           });
         }
         if (!sub) return;
-        await fetch(`${API}/push/subscribe`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            endpoint: sub.endpoint,
-            keys: {
-              p256dh: arrayBufferToBase64(sub.getKey("p256dh")),
-              auth: arrayBufferToBase64(sub.getKey("auth")),
-            },
-          }),
-        });
+        await savePush(sub);
       } catch (e) {
         console.warn("[push self-heal]", e);
       }
@@ -133,18 +123,7 @@ export default function PushPrompt() {
         applicationServerKey: vapidData.key,
       });
 
-      await fetch(`${API}/push/subscribe`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          endpoint: sub.endpoint,
-          keys: {
-            p256dh: arrayBufferToBase64(sub.getKey("p256dh")),
-            auth: arrayBufferToBase64(sub.getKey("auth")),
-          },
-        }),
-      });
+      await savePush(sub);
     } catch (e) {
       console.error("[push subscribe]", e);
     }
@@ -472,12 +451,4 @@ export default function PushPrompt() {
       `}</style>
     </div>
   );
-}
-
-function arrayBufferToBase64(buffer: ArrayBuffer | null): string {
-  if (!buffer) return "";
-  const bytes = new Uint8Array(buffer);
-  let binary = "";
-  for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCodePoint(bytes[i]);
-  return btoa(binary);
 }

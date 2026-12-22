@@ -35,8 +35,14 @@ export function isPushEndpoint(v: unknown): boolean {
     return false;
   }
 }
-const isShortKey = (v: unknown, max: number) =>
-  typeof v === "string" && v.length > 0 && v.length <= max && /^[A-Za-z0-9_=-]+$/.test(v);
+/** A browser's push key as it is kept (base64url), or null for anything else.
+ *  A page may write it in plain base64: refusing the "+" and "/" of that
+ *  turned away nearly every sign-up for five weeks (hardening 2026-12-22). */
+export function pushKey(v: unknown, max: number): string | null {
+  if (typeof v !== "string" || !v || v.length > max || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(v))
+    return null;
+  return v.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
 
 export default async function notificationsRoutes(app: FastifyInstance, opts: Opts) {
   const { authFromHeader, VAPID_PUBLIC, sendPush } = opts;
@@ -55,7 +61,9 @@ export default async function notificationsRoutes(app: FastifyInstance, opts: Op
       // A push goes to the browser's own push service and nowhere else: this
       // server posts to the address it is given, so it must be one of theirs
       // (fan-out audit, 2026-11-13).
-      if (!isPushEndpoint(endpoint) || !isShortKey(keys.p256dh, 200) || !isShortKey(keys.auth, 100))
+      const p256dh = pushKey(keys.p256dh, 200);
+      const auth = pushKey(keys.auth, 100);
+      if (!isPushEndpoint(endpoint) || !p256dh || !auth)
         return reply.code(400).send({ ok: false, error: "not_a_push_service" });
       const mine = await prisma.pushSubscription.count({ where: { userId: viewer.id } });
       if (mine >= 20)
@@ -81,11 +89,11 @@ export default async function notificationsRoutes(app: FastifyInstance, opts: Op
         create: {
           userId: viewer.id,
           endpoint,
-          p256dh: keys.p256dh,
-          auth: keys.auth,
+          p256dh,
+          auth,
           site: siteOf(req),
         },
-        update: { userId: viewer.id, p256dh: keys.p256dh, auth: keys.auth, site: siteOf(req) },
+        update: { userId: viewer.id, p256dh, auth, site: siteOf(req) },
       });
       return reply.send({ ok: true });
     },

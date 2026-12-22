@@ -12,6 +12,7 @@ import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, 
 import { hotStore } from "./hotStore";
 import { setFloodFlag } from "@/lib/floodMode";
 import { watchSession } from "@/lib/staleSession";
+import { endSessionHere } from "@/lib/pushHere";
 import { holdChat, releaseChat, type HeldChat } from "@/lib/chatOutbox";
 import { plural } from "../lib/plural";
 import { lobbyInPath } from "../lib/lobbyPath";
@@ -1287,11 +1288,10 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function logout() {
-    await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
+    await endSessionHere();
     try { localStorage.removeItem("weered_token"); localStorage.removeItem("weered_user"); localStorage.removeItem("weered:role"); document.documentElement.removeAttribute("data-weered-authed"); } catch {}
     try { window.location.assign("/"); return; } catch { router.replace("/"); } // a fresh page: the cookie is gone first
-    setToken(""); setMe(null);
-    setUsersByRoom({}); setMsgsByRoom({});
+    setToken(""); setMe(null); setUsersByRoom({}); setMsgsByRoom({});
     setMetaByRoom({}); setAdminByRoom({});
     setStatusByRoom({}); setModuleByRoom({});
     setActiveRoomId(""); setJoinedRoomId("");

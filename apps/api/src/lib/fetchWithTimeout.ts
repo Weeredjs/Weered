@@ -59,7 +59,13 @@ export async function fetchWithTimeout(
     try {
       const res = await fetch(url, { ...opts, signal });
       if (attempt < retries && RETRYABLE_STATUS.has(res.status)) {
-        await sleep(retryAfterMs(res) ?? backoff(base, maxDelay, attempt));
+        const asked = retryAfterMs(res);
+        // "Come back in an hour" is an answer, not a wait: the caller has an
+        // older copy or an empty one to show, and a page held open for it
+        // hung for as long as the other service liked (hardening 2026-12-22).
+        if (asked !== null && asked > maxDelay) return res;
+        await res.body?.cancel().catch(() => {});
+        await sleep(asked ?? backoff(base, maxDelay, attempt));
         continue;
       }
       return res;

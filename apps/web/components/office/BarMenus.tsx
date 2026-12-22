@@ -14,6 +14,7 @@ import { CardForm } from "./MemberCard";
 import WindowPicker from "./WindowPicker";
 import { saveOfficeColours } from "@/lib/shellDesign";
 import { useKeepOnScreen } from "@/lib/keepOnScreen";
+import { endSessionHere } from "@/lib/pushHere";
 
 let colourSave = 0;
 
@@ -283,15 +284,13 @@ export function CustomizeMenu({ member, onSidebars }: { member: boolean; onSideb
   );
 }
 
-const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
-
 /** Someone signed in: their name, their card, and the way out
  *  (components/office/MemberCard.tsx has the card). */
 export function MemberChip({ name, avatar }: { name: string; avatar?: string | null }) {
   const { open, setOpen, box, menu } = useMenu();
   const safe = typeof avatar === "string" && /^(https:\/\/|\/(?!\/))/.test(avatar) ? avatar : "";
   const signOut = async () => {
-    await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
+    await endSessionHere();
     try {
       localStorage.removeItem("weered_user");
       localStorage.removeItem("weered:role");

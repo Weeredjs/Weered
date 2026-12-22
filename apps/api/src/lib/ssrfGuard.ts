@@ -1,10 +1,11 @@
 import { lookup } from "node:dns/promises";
 import net from "node:net";
 import os from "node:os";
-import http from "node:http";
+import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
 import zlib from "node:zlib";
 import { Readable } from "node:stream";
+import { swallow } from "./logger";
 
 // Blocks SSRF: rejects non-http(s) URLs and any host that resolves to a
 // private / loopback / link-local / cloud-metadata address. Use before any
@@ -156,13 +157,53 @@ export function pinnedLookup(
   );
 }
 
+/** Replies that carry no body, whatever their headers say. */
+const BODILESS = new Set([204, 205, 304]);
+
 /**
- * One request over node's own http client, connected through pinnedLookup,
- * handed back as a fetch Response. A compressed reply is unpacked as a stream,
- * so a reader that stops early (lib/htmlScan.ts readCapped) never unpacks
- * more than it reads: fetch() unpacked the whole body first, and a few
- * kilobytes could unpack to gigabytes (fan-out audit, 2026-11-13).
+ * A reply from node's http client as a fetch Response. A compressed reply is
+ * unpacked as a stream, so a reader that stops early (lib/htmlScan.ts
+ * readCapped) never unpacks more than it reads: fetch() unpacked the whole
+ * body first, and a few kilobytes could unpack to gigabytes (fan-out audit,
+ * 2026-11-13).
+ *
+ * It may throw (a stranger's server chooses the status and the headers), and
+ * it runs inside an event handler, where a throw ends the process: the caller
+ * catches. No unpacker is made for a reply without a body, since one left
+ * with nothing to read ends in an error of its own (hardening 2026-12-22).
  */
+export function asResponse(res: IncomingMessage, method: string): Response {
+  const h = new Headers();
+  for (const [k, v] of Object.entries(res.headers))
+    if (v != null) h.set(k, Array.isArray(v) ? v.join(", ") : String(v));
+  const got = res.statusCode || 502;
+  const status = got < 200 || got > 599 ? 502 : got;
+  // Whatever becomes of the body, a broken connection is this reply's problem.
+  res.on("error", swallow);
+  if (BODILESS.has(status) || method.toUpperCase() === "HEAD") {
+    res.resume();
+    return new Response(null, { status, headers: h });
+  }
+  const enc = String(res.headers["content-encoding"] || "").toLowerCase();
+  const unpack =
+    enc === "gzip" || enc === "x-gzip"
+      ? zlib.createGunzip()
+      : enc === "br"
+        ? zlib.createBrotliDecompress()
+        : enc === "deflate"
+          ? zlib.createInflate()
+          : null;
+  if (unpack) {
+    h.delete("content-encoding");
+    h.delete("content-length");
+    unpack.on("error", swallow); // the reader is told through the stream
+    res.on("error", (e) => unpack.destroy(e));
+  }
+  const stream = unpack ? res.pipe(unpack) : res;
+  return new Response(Readable.toWeb(stream as Readable) as any, { status, headers: h });
+}
+
+/** One request over node's own http client, connected through pinnedLookup. */
 function pinnedRequest(target: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   return new Promise((resolve, reject) => {
     const u = new URL(target);
@@ -172,7 +213,6 @@ function pinnedRequest(target: string, init: RequestInit, timeoutMs: number): Pr
       headers[k] = v;
     });
     headers["accept-encoding"] = "gzip, deflate, br";
-    let settled = false;
     const req = mod.request(
       u,
       {
@@ -182,39 +222,22 @@ function pinnedRequest(target: string, init: RequestInit, timeoutMs: number): Pr
           pinnedLookup(h, o, cb, Number(u.port) || (u.protocol === "https:" ? 443 : 80))) as any,
       },
       (res) => {
-        const h = new Headers();
-        for (const [k, v] of Object.entries(res.headers))
-          if (v != null) h.set(k, Array.isArray(v) ? v.join(", ") : String(v));
-        const status = res.statusCode || 502;
-        const enc = String(res.headers["content-encoding"] || "").toLowerCase();
-        const unpack =
-          enc === "gzip" || enc === "x-gzip"
-            ? zlib.createGunzip()
-            : enc === "br"
-              ? zlib.createBrotliDecompress()
-              : enc === "deflate"
-                ? zlib.createInflate()
-                : null;
-        const stream = unpack ? res.pipe(unpack) : res;
-        if (unpack) {
-          h.delete("content-encoding");
-          h.delete("content-length");
-          res.on("error", (e) => unpack.destroy(e));
+        try {
+          resolve(asResponse(res, init.method || "GET"));
+        } catch (e) {
+          reject(e);
+          req.destroy();
         }
-        const noBody = status === 204 || status === 304 || (init.method || "GET") === "HEAD";
-        settled = true;
-        resolve(
-          new Response(noBody ? null : (Readable.toWeb(stream as Readable) as any), {
-            status: status < 200 || status > 599 ? 502 : status,
-            headers: h,
-          }),
-        );
       },
     );
     const timer = setTimeout(() => req.destroy(new Error("timeout")), timeoutMs);
-    req.on("close", () => clearTimeout(timer));
-    req.on("error", (e) => {
-      if (!settled) reject(e);
+    req.on("error", reject);
+    // A server that answers "101 Upgrade" closes the request with no reply and
+    // no error. Settled already, this does nothing; if not, the caller would
+    // wait for good.
+    req.on("close", () => {
+      clearTimeout(timer);
+      reject(new Error("closed"));
     });
     if (init.body != null) req.write(init.body as any);
     req.end();

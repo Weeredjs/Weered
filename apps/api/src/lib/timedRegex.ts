@@ -26,6 +26,17 @@ const box: { re: RegExp | null; text: string } = { re: null, text: "" };
 const context = vm.createContext(box);
 const script = new vm.Script("re.test(text)");
 
+/** The work this thread has done, in milliseconds. (Before Node 23.9: the
+ *  whole process's, which is this thread's and a little more.) */
+function workMs(): number {
+  const p = process as any;
+  const u = typeof p.threadCpuUsage === "function" ? p.threadCpuUsage() : process.cpuUsage();
+  return (u.user + u.system) / 1000;
+}
+
+/** How often a pattern is tried again when it ran out of time without working. */
+const BUSY_TRIES = 5;
+
 export function testWithin(pattern: string, flags: string, text: string, ms = 100): TimedMatch {
   let re: RegExp;
   try {
@@ -36,15 +47,25 @@ export function testWithin(pattern: string, flags: string, text: string, ms = 10
   box.re = re;
   box.text = String(text ?? "").slice(0, MEMBER_PATTERN_TEXT_MAX);
   try {
-    return {
-      matched: script.runInContext(context, { timeout: ms }) === true,
-      timedOut: false,
-      invalid: false,
-    };
-  } catch (e: any) {
-    if (e?.code === "ERR_SCRIPT_EXECUTION_TIMEOUT")
-      return { matched: false, timedOut: true, invalid: false };
-    return { matched: false, timedOut: false, invalid: true };
+    for (let i = 1; ; i++) {
+      const before = workMs();
+      try {
+        return {
+          matched: script.runInContext(context, { timeout: ms }) === true,
+          timedOut: false,
+          invalid: false,
+        };
+      } catch (e: any) {
+        if (e?.code !== "ERR_SCRIPT_EXECUTION_TIMEOUT")
+          return { matched: false, timedOut: false, invalid: true };
+        // The limit is on the clock, and on a busy machine the clock runs while
+        // this thread waits its turn. Out of time with little work done says
+        // nothing about the pattern, so it is tried again (hardening 2026-12-22:
+        // a busy moment could turn a lobby's rule off).
+        if (i >= BUSY_TRIES || workMs() - before >= ms / 2)
+          return { matched: false, timedOut: true, invalid: false };
+      }
+    }
   } finally {
     box.re = null;
     box.text = "";
@@ -62,7 +83,7 @@ const PROBES = ["a", "0", " ", "ab", "x.", "\n", "aA1"].map(
  *  (repeats inside repeats, like (a+)+). Such a pattern is refused when it is
  *  saved or switched back on, rather than tried on every post (hardening
  *  2026-12-20: a rule that ran out of time could be switched straight back on). */
-export function patternIsSlow(pattern: string, flags: string, ms = 50): boolean {
+export function patternIsSlow(pattern: string, flags: string, ms = 150): boolean {
   // Long runs of the pattern's own letters too: (x|x)*y slows only on x's.
   const own = [...new Set((pattern.match(/[A-Za-z0-9]/g) || []).slice(0, 40))].slice(0, 8);
   const probes = [...PROBES, ...own.map((c) => c.repeat(3000) + "!\u0000")];

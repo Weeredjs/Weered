@@ -343,6 +343,11 @@ async function runFeeds(now: number) {
     const state: any = { ...((a.state as any) || {}) };
     let result = "checked";
     let wait: number = FEED_EVERY_MS[spec.source] || 10 * 60_000;
+    // Its next turn is set before it is read, so whatever this feed does to
+    // the process, it isn't the first thing tried after a restart.
+    await prisma.lobbyAutomation
+      .update({ where: { id: a.id }, data: { nextRunAt: new Date(now + wait) } })
+      .catch(swallow);
     try {
       if (spec.source === "twitch") {
         if (!live) throw new Error("Twitch didn't answer");
