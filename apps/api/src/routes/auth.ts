@@ -13,6 +13,7 @@ import { registrationBlock } from "../lib/registration";
 import { endSessions } from "../lib/endSessions";
 import { isOfficeRoom } from "../lib/officeRooms";
 import { accountForGoogle } from "../lib/googleLink";
+import { appChallenge, backToApp, codeForApp } from "../lib/appSignIn";
 import { cleanDisplayName } from "../lib/displayName";
 import { loginFailed, loginPaused, loginSucceeded, noAccountDelay } from "../lib/loginGuard";
 import { setAuthCookie, clearAuthCookie, isWebClient, readCookie } from "../lib/authCookie";
@@ -105,17 +106,6 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
     process.env.GOOGLE_CALLBACK_URL || "https://api.weered.ca/auth/google/callback";
   const WEB_URL = process.env.APP_URL || "https://weered.ca";
 
-  // Where sign-in may send the browser back to, carrying the new session.
-  // exp:// is the phone app while it is being built (Expo), and it named any
-  // host at all: a link could send someone's session to the attacker's
-  // machine. It is accepted only on a development server now (fan-out audit,
-  // 2026-11-13).
-  const REDIRECT_ALLOW = [
-    /^https:\/\/([a-z0-9-]+\.)?weered\.ca(\/.*)?$/i,
-    /^weered:\/\/[^\s]*$/i,
-    ...(process.env.NODE_ENV === "development" ? [/^exp:\/\/[0-9a-z.\-:]+\/--\/[^\s]*$/i] : []),
-  ];
-  const isAllowedRedirect = (u: string) => REDIRECT_ALLOW.some((re) => re.test(u));
   const GOOGLE_STATE_COOKIE = "weered_oauth_g";
 
   async function verifyCaptcha(
@@ -721,18 +711,17 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
   );
 
   app.get("/auth/google", async (req, reply) => {
-    const { redirect } = (req as any).query as { redirect?: string };
+    // From the phone app: its hash rides along (lib/appSignIn.ts).
+    const forApp = appChallenge((req as any).query?.app);
     const client = new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL);
     // The state always carries a nonce that must come back with this browser's
     // cookie, so a sign-in only finishes where it started: nobody can hand a
     // visitor a callback that signs them into an account of theirs (red team
     // 2026-11-01, finding 10). Same as Discord's (routes/discordAuth.ts).
     const nonce = randomBytes(16).toString("hex");
-    const state = jwt.sign(
-      { n: nonce, ...(redirect && isAllowedRedirect(redirect) ? { r: redirect } : {}) },
-      JWT_SECRET,
-      { expiresIn: "10m" },
-    );
+    const state = jwt.sign({ n: nonce, ...(forApp ? { a: forApp } : {}) }, JWT_SECRET, {
+      expiresIn: "10m",
+    });
     reply.header(
       "Set-Cookie",
       `${GOOGLE_STATE_COOKIE}=${nonce}; HttpOnly; Secure; SameSite=Lax; Path=/auth/google; Max-Age=600`,
@@ -748,32 +737,26 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
 
   app.get("/auth/google/callback", async (req, reply) => {
     const { code, state } = (req as any).query as { code?: string; state?: string };
-    let customRedirect: string | null = null;
+    let forApp: string | null = null;
     let nonce = "";
     if (state) {
       try {
-        const decoded = jwt.verify(state, JWT_SECRET) as { r?: string; n?: string };
+        const decoded = jwt.verify(state, JWT_SECRET) as { n?: string; a?: string };
         nonce = String(decoded?.n || "");
-        if (decoded?.r && isAllowedRedirect(decoded.r)) customRedirect = decoded.r;
+        forApp = appChallenge(decoded?.a);
       } catch (e) {
         swallow(e);
       }
     }
-    if (!nonce || readCookie(req, GOOGLE_STATE_COOKIE) !== nonce)
-      return reply.redirect(`${WEB_URL}/login?error=oauth_state`);
-    const finishUrl = (path: string, qs: string) => {
-      if (customRedirect) {
-        const sep = customRedirect.includes("?") ? "&" : "?";
-        return `${customRedirect}${sep}${qs}`;
-      }
-      return `${WEB_URL}${path}?${qs}`;
-    };
-    if (!code)
-      return reply.redirect(
-        customRedirect
-          ? `${customRedirect}${customRedirect.includes("?") ? "&" : "?"}error=no_code`
-          : `${WEB_URL}/login?error=no_code`,
+    // The app hears why through the browser; the site's own page says it itself.
+    const fail = (error: string, appeal = "") =>
+      reply.redirect(
+        forApp
+          ? backToApp(WEB_URL, { error, ...(appeal ? { appeal } : {}) })
+          : `${WEB_URL}/login?error=${error}${appeal ? `#appeal=${appeal}` : ""}`,
       );
+    if (!nonce || readCookie(req, GOOGLE_STATE_COOKIE) !== nonce) return fail("oauth_state");
+    if (!code) return fail("no_code");
     try {
       const client = new OAuth2Client(GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL);
       const { tokens } = await client.getToken(code);
@@ -783,7 +766,7 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
         audience: GOOGLE_CLIENT_ID,
       });
       const payload = ticket.getPayload();
-      if (!payload) return reply.redirect(`${WEB_URL}/login?error=no_payload`);
+      if (!payload) return fail("no_payload");
       const googleId = payload.sub;
       const email = payload.email || null;
       const avatar = payload.picture || null;
@@ -801,41 +784,32 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       const isNew = !user;
       if (!user) {
         const blocked = await registrationBlock(getSiteConfig);
-        if (blocked)
-          return reply.redirect(
-            customRedirect
-              ? `${customRedirect}${customRedirect.includes("?") ? "&" : "?"}error=${blocked}`
-              : `${WEB_URL}/login?error=${blocked}`,
-          );
+        if (blocked) return fail(blocked);
         const tempName = `g_${googleId.slice(0, 12)}`;
         user = await prisma.user.create({
           data: { name: displayName, usernameKey: tempName, googleId, email: found.email, avatar },
         });
         seedWelcomeDM(user.id).catch(swallow);
       }
-      if (user.banned)
-        return reply.redirect(
-          customRedirect
-            ? `${customRedirect}${customRedirect.includes("?") ? "&" : "?"}error=account_suspended`
-            : `${WEB_URL}/login?error=account_suspended#appeal=${appealPass(user.id)}`,
-        );
+      if (user.banned) return fail("account_suspended", appealPass(user.id));
       // A Google picture is copied onto Weered (lib/adoptPicture.ts).
       adoptAvatarSoon(user.id).catch(swallow);
+      if (forApp)
+        return reply.redirect(
+          backToApp(WEB_URL, { code: codeForApp({ userId: user.id, isNew }, forApp) }),
+        );
       const token = jwt.sign({ sub: user.id, name: user.name }, JWT_SECRET, { expiresIn: "7d" });
       setAuthCookie(reply, token);
-      const userParam = encodeURIComponent(JSON.stringify({ id: user.id, name: user.name }));
-      // The web has the cookie, so its address carries only who signed in; an
-      // app (weered:// or exp://) still needs the token (red team finding 23).
-      const appReturn = !!customRedirect && !/^https:\/\//i.test(customRedirect);
-      const qs = `${appReturn ? `token=${token}&` : ""}user=${userParam}${isNew ? "&new=1" : ""}`;
-      return reply.redirect(finishUrl(isNew ? "/onboarding" : "/auth/google/finish", qs));
+      // The session is the cookie, so the address carries only who signed in.
+      const who = encodeURIComponent(JSON.stringify({ id: user.id, name: user.name }));
+      return reply.redirect(
+        isNew
+          ? `${WEB_URL}/onboarding?user=${who}&new=1`
+          : `${WEB_URL}/auth/google/finish?user=${who}`,
+      );
     } catch (e) {
       log.error("[google callback]", e);
-      return reply.redirect(
-        customRedirect
-          ? `${customRedirect}${customRedirect.includes("?") ? "&" : "?"}error=oauth_failed`
-          : `${WEB_URL}/login?error=oauth_failed`,
-      );
+      return fail("oauth_failed");
     }
   });
 

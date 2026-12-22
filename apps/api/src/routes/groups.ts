@@ -7,14 +7,14 @@ import { hideSpoilers } from "../lib/spoilers";
 import { checkChatRateLimit, checkUrlSpam } from "../lib/chatHelpers";
 import { z } from "zod";
 import { shortStringList } from "../lib/zodSafe";
-import { onSite, siteOf } from "../lib/messageSite";
+import { alertPage, onSite, siteOf } from "../lib/messageSite";
+import { isLooking } from "../lib/notifications";
 import { unsay } from "../lib/unsay";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
   resolveUserId: (raw: string) => Promise<string>;
   dmDeliver: (peerId: string, payload: any, site?: string | null) => void;
-  isUserOnline: (userId: string, site?: string | null) => boolean;
   sendPush: (
     userId: string,
     payload: { title: string; body: string; url?: string; tag?: string },
@@ -29,8 +29,7 @@ const MAX_BODY = 2000;
 const MAX_NAME = 60;
 
 export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
-  const { authFromHeader, dmDeliver, isUserOnline, sendPush, resolveMentions, createNotification } =
-    opts;
+  const { authFromHeader, dmDeliver, sendPush, resolveMentions, createNotification } = opts;
 
   async function activeMemberIds(threadId: string): Promise<string[]> {
     const rows = await prisma.groupMember.findMany({
@@ -376,8 +375,7 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
         const blockedHere = await blockedWith(viewer.id, memberIds);
         const offlinePushes = memberIds
           .filter(
-            (uid) =>
-              uid !== viewer.id && !isUserOnline(uid, m.thread?.site) && !blockedHere.has(uid),
+            (uid) => uid !== viewer.id && !isLooking(uid, m.thread?.site) && !blockedHere.has(uid),
           )
           .map((uid) =>
             sendPush(
@@ -385,7 +383,7 @@ export default async function groupRoutes(app: FastifyInstance, opts: Opts) {
               {
                 title: `Group from ${viewer.name}`,
                 body: text.slice(0, 120),
-                url: "/home",
+                url: alertPage(m.thread?.site, { dock: "dms" }),
                 tag: `group:${id}`,
               },
               m.thread?.site,

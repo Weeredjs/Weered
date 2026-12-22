@@ -89,6 +89,8 @@ export const NO_SHELL_ROUTES: string[] = [
   "/gamerlaunch",
   "/newworld",
   "/private",
+  // Between the phone's browser and the phone app (lib/phoneApp.ts).
+  "/auth/app",
 ];
 
 /**

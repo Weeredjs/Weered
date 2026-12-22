@@ -461,6 +461,12 @@ export default function ShellGate({
   const [overlay, setOverlay] = useState<"left" | "right" | null>(null);
   // And a new page closes it whatever opened the page (a button, not a link).
   useEffect(() => setOverlay(null), [pathname]);
+  // An alert opened in the phone app can land on the page you were on.
+  useEffect(() => {
+    const shut = () => setOverlay(null);
+    window.addEventListener("weered:menu:close", shut);
+    return () => window.removeEventListener("weered:menu:close", shut);
+  }, []);
   const [rightCollapsed, setRightCollapsed] = useState(true);
   // Design your Weered lays out both sidebars, so the panel stays open while
   // designing (the viewer's own open/closed choice is left as it was).

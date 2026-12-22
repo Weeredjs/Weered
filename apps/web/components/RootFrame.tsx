@@ -41,6 +41,8 @@ import DesktopTitleBar from "./DesktopTitleBar";
 import LobbyBrowser from "./LobbyBrowser";
 import ServiceWorkerRegister from "./ServiceWorkerRegister";
 import PushPrompt from "./PushPrompt";
+import PhoneApp from "./PhoneApp";
+import { followDockLink } from "../lib/dockLink";
 import UnreadIndicator from "./UnreadIndicator";
 import InstallPrompt from "./InstallPrompt";
 import KeyboardShortcuts from "./KeyboardShortcuts";
@@ -186,6 +188,9 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
     };
   }, [officeSkin, pathname]);
 
+  // A tapped message alert opens its conversation (lib/dockLink.ts).
+  useEffect(() => void followDockLink(window.location.search), [pathname]);
+
   // The moving decoration rests while nobody is looking (lib/rest.ts). A
   // stream overlay in OBS is watched without a hand on it, so it keeps moving.
   const restful = !(
@@ -267,6 +272,7 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
           <OverlayHost />
           <RecordingKeeper />
           <ServiceWorkerRegister />
+          <PhoneApp />
           <PushPrompt />
           <UnreadIndicator />
           <InstallPrompt />

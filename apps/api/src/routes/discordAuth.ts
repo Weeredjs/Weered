@@ -10,6 +10,7 @@ import { accountForIdentity } from "../lib/googleLink";
 import { appealPass } from "../lib/banAppeal";
 import { cleanDisplayName } from "../lib/displayName";
 import { discordStandIn } from "../lib/standInName";
+import { appChallenge, backToApp, codeForApp } from "../lib/appSignIn";
 
 // Sign in with Discord (2026-11-01): the people trying Weered mostly come from
 // Discord, and their members can sign in with the account they already have.
@@ -42,7 +43,13 @@ export default async function discordAuthRoutes(app: FastifyInstance, opts: Opts
     process.env.DISCORD_CALLBACK_URL || "https://api.weered.ca/auth/discord/callback";
   const WEB_URL = process.env.APP_URL || "https://weered.ca";
   const on = !!(CLIENT_ID && CLIENT_SECRET);
-  const fail = (reply: any, error: string) => reply.redirect(`${WEB_URL}/login?error=${error}`);
+  // The app hears why through the browser; the site's own page says it itself.
+  const fail = (reply: any, error: string, forApp: string | null = null, appeal = "") =>
+    reply.redirect(
+      forApp
+        ? backToApp(WEB_URL, { error, ...(appeal ? { appeal } : {}) })
+        : `${WEB_URL}/login?error=${error}${appeal ? `#appeal=${appeal}` : ""}`,
+    );
 
   app.get("/auth/providers", async () => ({
     ok: true,
@@ -50,10 +57,13 @@ export default async function discordAuthRoutes(app: FastifyInstance, opts: Opts
     discord: on,
   }));
 
-  app.get("/auth/discord", async (_req, reply) => {
-    if (!on) return fail(reply, "discord_unavailable");
+  app.get("/auth/discord", async (req, reply) => {
+    // From the phone app: its hash rides along (lib/appSignIn.ts).
+    const forApp = appChallenge((req as any).query?.app);
+    if (!on) return fail(reply, "discord_unavailable", forApp);
     const nonce = randomBytes(16).toString("hex");
-    const state = jwt.sign({ p: "discord", n: nonce }, JWT_SECRET, { expiresIn: "10m" });
+    const claims = { p: "discord", n: nonce, ...(forApp ? { a: forApp } : {}) };
+    const state = jwt.sign(claims, JWT_SECRET, { expiresIn: "10m" });
     reply.header(
       "Set-Cookie",
       `${STATE_COOKIE}=${nonce}; HttpOnly; Secure; SameSite=Lax; Path=/auth/discord; Max-Age=600`,
@@ -69,14 +79,19 @@ export default async function discordAuthRoutes(app: FastifyInstance, opts: Opts
 
   app.get("/auth/discord/callback", async (req, reply) => {
     const q: any = (req as any).query || {};
-    if (q.error) return fail(reply, "discord_cancelled");
     let nonce = "";
+    let forApp: string | null = null;
     try {
       const d: any = jwt.verify(String(q.state || ""), JWT_SECRET);
-      if (d?.p === "discord") nonce = String(d.n || "");
+      if (d?.p === "discord") {
+        nonce = String(d.n || "");
+        forApp = appChallenge(d.a);
+      }
     } catch {}
-    if (!nonce || readCookie(req, STATE_COOKIE) !== nonce) return fail(reply, "oauth_state");
-    if (!on || !q.code) return fail(reply, "no_code");
+    const no = (error: string, appeal = "") => fail(reply, error, forApp, appeal);
+    if (q.error) return no("discord_cancelled");
+    if (!nonce || readCookie(req, STATE_COOKIE) !== nonce) return no("oauth_state");
+    if (!on || !q.code) return no("no_code");
     try {
       const tok = await http("https://discord.com/api/oauth2/token", {
         method: "POST",
@@ -89,15 +104,15 @@ export default async function discordAuthRoutes(app: FastifyInstance, opts: Opts
           redirect_uri: CALLBACK,
         }).toString(),
       });
-      if (!tok.ok) return fail(reply, "oauth_failed");
+      if (!tok.ok) return no("oauth_failed");
       const access = String(((await tok.json()) as any)?.access_token || "");
       const meRes = await http("https://discord.com/api/users/@me", {
         headers: { Authorization: `Bearer ${access}` },
       });
-      if (!meRes.ok) return fail(reply, "oauth_failed");
+      if (!meRes.ok) return no("oauth_failed");
       const me: any = await meRes.json();
       const discordId = String(me?.id || "");
-      if (!/^\d{5,25}$/.test(discordId)) return fail(reply, "oauth_failed");
+      if (!/^\d{5,25}$/.test(discordId)) return no("oauth_failed");
       const email = typeof me.email === "string" && me.email ? me.email : null;
       const avatar = /^[a-z0-9_]{1,64}$/i.test(String(me.avatar || ""))
         ? `https://cdn.discordapp.com/avatars/${discordId}/${me.avatar}.png?size=256`
@@ -116,7 +131,7 @@ export default async function discordAuthRoutes(app: FastifyInstance, opts: Opts
       const isNew = !user;
       if (!user) {
         const blocked = await registrationBlock(getSiteConfig);
-        if (blocked) return fail(reply, blocked);
+        if (blocked) return no(blocked);
         user = await prisma.user.create({
           data: {
             name: displayName,
@@ -128,9 +143,13 @@ export default async function discordAuthRoutes(app: FastifyInstance, opts: Opts
         });
         Promise.resolve(seedWelcomeDM(user.id)).catch(swallow);
       }
-      if (user.banned) return fail(reply, `account_suspended#appeal=${appealPass(user.id)}`);
+      if (user.banned) return no("account_suspended", appealPass(user.id));
       // A Discord picture is copied onto Weered (lib/adoptPicture.ts).
       adoptAvatarSoon(user.id).catch(swallow);
+      if (forApp)
+        return reply.redirect(
+          backToApp(WEB_URL, { code: codeForApp({ userId: user.id, isNew }, forApp) }),
+        );
       const token = jwt.sign({ sub: user.id, name: user.name }, JWT_SECRET, { expiresIn: "7d" });
       setAuthCookie(reply, token);
       // The session is the cookie; the page only needs who signed in.
@@ -142,7 +161,7 @@ export default async function discordAuthRoutes(app: FastifyInstance, opts: Opts
       );
     } catch (e) {
       log.error("[discord callback]", e);
-      return fail(reply, "oauth_failed");
+      return no("oauth_failed");
     }
   });
 }

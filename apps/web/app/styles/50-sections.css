@@ -605,6 +605,15 @@ a[href^="/room/"]:hover {
   border: 2px solid transparent;
   background-clip: padding-box;
 }
+/* A finger scrolls the page itself: no bar, and no strip of width kept for it. */
+@media (hover: none) and (pointer: coarse) {
+  * {
+    scrollbar-width: none;
+  }
+  *::-webkit-scrollbar {
+    display: none !important;
+  }
+}
 
 /* =============================================
    TRADEMARK FOOTER
@@ -623,6 +632,13 @@ a[href^="/room/"]:hover {
   letter-spacing: 0.02em;
   color: rgba(148, 163, 184, 0.12);
   line-height: 1.3;
+}
+/* With a phone's keyboard up there's no spare line: it would run through the
+   field being typed in. */
+@media (max-height: 560px) {
+  .weered-trademark-footer {
+    display: none;
+  }
 }
 .weered-trademark-footer a {
   pointer-events: all;

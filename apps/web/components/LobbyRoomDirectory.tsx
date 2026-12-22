@@ -573,6 +573,7 @@ export default function LobbyRoomDirectory({
                 maxLength={64}
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   padding: "8px 12px",
                   borderRadius: 8,
                   border: `1px solid ${accent}22`,
@@ -932,6 +933,7 @@ export default function LobbyRoomDirectory({
                 maxLength={64}
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   padding: "8px 12px",
                   borderRadius: 8,
                   border: `1px solid ${accent}22`,

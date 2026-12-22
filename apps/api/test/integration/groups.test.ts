@@ -9,7 +9,6 @@ async function makeApp() {
       authFromHeader: testAuthFromHeader,
       resolveUserId: async (x: string) => x,
       dmDeliver: () => {},
-      isUserOnline: () => false,
       sendPush: async () => {},
       resolveMentions: async () => [],
       createNotification: async () => {},

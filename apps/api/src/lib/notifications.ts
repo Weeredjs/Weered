@@ -45,6 +45,24 @@ export function isUserOnline(userId: string, site?: string | null): boolean {
   return false;
 }
 
+/**
+ * Whether they may be looking at the site: a page of theirs is open and, on a
+ * phone, in front. This is what an alert waits for, not isUserOnline: a phone
+ * keeps its line for a while after the page is put away, and all through a call
+ * with the screen off, so news for them went to a page nobody could see.
+ */
+export function isLooking(userId: string, site?: string | null): boolean {
+  for (const sock of (_wss as any)?.clients ?? []) {
+    if (sock.user?.id === userId && !sock.putAway && reachesSocket(site, sock)) return true;
+  }
+  return false;
+}
+
+/** { type: "page:away", away }: a phone's page was put away, or is back in front. */
+export function notePutAway(sock: any, msg: { away?: unknown }) {
+  sock.putAway = msg.away === true;
+}
+
 let _operatorUserId: string | null = null;
 export async function getOperatorUserId(): Promise<string> {
   if (_operatorUserId) return _operatorUserId;
@@ -139,6 +157,9 @@ export async function sendExpoPush(
     title: data.title,
     body: data.body || "",
     sound: "default",
+    // Now, not when the phone next wakes by itself; on the app's one channel.
+    priority: "high",
+    channelId: "default",
     data: { url: data.url || "/", tag: data.tag },
   }));
   try {
@@ -257,7 +278,7 @@ export async function createNotification(opts: {
     if (matched === 0 && socketUserIds.length > 0) {
       log.log("[notification] target not found among:", JSON.stringify(socketUserIds.slice(0, 10)));
     }
-    if (matched === 0 && opts.push !== false) {
+    if (opts.push !== false && !isLooking(opts.userId, opts.site)) {
       sendPush(
         opts.userId,
         {

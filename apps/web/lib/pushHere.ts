@@ -1,7 +1,9 @@
 // This browser's alerts (web push): signed up to the server, and taken off it
 // when the person signs out here. The server tells us if it kept the sign-up;
 // for five weeks it refused nearly every one and nothing here looked
-// (hardening 2026-12-22).
+// (hardening 2026-12-22). In the phone app it's the phone's own alerts instead:
+// the same four things, asked of the app (lib/phoneApp.ts).
+import { askApp, inApp } from "./phoneApp";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -29,9 +31,40 @@ export async function savePush(sub: PushSubscription): Promise<boolean> {
 
 /** Turned off in Settings on this browser: nothing turns them on again by itself. */
 const OFF_KEY = "weered:push:off";
+/** The phone app: the address its alerts go to, once the server has it. */
+const APP_KEY = "weered:push:app";
+
+const appAlerts = (method: "POST" | "DELETE", token: string) =>
+  fetch(`${API}/push/expo-register`, {
+    method,
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, platform: "android" }),
+  });
+
+/** Did the person turn them off here themselves? */
+export function turnedOffHere(): boolean {
+  try {
+    return !!localStorage.getItem(OFF_KEY);
+  } catch {
+    return false;
+  }
+}
+
+/** Have they said yes to alerts here, whether or not it took? */
+export async function alertsAllowed(): Promise<boolean> {
+  if (inApp()) return (await askApp("alerts:state"))?.permission === "granted";
+  return typeof Notification !== "undefined" && Notification.permission === "granted";
+}
 
 /** Whether this browser gets alerts now, or can't have them. */
 export async function pushState(): Promise<"on" | "off" | "blocked" | "unsupported"> {
+  if (inApp()) {
+    const p = (await askApp("alerts:state"))?.permission;
+    if (!p) return "unsupported";
+    if (p === "denied") return "blocked";
+    return p === "granted" && localStorage.getItem(APP_KEY) ? "on" : "off";
+  }
   if (
     typeof navigator === "undefined" ||
     !("serviceWorker" in navigator) ||
@@ -49,9 +82,18 @@ export async function pushState(): Promise<"on" | "off" | "blocked" | "unsupport
  *  `quietly` is the check on every visit, which leaves a browser alone where
  *  they were turned off. */
 export async function turnOnPush(quietly = false): Promise<boolean> {
-  if (quietly) {
-    if (localStorage.getItem(OFF_KEY)) return false;
-  } else {
+  if (quietly && turnedOffHere()) return false;
+  if (inApp()) {
+    // Quietly: only where they're on already. Otherwise the phone asks, and the
+    // person can take their time over it.
+    if (quietly && !(localStorage.getItem(APP_KEY) && (await alertsAllowed()))) return false;
+    const got = await askApp("alerts:on", {}, 120_000);
+    if (!got?.token || !(await appAlerts("POST", got.token)).ok) return false;
+    localStorage.setItem(APP_KEY, got.token);
+    localStorage.removeItem(OFF_KEY);
+    return true;
+  }
+  if (!quietly) {
     if ((await Notification.requestPermission()) !== "granted") return false;
     localStorage.removeItem(OFF_KEY);
   }
@@ -75,6 +117,14 @@ export async function turnOffPush(): Promise<void> {
 
 /** Turns this browser's alerts off, on the server and here. */
 export async function dropPush(): Promise<void> {
+  if (inApp()) {
+    const token = localStorage.getItem(APP_KEY);
+    if (!token) return;
+    await appAlerts("DELETE", token).catch(() => {});
+    localStorage.removeItem(APP_KEY);
+    await askApp("alerts:off");
+    return;
+  }
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager?.getSubscription();

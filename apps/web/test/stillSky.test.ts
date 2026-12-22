@@ -25,7 +25,7 @@ describe("the sky", () => {
   it("stops the clouds, aurora, drift, shooting stars and lean, not the twinkle", () => {
     const still = 'html:not([data-weered-sky-motion="on"])';
     expect(css).toContain(
-      `${still} :is(.nb-cloud, .nb-aurora, .nb-stars) {\n  animation: none !important;`,
+      `${still} :is(.nb-cloud, .nb-aurora, .nb-stars) {\n  animation: none !important;\n  will-change: auto !important;`,
     );
     expect(css).toContain(`${still} .nb-sky > * {\n  translate: none !important;`);
     expect(css).toContain(`${still} .nb-shooting {\n  display: none;`);

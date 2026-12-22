@@ -1,3 +1,15 @@
+/* The tab bar's height, for all that stops at its top edge. With the phone app's
+   keyboard up there's no bar: the page ends where the keys begin, and the bar
+   sat on them, over the box being typed in (apps/mobile WebShell says when). */
+:root {
+  --weered-bar-h: 56px;
+}
+html[data-typing] {
+  --weered-bar-h: 0px;
+}
+html[data-typing] .weered-mobile-nav {
+  display: none !important;
+}
 /* ── Phone fixes from James's walkthrough (2026-11-09) ─────────────────── */
 .weered-mobile-legal {
   display: none;
@@ -9,7 +21,7 @@
      send) sat under the tab bar at the bottom of the scroll. */
   .weered-center {
     padding-bottom: 8px;
-    max-height: calc(100dvh - 56px) !important;
+    max-height: calc(100dvh - var(--weered-bar-h)) !important;
   }
   /* The site footer sits under the tab bar and runs off the screen; its
      links live at the foot of the Menu instead (MobileLegalLinks). */
@@ -102,7 +114,7 @@
    open only closed the Menu (James 2026-11-09). */
 @media (max-width: 767px) {
   .weered-overlay-backdrop {
-    bottom: 56px;
+    bottom: var(--weered-bar-h);
   }
 }
 
@@ -163,7 +175,7 @@
   html:has(.weered-mobile-nav) .weered-dock-drawer-backdrop,
   html:has(.weered-mobile-nav) .weered-dt-overlay,
   html:has(.weered-mobile-nav) .weered-sheet-root {
-    bottom: 56px !important;
+    bottom: var(--weered-bar-h) !important;
   }
   /* A sheet is the whole screen's width: at 92% it sat off to the right
      with a strip of page down its left side. */
@@ -181,7 +193,7 @@
    what's behind the browser's bars. */
 @media (max-width: 767px) {
   html:has(.weered-mobile-nav) :is(.weered-chat-fullscreen, .ofc-dir-veil, .ofc-setup-veil) {
-    bottom: 56px !important;
+    bottom: var(--weered-bar-h) !important;
   }
   /* And nothing behind an announcement at the top (SystemBroadcast measures it). */
   html:has(.weered-mobile-nav)
@@ -189,7 +201,7 @@
     top: var(--weered-strip-h, 0px) !important;
   }
   html:has(.weered-mobile-nav) :is(.ofc-decor, .ofc-forum.is-panel, .weered-room-forum) {
-    bottom: 64px !important;
+    bottom: calc(var(--weered-bar-h) + 8px) !important;
   }
   html:has(.weered-mobile-nav) .ofc-decor {
     top: 64px;
@@ -197,8 +209,8 @@
   }
   /* What's on a room's stage, between the top and the bar. */
   html:has(.weered-mobile-nav) :is(.ars-stage, .frl-stage) {
-    top: calc((100dvh - 56px) / 2);
-    height: calc(100dvh - 76px);
+    top: calc((100dvh - var(--weered-bar-h)) / 2);
+    height: calc(100dvh - var(--weered-bar-h) - 20px);
   }
   /* The top bar's menus scroll inside themselves on a short screen. */
   .ofc-menu {
@@ -261,4 +273,42 @@
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+}
+
+/* The messages panel covers a phone's whole screen, so its blur had nothing to
+   show and cost the phone app the memory it draws with. */
+@media (max-width: 767px) {
+  .weered-dock-drawer .weered-dock {
+    backdrop-filter: none !important;
+  }
+}
+
+/* In the phone app the page isn't drawn behind a panel that covers it: the two
+   together went past the memory Android gives an app's page to draw with, and
+   what doesn't fit comes up blank (apps/mobile/SHELL.md, Drawing). */
+@media (max-width: 767px) {
+  html[data-phone-app]:has(.weered-overlay-panel, .weered-sheet-root) .weered-center {
+    visibility: hidden;
+  }
+}
+
+/* A room's voice controls take a second row on a phone. In one they ran over
+   the word before them, and off the screen's edge once in the call. */
+@media (max-width: 767px) {
+  .weered-stage-head,
+  .weered-stage-ctl {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .weered-stage-ctl button {
+    white-space: nowrap;
+  }
+  .weered-stage-head {
+    position: relative;
+  }
+  .weered-stage-ctl > button[title="Close"] {
+    position: absolute;
+    top: -5px;
+    right: 0;
+  }
 }

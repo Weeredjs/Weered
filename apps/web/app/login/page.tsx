@@ -10,6 +10,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { onAccent, safeAccent, safeImage } from "../../lib/brandSafe";
 import { sessionAlive } from "../../lib/staleSession";
 import { rememberAfterAuth } from "../../lib/afterAuth";
+import { inApp, signInOutside } from "../../lib/phoneApp";
 import { isSitePath } from "../../lib/shellLayout";
 
 /** The lobby a sign-in is for (?lobby=), as its page shows it. */
@@ -316,6 +317,8 @@ function LoginForm() {
     const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
     // Where they were headed comes back with them (lib/afterAuth.ts).
     rememberAfterAuth(nextPath);
+    // The phone app signs in through the phone's browser (lib/phoneApp.ts).
+    if (inApp()) return void signInOutside(API, "google");
     window.location.href = `${API}/auth/google`;
   }
 
@@ -333,8 +336,10 @@ function LoginForm() {
     };
   }, []);
   function discordLogin() {
+    const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
     rememberAfterAuth(nextPath);
-    window.location.href = `${process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca"}/auth/discord`;
+    if (inApp()) return void signInOutside(API, "discord");
+    window.location.href = `${API}/auth/discord`;
   }
 
   // A failed or refused Google sign-in lands back here with ?error=; it used to
@@ -799,7 +804,12 @@ function LoginForm() {
                 )}
 
                 {err && (
-                  <div className="wa-error" role="alert">
+                  // On a phone it comes up under the keyboard otherwise.
+                  <div
+                    className="wa-error"
+                    role="alert"
+                    ref={(el) => el?.scrollIntoView({ block: "nearest" })}
+                  >
                     {err}
                   </div>
                 )}

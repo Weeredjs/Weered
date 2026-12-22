@@ -5,6 +5,7 @@ import { isGuestSession } from "../lib/guestSession";
 import { usePathname } from "next/navigation";
 import { claimNudge, NUDGE_DESKTOP_CSS } from "../lib/nudgeSlot";
 import { onReplyAll } from "../lib/officeFloors";
+import { inApp } from "../lib/phoneApp";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -18,6 +19,8 @@ export default function InstallPrompt() {
   const deferredPrompt = useRef<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
+    // Already in the phone app: nothing to install (lib/phoneApp.ts).
+    if (inApp()) return;
     if (window.matchMedia("(display-mode: standalone)").matches) return;
     if ((navigator as any).standalone) return;
     // Weered's own. On Reply All it was never drawn, and still took the one

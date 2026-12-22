@@ -20,10 +20,10 @@ import { blockedEitherWay } from "../lib/blocks";
 import { mentionReaches } from "../lib/mentionReach";
 import { allowEvery } from "../lib/frameThrottle";
 import { OPERATOR_MODEL } from "../lib/operatorPrompt";
-import { onSite, socketSite } from "../lib/messageSite";
+import { alertPage, onSite, socketSite } from "../lib/messageSite";
 import { lobbyRefuses } from "../lib/chatPolicy";
 import { unsay, unsayInRoom } from "../lib/unsay";
-import { getOperatorUserId } from "../lib/notifications";
+import { getOperatorUserId, isLooking } from "../lib/notifications";
 import { addToBacklog, unpinDeleted } from "../lib/roomBacklog";
 
 // Chat WS handlers extracted from the index.ts main message handler:
@@ -557,7 +557,6 @@ export async function handleCrewDm(
     checkChatRateLimit: (userId: string) => { ok: boolean; reason?: string; retryInMs?: number };
     createNotification: (opts: any) => Promise<any>;
     dmDeliver: (toUserId: string, payload: any, site?: string | null) => void;
-    isUserOnline: (userId: string, site?: string | null) => boolean;
     resolveMentions: (body: string, senderId: string) => Promise<Array<{ id: string }>>;
     resolveUserId: (raw: string) => Promise<string>;
     send: (ws: any, msg: any) => void;
@@ -577,7 +576,6 @@ export async function handleCrewDm(
     checkChatRateLimit,
     createNotification,
     dmDeliver,
-    isUserOnline,
     resolveMentions,
     resolveUserId,
     send,
@@ -666,13 +664,13 @@ export async function handleCrewDm(
 
       for (const m of members) {
         if (m.userId === fromId) continue;
-        if (!isUserOnline(m.userId, "weered")) {
+        if (!isLooking(m.userId, "weered")) {
           sendPush(
             m.userId,
             {
               title: `Crew message from ${ws.user?.name}`,
               body: hideSpoilers(body).slice(0, 120),
-              url: "/home",
+              url: alertPage("weered", { dock: "crew" }),
               tag: `crew:${crewId}`,
             },
             "weered", // crews are Weered's
@@ -961,7 +959,7 @@ export async function handleCrewDm(
         {
           title: `DM from ${ws.user?.name || "Someone"}`,
           body: hideSpoilers(body).slice(0, 120),
-          url: "/home",
+          url: alertPage(site, { dm: fromId }),
           tag: `dm:${fromId}`,
         },
         site,

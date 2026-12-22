@@ -125,9 +125,11 @@ export default async function notificationsRoutes(app: FastifyInstance, opts: Op
     },
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
-      if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
+      // A guest or a host pass has no account to hold a phone's alerts.
+      if (!u || (u as any).guest || (u as any).host)
+        return reply.code(401).send({ ok: false, error: "unauthorized" });
       const body = (req as any).body || {};
-      const token = typeof body.token === "string" ? body.token.trim() : "";
+      const token = typeof body.token === "string" ? body.token.trim().slice(0, 200) : "";
       const platform = typeof body.platform === "string" ? body.platform.slice(0, 10) : null;
       if (!token || !/^ExponentPushToken\[[^\]]+\]$/.test(token)) {
         return reply.code(400).send({ ok: false, error: "invalid_token" });
@@ -137,6 +139,17 @@ export default async function notificationsRoutes(app: FastifyInstance, opts: Op
         update: { userId: u.id, platform, lastUsedAt: new Date() },
         create: { userId: u.id, token, platform },
       });
+      // A handful of phones each: the ones not seen for longest go.
+      const older = await prisma.expoPushToken.findMany({
+        where: { userId: u.id },
+        orderBy: { lastUsedAt: "desc" },
+        skip: 10,
+        select: { id: true },
+      });
+      if (older.length)
+        await prisma.expoPushToken
+          .deleteMany({ where: { id: { in: older.map((t) => t.id) } } })
+          .catch(swallow);
       return reply.send({ ok: true });
     },
   );

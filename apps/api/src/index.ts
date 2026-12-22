@@ -107,6 +107,7 @@ import gameServerRoutes from "./routes/gameServers";
 import paperRoutes from "./routes/paper";
 import invitesRoutes from "./routes/invites";
 import discordAuthRoutes from "./routes/discordAuth";
+import appSessionRoutes from "./routes/appSession";
 import guestJoinRoutes from "./routes/guestJoin";
 import officeFloorBuyRoutes from "./routes/officeFloorBuy";
 import officeAppealRoutes from "./routes/officeAppeal";
@@ -127,7 +128,7 @@ import { checkFloorSubscriptions } from "./lib/officeFloorBilling";
 import { settleCheckouts } from "./lib/floorCheckout";
 import { runRetention } from "./lib/retention";
 import officeAuthRoutes from "./routes/officeAuth";
-import { guestMayEnter, isLobbyGuest } from "./lib/guestScope";
+import { guestMayEnter } from "./lib/guestScope";
 import chessRoutes from "./routes/chess";
 import barRoutes from "./routes/bar";
 import startggRoutes from "./routes/startgg";
@@ -210,7 +211,6 @@ import publicRoutes from "./routes/public";
 import overlayRoutes from "./routes/overlay";
 import handoverRoutes from "./routes/handover";
 import { seedSyntheticActivity, capturePublicActivity } from "./lib/publicActivity";
-import jwt from "jsonwebtoken";
 import { WebSocketServer } from "ws";
 import cors from "@fastify/cors";
 import { randomBytes } from "crypto";
@@ -274,6 +274,7 @@ import { roleHere } from "./lib/floorStaff";
 import {
   dmDeliver,
   isUserOnline,
+  notePutAway,
   seedWelcomeDM,
   sendPush,
   createNotification,
@@ -1072,6 +1073,7 @@ async function main() {
     isOfficeStaff,
   });
   await app.register(discordAuthRoutes, { JWT_SECRET, getSiteConfig, seedWelcomeDM });
+  await app.register(appSessionRoutes, { JWT_SECRET });
   await app.register(guestJoinRoutes, { JWT_SECRET });
   // A firm opening its own floor on Reply All (routes/officeFloorBuy.ts).
   await app.register(officeFloorBuyRoutes, { authFromHeader });
@@ -1309,7 +1311,6 @@ async function main() {
     authFromHeader,
     resolveUserId,
     dmDeliver,
-    isUserOnline,
     sendPush,
     resolveMentions,
     createNotification,
@@ -1793,6 +1794,7 @@ async function main() {
           send(ws, { type: "auth:fail", reason: "Not authenticated" });
           return;
         }
+        if (msg.type === "page:away") return notePutAway(ws, msg);
 
         if ((ws.user as any).guest) {
           const gt = msg.type as string;
@@ -2040,7 +2042,6 @@ async function main() {
             checkChatRateLimit,
             createNotification,
             dmDeliver,
-            isUserOnline,
             resolveMentions,
             resolveUserId,
             send,

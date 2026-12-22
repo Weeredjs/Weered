@@ -29,6 +29,17 @@ export function siteOf(req: HasHeaders): Site {
   return isOfficeHost(host) || RA_FIRM.test(host) ? "ra" : "weered";
 }
 
+/** Where a tapped alert about a message goes: the page members of that site land
+ *  on, with the conversation open (the site's lib/dockLink.ts). It was "/home"
+ *  for all of them, so you still had to go and find it (2026-12-22). */
+export function alertPage(
+  site: string | null | undefined,
+  to: { dm: string } | { dock: "dms" | "crew" },
+): string {
+  const q = new URLSearchParams(to).toString();
+  return `${site === "ra" ? "/lobby/commons" : "/home"}?${q}`;
+}
+
 /** The site a socket was opened from (set when it connects). */
 export function socketSite(sock: unknown): Site {
   return (sock as { site?: Site } | null)?.site === "ra" ? "ra" : "weered";

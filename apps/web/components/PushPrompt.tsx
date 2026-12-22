@@ -5,7 +5,8 @@ import { isGuestSession } from "../lib/guestSession";
 import { usePathname } from "next/navigation";
 import { claimNudge, nudgePage, NUDGE_DESKTOP_CSS } from "../lib/nudgeSlot";
 import { onReplyAll } from "../lib/officeFloors";
-import { turnOnPush } from "../lib/pushHere";
+import { alertsAllowed, pushState, turnedOffHere, turnOnPush } from "../lib/pushHere";
+import { inApp } from "../lib/phoneApp";
 import { weeredToast } from "../lib/toast";
 
 function isIosSafariNotPwa(): boolean {
@@ -27,8 +28,10 @@ export default function PushPrompt() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
-    if (Notification.permission !== "granted") return;
+    if (!inApp()) {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
+      if (Notification.permission !== "granted") return;
+    }
     const loggedIn = (() => {
       try {
         return !!localStorage.getItem("weered_user") && !isGuestSession();
@@ -71,8 +74,14 @@ export default function PushPrompt() {
       return () => clearTimeout(timer);
     }
 
-    if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
-    if (Notification.permission === "denied" || Notification.permission === "granted") return;
+    // The phone app has no Notification of its own: it's asked when it's time.
+    const app = inApp();
+    if (app) {
+      if (turnedOffHere()) return;
+    } else {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) return;
+      if (Notification.permission === "denied" || Notification.permission === "granted") return;
+    }
 
     const dismissed = localStorage.getItem("weered_push_later");
     if (dismissed) {
@@ -80,7 +89,8 @@ export default function PushPrompt() {
       if (Date.now() - ts < 7 * 24 * 60 * 60 * 1000) return;
     }
 
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
+      if (app && (await pushState()) !== "off") return;
       if (!claimNudge("push")) return;
       setMode("push");
       setShow(true);
@@ -96,7 +106,7 @@ export default function PushPrompt() {
     });
     // They said yes and the browser agreed: it's ours to say when it didn't
     // take. Saying nothing hid a fault for five weeks (2026-12-22).
-    if (!on && Notification.permission === "granted")
+    if (!on && (await alertsAllowed()))
       weeredToast.error("Alerts didn't turn on. Try again from Settings, Notifications.");
   }, []);
 

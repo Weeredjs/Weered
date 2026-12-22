@@ -928,10 +928,14 @@ button, [role="button"] {
   font-weight: 900;
   cursor: pointer;
 }
-button:hover, [role="button"]:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(148, 163, 184, 0.38);
-  filter: brightness(1.06);
+/* Only where there is a pointer to hover with: a phone keeps the last button
+   touched in :hover, so it stayed lit after the tap. */
+@media (hover: hover) {
+  button:hover, [role="button"]:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(148, 163, 184, 0.38);
+    filter: brightness(1.06);
+  }
 }
 
 /* =============================================
@@ -1426,7 +1430,7 @@ button:hover, [role="button"]:hover {
 
   /* Overlay panels go full-width on mobile */
   .weered-overlay-panel {
-    top: 0; bottom: 60px;
+    top: 0; bottom: calc(var(--weered-bar-h) + 4px);
     width: 100% !important;
     border-radius: 0;
   }

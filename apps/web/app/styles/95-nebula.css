@@ -407,9 +407,18 @@ html[data-weered-stars="off"] .nb-shooting {
 /* The sky holds still unless Moving sky is on (Change your drip; James
    2026-11-08: "Can we have the background animation off by default. Stars are
    fine."): the clouds, the aurora and the star field stay put, no star shoots
-   and nothing leans with the pointer. The bright stars still twinkle. */
+   and nothing leans with the pointer. The bright stars still twinkle.
+   Still, it's one picture: with will-change left on, the star sheets alone held
+   a screen's worth of graphics memory ten times over, and in the phone app,
+   which is allowed far less than a browser, panels came up blank. */
 html:not([data-weered-sky-motion="on"]) :is(.nb-cloud, .nb-aurora, .nb-stars) {
   animation: none !important;
+  will-change: auto !important;
+}
+/* Moving, in the phone app: the clouds drift and the star sheets don't. */
+html[data-phone-app] .nb-stars {
+  animation: none !important;
+  will-change: auto !important;
 }
 html:not([data-weered-sky-motion="on"]) .nb-sky > * {
   translate: none !important;

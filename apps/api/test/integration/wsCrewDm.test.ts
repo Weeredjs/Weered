@@ -12,7 +12,6 @@ function mkOpts(over: any = {}) {
     checkChatRateLimit: () => ({ ok: true }),
     createNotification: async () => {},
     dmDeliver: () => {},
-    isUserOnline: () => false,
     resolveMentions: async () => [],
     resolveUserId: async (x: string) => x,
     send: (_ws: any, m: any) => sent.push(m),

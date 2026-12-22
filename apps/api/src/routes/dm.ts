@@ -5,8 +5,8 @@ import { z } from "zod";
 import { checkChatRateLimit, checkUrlSpam } from "../lib/chatHelpers";
 import { answerOperatorDm } from "../lib/operatorDm";
 import { hideSpoilers } from "../lib/spoilers";
-import { onSite, siteOf } from "../lib/messageSite";
-import { getOperatorUserId } from "../lib/notifications";
+import { alertPage, onSite, siteOf } from "../lib/messageSite";
+import { getOperatorUserId, isLooking } from "../lib/notifications";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -302,13 +302,13 @@ export default async function dmRoutes(app: FastifyInstance, opts: Opts) {
           message: { ...dm, createdAt: (dm as any).createdAt.toISOString() },
         };
         dmDeliver(peerId, payload, site);
-        if (!isUserOnline(peerId, site)) {
+        if (!isLooking(peerId, site)) {
           sendPush(
             peerId,
             {
               title: `DM from ${viewer.name}`,
               body: text.slice(0, 120),
-              url: "/home",
+              url: alertPage(site, { dm: viewer.id }),
               tag: `dm:${viewer.id}`,
             },
             site,
