@@ -24,7 +24,7 @@ const BOUNDARY =
   /^\s*(app\.(get|post|patch|put|delete)\(|export (async )?function|(async )?function |const \w+ = async)/;
 
 function gaps(text: string): string[] {
-  const lines = text.split("\n");
+  const lines = text.split(/\r?\n/); // a Windows checkout has \r, which hid comments from the strip below
   const out: string[] = [];
   lines.forEach((line, i) => {
     const m = /\bread([A-Z]\w*)\(/.exec(line);
