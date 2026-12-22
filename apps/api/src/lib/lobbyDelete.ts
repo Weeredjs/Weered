@@ -5,6 +5,14 @@ import { forgetWeeredHosts } from "./weeredHosts";
 import { getSiteConfig, setSiteConfig } from "./siteConfig";
 import { logLobbyAudit } from "./lobbyAudit";
 import { createNotification } from "./notifications";
+import { closeFloor, stopRenewal, uncloseFloor } from "./floorCheckout";
+import { forgetFloor } from "./floorForget";
+import { moveOfficesOff } from "./officeRows";
+import { commonsLobbyId } from "./officeFloors";
+import { endLobbyTier } from "./lobbyTierEnd";
+import { STRIPE_LIVE_STATUSES } from "./stripeTier";
+import { endCall } from "./livekitAdmin";
+import { applyLobbyRank } from "./lobbyRankLive";
 
 /**
  * Deleting a lobby (James 2026-11-02: "30 day is smart", "Top mod").
@@ -26,6 +34,7 @@ const HOLD_MS = HOLD_DAYS * 24 * 3600_000;
 // Lobbies deleted and not yet erased: read on every room join, so in memory.
 const deleted = new Set<string>();
 export const isLobbyDeleted = (id?: string | null) => !!id && deleted.has(id);
+export const deletedLobbyIds = () => [...deleted];
 
 export async function loadDeletedLobbies() {
   try {
@@ -60,6 +69,7 @@ function closeLiveRooms(lobbyId: string, by: string) {
       leaveRoom(s);
     }
     rooms.delete(rid);
+    void endCall(rid).catch(swallow); // the call is a connection of its own
   }
 }
 
@@ -80,7 +90,7 @@ export async function deleteLobby(lobbyId: string, by: Who, note?: string): Prom
   if (!lobby || lobby.deletedAt)
     return { ok: false, error: "not_found", message: "That lobby doesn't exist." };
   const paying = await prisma.lobbyTierSub.count({
-    where: { lobbyId, status: { in: ["active", "past_due"] } },
+    where: { lobbyId, status: { in: STRIPE_LIVE_STATUSES } },
   });
   if (paying > 0)
     return {
@@ -89,6 +99,7 @@ export async function deleteLobby(lobbyId: string, by: Who, note?: string): Prom
       message: `${paying} member${paying === 1 ? " pays" : "s pay"} this lobby every month. Their memberships have to end before it can be deleted.`,
     };
 
+  await moveOfficesOff(lobbyId, commonsLobbyId()).catch(swallow);
   const roomIds = await roomIdsOf(lobbyId);
   await prisma.lobby.update({
     where: { id: lobbyId },
@@ -112,6 +123,8 @@ export async function deleteLobby(lobbyId: string, by: Who, note?: string): Prom
     },
   });
   deleted.add(lobbyId);
+  // A firm's floor: out of the building, and its card isn't charged again.
+  await closeFloor(lobbyId).catch((e) => log.error("[lobby delete] floor billing", lobbyId, e));
 
   // Its invites stop working now, not in 30 days; nobody's recents list it.
   await prisma.invite.deleteMany({ where: { targetId: { in: roomIds } } }).catch(swallow);
@@ -162,6 +175,7 @@ export async function restoreLobby(lobbyId: string, by: Who): Promise<Result> {
     },
   });
   deleted.delete(lobbyId);
+  uncloseFloor(lobbyId);
   forgetWeeredHosts();
   await logLobbyAudit({
     lobbyId,
@@ -205,6 +219,9 @@ const FILED_BY_LOBBY = [
 export async function purgeLobby(lobbyId: string): Promise<boolean> {
   let clean = true;
   const roomIds = await roomIdsOf(lobbyId);
+  const events = await prisma.event
+    .findMany({ where: { lobbyId }, select: { id: true } })
+    .catch(() => [] as { id: string }[]);
   for (const model of FILED_BY_LOBBY) {
     try {
       await (prisma as any)[model].deleteMany({ where: { lobbyId } });
@@ -219,6 +236,18 @@ export async function purgeLobby(lobbyId: string): Promise<boolean> {
   } catch (e) {
     clean = false;
     log.warn(`[lobby purge] ${lobbyId}: rooms would not clear`, e);
+  }
+  // What Reply All files by the floor's address (lib/floorForget.ts): the firm
+  // that takes the address next would have been shown the last one's clients.
+  try {
+    forgetFloor(
+      lobbyId,
+      roomIds,
+      events.map((e) => e.id),
+    );
+  } catch (e) {
+    clean = false;
+    log.warn(`[lobby purge] ${lobbyId}: its files would not clear`, e);
   }
   if (!clean) return false;
   try {
@@ -245,6 +274,24 @@ export async function purgeDeletedLobbies(now = Date.now()): Promise<number> {
   return n;
 }
 
+/** A lobby's moderators whose accounts are deleted or banned: not its next owner. */
+async function goneAmong(lobbyId: string): Promise<string[]> {
+  const mods = await prisma.lobbyMember.findMany({
+    where: { lobbyId, roleLevel: { gte: 3 } },
+    select: { userId: true },
+  });
+  const rows = await prisma.user.findMany({
+    where: {
+      id: { in: mods.map((m) => m.userId) },
+      deletedAt: null,
+      banned: false,
+    },
+    select: { id: true },
+  });
+  const here = new Set(rows.map((r) => r.id));
+  return mods.map((m) => m.userId).filter((id) => !here.has(id));
+}
+
 /** An owner deleting their account: each lobby to its top moderator, or gone. */
 export async function handOffLobbies(userId: string, name: string) {
   const owned = await prisma.lobby
@@ -258,12 +305,29 @@ export async function handOffLobbies(userId: string, name: string) {
       const heir = l.id.startsWith("u-")
         ? null
         : await prisma.lobbyMember.findFirst({
-            where: { lobbyId: l.id, userId: { not: userId }, roleLevel: { gte: 3 } },
+            where: {
+              lobbyId: l.id,
+              userId: { not: userId, notIn: await goneAmong(l.id) },
+              roleLevel: { gte: 3 },
+            },
             orderBy: [{ roleLevel: "desc" }, { createdAt: "asc" }],
             select: { id: true, userId: true, name: true },
           });
       if (!heir) {
-        await deleteLobby(l.id, { id: userId, name }, "owner deleted their account");
+        const r = await deleteLobby(l.id, { id: userId, name }, "owner deleted their account");
+        // Its members still pay for it: none of that renews, and the sweep
+        // below deletes it when the last paid month is out.
+        if (!r.ok && r.error === "paying_members") {
+          const subs = await prisma.lobbyTierSub.findMany({
+            where: {
+              lobbyId: l.id,
+              status: { in: STRIPE_LIVE_STATUSES },
+              cancelAtPeriodEnd: false,
+            },
+            select: { userId: true },
+          });
+          for (const s of subs) await endLobbyTier(l.id, s.userId);
+        }
         continue;
       }
       await prisma.$transaction([
@@ -275,6 +339,9 @@ export async function handOffLobbies(userId: string, name: string) {
         prisma.lobbyMember.deleteMany({ where: { lobbyId: l.id, userId } }),
       ]);
       forgetWeeredHosts();
+      applyLobbyRank(l.id, userId, 0);
+      applyLobbyRank(l.id, heir.userId, 5);
+      const paidFloor = await stopRenewal(l.id).catch(() => false);
       await logLobbyAudit({
         lobbyId: l.id,
         type: "owner_handoff",
@@ -287,13 +354,29 @@ export async function handOffLobbies(userId: string, name: string) {
         userId: heir.userId,
         type: "SYSTEM",
         title: `You now own ${l.name || l.id}`,
-        body: "Its owner deleted their account, and you were its top moderator.",
+        body: paidFloor
+          ? "Its owner deleted their account, and you were its top moderator. It's paid up for now, and you can take over its plan when that ends."
+          : "Its owner deleted their account, and you were its top moderator.",
         actionUrl: `/lobby/${encodeURIComponent(l.id)}`,
       }).catch(swallow);
     } catch (e) {
       log.warn(`[lobby handoff] ${l.id}`, e);
     }
   }
+}
+
+/** Lobbies whose owner's account is gone and which couldn't be handed on then. */
+export async function handOffOrphans(): Promise<void> {
+  const owned = await prisma.lobby.findMany({
+    where: { deletedAt: null, ownerId: { not: null } },
+    distinct: ["ownerId"],
+    select: { ownerId: true },
+  });
+  const owners = await prisma.user.findMany({
+    where: { id: { in: owned.map((o) => String(o.ownerId)) }, deletedAt: { not: null } },
+    select: { id: true, name: true },
+  });
+  for (const o of owners) await handOffLobbies(o.id, o.name);
 }
 
 let sweeping = false;
@@ -304,6 +387,8 @@ export function startLobbyPurgeSweep() {
   const run = () =>
     void purgeDeletedLobbies()
       .then((n) => n && log.info(`[lobby purge] erased ${n} lobb${n === 1 ? "y" : "ies"}`))
+      .catch(swallow)
+      .then(() => handOffOrphans())
       .catch(swallow);
   setTimeout(run, 60_000).unref();
   setInterval(run, 6 * 3600_000).unref();

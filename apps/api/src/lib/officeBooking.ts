@@ -7,7 +7,8 @@
 // that Outlook subscribes to once. Each booking also mails an invite (.ics).
 // One JSON file, like the board and the office hours: no schema change.
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 
 export const TZ = "America/Halifax";
 export const BOOKING_FILE = () =>
@@ -106,7 +107,7 @@ export function readStore(file = BOOKING_FILE()): Store {
       return s;
     }
   } catch {
-    /* a broken file reads as a fresh one; the write below keeps the key */
+    /* a broken file reads as a fresh one, and is never written over (lib/jsonStore.ts) */
   }
   const fresh = { settings: defaultSettings(), bookings: [] };
   try {
@@ -118,9 +119,7 @@ export function readStore(file = BOOKING_FILE()): Store {
 }
 
 export function writeStore(s: Store, file = BOOKING_FILE()): void {
-  const tmp = `${file}.tmp`;
-  writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
-  renameSync(tmp, file);
+  writeJsonFile(file, s, 2);
 }
 
 const isBooking = (b: any): b is Booking =>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import NetShell from "../NetShell";
 import FirmBuilder from "./FirmBuilder";
+import ReopenFloor from "./ReopenFloor";
 
 export const metadata: Metadata = {
   alternates: { canonical: "https://replyall.group/firm" },
@@ -21,6 +22,7 @@ export default function Firm() {
       <style>{CSS}</style>
       <p className="net-kicker">Your firm&apos;s floor</p>
       <h1>Open your firm&apos;s floor.</h1>
+      <ReopenFloor />
       <div className="net-card" style={{ borderColor: "rgba(239,159,39,.55)", margin: "0 0 22px" }}>
         <h3>This isn&apos;t free</h3>
         <p>

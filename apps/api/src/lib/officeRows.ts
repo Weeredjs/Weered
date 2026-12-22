@@ -8,7 +8,15 @@
 // start-up, and whenever its room is loaded.
 import { prisma } from "./prisma";
 import { log, swallow } from "./logger";
-import { allOffices, isMyOfficeRoom, officeOfUser, ownerOfOffice, type MyOffice } from "./myOffice";
+import {
+  allOffices,
+  isMyOfficeRoom,
+  officeOfUser,
+  ownerOfOffice,
+  saveOffice,
+  type MyOffice,
+} from "./myOffice";
+import { rooms } from "./roomState";
 
 /** Names to try, best first: a floor can't hold two rooms of one name, and the
  *  second Sarah couldn't open an office at all. */
@@ -56,6 +64,52 @@ export async function createOfficeRow(
     }
   }
   throw new Error("office_name");
+}
+
+/** Move an office's room to the floor in its file, under another name if that
+ *  floor has one of this name. */
+export async function moveOfficeRow(o: MyOffice, fullName: string): Promise<boolean> {
+  for (const name of [undefined, ...officeNames(fullName, o.roomId)]) {
+    try {
+      await prisma.room.update({
+        where: { id: o.roomId },
+        data: { lobbyId: o.lobbyId, ...(name ? { name } : {}) },
+      });
+      const live: any = rooms.get(o.roomId);
+      if (live) {
+        live.lobbyId = o.lobbyId;
+        if (name) live.name = name;
+      }
+      return true;
+    } catch (e: any) {
+      if (e?.code !== "P2002") {
+        swallow(e);
+        return false;
+      }
+    }
+  }
+  return false;
+}
+
+/** A floor is being deleted: the members' offices pinned to it go back to the
+ *  Commons, floating. They're the members', not the floor's. */
+export async function moveOfficesOff(floorId: string, to: string): Promise<number> {
+  let n = 0;
+  if (!to || to === floorId) return 0;
+  for (const o of allOffices().filter((x) => x.lobbyId === floorId)) {
+    const owner = ownerOfOffice(o.roomId);
+    if (!owner) continue;
+    const next = { ...o, lobbyId: to, pinned: false };
+    const u = await prisma.user
+      .findUnique({ where: { id: owner }, select: { name: true } })
+      .catch(() => null);
+    if (await moveOfficeRow(next, u?.name || "")) {
+      const now = officeOfUser(owner);
+      if (now) saveOffice(owner, { ...now, lobbyId: to, pinned: false });
+      n++;
+    }
+  }
+  return n;
 }
 
 /** An office with no row gets it back. True if it did. */

@@ -64,7 +64,13 @@ export default function FirmBuilder() {
     if (q.get("cancelled")) setNote("Checkout cancelled. Nothing was charged.");
     if (q.get("error") === "payment")
       setNote(
-        "We couldn't confirm the payment. If you were charged, write to us on the Contact page.",
+        "We couldn't confirm the payment. If you were charged, your floor opens by itself within a few minutes. If it doesn't, write to us on the Contact page.",
+      );
+    if (q.get("error") === "opening")
+      setNote("Your payment went through and your floor is being opened. Give it a few minutes.");
+    if (q.get("error") === "address")
+      setNote(
+        "Your payment went through, but that address was taken while you were paying. We've been told and will write to you to sort it out.",
       );
   }, []);
 

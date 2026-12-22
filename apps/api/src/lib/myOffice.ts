@@ -12,6 +12,7 @@
 // a file beside the floors file, as the other office settings do. A floor's own
 // admins don't pass its door: it's the member's own office.
 import fs from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 import crypto from "node:crypto";
 
 export type Door = "open" | "knock" | "dnd";
@@ -114,9 +115,7 @@ function readStore(): Store {
 
 function writeStore(s: Store) {
   const file = FILE();
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  writeJsonFile(file, s);
   cache = null;
 }
 
@@ -226,7 +225,5 @@ export function spotsOf(userId: string): string[] {
 export function saveSpots(userId: string, roomIds: string[]) {
   const s = readSpots();
   s.spots[userId] = [...new Set(roomIds)].slice(0, 3);
-  const tmp = `${SPOTS_FILE()}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
-  fs.renameSync(tmp, SPOTS_FILE());
+  writeJsonFile(SPOTS_FILE(), s);
 }

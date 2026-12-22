@@ -5,7 +5,8 @@
 // and its events take RSVPs. Invites and reminders go from Reply All's
 // calendar address (routes/floorCalendar.ts). One JSON file, no schema change.
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 import {
   TZ,
   ZONES,
@@ -77,15 +78,13 @@ export function readCal(file = FLOOR_CAL_FILE()): CalFile {
       };
     }
   } catch {
-    /* a broken file reads as empty; the next write replaces it */
+    /* a broken file reads as empty, and is never written over (lib/jsonStore.ts) */
   }
   return { floors: {}, rsvps: {}, invited: {} };
 }
 
 export function writeCal(c: CalFile, file = FLOOR_CAL_FILE()): void {
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(c, null, 2), { mode: 0o600 });
-  renameSync(tmp, file);
+  writeJsonFile(file, c, 2);
 }
 
 export const newKey = () => randomBytes(18).toString("base64url");

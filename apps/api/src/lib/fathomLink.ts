@@ -11,6 +11,7 @@
 // whole link if an old one comes back, so a refresh is one at a time per member
 // and the new token is written before it's used.
 import fs from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 import crypto from "node:crypto";
 import { fetchWithTimeout } from "./fetchWithTimeout";
 import { log } from "./logger";
@@ -87,10 +88,7 @@ function readStore(): Store {
 }
 
 function writeStore(s: Store) {
-  const file = LINKS_FILE();
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  writeJsonFile(LINKS_FILE(), s);
 }
 
 export function linkOf(userId: string): FathomLink | null {

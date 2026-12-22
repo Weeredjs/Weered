@@ -14,7 +14,8 @@
 //   FLOOR_ROSTERS_FILE (default /opt/weered/floor-rosters.json):
 //   { floors: { <floorId>: { team?, people: [{ email, name, title?, credentials?, lead? }],
 //               crewId? } }, applied: { <userId>: "<floorId> <iso>" } }
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 import { prisma } from "./prisma";
 import { log } from "./logger";
 import { askFloor, readAff, writeAff } from "./floorAffiliation";
@@ -43,9 +44,7 @@ export function readRosters(): RosterFile {
   }
 }
 export function writeRosters(r: RosterFile) {
-  const tmp = FILE() + ".tmp";
-  writeFileSync(tmp, JSON.stringify(r, null, 1), { mode: 0o600 });
-  renameSync(tmp, FILE());
+  writeJsonFile(FILE(), r, 1);
 }
 
 /** The roster entry for an address, and its floor. */

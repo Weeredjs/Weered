@@ -9,7 +9,8 @@
 // - Each floor has a switch: while it's off no link works, so a floor whose
 //   proper owner isn't known yet can't be taken by whoever holds a link.
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 
 export const CLAIMS_FILE = () => process.env.FLOOR_CLAIMS_FILE || "/opt/weered/floor-claims.json";
 export const CLAIM_DAYS = 21;
@@ -45,10 +46,7 @@ export function readClaims(): ClaimFile {
   return { floors: {}, links: [] };
 }
 export function writeClaims(c: ClaimFile) {
-  const f = CLAIMS_FILE();
-  const tmp = `${f}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(c, null, 2), { mode: 0o600 });
-  renameSync(tmp, f);
+  writeJsonFile(CLAIMS_FILE(), c, 2);
 }
 
 /** The switch: on unless staff turned it off. */

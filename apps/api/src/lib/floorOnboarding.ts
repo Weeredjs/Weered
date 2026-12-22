@@ -11,7 +11,8 @@
 // - the first-day pass: a floor a day old with steps left goes on James's list
 //   (James 2026-12-06: "24 hours should be fine for this")
 //   (one email), and its owner gets a nudge while ONBOARDING_MAIL=on.
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "./prisma";
 import { sendMail } from "./email";
@@ -107,10 +108,7 @@ function readFile(): File {
   return { floors: {} };
 }
 function writeFile(x: File) {
-  const f = ONBOARDING_FILE();
-  const tmp = `${f}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(x, null, 2), { mode: 0o600 });
-  renameSync(tmp, f);
+  writeJsonFile(ONBOARDING_FILE(), x, 2);
 }
 
 export const STEPS = [
@@ -238,6 +236,25 @@ export async function floorOpened(f: {
       text: welcomeText(first, f.name, link) + foot.text,
     }).catch(swallow);
   }
+}
+
+export function forgetOnboarding(id: string): void {
+  const file = readFile();
+  if (!file.floors[id]) return;
+  delete file.floors[id];
+  writeFile(file);
+}
+
+/** Something about a floor James has to act on himself. */
+export async function tellJames(subject: string, text: string): Promise<void> {
+  await sendMail({
+    to: NOTICE_TO(),
+    subject,
+    fromName: "Reply All",
+    fromAddress: fromAddress(),
+    html: `<p>${esc(text)}</p>`,
+    text,
+  });
 }
 
 // The words are Daily Ops' drafts of 2026-12-05; they go out only once James

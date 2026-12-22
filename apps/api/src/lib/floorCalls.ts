@@ -5,7 +5,8 @@
 // (lib/retention.ts), as the privacy policy says. Nothing free-form is asked:
 // nobody is invited to type in their health. One JSON file, no schema change.
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 import { cleanEmail, cleanText } from "./officeBooking";
 
 export const FLOOR_CALLS_FILE = () =>
@@ -46,9 +47,7 @@ export function readCalls(file = FLOOR_CALLS_FILE()): CallsFile {
 }
 
 export function writeCalls(c: CallsFile, file = FLOOR_CALLS_FILE()): void {
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(c, null, 2), { mode: 0o600 });
-  renameSync(tmp, file);
+  writeJsonFile(file, c, 2);
 }
 
 export function callsOf(c: CallsFile, floorId: string): FloorCalls {

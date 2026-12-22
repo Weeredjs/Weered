@@ -7,8 +7,11 @@
 //
 //   floors     every firm floor opened through the builder, and how it's held
 //   codes      founding-firm codes James hands out, one floor each
-//   pending    checkouts on their way, which hold the address for an hour
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+//   pending    checkouts on their way: each holds its address for an hour, and
+//              is kept a few days so that a payment made without the buyer's
+//              browser coming back still opens the floor (lib/floorCheckout.ts)
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 import type { FloorTier } from "./officeFloors";
 
 export const TENANTS_FILE = () =>
@@ -42,6 +45,12 @@ export type TenantFloor = {
   /** The floor whose visitor came to open it ("Get one" on that floor): the
    *  broker who brought them (James 2026-12-06: give the broker a cut). */
   referredBy?: string;
+  /** Its lobby was deleted (lib/lobbyDelete.ts): out of the building, and
+   *  `stopBilling` until Stripe has confirmed it won't renew. */
+  closedAt?: string;
+  stopBilling?: boolean;
+  lapsedAt?: string;
+  lapsedBecause?: string;
   at: string;
 };
 export type FoundingCode = {
@@ -64,10 +73,13 @@ export type PendingFloor = {
   industry?: string;
   referredBy?: string;
   at: string;
+  /** Paid for, and its floor couldn't be opened: why. James has been told. */
+  stuck?: string;
 };
 export type TenantStore = { floors: TenantFloor[]; codes: FoundingCode[]; pending: PendingFloor[] };
 
 const HOLD_MS = 60 * 60_000;
+const KEEP_PENDING_MS = 4 * 24 * 60 * 60_000;
 const empty = (): TenantStore => ({ floors: [], codes: [], pending: [] });
 
 let cache: { at: number; store: TenantStore } | null = null;
@@ -86,7 +98,9 @@ export function readTenants(): TenantStore {
       };
     }
   } catch {
-    // An unreadable file opens no floor, and never takes the building down.
+    // An unreadable file opens no floor, never takes the building down (the
+    // last good read stands), and is never written over (lib/jsonStore.ts).
+    if (cache) store = cache.store;
   }
   cache = { at: Date.now(), store };
   return store;
@@ -94,21 +108,19 @@ export function readTenants(): TenantStore {
 
 export function writeTenants(store: TenantStore) {
   const file = TENANTS_FILE();
-  const tmp = `${file}.tmp`;
   const now = Date.now();
   const clean: TenantStore = {
     floors: store.floors,
     codes: store.codes,
-    pending: store.pending.filter((p) => now - Date.parse(p.at) < HOLD_MS),
+    pending: store.pending.filter((p) => p.stuck || now - Date.parse(p.at) < KEEP_PENDING_MS),
   };
-  writeFileSync(tmp, JSON.stringify(clean, null, 2), { mode: 0o600 });
-  renameSync(tmp, file);
+  writeJsonFile(file, clean, 2);
   cache = { at: now, store: clean };
 }
 
 /** The firms' floors the building shows: every active one. */
 export function activeTenantFloors(): TenantFloor[] {
-  return readTenants().floors.filter((f) => f.status === "active");
+  return readTenants().floors.filter((f) => f.status === "active" && !f.closedAt);
 }
 
 /** A floor that carries no Fathom (TenantFloor.fathom false). */
@@ -117,9 +129,12 @@ export function fathomOffOn(lobbyId: string | null | undefined): boolean {
   return readTenants().floors.some((f) => f.id === lobbyId && f.fathom === false);
 }
 
-/** An address held by a checkout still on its way. */
-export function heldByCheckout(id: string, now = Date.now()): boolean {
-  return readTenants().pending.some((p) => p.id === id && now - Date.parse(p.at) < HOLD_MS);
+/** An address held by someone else's checkout still on its way: the buyer who
+ *  pressed back is not held off their own address. */
+export function heldByCheckout(id: string, now = Date.now(), except = ""): boolean {
+  return readTenants().pending.some(
+    (p) => p.id === id && p.userId !== except && (p.stuck || now - Date.parse(p.at) < HOLD_MS),
+  );
 }
 
 /** A founding code that's still unused, matched without regard to case. */

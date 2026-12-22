@@ -3,7 +3,8 @@
 // engine can list. It is off until the floor's owner writes it and turns it on.
 // It shows what the owner wrote and nothing of the floor itself: no rooms, no
 // chat, no who's here. One JSON file, no schema change.
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 import type { AffFile } from "./floorAffiliation";
 import { cleanEmail } from "./officeBooking";
 import { officeFloors } from "./officeFloors";
@@ -67,9 +68,7 @@ export function readPages(file = FLOOR_PAGES_FILE()): PagesFile {
 }
 
 export function writePages(p: PagesFile, file = FLOOR_PAGES_FILE()): void {
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(p, null, 2), { mode: 0o600 });
-  renameSync(tmp, file);
+  writeJsonFile(file, p, 2);
 }
 
 export function pageOf(p: PagesFile, floorId: string): FloorPage {

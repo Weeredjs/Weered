@@ -8,6 +8,7 @@
 // Everything is the member's own words, cleaned to plain text and capped. It is
 // shown to anyone who opens their card, like a business card.
 import fs from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 
 export const COMPANY_SIZES = ["1", "2-10", "11-50", "51-200", "201-1000", "1000+"] as const;
 
@@ -46,9 +47,7 @@ function readStore(): Store {
 
 function writeStore(s: Store) {
   const file = FILE();
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  writeJsonFile(file, s);
   cache = null;
 }
 

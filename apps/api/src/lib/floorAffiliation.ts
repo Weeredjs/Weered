@@ -9,7 +9,8 @@
 // - Fathom is never part of it: the owner turns it on person by person, and
 //   they still need their own Fathom seat (routes/fathomLink.ts).
 // One firm per person: asking another floor withdraws the last. One JSON file.
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 
 export const AFFILIATION_FILE = () =>
   process.env.FLOOR_AFFILIATIONS_FILE || "/opt/weered/floor-affiliations.json";
@@ -33,15 +34,13 @@ export function readAff(file = AFFILIATION_FILE()): AffFile {
       if (j?.floors && typeof j.floors === "object") return { floors: j.floors };
     }
   } catch {
-    /* broken reads as empty */
+    /* broken reads as empty, and is never written over (lib/jsonStore.ts) */
   }
   return { floors: {} };
 }
 
 export function writeAff(a: AffFile, file = AFFILIATION_FILE()): void {
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(a, null, 2), { mode: 0o600 });
-  renameSync(tmp, file);
+  writeJsonFile(file, a, 2);
 }
 
 export function floorPeople(a: AffFile, id: string): FloorPeople {

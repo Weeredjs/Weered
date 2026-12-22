@@ -13,6 +13,7 @@
 // The door is the room's own lock, so the existing knock queue does the rest.
 // Kept in a file beside the floors file, as the other office settings are.
 import fs from "node:fs";
+import { writeJsonFile } from "./jsonStore";
 import { floatingOfficeIds } from "./myOffice";
 
 export type Privacy = "open" | "private" | "confidential";
@@ -51,9 +52,7 @@ function readStore(): Store {
 
 function writeStore(s: Store) {
   const file = FILE();
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  writeJsonFile(file, s);
   cache = null;
 }
 
