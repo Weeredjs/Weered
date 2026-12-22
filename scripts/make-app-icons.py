@@ -6,10 +6,13 @@ Apple icons and the phone app's icon and adaptive foreground.
 2026-11-02: no glow. A soft accent halo round the W read as a blur on the
 phone (James: "the app icon updated to this blurr?"); the ground is a shade
 lighter instead, so the purple W stands off it with clean edges."""
+from pathlib import Path
+
 from PIL import Image
 
-WEB = "E:/Weered-harden/apps/web/public/brand/logo"
-MOB = "E:/Weered-harden/apps/mobile/assets"
+REPO = Path(__file__).resolve().parent.parent
+WEB = REPO / "apps/web/public/brand/logo"
+MOB = REPO / "apps/mobile/assets"
 SRC = Image.open(f"{WEB}/weered-logo-512.png").convert("RGBA")
 LOGO = SRC.crop(SRC.getbbox())
 
@@ -53,4 +56,11 @@ icon(180, 0.64).convert("RGB").save(f"{WEB}/weered-apple-touch-180.png", optimiz
 icon(1024, 0.62).convert("RGB").save(f"{MOB}/icon.png", optimize=True)
 fg = place(Image.new("RGBA", (1024, 1024), (0, 0, 0, 0)), 0.42)
 fg.save(f"{MOB}/adaptive-icon.png", optimize=True)
+# The splash: the W alone, on app.json's background.
+place(Image.new("RGBA", (512, 512), (0, 0, 0, 0)), 0.96).save(f"{MOB}/logo.png", optimize=True)
+# The icon beside an alert: Android draws its shape alone, in white.
+shape = place(Image.new("RGBA", (96, 96), (0, 0, 0, 0)), 0.92).getchannel("A")
+white = Image.new("RGBA", (96, 96), (255, 255, 255, 0))
+white.putalpha(shape)
+white.save(f"{MOB}/notification-icon.png", optimize=True)
 print("ok")

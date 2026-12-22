@@ -73,3 +73,29 @@ live data at that moment, so re-run it to refresh who is in a game.
 docker compose -f docker-compose.local.yml down        # keeps the data
 docker compose -f docker-compose.local.yml down -v     # wipes it
 ```
+
+## The phone app
+
+The app only knows `https://weered.ca`, so the emulator is told that name is this
+computer. The app on trial is the same one people get.
+
+```bash
+# 1. A certificate for the stand-in, used nowhere else
+openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 30 \
+  -subj "/CN=weered.ca" -addext "subjectAltName=DNS:weered.ca,DNS:*.weered.ca"
+
+# 2. The API and the web app as above, but with APP_URL=https://weered.ca, ENABLE_CORS=1 and
+#    NEXT_PUBLIC_WS_URL=wss://ws.weered.ca, then:
+CERT_DIR=. node scripts/local/phone-proxy.mjs
+
+# 3. The emulator's web view and Chrome (an image without the Play Store)
+F='_ --ignore-certificate-errors --host-resolver-rules="MAP *.weered.ca 10.0.2.2:8443,MAP weered.ca 10.0.2.2:8443"'
+adb root
+adb shell "echo '$F' > /data/local/tmp/webview-command-line"
+adb shell "echo '$F' > /data/local/tmp/chrome-command-line"
+
+# 4. The app itself (apps/mobile/SHELL.md)
+bash apps/mobile/scripts/build.sh test
+```
+
+Leave step 3 out and the emulator's app is on the live site, like anyone's.

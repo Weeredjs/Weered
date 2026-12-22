@@ -1,5 +1,12 @@
 packages:
   - apps/*
+  # apps/mobile is deliberately NOT a workspace member. Its native build runs
+  # CMake, and pnpm's virtual store pushes the object-file paths past Windows'
+  # limit (expo-modules-core landed at 194 of a 250-character ceiling, which
+  # surfaces as "ninja: manifest 'build.ninja' still dirty after 100 tries").
+  # It installs on its own with node-linker=hoisted; see apps/mobile/SHELL.md.
+  # It has no local package dependencies, so nothing is lost by the split.
+  - "!apps/mobile"
   - packages/*
 
 onlyBuiltDependencies:

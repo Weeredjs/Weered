@@ -6,8 +6,10 @@ web-build/
 .DS_Store
 .env
 .env.local
-android/
-ios/
+/android/
+/ios/
+# What Gradle leaves in our own module; its source beside it is kept.
+modules/*/android/build/
 *.jks
 *.p8
 *.p12

@@ -4,69 +4,57 @@
     "slug": "weered",
     "owner": "weered-app",
     "scheme": "weered",
-    "version": "0.1.0",
-    "orientation": "portrait",
+    "version": "0.3.0",
+    "orientation": "default",
     "userInterfaceStyle": "dark",
+    "backgroundColor": "#0c0b0a",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0c0b0a"
-    },
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "ca.weered.app"
-    },
+    "platforms": ["android"],
     "android": {
       "package": "ca.weered.app",
-      "versionCode": 1,
+      "versionCode": 3,
+      "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0e0a1c"
       },
       "permissions": [
-        "INTERNET",
-        "ACCESS_NETWORK_STATE",
-        "VIBRATE",
-        "WAKE_LOCK",
-        "RECORD_AUDIO",
-        "CAMERA",
-        "MODIFY_AUDIO_SETTINGS",
-        "INTERNET",
-        "ACCESS_NETWORK_STATE",
-        "VIBRATE",
-        "WAKE_LOCK",
-        "RECORD_AUDIO",
-        "CAMERA",
-        "MODIFY_AUDIO_SETTINGS"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE"
       ],
-      "runtimeVersion": {
-        "policy": "appVersion"
-      },
-      "googleServicesFile": "./google-services.json"
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ],
+      "googleServicesFile": "./google-services.json",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "weered.ca" },
+            { "scheme": "https", "host": "www.weered.ca" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
-    "web": {
-      "bundler": "metro"
-    },
-    "plugins": ["expo-router", "expo-secure-store", "expo-notifications", "expo-updates"],
-    "experiments": {
-      "typedRoutes": true
-    },
+    "plugins": [
+      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#5800E5" }],
+      [
+        "expo-splash-screen",
+        { "image": "./assets/logo.png", "imageWidth": 160, "backgroundColor": "#0c0b0a" }
+      ],
+      "./plugins/withUploadKey.js"
+    ],
     "extra": {
-      "apiBase": "https://api.weered.ca",
-      "wsUrl": "wss://ws.weered.ca",
-      "webBase": "https://weered.ca",
       "eas": {
         "projectId": "0f724a63-8c65-43e2-b085-fe7d90b6508b"
       }
-    },
-    "updates": {
-      "url": "https://u.expo.dev/0f724a63-8c65-43e2-b085-fe7d90b6508b",
-      "enabled": true,
-      "fallbackToCacheTimeout": 0
-    },
-    "runtimeVersion": {
-      "policy": "appVersion"
     }
   }
 }

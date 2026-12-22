@@ -111,7 +111,7 @@ The game modules further down sit on top of a full community platform. The core 
 
 **Clients**
 
-- Web at weered.ca, a Tauri desktop app (~5 MB, Windows and Linux), and a mobile app in progress on Expo.
+- Web at weered.ca, a Tauri desktop app (~5 MB, Windows and Linux), and an Android app in the works.
 
 ## Architecture
 
@@ -119,7 +119,7 @@ The game modules further down sit on top of a full community platform. The core 
 apps/
   web/       Next.js 15 - primary client at weered.ca
   api/       Fastify 5 + Prisma + WebSocket - single source of truth
-  mobile/    React Native 0.83 + Expo SDK 55 - iOS + Android
+  mobile/    Android app: the site in its own window, with alerts and calls
   desktop/   Tauri 2 + Rust - native shell around the web client
   mod/       Weered Connect - Fabric mod (Minecraft 1.21.x), shipped via Modrinth
 packages/
@@ -165,7 +165,7 @@ For the deliberate single-node scaling posture (and why horizontal WS scaling is
 
 - **Backend:** Fastify 5, Prisma + PostgreSQL, WebSockets, LiveKit (voice/video). Type-gated (`tsc --noEmit` clean) and esbuild-compiled to `dist/` for production. Single-node by design (see SCALING.md); Redis pub/sub is deliberately deferred, not in use.
 - **Web:** Next.js 15.5, React 19, TypeScript.
-- **Mobile:** React Native 0.83, Expo SDK 55, expo-router, NativeWind, TanStack Query, Zustand.
+- **Phone app:** the live site in a native Android window (React Native 0.83, Expo SDK 55), with the phone's alerts and a Kotlin call service.
 - **Desktop:** Tauri 2, Rust, native OS webview (~5 MB installer).
 - **Auth:** httpOnly-cookie sessions; Google, Discord and Bungie.net OAuth, and local username/password. A guest link issues a session scoped to one lobby that ends within 12 hours.
 - **Presence:** Steam Web API, Twitch Helix, Xbox / PlayStation.

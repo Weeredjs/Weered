@@ -8,7 +8,7 @@ Four clients, one API, one shared types package.
 apps/
   api/        Fastify 5 + Prisma. Single source of truth for data + business rules.
   web/        Next.js 15. Primary client, deployed at weered.ca.
-  mobile/     React Native 0.83 + Expo SDK 55. Loads via Expo Go in dev.
+  mobile/     Android app: the site in its own window (Expo SDK 55). See SHELL.md.
   desktop/    Tauri 2 + Rust shell. Loads weered.ca in a native webview.
   mod/        Weered Connect — Fabric mod (Minecraft 1.21.x), shipped via Modrinth.
 packages/
@@ -41,7 +41,6 @@ Then, from the repo root:
 | Command          | What it runs                               |
 | ---------------- | ------------------------------------------ |
 | `pnpm web`       | Next.js dev server on :3000                |
-| `pnpm mobile`    | Expo Go                                    |
 | `pnpm desktop`   | Tauri dev shell                            |
 | `pnpm typecheck` | `scripts/check.sh` — the same gate CI runs |
 | `pnpm lint`      | ESLint                                     |
@@ -74,20 +73,18 @@ Three workflows in `.github/workflows/`:
 
 ## Release cadence
 
-| Surface           | What ships when                                                     | Notes                                     |
-| ----------------- | ------------------------------------------------------------------- | ----------------------------------------- |
-| **API**           | Every push → deploy on droplet                                      | Instant. Affects all clients.             |
-| **Web**           | Every push → deploy on droplet                                      | Instant.                                  |
-| **Desktop shell** | Same URL → instant. New installer only when the Rust shell changes. | Rare (1–2× / quarter).                    |
-| **Mobile JS**     | Push → Expo EAS Update (when wired)                                 | Same-day, no store review.                |
-| **Mobile binary** | Only when native modules change                                     | Store review (~24h iOS, instant Android). |
+| Surface           | What ships when                                                     | Notes                                    |
+| ----------------- | ------------------------------------------------------------------- | ---------------------------------------- |
+| **API**           | Every push → deploy on droplet                                      | Instant. Affects all clients.            |
+| **Web**           | Every push → deploy on droplet                                      | Instant.                                 |
+| **Desktop shell** | Same URL → instant. New installer only when the Rust shell changes. | Rare (1–2× / quarter).                   |
+| **Phone app**     | Only when `apps/mobile` changes                                     | Its pages are the site's: nothing to do. |
 
 ## Ship-a-feature workflow
 
 1. **API first** — add the endpoint/field, push, deploy. All clients now have it available.
 2. **Update `packages/shared`** if the response shape changed; TypeScript flags which clients need updating.
-3. **Web UI** in `apps/web`. Push, deploy. Desktop gets it for free (it loads the URL).
-4. **Mobile UI catch-up** in `apps/mobile`. EAS update or restart Metro for dev.
+3. **Web UI** in `apps/web`. Push, deploy. The desktop app and the phone app get it for free (both load the site).
 
 ## Deploy
 
@@ -109,11 +106,10 @@ cd apps/desktop && pnpm tauri build
 # → src-tauri/target/release/bundle/{nsis,msi}/Weered_*.{exe,msi}
 ```
 
-Mobile (Expo Go dev): `cd apps/mobile && pnpm start:go`.
+Phone app (Android): `cd apps/mobile && bash scripts/build.sh`; `apps/mobile/SHELL.md` says what it is and what the build needs.
 
 ## Common gotchas
 
-- **NativeWind on mobile**: classNames silently drop layout properties when an element also has a `style` prop. For layout-critical props (flex-row, bg, padding) use inline `style={{ ... }}`.
 - **Web build is `pnpm next build`**, not `pnpm build` (there is no `build` script). PM2 runs it as `pnpm next start -p 3000 -H 127.0.0.1` — the loopback bind is deliberate, because Caddy should be the only thing reachable from outside.
 - **Tauri desktop** loads the live site by default (`devUrl: "https://weered.ca"`). To dev against local web, point it at `http://localhost:3000` in `apps/desktop/src-tauri/tauri.conf.json`.
 - **News worker** runs every 15 min; first fetch is on boot, cached articles age out at 72h. Restart after adding feeds.

@@ -1,0 +1,8 @@
+# apps/mobile is its own pnpm root, not a member of the repo workspace.
+# Without this file, `pnpm install` here walks up, finds the repo workspace,
+# and installs into the root node_modules instead — silently, leaving
+# apps/mobile/node_modules missing entirely.
+#
+# The split exists because the Android CMake build cannot survive pnpm's
+# virtual-store path lengths on Windows. See SHELL.md.
+packages: []

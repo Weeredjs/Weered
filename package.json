@@ -7,7 +7,6 @@
     "infra:down": "docker compose down",
     "desktop": "pnpm --filter @weered/desktop dev",
     "desktop:build": "pnpm --filter @weered/desktop build",
-    "mobile": "pnpm --filter @weered/mobile start:go",
     "web": "pnpm --filter @weered/web dev",
     "lint": "eslint .",
     "format": "prettier --write .",
