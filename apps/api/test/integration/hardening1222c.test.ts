@@ -5,6 +5,7 @@ import { accountChecks } from "../../src/lib/sessionCutoff";
 import { eraseAccount } from "../../src/lib/eraseAccount";
 import { handOffCrew } from "../../src/lib/crewOwner";
 import { unsay } from "../../src/lib/unsay";
+import { makeEmptyRoom, rooms } from "../../src/lib/roomState";
 import { lobbyRefuses } from "../../src/lib/chatPolicy";
 import { applyAutoModSideEffects, fileAutoModReport } from "../../src/routes/forum-mod";
 import crewsRoutes from "../../src/routes/crews";
@@ -135,6 +136,44 @@ describe("deleting an account", () => {
     expect([row.email, row.lichessUsername, row.bio]).toEqual([null, null, null]);
     expect(row.name).toMatch(/^deleted_[0-9a-f]{12}$/);
     expect((await prisma.crew.findUniqueOrThrow({ where: { id: crew.id } })).ownerId).toBe(mate.id);
+  });
+
+  it("leaves the old name on nothing they posted, open rooms included", async () => {
+    const u = await person({ name: `wave${stamp}`, avatar: "/a.png" });
+    const where = await lobby();
+    await prisma.lobbyAdminMessage.create({
+      data: { id: `am${stamp}`, lobbyId: where, userId: u.id, userName: u.name, body: "x" },
+    });
+    const mark = { targetHandle: "t", amount: 1 };
+    const put = await prisma.windroseBounty.create({
+      data: { ...mark, posterId: u.id, posterName: u.name },
+    });
+    const took = await prisma.windroseBounty.create({
+      data: { ...mark, posterId: "x", posterName: "x", claimantId: u.id, claimantName: u.name },
+    });
+    const room = makeEmptyRoom(where);
+    room.msgs = [
+      { id: "1", user: { id: u.id, name: u.name, avatar: "/a.png" }, body: "Wsp", ts: 1 },
+    ] as any;
+    rooms.set(where, room);
+    try {
+      const gone = await eraseAccount(u.id);
+      expect(room.msgs[0].user).toEqual({ id: u.id, name: gone });
+      const said = await prisma.lobbyAdminMessage.findUniqueOrThrow({
+        where: { id: `am${stamp}` },
+      });
+      const a = await prisma.windroseBounty.findUniqueOrThrow({ where: { id: put.id } });
+      const b = await prisma.windroseBounty.findUniqueOrThrow({ where: { id: took.id } });
+      expect([said.userName, a.posterName, b.posterName, b.claimantName]).toEqual([
+        gone,
+        gone,
+        "x",
+        gone,
+      ]);
+    } finally {
+      rooms.delete(where);
+      await prisma.windroseBounty.deleteMany({ where: { id: { in: [put.id, took.id] } } });
+    }
   });
 
   it("a crew with nobody left closes", async () => {

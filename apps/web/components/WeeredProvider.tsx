@@ -10,7 +10,7 @@ import { weeredToast } from "../lib/toast"; import { asFrame } from "../lib/mess
 import { onActivate } from "@/lib/a11y";
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { hotStore } from "./hotStore";
-import { setFloodFlag } from "@/lib/floodMode";
+import { setFloodFlag } from "@/lib/floodMode"; import { renameAuthor } from "@/lib/chatAuthor"; import { bellTick, unreadTick } from "@/lib/useUnreadIndicator";
 import { watchSession } from "@/lib/staleSession";
 import { endSessionHere } from "@/lib/pushHere";
 import { holdChat, releaseChat, type HeldChat } from "@/lib/chatOutbox";
@@ -409,7 +409,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
       if (!msg || typeof msg.type !== "string") return;
       if (msg.type === "dm:message") {
         try { window.dispatchEvent(new CustomEvent("weered:dm:message", { detail: msg })); } catch {}
-        try { window.dispatchEvent(new CustomEvent("weered:unread-tick")); } catch {}
+        unreadTick(`said:${msg.message?.id || ""}`);
       }
       if (msg.type === "dm:edited") {
         try { window.dispatchEvent(new CustomEvent("weered:dm:edited", { detail: msg })); } catch {}
@@ -428,7 +428,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
       }
       if (msg.type === "notification:new") {
         try { window.dispatchEvent(new CustomEvent("weered:notification", { detail: msg.notification })); } catch {}
-        try { window.dispatchEvent(new CustomEvent("weered:unread-tick")); } catch {}
+        unreadTick(bellTick(msg.notification));
       }
       if (msg.type === "crew:message") {
         try { window.dispatchEvent(new CustomEvent("weered:crew:message", { detail: { crewId: msg.crewId, message: msg.message } })); } catch {}
@@ -525,6 +525,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (msg.type === "site:flood") { setFloodFlag(Boolean(msg.on)); return; }
+      if (msg.type === "chat:author") { setMsgsByRoom(prev => renameAuthor(prev, msg)); return; }
       if (msg.type === "presence:state") {
         const rid  = String(msg.roomId || "");
         const list = Array.isArray(msg.users) ? msg.users : [];
@@ -697,16 +698,15 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
           next[idx] = { ...cur[idx], ...user };
           return { ...prev, [rid]: next };
         });
-        // Away alert when someone else enters -- but only on their genuine FIRST
-        // arrival, not the presence re-sync a reconnect replays for members who
-        // are already here (that was ticking the badge while alone/idle). Skips
-        // your own join; focus-gated by useUnreadIndicator so it only flags while
-        // you're away. The seen-set is cleared on their real leave below.
+        // Away alert when someone else enters, not on the presence re-sync a
+        // reconnect replays for members who are already here. Skips your own
+        // join; useUnreadIndicator counts each person once until you look. The
+        // seen-set is cleared on their real leave below.
         if (user.id !== me?.id) {
           const seen = alertedUsersRef.current[rid] || (alertedUsersRef.current[rid] = new Set<string>());
           if (!seen.has(user.id)) {
             seen.add(user.id);
-            try { window.dispatchEvent(new CustomEvent("weered:unread-tick")); } catch {}
+            unreadTick(`in:${user.id}`);
           }
         }
         return;
@@ -792,7 +792,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
         // you're off building and clears the moment you return. Skips your own
         // messages; operator/system messages below never reach this branch.
         if (authorId && authorId !== me?.id) {
-          try { window.dispatchEvent(new CustomEvent("weered:unread-tick")); } catch {}
+          unreadTick(`said:${m.id}`);
         }
         return;
       }

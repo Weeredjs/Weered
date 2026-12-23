@@ -33,11 +33,29 @@ function setFavicon(url: string) {
   }
 }
 
-function setTitle(count: number, baseTitle: string) {
+/** The number goes before the title the page has now: it went before the one
+ *  the first page had, and named that page after you had moved on. */
+function setTitle(count: number) {
   if (typeof document === "undefined") return;
-  const stripped = baseTitle.replace(/^\(\d+\)\s+/, "");
+  const stripped = document.title.replace(/^\(\d+\)\s+/, "");
   document.title = count > 0 ? `(${count}) ${stripped}` : stripped;
 }
+
+/**
+ * Something happened that you may have missed. `what` names it, and one thing
+ * counts once until you look at the page, however many ways the page hears of
+ * it: a direct message comes as itself and as its bell item, and someone whose
+ * phone drops off and comes back walks in each time (James 2026-12-23).
+ */
+export function unreadTick(what: string) {
+  try {
+    window.dispatchEvent(new CustomEvent("weered:unread-tick", { detail: what }));
+  } catch {}
+}
+
+/** A bell item's name: the message it is about, when it is about one. */
+export const bellTick = (n: any) =>
+  n?.meta?.msgId ? `said:${n.meta.msgId}` : `bell:${n?.id || ""}`;
 
 function playChime() {
   try {
@@ -69,28 +87,29 @@ function playChime() {
 
 export function useUnreadIndicator() {
   const countRef = useRef(0);
-  const baseTitleRef = useRef<string>("");
 
   useEffect(() => {
     if (typeof document === "undefined") return;
-    baseTitleRef.current = document.title.replace(/^\(\d+\)\s+/, "");
+    const counted = new Set<string>();
 
-    function bump() {
+    function bump(what?: string) {
+      const focused = document.visibilityState === "visible" && document.hasFocus();
+      if (!focused && what) {
+        if (counted.has(what)) return;
+        counted.add(what);
+      }
       playChime();
-      const focused =
-        typeof document !== "undefined" &&
-        document.visibilityState === "visible" &&
-        document.hasFocus();
       if (focused) return;
       countRef.current += 1;
-      setTitle(countRef.current, baseTitleRef.current);
+      setTitle(countRef.current);
       setFavicon(FAVICON_DOT);
     }
 
     function clear() {
+      counted.clear();
       if (countRef.current === 0) return;
       countRef.current = 0;
-      setTitle(0, baseTitleRef.current);
+      setTitle(0);
       setFavicon(FAVICON_DEFAULT);
     }
 
@@ -102,8 +121,8 @@ export function useUnreadIndicator() {
       clear();
     }
 
-    function onTick(_e: Event) {
-      bump();
+    function onTick(e: Event) {
+      bump(String((e as CustomEvent).detail || ""));
     }
 
     document.addEventListener("visibilitychange", onVisibility);
@@ -111,7 +130,10 @@ export function useUnreadIndicator() {
     window.addEventListener("weered:unread-tick", onTick);
 
     function onSwMessage(e: MessageEvent) {
-      if (e?.data?.type === "weered:push-suppressed") bump();
+      if (e?.data?.type !== "weered:push-suppressed") return;
+      // The page's own connection has already said these.
+      if (/^(dm|notif):/.test(String(e.data.data?.tag || ""))) return;
+      bump();
     }
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.addEventListener("message", onSwMessage);

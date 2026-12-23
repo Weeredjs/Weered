@@ -12,6 +12,7 @@ import { leaveGroup } from "./groupOwner";
 import { dropPro } from "./proProfile";
 import { dropOffice, officeOfUser } from "./myOffice";
 import { closeLiveRoom } from "./putOut";
+import { renameInOpenRooms } from "./liveAuthor";
 
 /**
  * What deleting an account takes with it.
@@ -157,6 +158,15 @@ async function replaceCopies(userId: string, gone: string): Promise<void> {
     () =>
       prisma.forumComment.updateMany({ where: { authorId: userId }, data: { authorName: gone } }),
     () => prisma.featureRequest.updateMany({ where: { userId }, data: { userName: gone } }),
+    () => prisma.lobbyAdminMessage.updateMany({ where: { userId }, data: { userName: gone } }),
+    () => prisma.npcMessage.updateMany({ where: { userId }, data: { userName: gone } }),
+    () =>
+      prisma.windroseBounty.updateMany({ where: { posterId: userId }, data: { posterName: gone } }),
+    () =>
+      prisma.windroseBounty.updateMany({
+        where: { claimantId: userId },
+        data: { claimantName: gone },
+      }),
     () => prisma.tournamentEntry.updateMany({ where: { userId }, data: { displayName: gone } }),
     () => prisma.hllArtyScore.updateMany({ where: { userId }, data: { name: gone } }),
     () => prisma.helldiversStratScore.updateMany({ where: { userId }, data: { name: gone } }),
@@ -226,6 +236,7 @@ export async function eraseAccount(userId: string): Promise<string> {
   await dropAlerts(userId);
   await handOffCrews(userId).catch(swallow);
   await prisma.crewMember.deleteMany({ where: { userId } }).catch(swallow);
+  renameInOpenRooms(userId, gone);
   await replaceCopies(userId, gone);
   await closeOwnOffice(userId).catch(swallow);
   // The files beside the database: the firm lists with the e-mail they kept,
