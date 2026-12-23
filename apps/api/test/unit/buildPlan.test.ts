@@ -6,6 +6,23 @@ import { cleanDrip, cleanOps, cleanPlan, lobbyForModel } from "../../src/lib/bui
 // checks between the model and the page.
 
 describe("cleanPlan — a new lobby's plan", () => {
+  it("switches on what the plan lists, and nothing it left out", () => {
+    const inside = (v: any) =>
+      cleanPlan({ inside: v, rooms: [{ name: "Chat", kind: "text" }] }, "").inside;
+    expect(inside({ voice: true, events: true })).toEqual({
+      voice: true,
+      video: false,
+      screen: false,
+      youtube: false,
+      twitch: false,
+      events: true,
+      requests: false,
+      home: true,
+    });
+    expect(inside({ voice: true, home: false }).home).toBe(false);
+    // Nothing said: the switches a new lobby starts with.
+    expect(inside(undefined)).toMatchObject({ voice: true, video: true, youtube: true });
+  });
   it("falls back to real catalog values and the preset's own look", () => {
     const p = cleanPlan(
       {
@@ -197,6 +214,32 @@ describe("cleanOps — changes to a lobby in Design mode", () => {
       props: { body: "No griefing" },
       at: "end",
     });
+  });
+
+  it("adds a jukebox that waits for its link, but not one with a made-up link", () => {
+    const add = (type: string, props: any) =>
+      cleanOps({ ops: [{ op: "add", type, size: "m", props, at: "b1" }] }, blocks, "a jukebox");
+    // What it says when nobody gave a link: the block is there, asking for one.
+    expect(add("music", { title: "Jukebox" })).toEqual([
+      { op: "add", type: "music", size: "m", props: { title: "Jukebox" }, at: "b1" },
+    ]);
+    for (const type of ["video", "image", "web", "stream", "links"])
+      expect(add(type, {}), type).toHaveLength(1);
+    expect(add("music", { url: "https://open.spotify.com/playlist/madeup" })).toEqual([]);
+    expect(add("stream", { channel: "somebody_else" })).toEqual([]);
+    expect(add("links", { items: [{ label: "x", url: "https://madeup.example" }] })).toEqual([]);
+  });
+
+  it("reads a front door either way it's written, and only a plain no takes it down", () => {
+    const door = (o: any) => cleanOps({ ops: [{ op: "door", ...o }] }, blocks, "");
+    const questions = [{ q: "What class do you play?", kind: "text", required: true }];
+    const want = [{ op: "door", door: { on: true, questions: [{ q: questions[0].q }] } }];
+    expect(door({ door: { questions } })).toMatchObject(want);
+    expect(door({ title: "The Night Shift", questions })).toMatchObject(want);
+    expect(door({ door: null })).toEqual([{ op: "door", door: null }]);
+    expect(door({ door: { on: false } })).toEqual([{ op: "door", door: null }]);
+    expect(door({})).toEqual([]);
+    expect(door({ door: {} })).toEqual([]);
   });
 
   it("keeps only real look values, and a look op with nothing in it is dropped", () => {

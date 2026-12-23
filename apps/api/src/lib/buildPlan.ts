@@ -212,8 +212,12 @@ export function cleanPlan(raw: unknown, given: string): LobbyPlan {
   };
   if (effect === "symbol") look.symbol = clip(lk.symbol, 12) || BUILD_SYMBOLS[0];
 
-  const inside: Record<string, boolean> = { ...DEFAULT_INSIDE };
   const ins = obj(p.inside);
+  // Once it says what's on, whatever it leaves out is off (Sonnet 5.6 lists
+  // only what it wants). The Home page stays on unless it says no.
+  const inside: Record<string, boolean> = FEATURE_IDS.some((id) => ins[id] === true)
+    ? { ...Object.fromEntries(FEATURE_IDS.map((id) => [id, false])), home: true }
+    : { ...DEFAULT_INSIDE };
   for (const id of FEATURE_IDS) if (typeof ins[id] === "boolean") inside[id] = ins[id];
 
   const seen = new Set<string>();
@@ -291,7 +295,9 @@ export type EditOp =
   | { op: "cards"; cards: "s" | "m" | "l" };
 
 /** One block's props, checked per type. Returns only the keys that were given
- *  and valid; null when a new block of this type would be empty. */
+ *  and valid; null when a new block of this type can't stand on its own. One
+ *  that waits for a link is added empty (Design mode says to paste it), but not
+ *  one whose link was made up. */
 function cleanProps(
   type: string,
   raw: unknown,
@@ -326,7 +332,7 @@ function cleanProps(
           .slice(0, 12);
         if (!out.items.length) delete out.items;
       }
-      if (adding && !out.items) return null;
+      if (adding && !out.items && arr(p.items).length) return null;
       break;
     }
     case "countdown": {
@@ -339,7 +345,7 @@ function cleanProps(
     case "stream": {
       const ch = givenChannel(p.channel, given);
       if (ch) out.channel = ch;
-      if (adding && !ch) return null;
+      if (adding && !ch && clip(p.channel, 200)) return null;
       break;
     }
     case "video":
@@ -356,7 +362,7 @@ function cleanProps(
       }
       if (type === "web" && (p.height === "s" || p.height === "m" || p.height === "l"))
         out.height = p.height;
-      if (adding && !url) return null;
+      if (adding && !url && clip(p.url, 500)) return null;
       break;
     }
     case "rooms":
@@ -451,9 +457,15 @@ export function cleanOps(raw: unknown, blocks: Map<string, string>, given: strin
         if (o.cards === "s" || o.cards === "m" || o.cards === "l")
           ops.push({ op: "cards", cards: o.cards });
         break;
-      case "door":
-        ops.push({ op: "door", door: cleanDoor(o.door) });
+      case "door": {
+        // The door's parts sometimes come beside "op" instead of inside "door".
+        // That's a door, not a request to take it down: only a null (or on:
+        // false) is.
+        const said = o.door === undefined ? o : o.door;
+        const door = cleanDoor(said);
+        if (door || said === null || obj(said).on === false) ops.push({ op: "door", door });
         break;
+      }
       case "rename": {
         const name = clip(o.name, 100);
         const description = o.description !== undefined ? clip(o.description, 500) : undefined;
@@ -663,7 +675,7 @@ Operations:
 Blocks and their props:
 ${BUILD_BLOCKS.map((b) => `- ${b.type} (${b.name}: ${b.blurb})`).join("\n")}
 Props: welcome {title, body, cta, ctaTab: home|rooms|events|feed|requests, align: left|center}; rules {title, body: one rule per line}; links {title, items: [{label, url}]}; countdown {label, at: ISO 8601}; stream {channel}; video {url, title}; music {url, title}; image {url, caption, link}; web {url, title, height: s|m|l}; rooms, events, feed, requests {title, limit: 1 to 12}; game, stats, owner {title}; frontdesk {title, note}; custom {title, kind: block|game} (an empty block or game they then describe in its own panel: say so in the summary).
-Use only URLs, channels and dates they gave you or that are already on the lobby.
+Use only URLs, channels and dates they gave you or that are already on the lobby. Asked for music, video, an image, a stream, a web page or links without one: add the block without it, and say in the summary to paste it in Design mode.
 
 summary: one short plain sentence (20 words at most) saying what you changed. If they asked for something Weered can't do yet, say so plainly and what you did instead.
 
