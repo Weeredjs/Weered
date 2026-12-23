@@ -4,6 +4,7 @@ import { monitorEventLoopDelay } from "node:perf_hooks";
 import { prisma } from "./prisma";
 import { log, swallow } from "./logger";
 import { sendMail } from "./email";
+import { tellAiSpendTo } from "./aiSpend";
 import { floodSetting, setFlood } from "./flood";
 
 /**
@@ -121,6 +122,7 @@ export function startPressureWatch(deps: { sockets: () => number }) {
   }, EVERY_MS).unref();
 
   // The disk, every ten minutes and once a minute after starting.
+  tellAiSpendTo((subject, body) => alertGods(`Weered: ${subject}`, body));
   const disk = makeDiskWatch(alertGods);
   const lookAtDisk = () => void disk(diskLeftPct()).catch(swallow);
   setTimeout(lookAtDisk, 60_000).unref();

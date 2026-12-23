@@ -217,6 +217,7 @@ export default function DndNpcPanel({ roomId }: { roomId: string }) {
   const [messages, setMessages] = useState<NpcMsg[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [silent, setSilent] = useState(""); // why there was no answer
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [loadingNpcs, setLoadingNpcs] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -277,6 +278,7 @@ export default function DndNpcPanel({ roomId }: { roomId: string }) {
     const text = input.trim();
     setInput("");
     setSending(true);
+    setSilent("");
 
     const tempId = `tmp-${Date.now()}`;
     setMessages((prev) => [
@@ -309,8 +311,15 @@ export default function DndNpcPanel({ roomId }: { roomId: string }) {
           const v = activeNpc.config?.voice || {};
           speak(j.message.content, v.pitch ?? 1, v.rate ?? 0.95);
         }
-      }
-    } catch {}
+      } else
+        setSilent(
+          j.error === "daily_npc_cap_reached"
+            ? "That's all your talks with characters for today. More tomorrow."
+            : j.message || "No answer that time. Try again.",
+        );
+    } catch {
+      setSilent("No answer that time. Try again.");
+    }
     setSending(false);
     setTimeout(() => scrollRef.current?.scrollTo(0, scrollRef.current.scrollHeight), 60);
   }
@@ -717,6 +726,11 @@ export default function DndNpcPanel({ roomId }: { roomId: string }) {
               </div>
             );
           })}
+          {silent && !sending && (
+            <div role="status" style={{ fontSize: 12, color: "rgba(148,163,184,.7)" }}>
+              {silent}
+            </div>
+          )}
           {sending && (
             <div style={{ alignSelf: "flex-start", maxWidth: "85%" }}>
               <div

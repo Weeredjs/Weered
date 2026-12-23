@@ -4,6 +4,7 @@
 // on an error; only the fact that a letter was drafted reaches the log.
 import type { FastifyInstance } from "fastify";
 import { getAI } from "../lib/ai";
+import { aiSpent } from "../lib/aiSpend";
 import { takeAiBudget } from "../lib/aiBudget";
 import { log } from "../lib/logger";
 import { APPEAL_SYSTEM, appealUserMessage, readAppeal } from "../lib/appealLetter";
@@ -25,18 +26,20 @@ export default async function officeAppealRoutes(app: FastifyInstance, opts: Opt
       const read = readAppeal((req as any).body);
       if (!read.ok)
         return reply.code(400).send({ ok: false, error: "form", message: read.message });
+      const ai = await getAI("ra");
+      if (!ai)
+        return reply.code(503).send({
+          ok: false,
+          error: "off",
+          message: aiSpent("ra")
+            ? "No more letters can be drafted today. Try again tomorrow."
+            : "Letters can't be drafted right now. Try again later.",
+        });
       if (!takeAiBudget(u.id, "appeal"))
         return reply.code(429).send({
           ok: false,
           error: "limit",
           message: "That's today's ten letters. Try again tomorrow.",
-        });
-      const ai = await getAI();
-      if (!ai)
-        return reply.code(503).send({
-          ok: false,
-          error: "off",
-          message: "Letters can't be drafted right now. Try again later.",
         });
       try {
         const r = await ai.messages.create(

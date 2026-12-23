@@ -2,12 +2,13 @@ import { log } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { takeAiBudget } from "../lib/aiBudget";
+import { restingLine, type GetAI } from "../lib/ai";
 import { isLobbyGuest } from "../lib/guestScope";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string } | null;
   isAIAvailable: () => boolean;
-  getAI: () => Promise<any | null>;
+  getAI: GetAI;
   rooms: Map<string, { users: Map<string, any> }>;
 };
 
@@ -136,7 +137,7 @@ RESPOND ONLY WITH VALID JSON. No markdown, no explanation.`,
       if (!u || (u as any).guest || isLobbyGuest(u)) return reply.code(401).send({ ok: false });
 
       const ai = await getAI();
-      if (!ai) return reply.send({ ok: false, error: "AI not available" });
+      if (!ai) return reply.send({ ok: false, error: restingLine("The quiz maker", "weered") });
 
       const { content, numQuestions = 10 } = (req as any).body || {};
       const rawTypes = String((req as any).body?.questionTypes || "mixed");

@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { ArrowRight, RefreshCw, TriangleAlert } from "lucide-react";
 import type { NavId } from "./shared";
+import { plural } from "../../lib/plural";
 
 /** GET /staff/today (apps/api/src/routes/staffToday.ts). SUPPORT gets the queue only. */
 export type TodayData = {
@@ -42,6 +43,15 @@ export type TodayData = {
     registrationCap: number;
     waitlist: number;
     aiEnabled: boolean;
+    /** Dollars today, of the day's ceiling (api lib/aiSpend.ts). */
+    ai?: {
+      cap: number;
+      spent: number;
+      build: number;
+      weered: number;
+      ra: number;
+      calls: number;
+    };
     // The flood switches and the server's latest reading (api lib/flood.ts, lib/pressure.ts).
     floodMode?: "off" | "on" | "auto";
     door?: "open" | "capacity" | "maintenance";
@@ -292,9 +302,26 @@ export function TodayTab({
                 {site.waitlist.toLocaleString()} on the waitlist
               </span>
             )}
-            <span className="wops-chip">
-              <i className="wops-dot" data-tone={site.aiEnabled ? undefined : "off"} />
+            <span
+              className="wops-chip"
+              title={
+                site.ai
+                  ? `Today: builder $${site.ai.build.toFixed(2)}, the rest of Weered $${site.ai.weered.toFixed(2)}, Reply All $${site.ai.ra.toFixed(2)}, ${plural(site.ai.calls, "call")}. Starts again at midnight UTC.`
+                  : undefined
+              }
+            >
+              <i
+                className="wops-dot"
+                data-tone={
+                  !site.aiEnabled
+                    ? "off"
+                    : site.ai && site.ai.spent >= site.ai.cap / 2
+                      ? "warn"
+                      : undefined
+                }
+              />
               AI {site.aiEnabled ? "on" : "off"}
+              {site.ai ? ` · $${site.ai.spent.toFixed(2)} of $${site.ai.cap.toFixed(2)} today` : ""}
             </span>
             <span className="wops-chip">
               <i className="wops-dot" data-tone={site.maintenanceMode ? "warn" : "off"} />

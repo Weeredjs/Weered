@@ -50,6 +50,28 @@ beforeEach(() => {
   rooms = new Map();
 });
 
+describe("@operator while the AI is resting", () => {
+  it("says so to the one who asked, and takes nothing from their questions", async () => {
+    const room = mkRoom("r1");
+    room.users.set("alice", { id: "alice", name: "alice" });
+    Object.assign(room, { banned: new Set(), muted: new Set() });
+    rooms.set("r1", room);
+    const opts = baseOpts();
+    const say = () =>
+      handleChat(
+        mkWs("alice", "r1"),
+        { type: "chat:send", roomId: "r1", body: "@operator hello?" },
+        opts,
+      );
+    for (let i = 0; i < 31; i++) await say();
+    const told = sent
+      .filter((f) => f.payload.type === "chat:rejected")
+      .map((f) => f.payload.reason);
+    expect(told).toHaveLength(31);
+    expect(new Set(told)).toEqual(new Set(["The Operator is resting right now. Try again later."]));
+  });
+});
+
 describe("ws handleChat - typing + pin gates", () => {
   it("chat:typing broadcasts to the room when the user is a member", async () => {
     const room = mkRoom("r1");

@@ -1,5 +1,6 @@
 import { getAllSiteConfig } from "./siteConfig";
 import { log, swallow } from "./logger";
+import { aiSpent, meteredFetch, tellSpent, type AiUse } from "./aiSpend";
 
 // AI availability + lazy Anthropic SDK loader + cached SiteConfig flags,
 // extracted from index.ts. The SDK is import()'d on first use so the API
@@ -31,13 +32,27 @@ export async function getSiteFlags(): Promise<Record<string, string>> {
   return _siteFlags;
 }
 
-export async function getAI(): Promise<any | null> {
+/** The model, or null when it may not be used: no key, switched off in Ops,
+ *  flood mode, or the day's money for `use` is gone (lib/aiSpend.ts). */
+export type GetAI = (use?: AiUse) => Promise<any | null>;
+
+/** What someone is told when it is null. */
+export const restingLine = (who: string, use: AiUse) =>
+  aiSpent(use)
+    ? `${who} is done for today. Try again tomorrow.`
+    : `${who} is resting right now. Try again later.`;
+
+export async function getAI(use: AiUse = "weered"): Promise<any | null> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return null;
   const flags = await getSiteFlags();
   // Flood mode rests the builder and the Operator too (lib/flood.ts).
   if (flags.aiEnabled === "false" || flags.floodMode === "on" || flags.floodMode === "auto")
     return null;
+  if (aiSpent(use)) {
+    tellSpent(use);
+    return null;
+  }
   if (!_anthropicLoaded) {
     _anthropicLoaded = true;
     try {
@@ -49,7 +64,7 @@ export async function getAI(): Promise<any | null> {
   }
   if (!_anthropicModule) return null;
   const Cls = _anthropicModule.default || _anthropicModule.Anthropic || _anthropicModule;
-  return new Cls({ apiKey: key });
+  return new Cls({ apiKey: key, fetch: meteredFetch(use) });
 }
 
 export function isAIAvailable(): boolean {

@@ -1,5 +1,7 @@
 import { prisma } from "../prisma";
 import { takeAiBudget } from "../aiBudget";
+import { aiSpent, type AiUse } from "../aiSpend";
+import { isOfficeFloor } from "../officeFloors";
 
 // One daily allowance for every builder (routes/aiBuild.ts, routes/aiDescribe.ts):
 // paid accounts 60, free ones 10, plus a ceiling for the whole site
@@ -17,6 +19,13 @@ function takeSite(): boolean {
   site.n++;
   return true;
 }
+
+/** Whose share of the day's money a build is: a Reply All floor's is Reply All's. */
+export const payerOf = (lobbyId?: string | null): AiUse =>
+  isOfficeFloor(lobbyId) ? "ra" : "build";
+
+/** Why there's no builder: its money for the day is spent, or it's switched off. */
+export const builderOut = (use: AiUse) => (aiSpent(use) ? "builder_busy" : "ai_unavailable");
 
 /** One build from the person's allowance and one from the site's; on a no,
  *  the reply has been sent. */

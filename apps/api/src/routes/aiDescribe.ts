@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { hasLobbyPerm } from "../lib/lobbyPerms";
 import { runBuilder } from "../lib/buildAi";
-import { allowBuild, nowLine, promptOf } from "../lib/build/allowance";
+import { allowBuild, builderOut, nowLine, payerOf, promptOf } from "../lib/build/allowance";
+import type { GetAI } from "../lib/ai";
 import { clip } from "../lib/build/common";
 import type { BuildJob, JobCtx } from "../lib/build/job";
 import { DESCRIBE_JOBS } from "../lib/build/jobs";
@@ -21,7 +22,7 @@ import { ownerBuildsModules } from "../lib/moduleGate";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
-  getAI: () => Promise<any | null>;
+  getAI: GetAI;
   lobbyAdminAccess: (req: any, reply: any, minLevel?: number) => Promise<any>;
 };
 
@@ -59,8 +60,9 @@ export default async function aiDescribeRoutes(app: FastifyInstance, opts: Opts)
     }
     ctx.prompt = promptOf(body);
     if (ctx.prompt.length < 3) return reply.code(400).send({ ok: false, error: "prompt_required" });
-    const ai = await getAI();
-    if (!ai) return reply.code(503).send({ ok: false, error: "ai_unavailable" });
+    const use = payerOf(ctx.lobby?.id);
+    const ai = await getAI(use);
+    if (!ai) return reply.code(503).send({ ok: false, error: builderOut(use) });
     if (!(await allowBuild(ctx.user.id, reply))) return;
 
     const state = job.context ? await job.context(ctx) : "";

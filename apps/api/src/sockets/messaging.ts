@@ -20,6 +20,7 @@ import { blockedEitherWay } from "../lib/blocks";
 import { mentionReaches } from "../lib/mentionReach";
 import { allowEvery } from "../lib/frameThrottle";
 import { OPERATOR_MODEL } from "../lib/operatorPrompt";
+import { restingLine, type GetAI } from "../lib/ai";
 import { alertPage, onSite, socketSite } from "../lib/messageSite";
 import { lobbyRefuses } from "../lib/chatPolicy";
 import { unsay, unsayInRoom } from "../lib/unsay";
@@ -55,7 +56,7 @@ type Opts = {
   awardNotoriety: (userId: string, action: string) => Promise<number | null>;
   resolveMentions: (body: string, senderId: string) => Promise<Array<{ id: string }>>;
   createNotification: (opts: any) => Promise<any>;
-  getAI: () => Promise<any>;
+  getAI: GetAI;
   buildOperatorSystemPrompt: (lobbyId: string) => string;
 };
 
@@ -320,10 +321,13 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
     const fathomAsk = !hostTook && onFloor ? fathomQuestion(body) : null;
     if (fathomAsk) {
       const isGuest = !!(ws.user as any)?.guest;
-      const allowed = !isGuest && takeAiBudget(ws.user!.id, "fathom");
+      // The model first: a day it's resting costs nobody one of their questions.
+      const ai = isGuest ? null : await getAI("ra");
       if (isGuest) {
         send(ws, { type: "chat:rejected", roomId, reason: "Sign in to ask Fathom." });
-      } else if (!allowed) {
+      } else if (!ai) {
+        send(ws, { type: "chat:rejected", roomId, reason: restingLine("Fathom", "ra") });
+      } else if (!takeAiBudget(ws.user!.id, "fathom")) {
         send(ws, {
           type: "chat:rejected",
           roomId,
@@ -332,8 +336,6 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
       } else {
         void (async () => {
           try {
-            const ai = await getAI();
-            if (!ai) return;
             const response = await ai.messages.create(
               {
                 model: FATHOM_MODEL,
@@ -397,9 +399,16 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
       // Every question is a paid model call: guests never summon the Operator,
       // and each account has a daily allowance (audit 2026-09-27).
       const isGuest = !!(ws.user as any)?.guest;
-      const operatorAllowed =
-        question.length > 0 && !isGuest && takeAiBudget(ws.user!.id, "operator");
-      if (question.length > 0 && !isGuest && !operatorAllowed) {
+      const asked = question.length > 0 && !isGuest;
+      const ai = asked ? await getAI("weered") : null;
+      const operatorAllowed = !!ai && takeAiBudget(ws.user!.id, "operator");
+      if (asked && !ai) {
+        send(ws, {
+          type: "chat:rejected",
+          roomId,
+          reason: restingLine("The Operator", "weered"),
+        });
+      } else if (asked && !operatorAllowed) {
         send(ws, {
           type: "chat:rejected",
           roomId,
@@ -409,8 +418,6 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
       if (operatorAllowed) {
         void (async () => {
           try {
-            const ai = await getAI();
-            if (!ai) return;
             const response = await ai.messages.create({
               model: OPERATOR_MODEL,
               max_tokens: 300,

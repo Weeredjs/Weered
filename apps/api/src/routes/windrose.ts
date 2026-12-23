@@ -1,4 +1,5 @@
 import { log, swallow } from "../lib/logger";
+import type { GetAI } from "../lib/ai";
 import type { FastifyInstance } from "fastify";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { assertSafeUrl, fetchSafe } from "../lib/ssrfGuard";
@@ -99,7 +100,7 @@ type Opts = {
     ref?: string,
   ) => Promise<{ balance: number } | null>;
   isAIAvailable: () => boolean;
-  getAI: () => Promise<any | null>;
+  getAI: GetAI;
   broadcastToLobby?: (lobbyId: string, event: any) => void;
 };
 

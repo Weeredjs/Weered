@@ -1,6 +1,7 @@
 import { log } from "./logger";
 import { prisma } from "./prisma";
 import { getAI } from "./ai";
+import { aiSpent } from "./aiSpend";
 import { OPERATOR_MODEL, buildOperatorSystemPrompt } from "./operatorPrompt";
 import { takeAiBudget } from "./aiBudget";
 import { dmDeliver, getOperatorUserId } from "./notifications";
@@ -67,18 +68,20 @@ export async function answerOperatorDm(
     if (toId !== operatorId || fromId === operatorId || isGuest || site !== "weered") return;
     if (inFlight.has(fromId)) return;
     // AI first: with AI off, a DM must not spend one of the member's 30.
-    const ai = await getAI();
-    if (!ai) return;
-    if (!takeAiBudget(fromId, "operator")) {
+    const ai = await getAI("weered");
+    const sayOnce = async (line: string) => {
       const today = new Date().toISOString().slice(0, 10);
-      if (toldOut.get(fromId) !== today) {
-        toldOut.set(fromId, today);
-        await deliver(
-          operatorId,
-          fromId,
-          "I've answered all your questions for today. Try me again tomorrow.",
-        );
-      }
+      if (toldOut.get(fromId) === today) return;
+      toldOut.set(fromId, today);
+      await deliver(operatorId, fromId, line);
+    };
+    // Switched off, it says nothing; out for the day, it says so.
+    if (!ai) {
+      if (aiSpent("weered")) await sayOnce("I'm done for today. Try me again tomorrow.");
+      return;
+    }
+    if (!takeAiBudget(fromId, "operator")) {
+      await sayOnce("I've answered all your questions for today. Try me again tomorrow.");
       return;
     }
     inFlight.add(fromId);

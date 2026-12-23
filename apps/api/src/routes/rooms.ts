@@ -4,7 +4,6 @@ import { roleHere } from "../lib/floorStaff";
 import { log, swallow } from "../lib/logger";
 import { isPlaceId } from "./places";
 import type { FastifyInstance } from "fastify";
-import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { prisma } from "../lib/prisma";
 import { isValidRoomModule } from "../lib/roomModules";
 import { isOfficeRoom } from "../lib/officeRooms";
@@ -14,7 +13,7 @@ import { RoomRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { lobbyOnlineCount } from "../lib/lobbyCount";
 import { BoundedMap } from "../lib/boundedMap";
-import { getAI } from "../lib/ai";
+import { getAI, restingLine } from "../lib/ai";
 import { isSafeLink } from "../lib/brandValues";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { isMyOfficeRoom } from "../lib/myOffice";
@@ -714,6 +713,16 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
       if (!npc) return reply.code(404).send({ ok: false, error: "npc_not_found" });
       if (!(await roomIfEnterable(roomId, u)))
         return reply.code(403).send({ ok: false, error: "room_forbidden" });
+      // The same switches and the same money as every other AI call (lib/ai.ts
+      // getAI). This one called the model directly and kept spending through
+      // both (fan-out audit, 2026-11-13).
+      const ai = await getAI("weered");
+      if (!ai)
+        return reply.code(503).send({
+          ok: false,
+          error: "ai_resting",
+          message: restingLine(npc.name || "This character", "weered"),
+        });
       // Their day's allowance and the site's, like every other AI call.
       if (!takeAiBudget(u.id, "npc"))
         return reply
@@ -742,33 +751,16 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
         content: m.role === "user" ? `[${m.userName || "Adventurer"}]: ${m.content}` : m.content,
       }));
 
-      const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY;
-      if (!ANTHROPIC_KEY) return reply.code(500).send({ ok: false, error: "ai_not_configured" });
-      // The same switches as every other AI call (lib/ai.ts getAI): Ops can
-      // turn AI off, and flood mode rests it. This one called the model
-      // directly and kept spending through both (fan-out audit, 2026-11-13).
-      if (!(await getAI())) return reply.code(503).send({ ok: false, error: "ai_resting" });
-
       try {
-        const aiRes = await fetchWithTimeout(
-          "https://api.anthropic.com/v1/messages",
+        const aiData: any = await ai.messages.create(
           {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-api-key": ANTHROPIC_KEY,
-              "anthropic-version": "2023-06-01",
-            },
-            body: JSON.stringify({
-              model: "claude-haiku-4-5-20251001",
-              max_tokens: 400,
-              system: buildNpcSystemPrompt(npc.name, cfg),
-              messages: claudeMessages,
-            }),
+            model: "claude-haiku-4-5-20251001",
+            max_tokens: 400,
+            system: buildNpcSystemPrompt(npc.name, cfg),
+            messages: claudeMessages,
           },
-          30000,
+          { timeout: 30_000, maxRetries: 0 },
         );
-        const aiData: any = await aiRes.json();
         const aiText = aiData?.content?.[0]?.text || "*says nothing*";
 
         const saved = await prisma.npcMessage.create({

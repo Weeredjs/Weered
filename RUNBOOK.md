@@ -108,6 +108,8 @@ That now closes **both** signup paths (local username/password **and** Google OA
 
 ### 4b. <a name="llm-independence"></a>Cut the LLM / AI dependency
 
+**The day's ceiling:** all AI together stops at $5 a day (`AI_DAILY_USD` in `/opt/weered/apps/api/.env`, then `pm2 restart weered-api --update-env`). Weered may use two fifths of it (its builder $1.50 of that); Reply All may use all of it. Today's spend is on `/staff` → Today; each day's is in `/opt/weered/ai-spend.json`. Not covered: `seo-tools/seo_analyze.py`, which is only run by hand.
+
 **One click, no SSH:** `/staff` → Config → **Operator AI Enabled** → off. Within ~15s the Operator goes silent and **zero LLM calls are made.** Belt-and-suspenders (also stops paying for the key): remove `ANTHROPIC_API_KEY` from `/opt/weered/apps/api/.env` and `pm2 restart weered-api --update-env`.
 
 **Full site-down** (heavier than parking — for emergencies): `/staff` → Config → **Maintenance Mode** → on. Non-staff get a 503 from the API; staff and the login flow still work, so you can always get back in to turn it off.

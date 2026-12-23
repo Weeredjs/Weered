@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import { allowBuild, nowLine, promptOf } from "../lib/build/allowance";
+import { allowBuild, builderOut, nowLine, payerOf, promptOf } from "../lib/build/allowance";
+import type { GetAI } from "../lib/ai";
 import { hasLobbyPerm } from "../lib/lobbyPerms";
 import { runBuilder } from "../lib/buildAi";
 import {
@@ -31,7 +32,7 @@ import {
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
-  getAI: () => Promise<any | null>;
+  getAI: GetAI;
   lobbyAdminAccess: (req: any, reply: any, minLevel?: number) => Promise<any>;
 };
 
@@ -63,8 +64,8 @@ export default async function aiBuildRoutes(app: FastifyInstance, opts: Opts) {
       const body: any = (req as any).body || {};
       const prompt = promptOf(body);
       if (prompt.length < 3) return reply.code(400).send({ ok: false, error: "prompt_required" });
-      const ai = await getAI();
-      if (!ai) return reply.code(503).send({ ok: false, error: "ai_unavailable" });
+      const ai = await getAI("build");
+      if (!ai) return reply.code(503).send({ ok: false, error: builderOut("build") });
       if (!(await allowBuild(u.id, reply))) return;
 
       const cur =
@@ -111,8 +112,9 @@ export default async function aiBuildRoutes(app: FastifyInstance, opts: Opts) {
       const layoutJson = JSON.stringify(layout);
       if (layoutJson.length > 60_000)
         return reply.code(413).send({ ok: false, error: "layout_too_large" });
-      const ai = await getAI();
-      if (!ai) return reply.code(503).send({ ok: false, error: "ai_unavailable" });
+      const use = payerOf(ctx.lobby?.id);
+      const ai = await getAI(use);
+      if (!ai) return reply.code(503).send({ ok: false, error: builderOut(use) });
       if (!(await allowBuild(ctx.user.id, reply))) return;
 
       const view = lobbyForModel(
@@ -153,8 +155,8 @@ export default async function aiBuildRoutes(app: FastifyInstance, opts: Opts) {
       const body: any = (req as any).body || {};
       const prompt = promptOf(body);
       if (prompt.length < 3) return reply.code(400).send({ ok: false, error: "prompt_required" });
-      const ai = await getAI();
-      if (!ai) return reply.code(503).send({ ok: false, error: "ai_unavailable" });
+      const ai = await getAI("build");
+      if (!ai) return reply.code(503).send({ ok: false, error: builderOut("build") });
       if (!(await allowBuild(u.id, reply))) return;
 
       const look: Record<string, unknown> = {};

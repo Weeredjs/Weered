@@ -10,6 +10,7 @@
 import type { FastifyInstance } from "fastify";
 import { appendFile } from "node:fs/promises";
 import { getAI } from "../lib/ai";
+import { aiSpent } from "../lib/aiSpend";
 import { log, swallow } from "../lib/logger";
 import { prisma } from "../lib/prisma";
 import { isOfficeFloor } from "../lib/officeFloors";
@@ -68,6 +69,16 @@ export default async function officeMateRoutes(app: FastifyInstance, opts: Opts)
       });
       if (!lobby || lobby.deletedAt) return reply.code(404).send({ ok: false, error: "not_found" });
 
+      const ai = await getAI("ra");
+      if (!ai)
+        return reply.send({
+          ok: true,
+          answer: aiSpent("ra")
+            ? "I'm done for today, back tomorrow. The setup guide has every step."
+            : "I'm resting right now. The setup guide has every step.",
+          links: [guideLink],
+        });
+
       const room = spend(String(u.id));
       if (room !== "ok")
         return reply.send({
@@ -76,14 +87,6 @@ export default async function officeMateRoutes(app: FastifyInstance, opts: Opts)
             room === "person"
               ? "That's all the questions I can take from you today. The setup guide has every step, and James is happy to drop in: reply to your welcome email."
               : "I'm resting for the rest of today. The setup guide has every step.",
-          links: [guideLink],
-        });
-
-      const ai = await getAI();
-      if (!ai)
-        return reply.send({
-          ok: true,
-          answer: "I'm resting right now. The setup guide has every step.",
           links: [guideLink],
         });
 

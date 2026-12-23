@@ -1,6 +1,8 @@
 import { prisma } from "./prisma";
 import { log } from "./logger";
 import { takeAiBudget } from "./aiBudget";
+import { restingLine, type GetAI } from "./ai";
+import { isOfficeFloor } from "./officeFloors";
 import { hostAuthor, postToLobbyChat } from "./lobbyPost";
 import { cleanHost, type HostConfig } from "./build/jobs/people";
 
@@ -74,7 +76,7 @@ export async function answerMention(opts: {
   lobbyId: string;
   user: { id?: string; name?: string; guest?: boolean };
   body: string;
-  getAI: () => Promise<any | null>;
+  getAI: GetAI;
   refuse: (reason: string) => void;
 }): Promise<boolean> {
   const { lobbyId, user, body } = opts;
@@ -84,6 +86,12 @@ export async function answerMention(opts: {
   const tag = new RegExp(`@${escapeRe(host.name)}\\b`, "i");
   if (!tag.test(body)) return false;
   if (!user?.id || user.guest) return true;
+  const use = isOfficeFloor(lobbyId) ? "ra" : "weered";
+  const ai = await opts.getAI(use);
+  if (!ai) {
+    opts.refuse(restingLine(host.name, use));
+    return true;
+  }
   if (!takeAiBudget(user.id, "operator")) {
     opts.refuse(`${host.name} has answered all your questions for today. Try again tomorrow.`);
     return true;
@@ -91,8 +99,6 @@ export async function answerMention(opts: {
   const question = body.replace(new RegExp(tag.source, "gi"), "").trim() || "hi";
   void (async () => {
     try {
-      const ai = await opts.getAI();
-      if (!ai) return;
       const res = await ai.messages.create(
         {
           model: HOST_MODEL,

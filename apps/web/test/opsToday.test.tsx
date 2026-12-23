@@ -50,6 +50,34 @@ describe("ops Today", () => {
     expect(onOpen).toHaveBeenCalledWith("reports");
   });
 
+  it("shows what the AI cost today, of its ceiling", () => {
+    const site = {
+      maintenanceMode: false,
+      registrationOpen: true,
+      registrationCap: 0,
+      waitlist: 0,
+      aiEnabled: true,
+      ai: { cap: 5, spent: 0.12, build: 0.1, weered: 0.02, ra: 0, calls: 1 },
+    };
+    const show = (ai: any) => (
+      <TodayTab
+        data={{ ...base, role: "ADMIN", site: { ...site, ai } }}
+        error=""
+        onOpen={() => {}}
+        onRefresh={() => {}}
+        updatedAt={Date.now()}
+      />
+    );
+    const { rerender } = render(show(site.ai));
+    const chip = screen.getByText(/\$0\.12 of \$5\.00 today/);
+    expect(chip.title).toContain(
+      "builder $0.10, the rest of Weered $0.02, Reply All $0.00, 1 call.",
+    );
+    expect(chip.querySelector("i")?.dataset.tone).toBeUndefined();
+    rerender(show({ ...site.ai, spent: 2.5 }));
+    expect(screen.getByText(/\$2\.50 of/).querySelector("i")?.dataset.tone).toBe("warn");
+  });
+
   it("reads a follow-up as a calendar date, never a day early", () => {
     const y = new Date();
     y.setDate(y.getDate() - 1);
