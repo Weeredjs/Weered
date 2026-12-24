@@ -21,7 +21,7 @@ html[data-typing] .weered-mobile-nav {
      send) sat under the tab bar at the bottom of the scroll. */
   .weered-center {
     padding-bottom: 8px;
-    max-height: calc(100dvh - var(--weered-bar-h)) !important;
+    max-height: calc(100dvh - var(--weered-bar-h) - var(--wtop, 0px)) !important;
   }
   /* The site footer sits under the tab bar and runs off the screen; its
      links live at the foot of the Menu instead (MobileLegalLinks). */
@@ -30,6 +30,8 @@ html[data-typing] .weered-mobile-nav {
   }
   .weered-mobile-legal {
     display: flex;
+    /* The rail numbers its sections from 1; these go after the last. */
+    order: 99;
     flex-wrap: wrap;
     gap: 6px 14px;
     padding: 12px 14px 16px;
@@ -119,6 +121,13 @@ html[data-typing] .weered-mobile-nav {
   .weered-overlay-backdrop {
     bottom: var(--weered-bar-h);
   }
+}
+/* They are buttons by role, and wore the button's outline and round corners:
+   a thin rounded line around the whole screen. */
+.weered-overlay-backdrop,
+.weered-dock-drawer-backdrop {
+  border: none;
+  border-radius: 0;
 }
 
 /* Forum votes: a thumb-sized target (they were 17px). */

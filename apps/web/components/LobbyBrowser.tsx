@@ -509,7 +509,7 @@ export default function LobbyBrowser() {
 
   const overlay = (
     <div
-      className="weered-dt-overlay"
+      className="weered-afloat weered-dt-overlay"
       style={{
         position: "fixed",
         inset: 0,

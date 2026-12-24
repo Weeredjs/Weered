@@ -616,9 +616,11 @@ html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
 
 /* Fields */
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
-  .weered-left
+  :is(.weered-left, .weered-overlay-panel-left)
   .weered-presence-search,
-html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-right .weered-rr-search {
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-right, .weered-overlay-panel-right)
+  .weered-rr-search {
   width: calc(100% - 20px) !important;
   margin: 4px 10px 6px !important;
   padding: 9px 12px !important;
@@ -631,15 +633,17 @@ html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-right
   letter-spacing: 0.02em !important;
   text-transform: none !important;
 }
-html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-right .weered-rr-search {
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-right, .weered-overlay-panel-right)
+  .weered-rr-search {
   width: 100% !important;
   margin: 0 0 8px !important;
 }
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
-  .weered-left
+  :is(.weered-left, .weered-overlay-panel-left)
   .weered-presence-search::placeholder,
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
-  .weered-right
+  :is(.weered-right, .weered-overlay-panel-right)
   .weered-rr-search::placeholder {
   color: rgb(255 255 255 / 0.38) !important;
   text-transform: none !important;
@@ -647,6 +651,7 @@ html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
 }
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-shell input:focus,
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-shell textarea:focus,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-afloat input:focus,
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-sheet input:focus,
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-sheet select:focus {
   outline: none !important;
@@ -835,7 +840,9 @@ html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
     0 10px 26px rgb(var(--nb-a) / 0.45) !important;
 }
 /* Nav rows: quiet until hovered; the current page glows. */
-html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-left .weered-left-link {
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  .weered-left-link {
   margin: 2px 8px !important;
   padding: 9px 12px !important;
   border-radius: 12px !important;
@@ -854,7 +861,7 @@ html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-left 
     box-shadow 0.18s !important;
 }
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
-  .weered-left
+  :is(.weered-left, .weered-overlay-panel-left)
   .weered-left-link
   * {
   font-family: inherit !important;
@@ -862,16 +869,16 @@ html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
   text-transform: none !important;
 }
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
-  .weered-left
+  :is(.weered-left, .weered-overlay-panel-left)
   .weered-left-link:hover {
   background: rgb(255 255 255 / 0.055) !important;
   color: #fff !important;
 }
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
-  .weered-left
+  :is(.weered-left, .weered-overlay-panel-left)
   .weered-left-link-active,
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
-  .weered-left
+  :is(.weered-left, .weered-overlay-panel-left)
   .weered-left-link-active:hover {
   background: linear-gradient(90deg, rgb(var(--nb-a) / 0.36), rgb(var(--nb-a) / 0.07)) !important;
   border-color: rgb(var(--nb-a) / 0.55) !important;
@@ -881,7 +888,9 @@ html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
     inset 3px 0 0 rgb(var(--nb-a)),
     inset 0 1px 0 rgb(255 255 255 / 0.1) !important;
 }
-html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-left a:hover {
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  a:hover {
   background: rgb(255 255 255 / 0.05) !important;
   border-radius: 12px !important;
 }
@@ -975,7 +984,9 @@ html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
   div:has(> .weered-rr-crew-row) {
   gap: 0 !important;
 }
-html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-left .weered-avatar {
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  .weered-avatar {
   border-radius: 50% !important;
 }
 
@@ -1034,7 +1045,7 @@ html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
   box-shadow: 0 0 20px -8px rgb(var(--nb-a) / 0.8) !important;
 }
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
-  .weered-right
+  :is(.weered-right, .weered-overlay-panel-right)
   [class*="weered-rr-room-card"] {
   border-radius: 12px !important;
   clip-path: none !important;

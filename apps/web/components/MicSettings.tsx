@@ -124,6 +124,7 @@ export default function MicSettings() {
         createPortal(
           <div
             ref={popRef}
+            className="weered-afloat"
             style={{
               position: "fixed",
               ...(up ? { bottom: popBottom } : { top: popTop }),

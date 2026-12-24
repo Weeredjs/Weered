@@ -207,7 +207,7 @@ export function LogoMenu({ label }: { label?: string } = {}) {
         createPortal(
           <div
             ref={panelRef}
-            className="weered-logo-menu-panel"
+            className="weered-afloat weered-logo-menu-panel"
             role="menu"
             style={{
               position: "fixed",

@@ -100,6 +100,7 @@ html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weere
 html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
   :is(
     .weered-shell,
+    .weered-overlay-panel,
     .weered-sheet-root,
     .weered-dock,
     .lobby-chat-drawer,
@@ -134,9 +135,9 @@ html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weere
     .weered-chat-fullscreen-cta,
     .weered-sheet-btn,
     .weered-btn,
-    .weered-left .weered-left-link,
-    .weered-left .weered-left-link:hover,
-    .weered-left .weered-left-link-active,
+    :is(.weered-left, .weered-overlay-panel-left) .weered-left-link,
+    :is(.weered-left, .weered-overlay-panel-left) .weered-left-link:hover,
+    :is(.weered-left, .weered-overlay-panel-left) .weered-left-link-active,
     .lobby-drawer-close,
     .lobby-drawer-close:hover,
     .weered-dock-close,
@@ -151,7 +152,7 @@ html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weere
   color: #0f172a !important;
 }
 html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
-  .weered-left
+  :is(.weered-left, .weered-overlay-panel-left)
   .weered-left-link {
   color: rgb(15 23 42 / 0.78) !important;
 }
@@ -162,8 +163,8 @@ html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weere
 /* Fields: pale wells instead of dark ones. */
 html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
   :is(
-    .weered-left .weered-presence-search,
-    .weered-right .weered-rr-search,
+    :is(.weered-left, .weered-overlay-panel-left) .weered-presence-search,
+    :is(.weered-right, .weered-overlay-panel-right) .weered-rr-search,
     .weered-dock input,
     .weered-dock textarea,
     .lobby-chat-drawer input:not([type="file"]),
@@ -174,7 +175,14 @@ html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weere
   color: #0f172a !important;
 }
 html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-shell, .weered-dock, .lobby-chat-drawer, .weered-sheet-root)
+  :is(
+    .weered-shell,
+    .weered-overlay-panel,
+    .weered-mobile-nav,
+    .weered-dock,
+    .lobby-chat-drawer,
+    .weered-sheet-root
+  )
   :is(input, textarea)::placeholder {
   color: rgb(15 23 42 / 0.42) !important;
 }
@@ -203,7 +211,7 @@ html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weere
   border-color: rgb(15 23 42 / 0.1) !important;
 }
 html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
-  .weered-left
+  :is(.weered-left, .weered-overlay-panel-left)
   .weered-left-link-active {
   background: linear-gradient(90deg, rgb(var(--nb-a) / 0.16), rgb(var(--nb-a) / 0.04)) !important;
   border-color: rgb(var(--nb-a) / 0.45) !important;
@@ -212,7 +220,15 @@ html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weere
 /* Text components style inline: light colours turn dark, the faint ones
    muted. Not over pictures, which keep their white type. */
 html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-shell, .weered-sheet-root, .weered-dock, .lobby-chat-drawer, .weered-rail-stack)
+  :is(
+    .weered-shell,
+    .weered-overlay-panel,
+    .weered-mobile-nav,
+    .weered-sheet-root,
+    .weered-dock,
+    .lobby-chat-drawer,
+    .weered-rail-stack
+  )
   :is(
     [style*="color: rgba(255, 255, 255, 0."],
     [style*="color: rgba(243, 244, 246, 0."],
@@ -224,7 +240,15 @@ html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weere
   color: rgb(15 23 42 / 0.6) !important;
 }
 html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-shell, .weered-sheet-root, .weered-dock, .lobby-chat-drawer, .weered-rail-stack)
+  :is(
+    .weered-shell,
+    .weered-overlay-panel,
+    .weered-mobile-nav,
+    .weered-sheet-root,
+    .weered-dock,
+    .lobby-chat-drawer,
+    .weered-rail-stack
+  )
   :is(
     [style*="color: rgb(255, 255, 255)"],
     [style*="color: white"],
@@ -245,7 +269,14 @@ html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weere
 }
 /* Hairlines drawn in white (invisible on white) become grey. */
 html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-shell, .weered-sheet-root, .weered-dock, .lobby-chat-drawer)
+  :is(
+    .weered-shell,
+    .weered-overlay-panel,
+    .weered-mobile-nav,
+    .weered-sheet-root,
+    .weered-dock,
+    .lobby-chat-drawer
+  )
   [style*="solid rgba(255, 255, 255"]:not(
     :is(.weered-featured-card, .home-stream, .home-lobby-card) *
   ) {
@@ -253,7 +284,14 @@ html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weere
 }
 /* Dark wells drawn inline (rgba(0,0,0,…)) become pale. */
 html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-shell, .weered-sheet-root, .weered-dock, .lobby-chat-drawer)
+  :is(
+    .weered-shell,
+    .weered-overlay-panel,
+    .weered-mobile-nav,
+    .weered-sheet-root,
+    .weered-dock,
+    .lobby-chat-drawer
+  )
   :is([style*="background: rgba(0, 0, 0, 0."], [style*="background-color: rgba(0, 0, 0, 0."]):not(
     :is(.weered-featured-card, .home-stream, .home-lobby-card, [style*="url("]) *
   ):not([style*="url("]) {
@@ -280,7 +318,14 @@ html[data-weered-theme="nebula"][data-weered-palette="blizzard"][data-weered-lin
 html[data-weered-theme="nebula"][data-weered-palette="blizzard"][data-weered-lines="hard"]:not(
     [data-weered-lobby]
   ):not(#nb)
-  :is(.weered-left, .weered-right, main.weered-center, .weered-dock, .weered-sheet) {
+  :is(
+    .weered-left,
+    .weered-right,
+    .weered-overlay-panel,
+    main.weered-center,
+    .weered-dock,
+    .weered-sheet
+  ) {
   border: 1.5px solid #0f172a !important;
 }
 html[data-weered-theme="nebula"][data-weered-palette="blizzard"][data-weered-lines="hard"]:not(

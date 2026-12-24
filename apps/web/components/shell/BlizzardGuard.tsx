@@ -12,7 +12,7 @@
 import { useEffect } from "react";
 
 const ROOTS =
-  ".weered-shell, .weered-dock, .weered-sheet-root, .lobby-chat-drawer, .weered-rail-stack";
+  ".weered-shell, .weered-overlay-panel, .weered-mobile-nav, .weered-dock, .weered-sheet-root, .lobby-chat-drawer, .weered-rail-stack";
 
 type RGBA = [number, number, number, number];
 function parse(c: string): RGBA | null {

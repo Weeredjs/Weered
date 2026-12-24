@@ -424,7 +424,7 @@ export default function UserHoverCard({
   return createPortal(
     <div
       ref={cardRef}
-      className={look?.className}
+      className={`weered-afloat ${look?.className || ""}`}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       style={{

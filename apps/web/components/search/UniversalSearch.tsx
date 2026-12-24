@@ -514,7 +514,7 @@ export default function UniversalSearch({
         createPortal(
           <div
             ref={listRef}
-            className={`weered-find-list is-${variant}`}
+            className={`weered-afloat weered-find-list is-${variant}`}
             id={listId}
             role="listbox"
             style={at}

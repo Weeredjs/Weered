@@ -241,7 +241,7 @@ function OverlayPanel({
           click, so the link still does its thing. */}
       <div
         ref={panelRef}
-        className={`weered-overlay-panel weered-overlay-panel-${side}`}
+        className={`weered-afloat weered-overlay-panel weered-overlay-panel-${side}`}
         onClick={(e) => {
           if ((e.target as Element | null)?.closest?.("a[href]")) onClose();
         }}
@@ -337,7 +337,7 @@ function MobileNav({
     if (!keepDms) window.dispatchEvent(new CustomEvent("weered:dock:close"));
   };
   return (
-    <nav className="weered-mobile-nav">
+    <nav className="weered-afloat weered-mobile-nav">
       <button
         type="button"
         className={`weered-mobile-nav-btn ${overlay === "left" ? "weered-mobile-nav-btn-active" : ""}`}

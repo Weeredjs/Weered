@@ -181,7 +181,7 @@ html[data-weered-density="dense"] {
   html[data-weered-density]:not([data-weered-density="comfortable"])
     .weered-shell
     > :is(.weered-left, .weered-right, .weered-icon-strip) {
-    max-height: calc((100vh - var(--wtb-h, 0px)) / var(--wz)) !important;
+    max-height: calc((100vh - var(--wtop, 0px)) / var(--wz)) !important;
   }
 }
 html:is([data-weered-density="compact"], [data-weered-density="dense"]) {

@@ -207,7 +207,7 @@ export default function InstallPrompt() {
       `}</style>
       <style>{NUDGE_DESKTOP_CSS}</style>
 
-      <div className="install-banner weered-nudge">
+      <div className="weered-afloat install-banner weered-nudge">
         <img src="/brand/logo/weered-logo-128.png" alt="Weered" className="install-banner-icon" />
         <div className="install-banner-text">
           <div className="install-banner-title">Keep Weered close.</div>

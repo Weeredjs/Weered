@@ -454,7 +454,7 @@ html[data-weered-chrome="min"] .weered-left a.weered-left-link[href="/map"] {
    container clips its horizontal overhang. Trade-off: gutter overhang
    on banner points is sacrificed for vertical scrolling. */
 html[data-weered-chrome="min"] .weered-left {
-  max-height: 100vh !important;
+  max-height: calc(100vh - var(--wtop, 0px)) !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
 }

@@ -171,7 +171,7 @@ export default function InviteModal({ type, targetId, targetName, onClose }: Pro
       tabIndex={0}
       role="button"
     >
-      <div style={S.modal}>
+      <div className="weered-afloat" style={S.modal}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div>
             <div style={{ fontWeight: 800, fontSize: 16 }}>Invite to {TYPE_LABEL[type]}</div>

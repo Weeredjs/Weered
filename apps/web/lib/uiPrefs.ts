@@ -570,8 +570,9 @@ function replaceUiPrefs(next: UiPrefs): UiPrefs {
 /** Pull the account's prefs and lay them over this browser's. Prefs another
  *  account left here are dropped first: this one starts from Weered's look,
  *  with none of their layout, colour or setup. Returns the result, or null
- *  when signed out or offline. */
-export async function pullUiPrefs(): Promise<UiPrefs | null> {
+ *  when signed out or offline. `ifChanged` leaves the page alone when the
+ *  account says what is already here. */
+export async function pullUiPrefs(opts: { ifChanged?: boolean } = {}): Promise<UiPrefs | null> {
   // A guest has no account prefs: their look stays in this browser, and so
   // does the owner of the prefs here.
   if (isGuestSession()) return null;
@@ -595,7 +596,11 @@ export async function pullUiPrefs(): Promise<UiPrefs | null> {
         body: JSON.stringify({ prefs: local }),
       }).catch(() => {});
     }
-    const next = replaceUiPrefs(j?.prefs ? { ...local, ...(j.prefs as UiPrefs) } : local);
+    const mine = readUiPrefs();
+    const theirs = j?.prefs ? { ...local, ...(j.prefs as UiPrefs) } : local;
+    const same =
+      opts.ifChanged && !foreign && JSON.stringify({ ...mine, ...theirs }) === JSON.stringify(mine);
+    const next = same ? mine : replaceUiPrefs(theirs);
     try {
       if (foreign) localStorage.removeItem(MY_COLOR_KEY);
       if (me) localStorage.setItem(PREFS_OWNER_KEY, me);

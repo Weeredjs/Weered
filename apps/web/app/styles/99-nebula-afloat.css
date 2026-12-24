@@ -1,0 +1,84 @@
+/* =====================================================================
+   AFLOAT — Weered's own windows drawn outside the page's columns
+   =====================================================================
+   A phone's Menu and Panel are the two rails in a sheet, and its tab bar the
+   way to them. They sit beside .weered-shell, not in it, so the look (corners,
+   colourway, lines) stopped at the centre column and they stayed round and
+   violet whatever you picked (James 2026-12-24). The rails' own rules reach
+   them now (95-nebula.css, :is(.weered-left, .weered-overlay-panel-left)),
+   98-nebula-structure.css covers everything marked .weered-afloat, and this
+   file gives them the colourway. Loaded last; #nb-a outranks the Corners. */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-overlay-panel {
+  background:
+    radial-gradient(120% 40% at 50% 0%, rgb(var(--nb-b) / 0.14), transparent 60%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.008)),
+    rgb(var(--nb-ink-2) / 0.985) !important;
+  border-color: rgb(var(--nb-a) / 0.2) !important;
+  scrollbar-color: rgb(var(--nb-a) / 0.28) transparent;
+}
+html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
+  .weered-overlay-panel {
+  background: rgb(255 255 255 / 0.985) !important;
+  border-color: rgb(15 23 42 / 0.14) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-overlay-close {
+  background: rgb(var(--nb-ink) / 0.9) !important;
+  border-color: rgb(var(--nb-a) / 0.3) !important;
+  color: var(--nb-hi) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-mobile-nav-btn {
+  color: rgb(var(--nb-mute) / 0.66) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-mobile-nav-btn-active {
+  background: rgb(var(--nb-a) / 0.16) !important;
+  color: var(--nb-hi) !important;
+}
+html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
+  .weered-mobile-nav-btn {
+  color: rgb(15 23 42 / 0.62) !important;
+}
+html[data-weered-theme="nebula"][data-weered-palette="blizzard"]:not([data-weered-lobby]):not(#nb)
+  .weered-mobile-nav-btn-active {
+  color: var(--nb-hi) !important;
+}
+/* Not on Blizzard: they keep their dark glass and light type there. */
+html[data-weered-theme="nebula"]:not([data-weered-palette="blizzard"]):not([data-weered-lobby]):not(
+    #nb
+  )
+  :is(.weered-logo-menu-panel, .weered-find-list) {
+  background: rgb(var(--nb-ink) / 0.98) !important;
+  border-color: rgb(var(--nb-a) / 0.26) !important;
+  box-shadow: 0 16px 44px rgb(0 0 0 / 0.55) !important;
+}
+
+/* What reaches the screen's edges has none of its own to shape. */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb):not(#nb-a)
+  :is(.weered-mobile-nav, .weered-dt-overlay) {
+  border-radius: 0 !important;
+}
+@media (max-width: 767px) {
+  html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb):not(#nb-a)
+    .weered-overlay-panel {
+    border-radius: 0 !important;
+    border-width: 0 !important;
+    clip-path: none !important;
+    box-shadow: none !important;
+  }
+  /* The rail's rows are sized for a mouse. */
+  html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+    .weered-overlay-panel-left
+    .weered-left-link {
+    min-height: 46px;
+  }
+}
+
+/* The open page's dot was violet on every colourway, on a computer too. */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-left-link-active
+  > .rounded-full {
+  background: rgb(var(--nb-a) / 0.9) !important;
+  box-shadow: 0 0 6px rgb(var(--nb-a) / 0.4) !important;
+}
+.weered-left-hint:empty {
+  display: none;
+}

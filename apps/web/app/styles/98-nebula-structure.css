@@ -9,12 +9,22 @@
      data-weered-backdrop  grid | plain          (sky = own)
    Each rule adds its attribute to Nebula's own prefix, so it outranks the
    rule it changes (95/96-nebula*.css), and inline styles via !important.
+   .weered-afloat is any window drawn outside .weered-shell (a phone's Menu,
+   Panel and tab bar, the W menu, cards and pop-ups): put it on a new one and
+   it wears these too.
    Avatars and anything drawn as a circle (border-radius: 50%) keep round. */
 
 /* ── Corners ────────────────────────────────────────────────────────── */
 /* Square: every corner a corner. */
 html[data-weered-theme="nebula"][data-weered-shape="square"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-shell, .weered-sheet-root, .weered-dock, .lobby-chat-drawer, .weered-rail-stack)
+  :is(
+    .weered-shell,
+    .weered-afloat,
+    .weered-sheet-root,
+    .weered-dock,
+    .lobby-chat-drawer,
+    .weered-rail-stack
+  )
   :not(.weered-avatar):not(.weered-avatar *):not([style*="border-radius: 50%"]):not(img),
 html[data-weered-theme="nebula"][data-weered-shape="square"]:not([data-weered-lobby]):not(#nb)
   :is(
@@ -23,22 +33,30 @@ html[data-weered-theme="nebula"][data-weered-shape="square"]:not([data-weered-lo
     .weered-sheet,
     .weered-left,
     .weered-right,
+    .weered-afloat,
     main.weered-center
   ) {
   border-radius: 0 !important;
 }
 html[data-weered-theme="nebula"][data-weered-shape="square"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-shell, .weered-sheet-root, .weered-dock, .lobby-chat-drawer)
+  :is(.weered-shell, .weered-afloat, .weered-sheet-root, .weered-dock, .lobby-chat-drawer)
   *::before,
 html[data-weered-theme="nebula"][data-weered-shape="square"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-shell, .weered-sheet-root, .weered-dock, .lobby-chat-drawer)
+  :is(.weered-shell, .weered-afloat, .weered-sheet-root, .weered-dock, .lobby-chat-drawer)
   *::after {
   border-radius: 0 !important;
 }
 
 /* Soft: small, even corners everywhere; the big panels a little more. */
 html[data-weered-theme="nebula"][data-weered-shape="soft"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-shell, .weered-sheet-root, .weered-dock, .lobby-chat-drawer, .weered-rail-stack)
+  :is(
+    .weered-shell,
+    .weered-afloat,
+    .weered-sheet-root,
+    .weered-dock,
+    .lobby-chat-drawer,
+    .weered-rail-stack
+  )
   :not(.weered-avatar):not(.weered-avatar *):not([style*="border-radius: 50%"]):not(img) {
   border-radius: 6px !important;
 }
@@ -49,6 +67,7 @@ html[data-weered-theme="nebula"][data-weered-shape="soft"]:not([data-weered-lobb
     .weered-sheet,
     .weered-left,
     .weered-right,
+    .weered-afloat,
     main.weered-center
   ) {
   border-radius: 10px !important;
@@ -56,7 +75,14 @@ html[data-weered-theme="nebula"][data-weered-shape="soft"]:not([data-weered-lobb
 
 /* Cut: square, with the panels and cards chamfered at two corners. */
 html[data-weered-theme="nebula"][data-weered-shape="cut"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-shell, .weered-sheet-root, .weered-dock, .lobby-chat-drawer, .weered-rail-stack)
+  :is(
+    .weered-shell,
+    .weered-afloat,
+    .weered-sheet-root,
+    .weered-dock,
+    .lobby-chat-drawer,
+    .weered-rail-stack
+  )
   :not(.weered-avatar):not(.weered-avatar *):not([style*="border-radius: 50%"]):not(img),
 html[data-weered-theme="nebula"][data-weered-shape="cut"]:not([data-weered-lobby]):not(#nb)
   :is(
@@ -65,12 +91,20 @@ html[data-weered-theme="nebula"][data-weered-shape="cut"]:not([data-weered-lobby
     .weered-sheet,
     .weered-left,
     .weered-right,
+    .weered-afloat,
     main.weered-center
   ) {
   border-radius: 0 !important;
 }
 html[data-weered-theme="nebula"][data-weered-shape="cut"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-left, .weered-right, main.weered-center, .weered-dock, .weered-sheet) {
+  :is(
+    .weered-left,
+    .weered-right,
+    .weered-overlay-panel,
+    main.weered-center,
+    .weered-dock,
+    .weered-sheet
+  ) {
   clip-path: polygon(
     22px 0,
     100% 0,
@@ -132,13 +166,20 @@ html[data-weered-theme="nebula"][data-weered-lines="hard"]:not([data-weered-lobb
   --nb-shadow: none;
 }
 html[data-weered-theme="nebula"][data-weered-lines="hard"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-shell, .weered-sheet-root, .weered-dock, .lobby-chat-drawer)
+  :is(.weered-shell, .weered-afloat, .weered-sheet-root, .weered-dock, .lobby-chat-drawer)
   :not(:focus-visible) {
   box-shadow: none !important;
   text-shadow: none !important;
 }
 html[data-weered-theme="nebula"][data-weered-lines="hard"]:not([data-weered-lobby]):not(#nb)
-  :is(.weered-left, .weered-right, main.weered-center, .weered-dock, .weered-sheet) {
+  :is(
+    .weered-left,
+    .weered-right,
+    .weered-overlay-panel,
+    main.weered-center,
+    .weered-dock,
+    .weered-sheet
+  ) {
   border: 1px solid rgb(var(--nb-a) / 0.7) !important;
   box-shadow: none !important;
 }

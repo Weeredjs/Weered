@@ -42,7 +42,7 @@
 /* A guest has no frame (ShellGate): the bar and the lobby, the page alone. */
 .weered-guest-frame {
   position: fixed;
-  top: var(--wtb-h, 0px);
+  top: var(--wtop, 0px);
   left: 0;
   right: 0;
   bottom: 0;

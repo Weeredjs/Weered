@@ -956,18 +956,18 @@ button, [role="button"] {
      when the Tauri shell sets data-weered-desktop, so this is inert on the web.
      Without it the shell starts at y=0 and its top strip renders UNDER the
      fixed title bar (body padding-top can't move a viewport-fixed element). */
-  top: var(--wtb-h, 0px);
+  top: var(--wtop, 0px);
   left: 0;
   right: 0;
   bottom: 0;
-  height: calc(100vh - var(--wtb-h, 0px)); /* fallback when a more specific rule forces position: relative */
+  height: calc(100vh - var(--wtop, 0px)); /* fallback when a more specific rule forces position: relative */
   overflow: hidden;
   box-sizing: border-box;
   --shell-footer-h: 0px;
 }
 .weered-shell.has-footer {
   bottom: 28px;
-  height: calc(100vh - 28px - var(--wtb-h, 0px));
+  height: calc(100vh - 28px - var(--wtop, 0px));
   --shell-footer-h: 28px;
 }
 
@@ -1053,7 +1053,7 @@ button, [role="button"] {
 .weered-right {
   position: sticky;
   top: 12px;
-  max-height: calc(100vh - 24px - var(--wtb-h, 0px));
+  max-height: calc(100vh - 24px - var(--wtop, 0px));
   overflow: auto;
   border: 1px solid var(--weered-border);
   border-radius: 16px;
@@ -1073,7 +1073,7 @@ button, [role="button"] {
   background: var(--weered-panel);
   border: 1px solid var(--weered-border);
   border-radius: 16px;
-  max-height: calc(100vh - 24px - var(--wtb-h, 0px));
+  max-height: calc(100vh - 24px - var(--wtop, 0px));
   overflow: hidden;
 }
 
@@ -1319,7 +1319,7 @@ button, [role="button"] {
 
 .weered-overlay-panel {
   position: fixed;
-  top: 12px;
+  top: calc(var(--wtop, 0px) + 12px);
   bottom: 12px;
   z-index: 1000;
   background: var(--weered-panel);
@@ -1430,7 +1430,7 @@ button, [role="button"] {
 
   /* Overlay panels go full-width on mobile */
   .weered-overlay-panel {
-    top: 0; bottom: calc(var(--weered-bar-h) + 4px);
+    top: 0; bottom: var(--weered-bar-h);
     width: 100% !important;
     border-radius: 0;
   }
