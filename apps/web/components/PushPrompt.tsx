@@ -8,6 +8,7 @@ import { onReplyAll } from "../lib/officeFloors";
 import { alertsAllowed, pushState, turnedOffHere, turnOnPush } from "../lib/pushHere";
 import { inApp } from "../lib/phoneApp";
 import { weeredToast } from "../lib/toast";
+import { useCookiesAnswered } from "./CookieConsent";
 
 function isIosSafariNotPwa(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -25,6 +26,7 @@ export default function PushPrompt() {
   const [show, setShow] = useState(false);
   const pathname = usePathname();
   const [mode, setMode] = useState<"push" | "ios">("push");
+  const cookiesAnswered = useCookiesAnswered();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -121,7 +123,9 @@ export default function PushPrompt() {
 
   // Home only: on every page it sat over the forum's New post and the store's
   // balance (2026-11-10). It waits on other pages and shows when you get Home.
-  if (!show || pathname !== nudgePage()) return null;
+  // And after the cookie question: on a phone that notice lay over half of this
+  // one, its button included (James's phone, 2026-12-24).
+  if (!show || !cookiesAnswered || pathname !== nudgePage()) return null;
   // Drawn after a click-free wait, so never on the server: asking the address
   // here can't disagree with it.
   const ra = onReplyAll();

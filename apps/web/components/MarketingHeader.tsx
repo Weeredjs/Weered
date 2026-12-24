@@ -59,10 +59,10 @@ export default function MarketingHeader({
           <Link href="/why-not-discord" style={navLinkStyle} className="weered-mkt-why">
             Why Weered
           </Link>
-          <Link href="/lobby" style={navLinkStyle}>
+          <Link href="/lobby" style={navLinkStyle} className="weered-mkt-lobbies">
             Lobbies
           </Link>
-          <Link href="/premium" style={navLinkStyle}>
+          <Link href="/premium" style={navLinkStyle} className="weered-mkt-premium">
             Premium
           </Link>
           <Link href={ctaHref} style={ctaStyle} className="weered-mkt-cta">

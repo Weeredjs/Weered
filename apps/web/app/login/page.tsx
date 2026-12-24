@@ -220,6 +220,14 @@ function LoginForm() {
     };
   }, [API, router, nextPath]);
 
+  // In with a fresh page, as Google and Discord come back. Much of the site asks
+  // once who's here, when the page loads: turning the page without one left a
+  // new sign-in in the standard purple and never asked about alerts until the
+  // next visit (James's phone, 2026-12-24). nextPath is a path on this site.
+  function enter(path: string) {
+    window.location.replace(path);
+  }
+
   async function submit(over?: { mode: "login" | "register"; u: string; p: string }) {
     const m = over?.mode ?? mode;
     const u = (over?.u ?? username).trim();
@@ -234,6 +242,7 @@ function LoginForm() {
       return setErr("Please complete the captcha.");
     }
     setBusy(true);
+    let going = false;
     try {
       const url = m === "register" ? `${API}/auth/register` : `${API}/auth/login`;
       const body: any = { username: u, password: p };
@@ -270,7 +279,8 @@ function LoginForm() {
       rememberLogin(u, p);
       // Verification mail still goes out, but it gates nothing: no dead-end
       // "check your email" screen, straight in.
-      router.replace(nextPath);
+      going = true;
+      enter(nextPath);
     } catch (e: any) {
       const code = String(e?.message || "");
       if (code === "registration_full") {
@@ -284,7 +294,7 @@ function LoginForm() {
           : code || "Something went wrong.",
       );
     } finally {
-      setBusy(false);
+      if (!going) setBusy(false);
     }
   }
 
@@ -305,7 +315,7 @@ function LoginForm() {
         document.documentElement.setAttribute("data-weered-authed", "1");
       } catch {}
       if (j?.user) localStorage.setItem("weered_user", JSON.stringify(j.user));
-      router.replace(nextPath);
+      enter(nextPath);
     } catch (e: any) {
       setErr(String(e?.message || "Dev login failed."));
     } finally {

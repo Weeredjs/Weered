@@ -98,8 +98,11 @@ html[data-typing] .weered-mobile-nav {
   }
   .site-footer-nav a {
     white-space: nowrap;
-    font-size: 11px !important;
+    font-size: 12px !important;
+    color: rgba(255, 255, 255, 0.62) !important;
   }
+  /* "Lobbies" goes where the button beside it does, and crowded the name. */
+  .weered-mkt-lobbies,
   .weered-mkt-why {
     display: none;
   }
@@ -310,5 +313,12 @@ html[data-typing] .weered-mobile-nav {
     position: absolute;
     top: -5px;
     right: 0;
+  }
+}
+
+/* The smallest phones have room for the name and the button, no more. */
+@media (max-width: 359px) {
+  .weered-mkt-premium {
+    display: none;
   }
 }

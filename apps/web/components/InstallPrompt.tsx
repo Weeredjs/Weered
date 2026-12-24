@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { claimNudge, NUDGE_DESKTOP_CSS } from "../lib/nudgeSlot";
 import { onReplyAll } from "../lib/officeFloors";
 import { inApp } from "../lib/phoneApp";
+import { useCookiesAnswered } from "./CookieConsent";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -16,6 +17,7 @@ export default function InstallPrompt() {
   const [show, setShow] = useState(false);
   const pathname = usePathname();
   const [isIOS, setIsIOS] = useState(false);
+  const cookiesAnswered = useCookiesAnswered();
   const deferredPrompt = useRef<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export default function InstallPrompt() {
 
   // Home only: on every page it sat over the forum's New post and the store's
   // balance (2026-11-10). It waits on other pages and shows when you get Home.
-  if (!show || pathname !== "/home") return null;
+  if (!show || !cookiesAnswered || pathname !== "/home") return null;
 
   return (
     <>

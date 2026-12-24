@@ -40,6 +40,19 @@ export function getConsent(): Consent | null {
   return loadConsent();
 }
 
+/** Whether they've answered the cookie notice, on this visit or before. What
+ *  else asks something at the foot of a phone waits for it. */
+export function useCookiesAnswered(): boolean {
+  const [answered, setAnswered] = useState(false);
+  useEffect(() => {
+    const look = () => setAnswered(!!loadConsent());
+    look();
+    window.addEventListener("weered:cookie:consent", look);
+    return () => window.removeEventListener("weered:cookie:consent", look);
+  }, []);
+  return answered;
+}
+
 export function openConsentBanner() {
   try {
     window.dispatchEvent(new CustomEvent("weered:cookie:open"));
@@ -138,7 +151,7 @@ export default function CookieConsent() {
 
 const CSS = `
 .weered-cookie{position:fixed;left:0;right:0;bottom:0;z-index:10000;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:10px 18px;padding:8px 18px;font-family:inherit;
-  color:var(--weered-text,rgba(243,244,246,.95));background:var(--weered-panel,rgba(20,18,16,.98));border-top:1px solid var(--weered-border2,rgba(148,163,184,.28));box-shadow:0 -10px 30px rgba(0,0,0,.35);
+  color:var(--weered-text,rgba(243,244,246,.95));background:linear-gradient(var(--weered-panel,rgba(20,18,16,.98)),var(--weered-panel,rgba(20,18,16,.98))),var(--weered-bg,#0c0b0a);border-top:1px solid var(--weered-border2,rgba(148,163,184,.28));box-shadow:0 -10px 30px rgba(0,0,0,.35);
   transition:opacity .22s cubic-bezier(.22,1,.36,1),transform .26s cubic-bezier(.22,1,.36,1)}
 .weered-cookie p{margin:0;max-width:880px;font-size:12px;line-height:1.45;color:var(--weered-muted,rgba(148,163,184,.88))}
 .weered-cookie a{color:var(--weered-accent-text,rgba(196,181,253,.95));text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
