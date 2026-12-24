@@ -32,6 +32,7 @@ import {
   type Ptt,
 } from "../lib/voicePrefs";
 import { mediaHelp } from "../lib/mediaHelp";
+import { watchCamera, type CameraWatch } from "../lib/cameraBack";
 import CallNote from "./CallNote";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
@@ -111,6 +112,8 @@ const twinsOf = (room: Room) =>
 
 export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const roomRef = useRef<Room | null>(null);
+  /** Brings the camera back after the phone was locked (lib/cameraBack.ts). */
+  const camRef = useRef<CameraWatch | null>(null);
   /** Counts each connect and hang-up: a connect still on its way when another
    *  starts, or when you hang up, stands down instead of going live unseen. */
   const callSeqRef = useRef(0);
@@ -466,6 +469,18 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           },
         });
         roomRef.current = room;
+        const cam = watchCamera(
+          room,
+          (on) => {
+            if (roomRef.current !== room) return;
+            setCameraOn(on);
+            rebuildTiles(room);
+          },
+          (e) => {
+            if (roomRef.current === room) noteFor("cam", e);
+          },
+        );
+        camRef.current = cam;
 
         // The call's screen rule, and whether this person may share under it
         // (lib/screenShare.ts). The host's "stop" arrives as their share muted
@@ -619,6 +634,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           rebuildTiles(room);
         });
         room.on(RoomEvent.Disconnected, () => {
+          cam.stop();
           // An earlier call, closed because you moved to another room: it ends
           // after the new one has started and mustn't wipe it. It did, and the
           // new call went on with this page thinking there was none, so nothing
@@ -887,7 +903,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     if (!room) return;
     try {
       const next = !cameraOn;
+      if (!next) camRef.current?.want(false);
       await room.localParticipant.setCameraEnabled(next);
+      if (next) camRef.current?.want(true);
       setCameraOn(next);
       if (next) setDeviceNote("");
       rebuildTiles(room);
@@ -922,6 +940,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     if (!room) return;
     const me = room.localParticipant;
     const jobs: Promise<unknown>[] = [];
+    camRef.current?.want(false);
     if (me.isScreenShareEnabled) jobs.push(me.setScreenShareEnabled(false));
     if (me.isCameraEnabled) jobs.push(me.setCameraEnabled(false));
     setScreenShareOn(false);
