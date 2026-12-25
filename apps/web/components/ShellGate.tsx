@@ -819,7 +819,7 @@ function RailQuickButton({
             right: -3,
             width: 9,
             height: 9,
-            borderRadius: 999,
+            borderRadius: "50%",
             background: "#3b82f6",
             border: "2px solid rgba(10,10,15,.9)",
             boxShadow: "0 0 8px rgba(59,130,246,.6)",

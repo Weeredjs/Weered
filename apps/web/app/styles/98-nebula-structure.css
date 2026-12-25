@@ -12,9 +12,43 @@
    .weered-afloat is any window drawn outside .weered-shell (a phone's Menu,
    Panel and tab bar, the W menu, cards and pop-ups): put it on a new one and
    it wears these too.
-   Avatars and anything drawn as a circle (border-radius: 50%) keep round. */
+   Avatars and anything drawn as a circle keep round: "50%" inline (never 999,
+   which these take for a pill), or a class in the round list below. The page
+   as the server sends it writes border-radius:50% without the space. */
 
 /* ── Corners ────────────────────────────────────────────────────────── */
+/* Round whatever the shape: the frame's ring behind your own picture (Square
+   made it a purple box, James 2026-12-25), and circles drawn by a class.
+   test/roundThings.test.ts names any that is missing. */
+html[data-weered-theme="nebula"]:not(#nb):not(#rnd)
+  .weered-usercorner
+  button[aria-label="Open profile"]
+  > div::before,
+html[data-weered-theme="nebula"]:not(#nb):not(#rnd)
+  :is(
+    .weered-spinner,
+    .weered-find-busy,
+    .weered-find-pic.is-round,
+    .weered-art-lens,
+    .weered-art-lens-glass,
+    .weered-art-dots i,
+    .weered-chathere-dot,
+    .weered-chathere-face,
+    .weered-lstack-me,
+    .weered-gallery-swatch,
+    .weered-news-play,
+    .db-spin,
+    .db-check,
+    .fam-dot,
+    .fam-face,
+    .fam-welcome-hash,
+    .wg-step-n,
+    .wvd-dot,
+    .wvd-av,
+    .h-2.w-2.rounded-full
+  ) {
+  border-radius: 50% !important;
+}
 /* Square: every corner a corner. */
 html[data-weered-theme="nebula"][data-weered-shape="square"]:not([data-weered-lobby]):not(#nb)
   :is(
@@ -25,7 +59,10 @@ html[data-weered-theme="nebula"][data-weered-shape="square"]:not([data-weered-lo
     .lobby-chat-drawer,
     .weered-rail-stack
   )
-  :not(.weered-avatar):not(.weered-avatar *):not([style*="border-radius: 50%"]):not(img),
+  :not(.weered-avatar):not(.weered-avatar *):not(
+    [style*="border-radius: 50%"],
+    [style*="border-radius:50%"]
+  ):not(img),
 html[data-weered-theme="nebula"][data-weered-shape="square"]:not([data-weered-lobby]):not(#nb)
   :is(
     .weered-dock,
@@ -57,7 +94,10 @@ html[data-weered-theme="nebula"][data-weered-shape="soft"]:not([data-weered-lobb
     .lobby-chat-drawer,
     .weered-rail-stack
   )
-  :not(.weered-avatar):not(.weered-avatar *):not([style*="border-radius: 50%"]):not(img) {
+  :not(.weered-avatar):not(.weered-avatar *):not(
+    [style*="border-radius: 50%"],
+    [style*="border-radius:50%"]
+  ):not(img) {
   border-radius: 6px !important;
 }
 html[data-weered-theme="nebula"][data-weered-shape="soft"]:not([data-weered-lobby]):not(#nb)
@@ -83,7 +123,10 @@ html[data-weered-theme="nebula"][data-weered-shape="cut"]:not([data-weered-lobby
     .lobby-chat-drawer,
     .weered-rail-stack
   )
-  :not(.weered-avatar):not(.weered-avatar *):not([style*="border-radius: 50%"]):not(img),
+  :not(.weered-avatar):not(.weered-avatar *):not(
+    [style*="border-radius: 50%"],
+    [style*="border-radius:50%"]
+  ):not(img),
 html[data-weered-theme="nebula"][data-weered-shape="cut"]:not([data-weered-lobby]):not(#nb)
   :is(
     .weered-dock,

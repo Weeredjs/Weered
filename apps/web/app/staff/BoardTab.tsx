@@ -107,7 +107,7 @@ export function BoardTab({ myRole }: { myRole: GlobalRole }) {
                 style={{
                   width: 22,
                   height: 22,
-                  borderRadius: 999,
+                  borderRadius: "50%",
                   background: "rgba(124,58,237,.15)",
                   border: "1px solid rgba(124,58,237,.25)",
                   display: "flex",

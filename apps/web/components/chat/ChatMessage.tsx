@@ -558,7 +558,7 @@ export function ChatMessage(props: ChatMessageProps) {
           style={{
             width: 28,
             height: 28,
-            borderRadius: 999,
+            borderRadius: "50%",
             flexShrink: 0,
             background: avatarFill(!!msgAvatar, uname, isMine, m?.user?.avatarColor),
             display: "flex",

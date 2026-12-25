@@ -392,7 +392,7 @@ export default function WindroseBuildDetail({
               style={{
                 width: 28,
                 height: 28,
-                borderRadius: 999,
+                borderRadius: "50%",
                 flexShrink: 0,
                 background: build.author.avatar
                   ? "transparent"
@@ -631,7 +631,7 @@ export default function WindroseBuildDetail({
                     style={{
                       width: 22,
                       height: 22,
-                      borderRadius: 999,
+                      borderRadius: "50%",
                       flexShrink: 0,
                       background: c.user?.avatar
                         ? "transparent"

@@ -425,7 +425,7 @@ export function FriendRow({
             right: 0,
             width: 9,
             height: 9,
-            borderRadius: 999,
+            borderRadius: "50%",
             background: f.online ? (f.isAway ? "#facc15" : "#22c55e") : "rgba(255,255,255,.2)",
             border: "2px solid var(--weered-panel2)",
           }}

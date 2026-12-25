@@ -337,7 +337,7 @@ export function Avatar({
   const common: React.CSSProperties = {
     width: size,
     height: size,
-    borderRadius: 999,
+    borderRadius: "50%",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
@@ -374,7 +374,7 @@ export function StatusDot({ online }: { online: boolean }) {
       style={{
         width: 8,
         height: 8,
-        borderRadius: 999,
+        borderRadius: "50%",
         background: online ? "#22c55e" : "rgba(255,255,255,.2)",
         display: "inline-block",
         flexShrink: 0,

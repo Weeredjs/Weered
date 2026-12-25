@@ -1179,7 +1179,7 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
                           right: -1,
                           width: 9,
                           height: 9,
-                          borderRadius: 999,
+                          borderRadius: "50%",
                           background: "#22c55e",
                           border: "2px solid var(--weered-panel2)",
                         }}
@@ -1480,7 +1480,7 @@ export default function DockShell(props: { forceMode?: "rail" | "floating" } = {
                                       right: 0,
                                       width: 10,
                                       height: 10,
-                                      borderRadius: 999,
+                                      borderRadius: "50%",
                                       background: "#22c55e",
                                       border: "2px solid var(--weered-panel2)",
                                     }}

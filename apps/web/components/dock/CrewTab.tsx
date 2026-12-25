@@ -488,7 +488,7 @@ export function CrewTab({
                             style={{
                               width: 5,
                               height: 5,
-                              borderRadius: 999,
+                              borderRadius: "50%",
                               background: "#22c55e",
                               boxShadow: "0 0 4px rgba(34,197,94,.5)",
                             }}
@@ -521,7 +521,7 @@ export function CrewTab({
                           style={{
                             width: 28,
                             height: 28,
-                            borderRadius: 999,
+                            borderRadius: "50%",
                             border: "2px solid rgba(15,17,23,.9)",
                             marginLeft: i > 0 ? -6 : 0,
                             zIndex: 6 - i,
@@ -546,7 +546,7 @@ export function CrewTab({
                                 right: -1,
                                 width: 7,
                                 height: 7,
-                                borderRadius: 999,
+                                borderRadius: "50%",
                                 background: "#22c55e",
                                 border: "1.5px solid rgba(15,17,23,.9)",
                               }}
@@ -560,7 +560,7 @@ export function CrewTab({
                         style={{
                           width: 28,
                           height: 28,
-                          borderRadius: 999,
+                          borderRadius: "50%",
                           marginLeft: -6,
                           background: "rgba(255,255,255,.06)",
                           border: "2px solid rgba(15,17,23,.9)",
@@ -649,7 +649,7 @@ export function CrewTab({
                               style={{
                                 width: 28,
                                 height: 28,
-                                borderRadius: 999,
+                                borderRadius: "50%",
                                 overflow: "hidden",
                                 background: m.avatar ? "transparent" : bg || "rgba(255,255,255,.1)",
                                 display: "flex",
@@ -677,7 +677,7 @@ export function CrewTab({
                                 right: -1,
                                 width: 8,
                                 height: 8,
-                                borderRadius: 999,
+                                borderRadius: "50%",
                                 background: m.online ? "#22c55e" : "rgba(255,255,255,.12)",
                                 border: "2px solid rgba(15,17,23,.95)",
                               }}

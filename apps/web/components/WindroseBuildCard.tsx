@@ -208,7 +208,7 @@ export default function WindroseBuildCard({
           style={{
             width: 18,
             height: 18,
-            borderRadius: 999,
+            borderRadius: "50%",
             flexShrink: 0,
             background: author.avatar
               ? "transparent"

@@ -39,7 +39,7 @@ export default function UpdateNotice() {
   return (
     <div
       role="status"
-      className="weered-update-notice"
+      className="weered-afloat weered-update-notice"
       style={{
         position: "fixed",
         left: "50%",

@@ -209,7 +209,7 @@ export default function LobbyPlayingNowPanel({
                   style={{
                     width: 24,
                     height: 24,
-                    borderRadius: 999,
+                    borderRadius: "50%",
                     flexShrink: 0,
                     background: p.avatar ? "transparent" : p.avatarColor || "rgba(255,215,0,.3)",
                     display: "flex",

@@ -173,7 +173,7 @@ function PresenceAvatar({ user, size = 28, onClick }: { user: any; size?: number
       title={user?.name || ""}
       style={{
         position: "relative", flexShrink: 0,
-        width: size, height: size, borderRadius: 999,
+        width: size, height: size, borderRadius: "50%",
         background: bg, border: "1px solid rgba(255,255,255,.08)",
         cursor: onClick ? "pointer" : "default", padding: 0,
         overflow: "hidden",
@@ -185,7 +185,7 @@ function PresenceAvatar({ user, size = 28, onClick }: { user: any; size?: number
       <span style={{
         position: "absolute", bottom: -1, right: -1,
         width: Math.max(7, size * 0.28), height: Math.max(7, size * 0.28),
-        borderRadius: 999,
+        borderRadius: "50%",
         background: user?.isAway ? "#facc15" : "#22c55e",
         border: "2px solid rgba(10,10,15,1)",
       }} />
@@ -230,7 +230,7 @@ function WhosHerePanel({ lobbyId }: { lobbyId: string }) {
         ))}
         {overflow > 0 && (
           <div style={{
-            width: 28, height: 28, borderRadius: 999,
+            width: 28, height: 28, borderRadius: "50%",
             border: "1px dashed rgba(255,255,255,.18)", background: "rgba(255,255,255,.02)",
             display: "flex", alignItems: "center", justifyContent: "center",
             fontSize: 10, fontWeight: 700, color: "rgba(243,244,246,.55)",
@@ -897,7 +897,7 @@ function FriendlessRow() {
       border: "1px dashed rgba(255,255,255,.10)", background: "rgba(255,255,255,.015)",
     }} title="Demo entry — add your own people to replace me.">
       <div style={{
-        position: "relative", width: 26, height: 26, borderRadius: 999,
+        position: "relative", width: 26, height: 26, borderRadius: "50%",
         background: "rgba(124,58,237,.20)", border: "1px solid rgba(124,58,237,.35)",
         display: "flex", alignItems: "center", justifyContent: "center",
         fontSize: 12, fontWeight: 800, color: "rgba(216,180,254,.95)",
@@ -906,7 +906,7 @@ function FriendlessRow() {
         F
         <span style={{
           position: "absolute", bottom: -1, right: -1,
-          width: 8, height: 8, borderRadius: 999,
+          width: 8, height: 8, borderRadius: "50%",
           background: "rgba(255,255,255,.18)", border: "2px solid rgba(10,10,15,1)",
         }} />
       </div>
@@ -1126,7 +1126,7 @@ function FriendsPanel({ lobbyId }: { lobbyId: string }) {
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <div className="weered-rr-section-title" style={{ fontSize: 11, fontWeight: 700, opacity: 0.5, letterSpacing: ".7px", textTransform: "uppercase" }}>{pro ? "Contacts" : "Friends"} · {online.length} online</div>
           {friends.some(f => (f.unreadCount ?? 0) > 0 || f.hasUnread || f.hasPendingDm) && (
-            <span style={{ width: 7, height: 7, borderRadius: 999, background: "#f59e0b", boxShadow: "0 0 5px #f59e0b88", flexShrink: 0 }} />
+            <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#f59e0b", boxShadow: "0 0 5px #f59e0b88", flexShrink: 0 }} />
           )}
         </div>
         <span style={{ fontSize: 10, opacity: 0.4 }}>{open ? "▲" : "▼"}</span>

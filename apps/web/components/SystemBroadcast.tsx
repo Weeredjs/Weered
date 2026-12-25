@@ -160,7 +160,11 @@ export default function SystemBroadcast() {
   if (!showing) return null;
 
   return (
-    <div ref={strip} style={{ position: "relative", zIndex: 9999 }}>
+    <div
+      ref={strip}
+      className="weered-afloat weered-broadcast"
+      style={{ position: "relative", zIndex: 9999 }}
+    >
       {msgs.map((msg) => {
         const s = LEVEL_STYLES[msg.level] || LEVEL_STYLES.info;
         return (

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi, type Mock } from "vitest";
 import { RoomEvent, Track } from "livekit-client";
 import { BACK_MS, watchCamera } from "../lib/cameraBack";
 
@@ -8,8 +8,8 @@ import { BACK_MS, watchCamera } from "../lib/cameraBack";
 let hidden = false;
 let handlers: Record<string, ((...a: any[]) => void)[]> = {};
 let me: any;
-let show: ReturnType<typeof vi.fn>;
-let failed: ReturnType<typeof vi.fn>;
+let show: Mock<(on: boolean) => void>;
+let failed: Mock<(e: unknown) => void>;
 const room = () =>
   ({
     localParticipant: me,

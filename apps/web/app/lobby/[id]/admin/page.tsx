@@ -208,7 +208,7 @@ export default function LobbyAdminPage() {
             style={{
               width: 8,
               height: 8,
-              borderRadius: 999,
+              borderRadius: "50%",
               background: "rgba(16,185,129,.85)",
               boxShadow: "0 0 6px rgba(16,185,129,.5)",
             }}

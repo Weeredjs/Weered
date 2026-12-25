@@ -487,7 +487,7 @@ export function BlockBody({ block, rooms, ...p }: CanvasProps & { block: Block; 
                   style={{
                     width: 9,
                     height: 9,
-                    borderRadius: 999,
+                    borderRadius: "50%",
                     background: (r.onlineCount || 0) > 0 ? "#22c55e" : "rgba(255,255,255,.2)",
                     boxShadow: (r.onlineCount || 0) > 0 ? "0 0 8px #22c55e" : "none",
                     flexShrink: 0,

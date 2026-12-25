@@ -209,7 +209,7 @@ export default function TradingFeed({
               style={{
                 width: 32,
                 height: 32,
-                borderRadius: 999,
+                borderRadius: "50%",
                 flexShrink: 0,
                 background: it.avatar ? "transparent" : it.avatarColor || "rgba(124,58,237,.25)",
                 display: "flex",

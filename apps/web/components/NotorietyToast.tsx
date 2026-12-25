@@ -58,6 +58,7 @@ export default function NotorietyToast() {
 
   return (
     <div
+      className="weered-afloat"
       style={{
         position: "fixed",
         bottom: 64,

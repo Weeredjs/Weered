@@ -548,7 +548,7 @@ function BlockedUsersSection() {
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {blocks.map(b => (
             <div key={b.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 10px", borderRadius: 8, background: "var(--weered-panel2, rgba(255,255,255,.03))", border: "1px solid var(--weered-border, rgba(255,255,255,.08))" }}>
-              <div style={{ width: 26, height: 26, borderRadius: 999, background: b.avatarColor || "rgba(148,163,184,.3)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: "#fff", flexShrink: 0 }}>
+              <div style={{ width: 26, height: 26, borderRadius: "50%", background: b.avatarColor || "rgba(148,163,184,.3)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color: "#fff", flexShrink: 0 }}>
                 {(b.name || "?").slice(0, 1).toUpperCase()}
               </div>
               <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: "var(--weered-text, rgba(243,244,246,.92))", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

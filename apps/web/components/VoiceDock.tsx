@@ -151,7 +151,7 @@ export default function VoiceDock({
 
   return (
     <div
-      className={`weered-voicedock${here ? " wvd-here" : ""}`}
+      className={`weered-afloat weered-voicedock${here ? " wvd-here" : ""}`}
       role="region"
       aria-label="Voice connection"
     >

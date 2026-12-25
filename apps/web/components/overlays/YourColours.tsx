@@ -171,7 +171,7 @@ export function YourColours({ nebula = false }: { nebula?: boolean }) {
                 style={{
                   width: 12,
                   height: 12,
-                  borderRadius: 999,
+                  borderRadius: "50%",
                   background: p.value,
                   border: "1px solid rgba(255,255,255,.2)",
                 }}
@@ -364,7 +364,7 @@ function ColorPreview({
             style={{
               width: 24,
               height: 24,
-              borderRadius: 999,
+              borderRadius: "50%",
               background: "rgba(255,255,255,.1)",
               flexShrink: 0,
               marginLeft: 2,

@@ -53,7 +53,7 @@ html[data-weered-theme="nebula"]:not([data-weered-palette="blizzard"]):not([data
 
 /* What reaches the screen's edges has none of its own to shape. */
 html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb):not(#nb-a)
-  :is(.weered-mobile-nav, .weered-dt-overlay) {
+  :is(.weered-mobile-nav, .weered-dt-overlay, .weered-broadcast, .weered-broadcast > div) {
   border-radius: 0 !important;
 }
 @media (max-width: 767px) {

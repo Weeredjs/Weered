@@ -818,6 +818,8 @@ export default function UserCorner() {
                 position: "absolute",
                 bottom: 0,
                 right: 0,
+                // Over the picture, which 80-chrome-min.css lifts to 1.
+                zIndex: 2,
                 width: 14,
                 height: 14,
                 borderRadius: "50%",

@@ -196,7 +196,7 @@ export function UsersTab({ myRole }: { myRole: GlobalRole }) {
                 style={{
                   width: 44,
                   height: 44,
-                  borderRadius: 999,
+                  borderRadius: "50%",
                   background: "rgba(124,58,237,.25)",
                   display: "flex",
                   alignItems: "center",

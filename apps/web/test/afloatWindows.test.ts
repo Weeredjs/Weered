@@ -41,6 +41,11 @@ describe("windows drawn outside the page wear the look too", () => {
       ["components/MicSettings.tsx", /weered-afloat/],
       ["components/PushPrompt.tsx", /weered-afloat/],
       ["components/InstallPrompt.tsx", /weered-afloat/],
+      ["components/SystemBroadcast.tsx", /weered-afloat weered-broadcast/],
+      ["components/CallNote.tsx", /weered-afloat/],
+      ["components/UpdateNotice.tsx", /weered-afloat/],
+      ["components/NotorietyToast.tsx", /weered-afloat/],
+      ["components/VoiceDock.tsx", /weered-afloat weered-voicedock/],
     ];
     for (const [file, mark] of marked) expect(read(file), file).toMatch(mark);
   });

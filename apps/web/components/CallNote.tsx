@@ -40,7 +40,7 @@ export default function CallNote({
   const showAway = away && !hideAway && onCallPage(path, activeRoomId);
   if (!note && !showAway) return null;
   return (
-    <div className="weered-callnote">
+    <div className="weered-afloat weered-callnote">
       <style>{CALL_NOTE_CSS}</style>
       {note && (
         <div className="wcn-row" role="alert">
