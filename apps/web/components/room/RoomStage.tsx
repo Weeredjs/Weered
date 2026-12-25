@@ -10,6 +10,7 @@ import MicSettings from "../MicSettings";
 import { HostShareSwitch, ShareButton, ShareSwitcher, useInThisCall, useShareRules } from "./ScreenShareBits";
 import { pickShare, shownShare, sortShares, type SharePick } from "../../lib/screenShare";
 import { safeImgSrc } from "../../lib/safeUrl";
+import { onActivate } from "../../lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -591,8 +592,12 @@ function VoiceCard({ tile, moduleType, roomUsers, getVideoElement, spot = false,
             ref={camRef}
             className="weered-voice-cam"
             onClick={onSpot}
+            onKeyDown={onSpot ? onActivate(() => onSpot()) : undefined}
+            role={onSpot ? "button" : undefined}
+            tabIndex={onSpot ? 0 : undefined}
+            aria-label={onSpot ? `Make ${tile.name} ${spot ? "smaller" : "bigger"}` : undefined}
             title={spot ? "Click to make smaller" : "Click to make bigger"}
-            style={{ width: "100%", height: spot ? "min(56vh, 720px)" : 112, background: "#000", cursor: onSpot ? (spot ? "zoom-out" : "zoom-in") : undefined }}
+            style={{ width: "100%", height: spot ? "min(56vh, 720px)" : 112, background: "#000", border: "none", borderRadius: 0, filter: "none", cursor: onSpot ? (spot ? "zoom-out" : "zoom-in") : undefined }}
           />
           <button
             type="button"

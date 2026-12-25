@@ -15,7 +15,7 @@ export default function MyOfficeDoor() {
   const [note, setNote] = useState("Opening your office…");
   useEffect(() => {
     let off = false;
-    (async () => {
+    void (async () => {
       const signedIn = await fetch(`${API}/office/mine`, {
         credentials: "include",
         cache: "no-store",

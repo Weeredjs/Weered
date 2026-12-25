@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
 
 /**
  * Keyboard activation for click-able non-button elements. Fires `fn` on Enter or
@@ -20,4 +20,32 @@ export function onActivate<T = Element>(fn: (e: KeyboardEvent<T>) => void) {
       fn(e);
     }
   };
+}
+
+/**
+ * The dimmed page behind a pop-up. A click on it closes the pop-up; a click
+ * inside the pop-up goes no further (React hands clicks up through a portal to
+ * whatever opened it). The pop-up inside carries the name and `role="dialog"`,
+ * and the keyboard has Escape (useEscape) and the Close button.
+ *
+ *   <div className="veil" role="presentation" onClick={onVeil(close)}>
+ *     <div role="dialog" aria-modal="true" aria-label="...">
+ */
+export function onVeil(close: () => void) {
+  return (e: MouseEvent) => {
+    if (e.target === e.currentTarget) close();
+    else e.stopPropagation();
+  };
+}
+
+/** Escape closes it, for as long as it is open. */
+export function useEscape(open: boolean, close: () => void) {
+  const now = useRef(close);
+  now.current = close;
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: globalThis.KeyboardEvent) => e.key === "Escape" && now.current();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [open]);
 }

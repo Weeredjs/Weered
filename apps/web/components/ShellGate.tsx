@@ -242,6 +242,7 @@ function OverlayPanel({
       <div
         ref={panelRef}
         className={`weered-afloat weered-overlay-panel weered-overlay-panel-${side}`}
+        role="presentation"
         onClick={(e) => {
           if ((e.target as Element | null)?.closest?.("a[href]")) onClose();
         }}

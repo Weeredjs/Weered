@@ -605,7 +605,7 @@ export default async function officeBookingRoutes(app: FastifyInstance, opts: Op
       delete live.status;
       live.declinedAt = now;
       live.cancelledAt = now;
-      live.offered = picked.sort();
+      live.offered = picked.sort((a, b) => a.localeCompare(b));
       live.offerKey = randomBytes(18).toString("base64url");
       writeStore(store);
       void mailOffered(live, note);

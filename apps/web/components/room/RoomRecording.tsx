@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { useWeered } from "../WeeredProvider";
 import { useVoice } from "../VoiceContext";
 import { isProHost } from "@/lib/officeFloors";
+import { onVeil, useEscape } from "@/lib/a11y";
 import { weeredToast } from "@/lib/toast";
 import {
   RoomRecorder,
@@ -38,6 +39,7 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
   const [rec, setRec] = useState<RecState>({ roomId, on: false });
   const [canRecord, setCanRecord] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  useEscape(choosing, () => setChoosing(false));
   const [busy, setBusy] = useState(false);
   const [recorder, setRecorder] = useState<RoomRecorder | null>(null);
   const [tick, setTick] = useState(0);
@@ -269,12 +271,12 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
       )}
 
       {choosing && (
-        <div className="rec-scrim" onClick={() => setChoosing(false)}>
+        <div className="rec-scrim" role="presentation" onClick={onVeil(() => setChoosing(false))}>
           <div
             className="rec-sheet"
             role="dialog"
+            aria-modal="true"
             aria-label="Record this meeting"
-            onClick={(e) => e.stopPropagation()}
           >
             <b className="rec-h">Record this meeting</b>
             <p className="rec-p">

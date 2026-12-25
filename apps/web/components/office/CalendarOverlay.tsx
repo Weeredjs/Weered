@@ -12,6 +12,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import FloorBook from "./FloorBook";
 import Portal from "./Portal";
 import { useFloors } from "./useOffice";
+import { onVeil } from "@/lib/a11y";
 import { readUiPrefs } from "@/lib/uiPrefs";
 import { firstCalendar, isYours, sortCalendars, type CalendarFloor } from "@/lib/yourCalendar";
 
@@ -84,15 +85,14 @@ export default function CalendarOverlay() {
   const shown = mine?.find((m) => m.id === pick);
   return (
     <Portal>
-      <div
-        className="ofc-cal-veil"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Your calendar and booking page"
-        onClick={() => setOpen(false)}
-      >
+      <div className="ofc-cal-veil" role="presentation" onClick={onVeil(() => setOpen(false))}>
         <style>{CSS}</style>
-        <div className="ofc-cal" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="ofc-cal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Your calendar and booking page"
+        >
           <header>
             <b>
               {shown && !isYours(shown)

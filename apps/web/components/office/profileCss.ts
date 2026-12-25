@@ -72,6 +72,8 @@ html[data-pro-host] .ofc-pp-posts a:hover b{color:var(--o-e6c98c,#F6C36A)}
 .ofc-pp-empty{padding:40px 10px;text-align:center;font-size:13px;color:rgba(163,180,202,.75)}
 /* The member's own picture and look (ProfileSheet's tools). */
 .ofc-pp-face.is-mine{cursor:pointer}
+/* A button to press, not one to look at: it keeps the picture's own ring. */
+.ofc-pp-face.is-mine:hover{background:var(--o-1e3a5f,#1e3a5f);border-color:var(--o-0a1d35,#0a1d35)}
 .ofc-pp-tools{margin:16px 4px 0;display:flex;flex-direction:column;gap:2px}
 .ofc-pp-tools-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
 /* The member's own editor. */

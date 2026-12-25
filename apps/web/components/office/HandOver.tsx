@@ -7,6 +7,7 @@
 import { DeskItem } from "./DeskMenu";
 import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
+import { onVeil, useEscape } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -60,6 +61,7 @@ export default function HandOver({
     void call(base).then((j) => j?.ok && setView({ open: j.open, links: j.links }));
   }, [base]);
   useEffect(load, [load]);
+  useEscape(open, () => setOpen(false));
   if (!view) return null;
 
   const take = (j: (View & { ok: boolean }) | null) =>
@@ -80,15 +82,9 @@ export default function HandOver({
       )}
       {open && (
         <Portal>
-          <div
-            className="ofc-gp-veil"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Hand over"
-            onClick={() => setOpen(false)}
-          >
+          <div className="ofc-gp-veil" role="presentation" onClick={onVeil(() => setOpen(false))}>
             <style>{CSS}</style>
-            <div className="ofc-ho" onClick={(e) => e.stopPropagation()}>
+            <div className="ofc-ho" role="dialog" aria-modal="true" aria-label="Hand over">
               <button className="ofc-ho-x" aria-label="Close" onClick={() => setOpen(false)}>
                 ×
               </button>
@@ -186,6 +182,7 @@ export default function HandOver({
 }
 
 const CSS = `
+.ofc-gp-veil{position:fixed;inset:0;z-index:9100;background:rgba(4,12,24,.62);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:60px 14px 16px}
 .ofc-ho{position:relative;width:min(600px,100%);box-sizing:border-box;padding:20px;border-radius:14px;color:#EEF3F9;background:linear-gradient(180deg,#132c4d,#0e2340);border:1px solid rgba(239,159,39,.3);box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:10px;max-height:100%;overflow:auto}
 .ofc-ho h2{margin:0;font-size:22px}
 .ofc-ho p{margin:0;font-size:13.5px;line-height:1.5;color:rgba(214,226,240,.88)}

@@ -89,9 +89,11 @@ export function patternIsSlow(pattern: string, flags: string, ms = 150): boolean
   const probes = [...PROBES, ...own.map((c) => c.repeat(3000) + "!\u0000")];
   // A real pattern answers a probe in microseconds; a slow one takes seconds.
   // Out of time twice running, so a busy moment isn't taken for a slow pattern.
-  for (const p of probes)
-    if (testWithin(pattern, flags, p, ms).timedOut && testWithin(pattern, flags, p, ms).timedOut)
-      return true;
+  const late = (p: string) => testWithin(pattern, flags, p, ms).timedOut;
+  for (const p of probes) {
+    if (!late(p)) continue;
+    if (late(p)) return true;
+  }
   return false;
 }
 

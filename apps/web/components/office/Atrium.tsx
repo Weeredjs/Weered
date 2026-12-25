@@ -13,6 +13,7 @@ import WireBoard from "./WireBoard";
 import BuildingView from "./BuildingView";
 import CarrierDesk from "./CarrierDesk";
 import RenewalTools from "./RenewalTools";
+import { onVeil } from "@/lib/a11y";
 
 export type BoardPanel = "wire" | "building" | "desk" | "tools";
 
@@ -103,17 +104,13 @@ export function BoardDoors() {
       </div>
       {open &&
         createPortal(
-          <div
-            className="ofc-sheet-back"
-            role="dialog"
-            aria-modal="true"
-            aria-label={DOORS.find((d) => d.id === open)?.label}
-            onClick={() => setOpen(null)}
-          >
+          <div className="ofc-sheet-back" role="presentation" onClick={onVeil(() => setOpen(null))}>
             <div
               className="ofc-sheet"
               style={{ position: "relative" }}
-              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label={DOORS.find((d) => d.id === open)?.label}
             >
               <button
                 type="button"

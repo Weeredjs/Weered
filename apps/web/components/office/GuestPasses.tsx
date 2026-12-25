@@ -10,6 +10,7 @@
 
 import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
+import { onVeil } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const ORIGIN = "https://replyall.group";
@@ -131,15 +132,9 @@ export default function GuestPasses({
 
   return (
     <Portal>
-      <div
-        className="ofc-gp-veil"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Guest passes"
-        onClick={onClose}
-      >
+      <div className="ofc-gp-veil" role="presentation" onClick={onVeil(onClose)}>
         <style>{CSS}</style>
-        <div className="ofc-gp" onClick={(e) => e.stopPropagation()}>
+        <div className="ofc-gp" role="dialog" aria-modal="true" aria-label="Guest passes">
           <button className="ofc-gp-x" aria-label="Close" onClick={onClose}>
             ×
           </button>

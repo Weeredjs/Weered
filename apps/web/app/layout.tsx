@@ -99,7 +99,7 @@ const WEERED_META = {
 // Reply All's own name, icon and card on its hosts (James 2026-12-06: an
 // invite opened at replyall.group/login or /claim/... showed Weered's title,
 // logo and link card). A page's own title still wins.
-const RA_HOST = /^((www\.)?|[a-z0-9-]+\.)?replyall\.group$/i;
+const RA_HOST = /^([a-z0-9-]+\.)?replyall\.group$/i;
 const RA_CARD = "https://replyall.group/og/lobby/commons?brand=replyall";
 const RA_ABOUT = "The live network for Canada's group benefits people.";
 const RA_META: Metadata = {

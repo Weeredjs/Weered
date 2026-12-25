@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { isProHost } from "@/lib/officeFloors";
 import { deskFrameSrc } from "@/lib/fathomDesk";
 import { useRoomSlot } from "@/lib/useRoomSlot";
+import { onVeil, useEscape } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -93,6 +94,8 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
   const [pulse, setPulse] = useState<Pulse>({});
   // The client email from the room (api /fathom/room/email): never sent from here.
   const [mail, setMail] = useState(false);
+  useEscape(picking, () => setPicking(false));
+  useEscape(mail, () => setMail(false));
   const [mailPeople, setMailPeople] = useState<Set<string>>(new Set());
   const [mailTo, setMailTo] = useState("");
   const [mailCc, setMailCc] = useState("");
@@ -400,12 +403,16 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
           )}
 
           {picking && (
-            <div className="frl-scrim" onClick={() => setPicking(false)}>
+            <div
+              className="frl-scrim"
+              role="presentation"
+              onClick={onVeil(() => setPicking(false))}
+            >
               <div
                 className="frl-pick"
                 role="dialog"
+                aria-modal="true"
                 aria-label="Open a Fathom case"
-                onClick={(e) => e.stopPropagation()}
               >
                 <div className="frl-head">
                   <b>Open a Fathom case in this room</b>
@@ -614,12 +621,12 @@ export default function FathomRoomLayer({ roomId }: { roomId: string }) {
             </div>
           )}
           {mail && (
-            <div className="frl-scrim" onClick={() => setMail(false)}>
+            <div className="frl-scrim" role="presentation" onClick={onVeil(() => setMail(false))}>
               <div
                 className="frl-pick"
                 role="dialog"
+                aria-modal="true"
                 aria-label="Draft the client email"
-                onClick={(e) => e.stopPropagation()}
               >
                 <div className="frl-head">
                   <b>The client email · {frame.client}</b>

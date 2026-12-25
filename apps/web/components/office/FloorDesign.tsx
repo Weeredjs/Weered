@@ -18,6 +18,7 @@ import { OFFICE_LOOKS, applyLook, isHex } from "@/lib/officeLooks";
 import type { EffectId } from "@/lib/lobbyLayout";
 import LobbyAmbient from "../LobbyAmbient";
 import { LOOK_EVENT } from "./BarMenus";
+import { onVeil } from "@/lib/a11y";
 
 export const OPEN_FLOOR_DESIGN = "office:floor-design";
 /** Asks the floor's page for Weered's whole builder (blocks, tabs, effects). */
@@ -279,13 +280,12 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
 
   if (!open) return null;
   return createPortal(
-    <div className="ofc-drawer-back" onClick={() => !busy && close()}>
+    <div className="ofc-drawer-back" role="presentation" onClick={onVeil(() => !busy && close())}>
       <aside
         className="ofc-drawer"
         role="dialog"
         aria-modal="true"
         aria-label="Make this floor yours"
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="ofc-drawer-head">
           <div>

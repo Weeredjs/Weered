@@ -128,7 +128,8 @@ let couldSave = true;
  *  leaves it counted, not forgotten. */
 function save() {
   const all = read();
-  for (const d of Object.keys(all).sort().slice(0, -KEEP_DAYS)) delete all[d];
+  const days = Object.keys(all).sort((a, b) => a.localeCompare(b));
+  for (const d of days.slice(0, -KEEP_DAYS)) delete all[d];
   try {
     writeJsonFile(FILE(), { days: all });
     couldSave = true;

@@ -85,4 +85,19 @@ describe("a client deck in a room", () => {
     await tell({});
     await waitFor(() => expect(screen.getByTitle("Fathom: Harbour Foods")).toBeTruthy());
   });
+
+  it("the case picker closes on Escape and on the page behind it, not on itself", async () => {
+    await open();
+    const pick = async () => {
+      await act(async () => void fireEvent.click(screen.getAllByText(/^Bring a case/)[0]));
+      return screen.getByRole("dialog", { name: "Open a Fathom case" });
+    };
+    const box = await pick();
+    fireEvent.click(box);
+    expect(screen.queryByRole("dialog")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click((await pick()).parentElement!);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

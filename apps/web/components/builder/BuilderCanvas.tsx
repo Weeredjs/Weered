@@ -22,6 +22,7 @@ import {
 } from "../../lib/blockGrid";
 import { BLOCK_CATALOG, newBlock, type BlockType, type LobbyLayout } from "../../lib/lobbyLayout";
 import { BlockBody, type CanvasProps } from "../lobby-design/LobbyHomeCanvas";
+import { onActivate } from "../../lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 const NEW_TYPE = "text/x-weered-new";
@@ -230,7 +231,11 @@ export default function BuilderCanvas(p: BuilderCanvasProps) {
         {sortReading(placed).map((b) => (
           <div
             key={b.id}
+            role="button"
+            tabIndex={0}
+            aria-label={`${BLOCK_CATALOG.find((c) => c.type === b.type)?.name || b.type} block`}
             onClick={() => p.onSelect(b.id)}
+            onKeyDown={onActivate(() => p.onSelect(b.id))}
             style={{
               ...card(accent, p.selectedId === b.id, false),
               maxHeight: "70vh",
@@ -250,6 +255,7 @@ export default function BuilderCanvas(p: BuilderCanvasProps) {
     <div
       ref={wrap}
       className={`wb-canvas${live || ghost ? " is-dragging" : ""}`}
+      role="presentation"
       onPointerMove={during}
       onPointerUp={end}
       onPointerCancel={end}
@@ -417,5 +423,8 @@ function card(accent: string, sel: boolean, lifted: boolean): React.CSSPropertie
     overflow: "hidden",
     boxSizing: "border-box",
     padding: 0,
+    // It's a button to press, but its words are the lobby's own, at their weight.
+    fontWeight: "inherit",
+    color: "inherit",
   };
 }

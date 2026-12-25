@@ -18,6 +18,7 @@ import {
   type OfficeFloor,
 } from "@/lib/officeFloors";
 import { sizedImage } from "@/lib/sizedImage";
+import { onVeil } from "@/lib/a11y";
 
 export const OPEN_DIRECTORY = "office:directory";
 
@@ -181,11 +182,9 @@ export default function OfficeDirectory() {
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Building directory"
+      role="presentation"
       className="ofc-dir-veil"
-      onClick={() => setOpen(false)}
+      onClick={onVeil(() => setOpen(false))}
       style={{
         position: "fixed",
         inset: 0,
@@ -199,7 +198,9 @@ export default function OfficeDirectory() {
       }}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Building directory"
         style={{
           width: "100%",
           maxWidth: 1120,

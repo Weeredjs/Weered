@@ -20,7 +20,9 @@ html[data-pro-host]{
   --o-font:var(--font-rajdhani),"Rajdhani",system-ui,sans-serif;
   --o-font-weight:500;
 }
-html[data-pro-host][data-office-shape="round"]{--o-r:18px;--o-r-s:999px;--o-r-t:999px}
+/* Round: 14px, never a full pill. The small corner goes on every box in the
+   page, and a whole panel at 999px was an egg with its text cut off. */
+html[data-pro-host][data-office-shape="round"]{--o-r:18px;--o-r-s:14px;--o-r-t:999px}
 html[data-pro-host][data-office-shape="square"]{--o-r:0px;--o-r-s:0px;--o-r-t:0px}
 html[data-pro-host][data-office-font="condensed"]{--o-font:var(--font-barlow),"Barlow Condensed",sans-serif}
 html[data-pro-host][data-office-font="serif"]{--o-font:var(--font-cormorant),"Cormorant Garamond",Georgia,serif;--o-font-weight:500}
@@ -34,6 +36,8 @@ html[data-pro-host]:not(#o-a):not(#o-b) body *:not(img):not(video):not(canvas):n
   :not([class*="avatar"]):not([class*="avatar"] *):not([class*="-face"]):not([style*="50%"]):not([data-keep-shape]){
   border-radius:var(--o-r-s)!important;
 }
+/* A pop-up's dimmed page runs edge to edge. */
+html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) :is(.ofc-dir-veil, .ofc-setup-veil){border-radius:0!important}
 /* The big surfaces: the large one. */
 html[data-pro-host]:not(#o-a):not(#o-b) :is(
   aside.weered-left, aside.weered-right, main.weered-center, .weered-dock, .weered-sheet,

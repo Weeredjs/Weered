@@ -7,6 +7,7 @@
 // kept again until then.
 import { useEffect, useState } from "react";
 import Portal from "./Portal";
+import { onVeil } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -76,15 +77,9 @@ export default function FloorPlanCard({
   const price = p?.plan === "year" ? "$1,000 a year" : "$100 a month";
   return (
     <Portal>
-      <div
-        className="ofc-gp-veil"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Your floor's plan"
-        onClick={onClose}
-      >
+      <div className="ofc-gp-veil" role="presentation" onClick={onVeil(onClose)}>
         <style>{CSS}</style>
-        <div className="ofc-fp2" onClick={(e) => e.stopPropagation()}>
+        <div className="ofc-fp2" role="dialog" aria-modal="true" aria-label="Your floor's plan">
           <button type="button" className="ofc-fp2-x" aria-label="Close" onClick={onClose}>
             ×
           </button>

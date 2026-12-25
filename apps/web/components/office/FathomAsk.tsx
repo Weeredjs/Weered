@@ -7,6 +7,7 @@
 
 import Portal from "./Portal";
 import React, { useEffect, useState } from "react";
+import { onVeil } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -53,15 +54,9 @@ export default function FathomAsk({ onClose }: { onClose: () => void }) {
 
   return (
     <Portal>
-      <div
-        className="ofc-gp-veil"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Fathom"
-        onClick={onClose}
-      >
+      <div className="ofc-gp-veil" role="presentation" onClick={onVeil(onClose)}>
         <style>{CSS}</style>
-        <div className="ofc-fa" onClick={(e) => e.stopPropagation()}>
+        <div className="ofc-fa" role="dialog" aria-modal="true" aria-label="Fathom">
           <button className="ofc-fa-x" aria-label="Close" onClick={onClose}>
             ×
           </button>

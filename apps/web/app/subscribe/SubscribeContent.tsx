@@ -158,7 +158,7 @@ export default function SubscribeContent() {
           if (success && (j.tier || "FREE") === "FREE" && ++tries < 6) setTimeout(ask, 2000);
         })
         .catch(() => !gone && setLoading(false));
-    ask();
+    void ask();
     return () => {
       gone = true;
     };

@@ -9,6 +9,7 @@
 
 import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
+import { onVeil } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -116,15 +117,9 @@ export default function FirmPeople({
 
   return (
     <Portal>
-      <div
-        className="ofc-gp-veil"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Your people"
-        onClick={onClose}
-      >
+      <div className="ofc-gp-veil" role="presentation" onClick={onVeil(onClose)}>
         <style>{CSS}</style>
-        <div className="ofc-fp" onClick={(e) => e.stopPropagation()}>
+        <div className="ofc-fp" role="dialog" aria-modal="true" aria-label="Your people">
           <button className="ofc-fp-x" aria-label="Close" onClick={onClose}>
             ×
           </button>

@@ -9,6 +9,7 @@
 import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
 import { OPEN_FLOOR_DESIGN } from "./FloorDesign";
+import { onVeil } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -168,15 +169,9 @@ export function InviteTeam({
   }, [onClose]);
   return (
     <Portal>
-      <div
-        className="ofc-gp-veil"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Invite your team"
-        onClick={onClose}
-      >
+      <div className="ofc-gp-veil" role="presentation" onClick={onVeil(onClose)}>
         <style>{CSS}</style>
-        <div className="ofc-it" onClick={(e) => e.stopPropagation()}>
+        <div className="ofc-it" role="dialog" aria-modal="true" aria-label="Invite your team">
           <button className="ofc-it-x" aria-label="Close" onClick={onClose}>
             ×
           </button>

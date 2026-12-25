@@ -140,7 +140,8 @@ export function sameJson(a: unknown, b: unknown): boolean {
       : v && typeof v === "object"
         ? Object.keys(v)
             .filter((k) => v[k] !== undefined)
-            .sort()
+            // By code, not by language: any fixed order does, and no two keys may tie.
+            .sort((x, y) => (x < y ? -1 : 1))
             .map((k) => [k, flat(v[k])])
         : v;
   return JSON.stringify(flat(a)) === JSON.stringify(flat(b));

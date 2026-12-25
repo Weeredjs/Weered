@@ -19,6 +19,7 @@ import FavouriteSpots from "./FavouriteSpots";
 import { useMyCard } from "./MemberCard";
 import { ago } from "@/lib/officeNews";
 import { weeredToast } from "@/lib/toast";
+import { onActivate } from "@/lib/a11y";
 
 // The office host's fetch shim sends api.weered.ca to its own /api.
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -160,6 +161,10 @@ export default function ProProfile({
           className={`ofc-pp-face${isMe ? " is-mine" : ""}`}
           title={isMe ? "Change your picture and look" : undefined}
           onClick={isMe ? () => setEditing(true) : undefined}
+          onKeyDown={isMe ? onActivate(() => setEditing(true)) : undefined}
+          role={isMe ? "button" : undefined}
+          tabIndex={isMe ? 0 : undefined}
+          aria-label={isMe ? "Change your picture and look" : undefined}
         >
           {pic ? <img src={pic} alt="" /> : <span>{(name || "?").charAt(0).toUpperCase()}</span>}
         </div>

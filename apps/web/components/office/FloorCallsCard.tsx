@@ -5,6 +5,7 @@
 import { useEffect } from "react";
 import CallList, { type Calls } from "./CallList";
 import Portal from "./Portal";
+import { onVeil } from "@/lib/a11y";
 
 export default function FloorCallsCard({
   lobbyId,
@@ -26,15 +27,9 @@ export default function FloorCallsCard({
   }, [onClose]);
   return (
     <Portal>
-      <div
-        className="ofc-fcv"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Calls to make"
-        onClick={onClose}
-      >
+      <div className="ofc-fcv" role="presentation" onClick={onVeil(onClose)}>
         <style>{CSS}</style>
-        <div onClick={(e) => e.stopPropagation()}>
+        <div role="dialog" aria-modal="true" aria-label="Calls to make">
           <button type="button" className="ofc-fcv-x" aria-label="Close" onClick={onClose}>
             ×
           </button>
