@@ -73,6 +73,7 @@ import leagueRoutes from "./routes/league";
 import division2Routes from "./routes/division2";
 import gameNewsRoutes from "./routes/gameNews";
 import signupSourceRoutes from "./routes/signupSource";
+import phoneCountRoutes from "./routes/phoneCount";
 import assettoRoutes from "./routes/assetto";
 import bungieRoutes from "./routes/bungie";
 import eveRoutes from "./routes/eve";
@@ -1273,6 +1274,7 @@ async function main() {
     onAvatarChanged,
   });
   await app.register(signupSourceRoutes, { authFromHeader });
+  await app.register(phoneCountRoutes, { authFromHeader });
 
   await app.register(notorietyRoutes, { authFromHeader, getNotorietyRank, NOTORIETY_RANKS });
   await app.register(crewsRoutes, {

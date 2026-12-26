@@ -4,6 +4,7 @@ import { isStaffRole } from "../lib/lobbyAuth";
 import { floodSetting, siteDoor } from "../lib/flood";
 import { pressureNow } from "../lib/pressure";
 import { aiToday } from "../lib/aiSpend";
+import { phoneTotals } from "../lib/phoneCount";
 import { accountCount } from "../lib/registration";
 import { SITE_CONFIG_DEFAULTS, getAllSiteConfig } from "../lib/siteConfig";
 import { STRIPE_LIVE_STATUSES as STRIPE_LIVE } from "../lib/stripeTier";
@@ -156,6 +157,8 @@ export default async function staffTodayRoutes(app: FastifyInstance, opts: Opts)
         floodMode: floodSetting(),
         door: siteDoor(),
         pressure: pressureNow(),
+        // iPhones and Android phones on Reply All, 30 days (lib/phoneCount.ts).
+        phones: phoneTotals(),
       },
       recent: audit.map((a) => ({ ...a, createdAt: a.createdAt.toISOString() })),
     });

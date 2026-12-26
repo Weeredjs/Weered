@@ -156,6 +156,7 @@ floor-onboarding.json
 floor-onboarding.json.*.tmp
 ra-mate-log.jsonl
 ai-spend.json
+phone-totals.json
 floor-claims.json
 floor-claims.json.*.tmp
 floor-rosters.json

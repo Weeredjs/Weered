@@ -43,6 +43,7 @@ import ServiceWorkerRegister from "./ServiceWorkerRegister";
 import PushPrompt from "./PushPrompt";
 import PhoneApp from "./PhoneApp";
 import { followDockLink } from "../lib/dockLink";
+import { tellPhone } from "../lib/phoneCount";
 import UnreadIndicator from "./UnreadIndicator";
 import InstallPrompt from "./InstallPrompt";
 import KeyboardShortcuts from "./KeyboardShortcuts";
@@ -187,6 +188,9 @@ export default function RootFrame({ children }: { children: React.ReactNode }) {
       document.getElementById("office-skin-css")?.remove();
     };
   }, [officeSkin, pathname]);
+
+  // iPhone or Android, for Reply All's two totals (lib/phoneCount.ts).
+  useEffect(() => tellPhone(), []);
 
   // A tapped message alert opens its conversation (lib/dockLink.ts).
   useEffect(() => void followDockLink(window.location.search), [pathname]);

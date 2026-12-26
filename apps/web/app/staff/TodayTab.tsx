@@ -62,6 +62,8 @@ export type TodayData = {
       sockets: number;
       level: "calm" | "busy" | "hot";
     } | null;
+    /** Phones that opened Reply All in the last 30 days (api lib/phoneCount.ts). */
+    phones?: { ios: number; android: number; since: string | null };
   };
   recent?: {
     id: string;
@@ -337,6 +339,16 @@ export function TodayTab({
                   data-tone={site.pressure.level === "calm" ? undefined : "warn"}
                 />
                 Server {site.pressure.level} · {site.pressure.sockets.toLocaleString()} connected
+              </span>
+            )}
+            {site.phones && (
+              <span
+                className="wops-chip"
+                title={`Each phone counts once a day. Staff aren't counted.${site.phones.since ? ` Counting since ${site.phones.since}.` : ""}`}
+              >
+                <i className="wops-dot" data-tone={site.phones.since ? undefined : "off"} />
+                Phones on Reply All, 30 days: {site.phones.ios.toLocaleString()} iPhone ·{" "}
+                {site.phones.android.toLocaleString()} Android
               </span>
             )}
             {site.floodMode && site.floodMode !== "off" && (
