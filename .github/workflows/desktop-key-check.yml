@@ -1,0 +1,49 @@
+name: Desktop key check
+
+# After the update signing key or its password changes in the repository's
+# secrets: sign a small test file with them and check it against the key the
+# app trusts (tauri.conf.json). It builds no app and publishes nothing.
+# Runs by hand, or on a tag like `desktop-keycheck-2026-12-26`.
+on:
+  push:
+    tags:
+      - "desktop-keycheck-*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: The stored key signs what the app accepts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - name: Install Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 20
+
+      - name: Install the signing tool
+        run: pnpm install --frozen-lockfile --ignore-scripts --filter "./apps/desktop"
+
+      - name: Make a test file
+        run: echo "Weered desktop key check $GITHUB_RUN_ID" > "$RUNNER_TEMP/check.txt"
+
+      - name: Sign it with the stored key and password
+        working-directory: apps/desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri signer sign "$RUNNER_TEMP/check.txt" > /dev/null
+
+      - name: The app's own key accepts it
+        run: node scripts/desktop-key-check.mjs "$RUNNER_TEMP/check.txt" "$RUNNER_TEMP/check.txt.sig"
