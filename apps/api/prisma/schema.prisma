@@ -3254,6 +3254,7 @@ model ChatAttachment {
   @@index([uploaderId])
   @@index([status, expiresAt])
   @@index([phash])
+  @@index([url])
 }
 
 model BlockedImageHash {
