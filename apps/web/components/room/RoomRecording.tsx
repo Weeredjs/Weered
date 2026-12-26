@@ -37,6 +37,7 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
   const roomName = String(w?.metaByRoom?.[roomId]?.name || "Meeting");
 
   const [rec, setRec] = useState<RecState>({ roomId, on: false });
+  const recRef = useRef(rec);
   const [canRecord, setCanRecord] = useState(false);
   const [choosing, setChoosing] = useState(false);
   useEscape(choosing, () => setChoosing(false));
@@ -61,13 +62,13 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
       const m = (e as CustomEvent).detail || {};
       if (!same(String(m.roomId || ""))) return;
       const next: RecState = { roomId, on: !!m.on, byId: m.byId, byName: m.byName, since: m.since };
-      setRec((prev) => {
-        if (next.on && !prev.on && next.byId !== meRef.current && m.canRecord === undefined)
-          weeredToast(`${next.byName || "The host"} started recording this meeting.`);
-        if (!next.on && prev.on && prev.byId !== meRef.current && m.canRecord === undefined)
-          weeredToast("The recording has stopped.");
-        return next;
-      });
+      const prev = recRef.current;
+      recRef.current = next;
+      if (next.on && !prev.on && next.byId !== meRef.current && m.canRecord === undefined)
+        weeredToast(`${next.byName || "The host"} started recording this meeting.`);
+      if (!next.on && prev.on && prev.byId !== meRef.current && m.canRecord === undefined)
+        weeredToast("The recording has stopped.");
+      setRec(next);
       setRecState(next);
       if (typeof m.canRecord === "boolean") setCanRecord(m.canRecord);
       // Another host stopped it for the room: it stops on this computer too.
@@ -92,13 +93,15 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
   // Joining the call while someone records: ask first (VoiceContext.connect).
   useEffect(() => {
     if (!pro) return;
-    setRecAsker((s) =>
-      s.byId === meRef.current
-        ? Promise.resolve(true)
-        : new Promise<boolean>((done) => setAsking({ s, done })),
+    setRecAsker(
+      (s) =>
+        s.byId === meRef.current
+          ? Promise.resolve(true)
+          : new Promise<boolean>((done) => setAsking({ s, done })),
+      () => send({ type: "rec:get", roomId }),
     );
     return () => setRecAsker(null);
-  }, [pro]);
+  }, [pro, roomId]);
 
   // The host's button sits in the call's own controls.
   const inCall = voice.connState === "connected" && voice.activeRoomId === roomId;

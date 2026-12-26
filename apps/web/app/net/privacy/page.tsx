@@ -3,7 +3,9 @@ import Link from "next/link";
 import NetShell from "../NetShell";
 
 // The policy James approved (FINAL DRAFT 2026-12-07, published on his word
-// 2026-12-08; requests for a call added on his word 2026-12-15). Change the words only on his word, and move the date with them.
+// 2026-12-08; requests for a call added on his word 2026-12-15; recordings a
+// host makes on his word 2026-12-26). Change the words only on his word, and
+// move the date with them.
 export const metadata: Metadata = {
   alternates: { canonical: "https://replyall.group/privacy" },
   title: { absolute: "Privacy Policy · Reply All" },
@@ -86,7 +88,7 @@ const KEEP: [string, string][] = [
   ["Questions to Mate", "90 days"],
   ["Ordinary server and access logs", "90 days"],
   [
-    "Security and audit records (sign-ins, admin and permission changes, floor hand-overs, deletions, exports)",
+    "Security and audit records (sign-ins, admin and permission changes, floor hand-overs, deletions, exports, recordings started and stopped)",
     "12 months, for investigating problems",
   ],
   ["Billing, invoices and payment records", "6 years, as the Canada Revenue Agency requires"],
@@ -147,7 +149,7 @@ export default function Privacy() {
     <NetShell page="privacy">
       <p className="net-kicker">Privacy Policy</p>
       <h1>Privacy Policy</h1>
-      <p className="net-updated">Last updated: December 17, 2026</p>
+      <p className="net-updated">Last updated: December 26, 2026</p>
 
       <h2>1. Who we are</h2>
       <p>
@@ -197,12 +199,45 @@ export default function Privacy() {
       <h2>3. What we don&apos;t collect or do</h2>
       <ul>
         <li>
-          We don&apos;t record voice, video or screen sharing. They travel live and aren&apos;t
-          stored.
+          We don&apos;t record voice, video or screen sharing on our servers. They travel live and
+          we don&apos;t store them. A host can record a meeting on their own computer: see
+          &quot;Recordings a host makes&quot; below.
         </li>
         <li>We don&apos;t sell, rent or trade personal information.</li>
         <li>We don&apos;t run advertising or third-party tracking scripts.</li>
         <li>We don&apos;t send marketing email without your express consent. See section 7.</li>
+      </ul>
+
+      <h3>Recordings a host makes</h3>
+      <p>
+        A room&apos;s host, or one of its moderators, can record a meeting on their own computer.
+        When they do:
+      </p>
+      <ul>
+        <li>
+          Everyone in the room is shown that it&apos;s being recorded, and by whom, for as long as
+          it lasts. Anyone who joins while it&apos;s running is told before their microphone or
+          camera comes on, and can choose not to join.
+        </li>
+        <li>
+          The recording is made by the host&apos;s own browser and kept on the host&apos;s own
+          computer. It never passes through or stays on Reply All&apos;s servers, and we can&apos;t
+          see, open or delete it.
+        </li>
+        <li>
+          If the host asks for a transcript, it&apos;s made on their computer too, by
+          speech-recognition software that runs in their browser. The audio isn&apos;t sent to
+          anyone, us included.
+        </li>
+        <li>
+          The recording and any transcript are then the host&apos;s and their firm&apos;s, to keep
+          and share responsibly. If the host saves or shares one to another service (email,
+          OneDrive, YouTube), that service&apos;s terms and privacy policy apply.
+        </li>
+        <li>
+          We keep only a note that a recording started and stopped (who, which room, when) with our
+          security records, for 12 months.
+        </li>
       </ul>
 
       <h2>4. Your firm&apos;s floor</h2>

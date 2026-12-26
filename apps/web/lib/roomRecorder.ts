@@ -233,17 +233,46 @@ export type RecState = {
 };
 let current: RecState | null = null;
 let asker: ((s: RecState) => Promise<boolean>) | null = null;
+let askRoom: (() => void) | null = null;
+const waiting: (() => void)[] = [];
 
 export function setRecState(s: RecState | null) {
   current = s;
+  if (s) for (const f of waiting.splice(0)) f();
 }
-export function setRecAsker(fn: ((s: RecState) => Promise<boolean>) | null) {
+/** Who asks a newcomer, and how to ask the room what's being recorded. */
+export function setRecAsker(
+  fn: ((s: RecState) => Promise<boolean>) | null,
+  room: (() => void) | null = null,
+) {
   asker = fn;
+  askRoom = room;
+}
+
+/** How long to wait for a room to say whether it's being recorded. */
+export const REC_WAIT_MS = 4000;
+
+/** Someone quick to press Join got in before the room had said anything, so
+ *  they were never asked (2026-12-26): hold their microphone until it has. */
+async function roomHasSaid(roomId: string): Promise<void> {
+  if (!askRoom || current?.roomId === roomId) return;
+  const ask = askRoom;
+  const again = setInterval(ask, 1000);
+  await new Promise<void>((done) => {
+    const late = setTimeout(done, REC_WAIT_MS);
+    waiting.push(() => {
+      clearTimeout(late);
+      done();
+    });
+    ask();
+  });
+  clearInterval(again);
 }
 
 /** Before joining a call: if someone else is recording this room, ask first.
  *  True to go ahead. Anywhere nothing is being recorded, at once. */
 export async function recordingConsent(roomId: string, meId?: string | null): Promise<boolean> {
+  await roomHasSaid(roomId);
   const s = current;
   if (!s || !s.on || s.roomId !== roomId || (meId && s.byId === meId) || !asker) return true;
   return asker(s);

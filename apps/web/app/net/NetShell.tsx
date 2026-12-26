@@ -45,7 +45,7 @@ html[data-pro-host]:not(#o-a):not(#o-b):not(#o-c) .net-cta{background:#EF9F27!im
 .net-sheet h2{font-size:22px;font-weight:700;margin:30px 0 8px;color:#fff}
 .net-sheet h3{font-size:17px;font-weight:700;margin:0 0 4px;color:#fff}
 .net-sheet p,.net-sheet li{font-size:16px;line-height:1.65;color:rgba(233,238,245,.82)}
-.net-sheet ul{padding-left:20px;margin:8px 0}
+.net-sheet ul{padding-left:20px;margin:8px 0;list-style:disc}
 .net-sheet a{color:#F6C36A}
 .net-sheet strong{color:#fff}
 .net-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:8px}

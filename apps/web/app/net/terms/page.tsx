@@ -3,7 +3,8 @@ import Link from "next/link";
 import NetShell, { NET_OPERATOR, NET_PLACE } from "../NetShell";
 
 // The terms James approved (FINAL DRAFT 2026-12-07, published on his word
-// 2026-12-08). Change the words only on his word, and move the date with them.
+// 2026-12-08; section 7, recordings, on his word 2026-12-26). Change the words
+// only on his word, and move the date with them.
 export const metadata: Metadata = {
   alternates: { canonical: "https://replyall.group/terms" },
   title: { absolute: "Terms of Service · Reply All" },
@@ -15,7 +16,7 @@ export default function Terms() {
     <NetShell page="terms">
       <p className="net-kicker">Terms of Service</p>
       <h1>Terms of Service</h1>
-      <p className="net-updated">Last updated: December 8, 2026</p>
+      <p className="net-updated">Last updated: December 26, 2026</p>
 
       <h2>1. Who we are, and agreeing to these terms</h2>
       <p>
@@ -74,8 +75,16 @@ export default function Terms() {
       <h2>7. Voice, video and screen sharing</h2>
       <p>
         Rooms carry live voice, video and screen sharing. You&apos;re responsible for what you show
-        and say. We don&apos;t record these sessions, but we can&apos;t stop another participant
-        recording their own screen, and we can&apos;t moderate a live stream before others see it.
+        and say. We don&apos;t record these sessions on our servers. A room&apos;s host or moderator
+        can record a meeting on their own computer, and everyone in the room is shown that it&apos;s
+        being recorded. We can&apos;t stop another participant recording their own screen in other
+        ways, and we can&apos;t moderate a live stream before others see it.
+      </p>
+      <p>
+        If you record a meeting, the recording and any transcript are your responsibility: telling
+        the people in it why, getting any consent your clients, privacy law or your regulator
+        require, keeping it secure, sharing it only as they&apos;d expect, and deleting it when you
+        no longer need it. Reply All&apos;s notice to the room doesn&apos;t replace those duties.
       </p>
 
       <h2>8. What you mustn&apos;t do</h2>

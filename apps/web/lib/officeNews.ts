@@ -4,6 +4,13 @@
 export type OfficeNews = { date: string; title: string; line: string; href?: string };
 
 export const OFFICE_NEWS: OfficeNews[] = [
+  // Members' notice of the recording change (Privacy Policy, section 13), a week
+  // ahead of it: RECORDING_FROM in the API's environment is the day it opens.
+  {
+    date: "2026-12-26",
+    title: "Recording from Jan 2",
+    line: "From January 2, a room's host or a moderator can record a meeting on their own computer, with a transcript if they want one. Everyone in the room is told, and it never touches our servers. The Privacy Policy and Terms now say how it works.",
+  },
   {
     date: "2026-12-17",
     title: "Be on your firm's page",
