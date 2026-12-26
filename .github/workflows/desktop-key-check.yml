@@ -38,12 +38,39 @@ jobs:
       - name: Make a test file
         run: echo "Weered desktop key check $GITHUB_RUN_ID" > "$RUNNER_TEMP/check.txt"
 
+      # So a failure further down is the stored pair's, not this check's.
+      - name: The signing tool works, on a key made for this run
+        working-directory: apps/desktop
+        run: |
+          cp "$RUNNER_TEMP/check.txt" "$RUNNER_TEMP/self.txt"
+          pnpm tauri signer generate -w "$RUNNER_TEMP/self.key" -p self --ci > /dev/null
+          TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/self.key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=self \
+            pnpm tauri signer sign "$RUNNER_TEMP/self.txt" > /dev/null
+          echo "{\"plugins\":{\"updater\":{\"pubkey\":\"$(cat "$RUNNER_TEMP/self.key.pub")\"}}}" > "$RUNNER_TEMP/self.json"
+          node ../../scripts/desktop-key-check.mjs "$RUNNER_TEMP/self.txt" "$RUNNER_TEMP/self.txt.sig" "$RUNNER_TEMP/self.json"
+
+      # The tool's own words say which paste went wrong, and hold no secret.
       - name: Sign it with the stored key and password
         working-directory: apps/desktop
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm tauri signer sign "$RUNNER_TEMP/check.txt" > /dev/null
+        run: |
+          said="$RUNNER_TEMP/said.txt"
+          pnpm tauri signer sign "$RUNNER_TEMP/check.txt" > /dev/null 2> "$said" && exit 0
+          if grep -q "Wrong password for that key" "$said"; then
+            echo "::error::The password doesn't open the stored key: one of the two is not from the same pair."
+          elif grep -q "failed to decode base64" "$said"; then
+            echo "::error::The stored key has a character that isn't part of it, such as a line break or a space."
+          elif grep -q "failed to fill whole buffer\|Missing comment" "$said"; then
+            echo "::error::The stored key is missing, cut short, or the public half was pasted instead."
+          else
+            echo "::error::Signing failed for another reason."
+          fi
+          exit 1
 
       - name: The app's own key accepts it
-        run: node scripts/desktop-key-check.mjs "$RUNNER_TEMP/check.txt" "$RUNNER_TEMP/check.txt.sig"
+        run: |
+          node scripts/desktop-key-check.mjs "$RUNNER_TEMP/check.txt" "$RUNNER_TEMP/check.txt.sig" && exit 0
+          echo "::error::The stored key signs, but it is not the one the app trusts: most likely still the old key."
+          exit 1
