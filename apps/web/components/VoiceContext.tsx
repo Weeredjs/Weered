@@ -188,8 +188,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   }, []);
   const applyVoiceFx = useCallback(async (room: Room, fx: VoiceFx) => {
     const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track as
-      | LocalAudioTrack
-      | undefined;
+      LocalAudioTrack | undefined;
     if (!track) return;
     try {
       if (fx === "off") {
@@ -201,7 +200,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         if (!AC) return;
         fxCtxRef.current = new AC();
       }
-      track.setAudioContext(fxCtxRef.current);
+      await track.setAudioContext(fxCtxRef.current);
       await track.setProcessor(voiceFxProcessor(fx));
     } catch (e: any) {
       console.warn("voice effect failed:", e?.message);

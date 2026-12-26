@@ -60,12 +60,10 @@ export function countPhone(phone: Phone, from: string, now = Date.now()): boolea
 export function phoneTotals(now = Date.now(), days = 30) {
   const from = dayOf(now - (days - 1) * 86_400_000);
   const t = read();
-  const kept = Object.keys(t)
-    .filter((d) => d >= from)
-    .sort();
+  const kept = Object.keys(t).filter((d) => d >= from);
   return {
     ios: kept.reduce((n, d) => n + (Number(t[d].ios) || 0), 0),
     android: kept.reduce((n, d) => n + (Number(t[d].android) || 0), 0),
-    since: kept[0] || null,
+    since: kept.reduce((a, d) => (!a || d < a ? d : a), "") || null,
   };
 }
