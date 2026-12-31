@@ -1,3 +1,4 @@
+import "./lib/plainObjects";
 import { shownLookBg } from "./lib/lookBg";
 import { decodeEntities, stripTags } from "./lib/htmlText";
 import { log, logger, swallow } from "./lib/logger";

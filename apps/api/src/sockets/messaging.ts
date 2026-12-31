@@ -20,6 +20,7 @@ import { lobbyRefuses } from "../lib/chatPolicy";
 import { unsay, unsayInRoom } from "../lib/unsay";
 import { getOperatorUserId, isLooking } from "../lib/notifications";
 import { addToBacklog, unpinDeleted } from "../lib/roomBacklog";
+import { cleanEmoji, tally } from "../lib/reactions";
 
 // Chat WS handlers extracted from the index.ts main message handler:
 // chat:pin/unpin/typing/send/edit/delete. Void async handler (dispatcher
@@ -816,9 +817,7 @@ export async function handleCrewDm(
 
   if (msg.type === "crew:react") {
     const msgId = String(msg.msgId || "");
-    const emoji = String(msg.emoji || "")
-      .trim()
-      .slice(0, 12);
+    const emoji = cleanEmoji(msg.emoji);
     const meId = ws.user?.id;
     if (!msgId || !emoji || !meId) return;
     try {
@@ -1086,9 +1085,7 @@ export async function handleCrewDm(
 
   if (msg.type === "dm:react") {
     const msgId = String(msg.msgId || "");
-    const emoji = String(msg.emoji || "")
-      .trim()
-      .slice(0, 12);
+    const emoji = cleanEmoji(msg.emoji);
     const meId = ws.user?.id;
     if (!msgId || !emoji || !meId) return;
     try {
@@ -1139,9 +1136,7 @@ export async function handleReactionToggle(
   if (msg.type === "reaction:toggle") {
     const rId = normalizeRoomId(String(msg.roomId || ""));
     const msgId = String(msg.msgId || "");
-    const emoji = String(msg.emoji || "")
-      .trim()
-      .slice(0, 12);
+    const emoji = cleanEmoji(msg.emoji);
     if (!rId || !msgId || !emoji) return;
     const room = await loadExistingRoom(rId);
     if (!room) return;
@@ -1185,17 +1180,7 @@ export async function handleReactionToggle(
           where: { targetType: "ROOM_MESSAGE", targetId: msgId },
           select: { emoji: true, userId: true },
         });
-        const agg: Record<string, { count: number; users: string[] }> = {};
-        for (const r of rows) {
-          if (!agg[r.emoji]) agg[r.emoji] = { count: 0, users: [] };
-          agg[r.emoji].count++;
-          if (agg[r.emoji].users.length < 12) agg[r.emoji].users.push(r.userId);
-        }
-        const reactions = Object.entries(agg).map(([e, v]) => ({
-          emoji: e,
-          count: v.count,
-          users: v.users,
-        }));
+        const reactions = tally(rows);
         target.reactions = reactions;
         broadcast(room, { type: "reaction:changed", roomId: rId, msgId, reactions });
       } catch (e) {

@@ -25,7 +25,7 @@ import {
  *  lines ("Online in Town Square") and last-seen notes; it was "Home Lobby". */
 export const SQUARE_NAME = "Town Square";
 import { randomUUID } from "node:crypto";
-import { type ReactionAgg } from "./chatHelpers";
+import { type ReactionAgg, tallyByMessage } from "./reactions";
 import { hostAvatar } from "./hostAvatar";
 import { lobbyLevelOf } from "./lobbyAccess";
 import { floodOn } from "./flood";
@@ -517,23 +517,10 @@ async function loadRoom(roomId: string): Promise<RoomState> {
           where: { targetType: "ROOM_MESSAGE", targetId: { in: msgIds } },
           select: { targetId: true, emoji: true, userId: true },
         });
-        const byMsg: Record<string, Record<string, { count: number; users: string[] }>> = {};
-        for (const rx of rxRows) {
-          if (!byMsg[rx.targetId]) byMsg[rx.targetId] = {};
-          if (!byMsg[rx.targetId][rx.emoji]) byMsg[rx.targetId][rx.emoji] = { count: 0, users: [] };
-          byMsg[rx.targetId][rx.emoji].count++;
-          if (byMsg[rx.targetId][rx.emoji].users.length < 12)
-            byMsg[rx.targetId][rx.emoji].users.push(rx.userId);
-        }
+        const byMsg = tallyByMessage(rxRows);
         for (const m of r.msgs) {
-          const agg = byMsg[m.id];
-          if (agg) {
-            m.reactions = Object.entries(agg).map(([emoji, v]) => ({
-              emoji,
-              count: v.count,
-              users: v.users,
-            }));
-          }
+          const reactions = byMsg.get(m.id);
+          if (reactions) m.reactions = reactions;
         }
       }
     } catch (e) {

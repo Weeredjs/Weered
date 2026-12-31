@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, afterAll } from "vitest";
 import { handleReactionToggle } from "../../src/sockets/messaging";
+import { fetchReactionsForTargets } from "../../src/lib/chatHelpers";
 import { prisma } from "../../src/lib/prisma";
 
 // DB-backed WS handler: same mock-socket harness as the unit WS tests, but run
@@ -105,5 +106,38 @@ describe("ws handleReactionToggle - emoji reactions (DB-backed)", () => {
       mkOpts(empty),
     );
     expect(await prisma.reaction.count({ where: { targetId: msgId } })).toBe(0);
+  });
+
+  it("takes only an emoji, and still counts text stored before that rule", async () => {
+    const uid = await newUser();
+    const msgId = "rxmsg_" + Math.floor(Math.random() * 1e9);
+    msgIds.push(msgId);
+    const room = mkRoom("r1", msgId, uid);
+    const ws = { user: { id: uid, name: "rx" } };
+    const react = (emoji: unknown) =>
+      handleReactionToggle(
+        ws,
+        { type: "reaction:toggle", roomId: "r1", msgId, emoji },
+        mkOpts(room),
+      );
+
+    for (const word of ["hello", "constructor", "__proto__", 7, { a: 1 }]) await react(word);
+    expect(await prisma.reaction.count({ where: { targetId: msgId } })).toBe(0);
+
+    const stored = { targetType: "ROOM_MESSAGE", targetId: msgId, userId: uid } as const;
+    await prisma.reaction.create({ data: { ...stored, emoji: "__proto__" } });
+    await react("👍");
+    const want = [
+      { emoji: "__proto__", count: 1, users: [uid] },
+      { emoji: "👍", count: 1, users: [uid] },
+    ];
+    const byEmoji = (a: any, b: any) => a.emoji.localeCompare(b.emoji);
+    expect([...broadcasts[0].reactions].sort(byEmoji)).toEqual([...want].sort(byEmoji));
+    const read = await fetchReactionsForTargets("ROOM_MESSAGE", [msgId]);
+    expect([...read[msgId]].sort(byEmoji)).toEqual([...want].sort(byEmoji));
+
+    // And the next question to the database is still answered.
+    expect(Object.keys(Object.prototype)).toEqual([]);
+    expect(await prisma.user.count({ where: { id: uid } })).toBe(1);
   });
 });

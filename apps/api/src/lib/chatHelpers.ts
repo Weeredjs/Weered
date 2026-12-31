@@ -1,8 +1,7 @@
 import { prisma } from "./prisma";
 import { log, swallow } from "./logger";
 import { blockedEitherWay } from "./blocks";
-
-export type ReactionAgg = { emoji: string; count: number; users: string[] };
+import { type ReactionAgg, tally, tallyByMessage } from "./reactions";
 
 // Chat/mention/reaction helpers extracted from index.ts (prisma + regex only).
 
@@ -79,18 +78,7 @@ export async function toggleReactionOnTarget(
       where: { targetType, targetId },
       select: { emoji: true, userId: true },
     });
-    const agg: Record<string, { count: number; users: string[] }> = {};
-    for (const r of rows) {
-      if (!agg[r.emoji]) agg[r.emoji] = { count: 0, users: [] };
-      agg[r.emoji].count++;
-      if (agg[r.emoji].users.length < 12) agg[r.emoji].users.push(r.userId);
-    }
-    const reactions: ReactionAgg[] = Object.entries(agg).map(([emoji, v]) => ({
-      emoji,
-      count: v.count,
-      users: v.users,
-    }));
-    return { ok: true, reactions };
+    return { ok: true, reactions: tally(rows) };
   } catch (e) {
     log.error("[reactionToggle]", e);
     return { ok: false, reason: "reaction_failed" };
@@ -108,21 +96,7 @@ export async function fetchReactionsForTargets(
       where: { targetType, targetId: { in: targetIds } },
       select: { targetId: true, emoji: true, userId: true },
     });
-    const nested: Record<string, Record<string, { count: number; users: string[] }>> = {};
-    for (const r of rows) {
-      if (!nested[r.targetId]) nested[r.targetId] = {};
-      if (!nested[r.targetId][r.emoji]) nested[r.targetId][r.emoji] = { count: 0, users: [] };
-      nested[r.targetId][r.emoji].count++;
-      if (nested[r.targetId][r.emoji].users.length < 12)
-        nested[r.targetId][r.emoji].users.push(r.userId);
-    }
-    for (const [mid, agg] of Object.entries(nested)) {
-      byMsg[mid] = Object.entries(agg).map(([e, v]) => ({
-        emoji: e,
-        count: v.count,
-        users: v.users,
-      }));
-    }
+    for (const [id, reactions] of tallyByMessage(rows)) byMsg[id] = reactions;
   } catch (e) {
     swallow(e);
   }

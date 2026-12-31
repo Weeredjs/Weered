@@ -12,6 +12,7 @@ import { STEPS, setupOf, preparedOf, firstDayPass, stopSetupMail } from "../lib/
 import { prisma } from "../lib/prisma";
 import { sendMail } from "../lib/email";
 import { swallow } from "../lib/logger";
+import { own } from "../lib/plainObjects";
 import { isOfficeFloor } from "../lib/officeFloors";
 import { applyRoster } from "../lib/floorRoster";
 import {
@@ -274,7 +275,7 @@ export default async function floorAffiliationRoutes(app: FastifyInstance, opts:
     const action = String((req.body as any)?.action || "");
     const a = readAff();
     const fp = floorPeople(a, f.id);
-    const p = fp.people[uid];
+    const p = own(fp.people, uid);
     if (!p) return reply.code(404).send({ ok: false, error: "not_found" });
     if (action === "approve") {
       // One firm per person: approving here takes them off any other floor.
