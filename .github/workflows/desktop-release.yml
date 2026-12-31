@@ -61,7 +61,7 @@ jobs:
       # job holds the updater signing key and a write token, and a moved tag
       # would run someone else's code with both (fan-out audit, 2026-11-13).
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
