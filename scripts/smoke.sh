@@ -64,6 +64,12 @@ check_shell() {
 }
 for p in /terms /privacy /guidelines /forgot-password /reset-password /verify-email; do check_bare "$p"; done
 check_shell /home
+# Live connections go to the API's own address. The pages' server answers a
+# request for one with the page (apps/web/lib/onlyPages.ts).
+code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 --http1.1 \
+  -H "Connection: Upgrade" -H "Upgrade: websocket" "$PUB/robots.txt")
+if [ "$code" = "200" ]; then ok "the pages' server answers with pages only"
+else fail "the pages' server didn't answer a request for a live connection ($code)"; fi
 
 hdr "TIER 1c — WHO RUNS THE SITE"
 # Built without the owner's settings, these pages name an invented person
