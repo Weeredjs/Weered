@@ -59,7 +59,7 @@ afterAll(async () => {
   await prisma.lobby.deleteMany({ where: { id: FLOOR } });
   await prisma.user.deleteMany({ where: { id: { in: users } } });
   await prisma.$disconnect();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
 it("answers for someone who asked", async () => {

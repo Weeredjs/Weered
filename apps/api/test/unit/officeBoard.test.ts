@@ -29,7 +29,7 @@ function add(notes: Note[], v: typeof host, body: string, i: number): Note[] {
 
 describe("office board", () => {
   let dir = "";
-  afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => dir && rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
   it("puts the host's notes on the wall and keeps a visitor's note between them and the host", () => {
     let notes: Note[] = [];

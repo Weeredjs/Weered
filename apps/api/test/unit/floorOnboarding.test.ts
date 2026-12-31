@@ -72,7 +72,7 @@ describe("onboarding mail", () => {
     );
   });
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     delete process.env.OFFICE_FLOORS_FILE;
     delete process.env.FLOOR_ONBOARDING_FILE;
     delete process.env.ONBOARDING_MAIL;

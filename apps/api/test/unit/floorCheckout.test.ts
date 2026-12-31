@@ -85,7 +85,7 @@ beforeAll(async () => {
   billing = await import("../../src/lib/officeFloorBilling");
 }, 60_000);
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   delete process.env.OFFICE_FLOORS_FILE;
   delete process.env.SBT_STRIPE_SECRET_KEY;
 });

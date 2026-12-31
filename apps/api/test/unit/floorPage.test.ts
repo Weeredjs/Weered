@@ -70,7 +70,7 @@ describe("a firm's public page", () => {
     people({ ana: confirmed });
   });
   afterAll(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     for (const k of ["FLOOR_PAGES_FILE", "FLOOR_AFFILIATIONS_FILE", "FLOOR_CALENDARS_FILE"])
       delete process.env[k];
     delete process.env.PRO_PROFILES_FILE;

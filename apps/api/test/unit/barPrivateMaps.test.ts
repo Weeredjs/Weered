@@ -30,7 +30,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   process.chdir(cwd);
-  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe("GET /bar/private-maps/:token/:file", () => {

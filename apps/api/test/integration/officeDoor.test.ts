@@ -84,7 +84,7 @@ describe("walk-ins", () => {
   afterAll(() => {
     if (prevFile === undefined) delete process.env.OFFICE_STATE_FILE;
     else process.env.OFFICE_STATE_FILE = prevFile;
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   });
   const set = (body: any, who = STAFF) =>
     app.inject({

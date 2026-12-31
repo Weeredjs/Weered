@@ -60,7 +60,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app.close();
   vi.unstubAllEnvs();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 beforeEach(() => {
   asked.length = 0;

@@ -20,7 +20,7 @@ const users = (...people: [string, boolean][]) =>
 
 describe("the office door rule", () => {
   let dir = "";
-  afterEach(() => dir && rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => dir && rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
   it("is open only for the walk-in office, walk-ins on, no visitor in", () => {
     expect(doorShouldBeLocked(WALKIN_OFFICE, { users: users(["eceb-host", false]) }, true)).toBe(

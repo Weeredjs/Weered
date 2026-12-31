@@ -97,7 +97,7 @@ describe("retention", () => {
     );
   });
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     for (const k of [
       "RETENTION_RUNS_FILE",
       "MATE_LOG_FILE",

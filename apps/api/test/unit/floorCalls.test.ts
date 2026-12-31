@@ -48,7 +48,7 @@ describe("asking a floor for a call", () => {
   }, 60_000);
   beforeEach(() => rmSync(process.env.FLOOR_CALLS_FILE!, { force: true }));
   afterAll(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     delete process.env.FLOOR_CALLS_FILE;
   });
   const offer = (on = true) => go("POST", "/offer", { id: "owner" }, { room: "town-hall", on });

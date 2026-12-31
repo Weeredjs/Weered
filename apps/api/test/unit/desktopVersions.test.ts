@@ -37,7 +37,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   delete process.env.DESKTOP_FILES_DIR;
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 /** Installers kept on the server, as they're laid out there. */
 function keep(...versions: string[]) {

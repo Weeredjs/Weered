@@ -41,7 +41,7 @@ beforeAll(() => {
   }
 });
 afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   for (const env of Object.keys(FILES)) delete process.env[env];
 });
 

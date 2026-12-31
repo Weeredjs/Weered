@@ -103,7 +103,7 @@ afterAll(async () => {
   vi.unstubAllEnvs();
   if (suites === undefined) delete process.env.OFFICE_SUITES;
   else process.env.OFFICE_SUITES = suites;
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 afterEach(() => void vi.useRealTimers());
 beforeEach(() => {

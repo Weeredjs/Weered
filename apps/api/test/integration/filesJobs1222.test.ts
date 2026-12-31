@@ -39,7 +39,7 @@ const as = (id: string) => ({ authorization: `Bearer ${testToken(id)}` });
 
 afterAll(async () => {
   vi.restoreAllMocks();
-  rmSync(home, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true, maxRetries: 5 });
   await prisma.report.deleteMany({ where: { reporterId: { in: users } } });
   await prisma.chatAttachment.deleteMany({ where: { id: { in: pictures } } });
   await prisma.blockedImageHash.deleteMany({ where: { phash: { contains: stamp } } });

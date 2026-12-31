@@ -15,7 +15,7 @@ describe("a firm's own floor", () => {
     process.env.OFFICE_SUITES = "ravelstone:demo:brokerage";
   });
   afterEach(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     delete process.env.OFFICE_FLOORS_FILE;
   });
 

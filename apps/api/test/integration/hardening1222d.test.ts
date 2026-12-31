@@ -61,7 +61,7 @@ beforeAll(() => {
 });
 afterAll(async () => {
   delete process.env.ROOM_ACCESS_FILE;
-  rmSync(dir.path, { recursive: true, force: true });
+  rmSync(dir.path, { recursive: true, force: true, maxRetries: 5 });
   await prisma.banAppeal.deleteMany({ where: { userId: { in: users } } });
   await prisma.notorietyEvent.deleteMany({ where: { userId: { in: users } } });
   await prisma.notification.deleteMany({ where: { userId: { in: users } } });

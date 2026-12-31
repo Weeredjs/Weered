@@ -25,7 +25,7 @@ import { rooms } from "../../src/lib/roomState";
 
 let dir = "";
 beforeEach(() => (dir = mkdtempSync(join(tmpdir(), "weered-gaps-"))));
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
 describe("a room's backlog", () => {
   const room = () => ({ msgs: [] as any[], pinnedMsgs: new Set<string>() });

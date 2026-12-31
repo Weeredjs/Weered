@@ -57,7 +57,7 @@ describe("a firm's own plan", () => {
     };
   });
   afterAll(() => {
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
     delete process.env.OFFICE_FLOORS_FILE;
     delete process.env.SBT_STRIPE_SECRET_KEY;
   });
