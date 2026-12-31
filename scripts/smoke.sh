@@ -327,11 +327,33 @@ for L in $(psql "$DBURL" -tAc "SELECT DISTINCT \"lobbyId\" FROM \"CommunityServe
 done
 
 hdr "TIER 8 — HOUSEKEEPING FINDINGS"
+# The clocks people book by. Provinces change their rules (British Columbia,
+# Alberta and Manitoba all stopped changing their clocks in 2026). The server
+# learns that with its other updates; Node carries a copy as old as that Node.
+ZONES=$(grep -oE '"America/[A-Za-z_]+"' "$(dirname "$0")/../apps/api/src/lib/officeBooking.ts" | tr -d '"' | sort -u)
+OLD_ZONES=$(
+  for Z in $ZONES; do
+    for M in 1 4 7 10; do
+      T=$(date -u -d "+$M months" +%s)
+      echo "$Z $T $(TZ=$Z date -d "@$T" +%H:%M)"
+    done
+  done | node -e '
+    const off = new Set();
+    for (const line of require("fs").readFileSync(0, "utf8").trim().split("\n")) {
+      const [timeZone, at, server] = line.split(" ");
+      const ours = new Intl.DateTimeFormat("en-GB", { timeZone, timeStyle: "short" });
+      if (ours.format(at * 1000) !== server) off.add(timeZone);
+    }
+    console.log([...off].join(" "));' 2>/dev/null
+) || OLD_ZONES="(couldn't compare)"
+if [ -z "$OLD_ZONES" ]; then ok "Node's time zones match the server's ($(wc -w <<<"$ZONES") checked)"
+else warn "Node's time zones are out of date for: $OLD_ZONES. Booking times there are an hour off part of the year until Node is updated."; fi
+
 # Detect the dual-DB situation
 OTHER_DB_USERS=$(PGPASSWORD=$(echo "$DBURL" | sed -E 's,.*://[^:]+:([^@]+)@.*,\1,') \
   psql -h 127.0.0.1 -U weered -d weered -tAc 'SELECT count(*) FROM "User";' 2>/dev/null)
 if [ -n "$OTHER_DB_USERS" ] && [ "$OTHER_DB_USERS" != "0" ]; then
-  warn "Stale 'weered' DB also populated ($OTHER_DB_USERS users). Active DB is '$ACTIVE_DB'. Worth dropping the unused 'weered' database when convenient."
+  ok "the old 'weered' database is still there ($OTHER_DB_USERS users); the live one is '$ACTIVE_DB'. Leave both alone."
 fi
 
 # ════════════════════════════════════════════════════════════════════════
