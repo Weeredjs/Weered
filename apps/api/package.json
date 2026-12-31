@@ -17,7 +17,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.39.0",
+    "@anthropic-ai/sdk": "^0.137.0",
     "@fastify/cookie": "^11.1.6",
     "@fastify/cors": "^10.1.0",
     "@fastify/rate-limit": "^10.3.0",
@@ -35,10 +35,10 @@
     "h3-js": "^4.5.0",
     "jsonwebtoken": "^9.0.3",
     "livekit-server-sdk": "^2.21.0",
-    "nodemailer": "^10.6.8",
+    "nodemailer": "^10.6.11",
     "nsfwjs": "^4.4.0",
     "pino": "^9.14.0",
-    "resend": "^6.50.0",
+    "resend": "^6.51.2",
     "sharp": "^0.35.6",
     "web-push": "^3.6.7",
     "ws": "^8.23.4",
@@ -46,14 +46,14 @@
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "25.2.3",
+    "@types/node": "25.9.13",
     "@types/ws": "^8.18.2",
     "@vitest/coverage-v8": "4.1.12",
     "esbuild": "^0.28.2",
     "prisma": "^5.22.0",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vitest": "^4.1.12"
   }
 }
