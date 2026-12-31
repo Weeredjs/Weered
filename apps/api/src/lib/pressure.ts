@@ -6,6 +6,7 @@ import { log, swallow } from "./logger";
 import { sendMail } from "./email";
 import { tellAiSpendTo } from "./aiSpend";
 import { floodSetting, setFlood } from "./flood";
+import { JOBS_EVERY_MS, makeJobWatch } from "./jobWatch";
 
 /**
  * The pressure watch (flood readiness 2026-11-02). Every 10 s: how late the
@@ -127,6 +128,12 @@ export function startPressureWatch(deps: { sockets: () => number }) {
   const lookAtDisk = () => void disk(diskLeftPct()).catch(swallow);
   setTimeout(lookAtDisk, 60_000).unref();
   setInterval(lookAtDisk, DISK_EVERY_MS).unref();
+
+  // The nightly jobs, every hour (lib/jobWatch.ts).
+  const jobs = makeJobWatch(alertGods);
+  const lookAtJobs = () => void jobs().catch(swallow);
+  setTimeout(lookAtJobs, 2 * 60_000).unref();
+  setInterval(lookAtJobs, JOBS_EVERY_MS).unref();
 }
 
 /**
