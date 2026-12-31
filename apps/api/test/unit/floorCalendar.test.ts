@@ -42,14 +42,16 @@ describe("a floor's calendar", () => {
   it("opens its slots in its own zone", () => {
     const f = floorCal(empty(), "x", "X");
     applyFloorSettings(f, { tz: "America/Vancouver", leadHours: 0 });
-    // Monday 2027-01-04, 08:00 Pacific = 16:00 UTC.
-    const now = Date.parse("2027-01-04T08:00:00Z");
+    // A Monday in July: British Columbia and Alberta stopped changing their
+    // clocks in 2026, and an older Node still sets them back for the winter.
+    const now = Date.parse("2027-07-05T08:00:00Z");
     const first = openSlots(asStore(f), now)[0];
-    expect(first).toBe("2027-01-04T17:00:00.000Z"); // 9:00 Pacific
+    expect(first).toBe("2027-07-05T16:00:00.000Z"); // 9:00 Pacific
   });
 
   it("says the time in the floor's zone", () => {
-    expect(whenIn("2027-01-04T17:00:00.000Z", "America/Vancouver")).toMatch(/9:00 a\.m\. Pacific$/);
+    expect(whenIn("2027-07-05T16:00:00.000Z", "America/Vancouver")).toMatch(/9:00 a\.m\. Pacific$/);
+    expect(whenIn("2027-07-05T16:00:00.000Z", "America/Edmonton")).toMatch(/10:00 a\.m\. Alberta$/);
     expect(whenIn("2027-01-04T17:00:00.000Z")).toMatch(/1:00 p\.m\. Atlantic$/);
   });
 });

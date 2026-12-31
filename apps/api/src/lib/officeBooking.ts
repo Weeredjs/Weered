@@ -42,7 +42,8 @@ export const ZONES: Record<string, string> = table({
   "America/Toronto": "Eastern",
   "America/Winnipeg": "Central",
   "America/Regina": "Saskatchewan",
-  "America/Edmonton": "Mountain",
+  // Its own time all year since November 2026, no longer Mountain in winter.
+  "America/Edmonton": "Alberta",
   "America/Vancouver": "Pacific",
   "America/Whitehorse": "Yukon",
 });

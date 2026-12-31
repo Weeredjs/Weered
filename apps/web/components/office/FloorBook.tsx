@@ -42,7 +42,7 @@ const ZONES: Array<[string, string]> = [
   ["America/Toronto", "Eastern"],
   ["America/Winnipeg", "Central"],
   ["America/Regina", "Saskatchewan"],
-  ["America/Edmonton", "Mountain"],
+  ["America/Edmonton", "Alberta"],
   ["America/Vancouver", "Pacific"],
   ["America/Whitehorse", "Yukon"],
 ];
