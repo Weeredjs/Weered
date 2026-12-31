@@ -2,6 +2,10 @@
 // removing an inner one ("<scr<script>ipt>") can't survive a single pass.
 // Mirrors apps/api/src/lib/htmlText.ts; entity decoding stays with each caller.
 
+/** The letter behind a numbered entity ("&#8217;"). A number past the last
+ *  letter there is would throw, and take the whole page with it. */
+export const entityLetter = (n: number): string => (n <= 0x10ffff ? String.fromCodePoint(n) : "");
+
 export function stripTags(html: string): string {
   let prev: string;
   let out = html;

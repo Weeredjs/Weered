@@ -8,3 +8,14 @@ Object.preventExtensions(Object.prototype);
 export function own<T>(rec: Record<string, T> | null | undefined, name: string): T | undefined {
   return rec && Object.hasOwn(rec, name) ? rec[name] : undefined;
 }
+
+/** A table of ours that gets looked up by a name somebody sent. It answers to
+ *  what it holds and to nothing else, so `if (!TABLE[name])` and `name in TABLE`
+ *  mean what they say. */
+export function table<T extends object>(rows: T): T {
+  return Object.assign(Object.create(null), rows);
+}
+
+/** A name every object already answers to. Nobody gets one as the address of a
+ *  lobby or a room, or as a username: both apps keep things under those. */
+export const isBuiltInName = (name: string): boolean => name in Object.prototype;

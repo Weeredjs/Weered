@@ -44,6 +44,10 @@ function stripTagsOnce(html: string): string {
   }
 }
 
+// A number past the last letter there is ("&#99999999;") would throw, and take
+// the rest of the page or feed it came in with it.
+const letter = (n: number) => (n <= 0x10ffff ? String.fromCodePoint(n) : "");
+
 export function decodeEntities(s: string): string {
   return s
     .replaceAll("&lt;", "<")
@@ -51,8 +55,8 @@ export function decodeEntities(s: string): string {
     .replaceAll("&quot;", '"')
     .replaceAll("&apos;", "'")
     .replaceAll("&nbsp;", " ")
-    .replaceAll(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(Number.parseInt(h, 16)))
-    .replaceAll(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replaceAll(/&#x([0-9a-fA-F]+);/g, (_, h) => letter(Number.parseInt(h, 16)))
+    .replaceAll(/&#(\d+);/g, (_, n) => letter(Number(n)))
     .replaceAll("&amp;", "&"); // must be last
 }
 

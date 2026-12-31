@@ -217,7 +217,7 @@ export default function CharacterSheet({ roomId, lobbyId }: { roomId: string; lo
   ) {
     if (!lobbyId) return;
     try {
-      await fetch(`${apiBase}/lobbies/${lobbyId}/dice/roll`, {
+      await fetch(`${apiBase}/lobbies/${encodeURIComponent(lobbyId)}/dice/roll`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ expression, ...(meta || {}) }),

@@ -28,6 +28,7 @@ import { swallow } from "../lib/logger";
 import { hasLobbyPerm } from "../lib/lobbyPerms";
 import { logLobbyAudit } from "../lib/lobbyAudit";
 import { BoundedMap } from "../lib/boundedMap";
+import { table } from "../lib/plainObjects";
 
 const CACHE_MS = 20_000;
 const FETCH_MS = 8_000;
@@ -171,7 +172,7 @@ const UPPER = new Set([
 /** Tokens whose correct form is neither lower, Title, nor UPPER. Racing people
  *  notice these — a board that prints "Mclaren Mp412c" reads as software that
  *  has never seen the game. */
-const FIXUPS: Record<string, string> = {
+const FIXUPS: Record<string, string> = table({
   mclaren: "McLaren",
   mp412c: "MP4-12C",
   "650s": "650S",
@@ -190,7 +191,7 @@ const FIXUPS: Record<string, string> = {
   nurburgring: "Nürburgring",
   "935": "935",
   ks: "",
-};
+});
 
 function titleise(s: string): string {
   return s

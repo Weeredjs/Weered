@@ -7,6 +7,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { writeJsonFile } from "./jsonStore";
+import { table } from "./plainObjects";
 
 export const TZ = "America/Halifax";
 export const BOOKING_FILE = () =>
@@ -35,7 +36,7 @@ export type Settings = {
 };
 
 /** Canada's zones, by the name people use (a floor's calendar, 2026-12-05). */
-export const ZONES: Record<string, string> = {
+export const ZONES: Record<string, string> = table({
   "America/St_Johns": "Newfoundland",
   "America/Halifax": "Atlantic",
   "America/Toronto": "Eastern",
@@ -44,7 +45,7 @@ export const ZONES: Record<string, string> = {
   "America/Edmonton": "Mountain",
   "America/Vancouver": "Pacific",
   "America/Whitehorse": "Yukon",
-};
+});
 
 export type Booking = {
   id: string;

@@ -13,6 +13,7 @@ import { decodeEntities, stripTags } from "./htmlText";
 import { elementBlocks, findTags, firstInner, readCapped, tagAttrs } from "./htmlScan";
 import { swallow } from "./logger";
 import { sharedReads } from "./sharedRead";
+import { table } from "./plainObjects";
 
 export type GameNewsItem = {
   title: string;
@@ -31,7 +32,7 @@ export type GameNewsItem = {
 
 type Game = { name: string; steam?: number; words: string[] };
 /** The games with a news stage, by the key the web asks for. */
-export const NEWS_GAMES: Record<string, Game> = {
+export const NEWS_GAMES: Record<string, Game> = table({
   destiny2: { name: "Destiny 2", steam: 1085660, words: ["Destiny 2"] },
   division2: { name: "The Division 2", steam: 2221490, words: ["Division 2"] },
   eve: { name: "EVE Online", steam: 8500, words: ["EVE Online"] },
@@ -44,7 +45,7 @@ export const NEWS_GAMES: Record<string, Game> = {
   dota2: { name: "Dota 2", steam: 570, words: ["Dota 2"] },
   pubg: { name: "PUBG", steam: 578080, words: ["PUBG"] },
   gta6: { name: "GTA 6", words: ["GTA 6", "GTA VI", "Grand Theft Auto VI"] },
-};
+});
 
 const PRESS = [
   { source: "IGN", url: "https://feeds.feedburner.com/ign/games-all" },

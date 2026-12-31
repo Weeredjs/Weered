@@ -27,6 +27,12 @@ describe("the renewal appeal form", () => {
     expect(r.input.grounds).toEqual(["large_claim", "trend"]);
   });
 
+  it("takes only tones and grounds from its own lists", () => {
+    expect(readAppeal({ ...FORM, tone: "constructor" }).ok).toBe(false);
+    const r = readAppeal({ ...FORM, grounds: ["toString", "trend"] });
+    expect(r.ok && r.input.grounds).toEqual(["trend"]);
+  });
+
   it("asks for a line and the grounds", () => {
     expect(readAppeal({ ...FORM, lines: [] })).toMatchObject({ ok: false });
     expect(readAppeal({ ...FORM, grounds: [], detail: "" })).toMatchObject({ ok: false });

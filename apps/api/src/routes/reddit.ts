@@ -2,10 +2,11 @@ import type { FastifyInstance } from "fastify";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { BoundedMap } from "../lib/boundedMap";
 import { elementBlocks, findTags, firstInner, readCapped, tagAttrs } from "../lib/htmlScan";
+import { table } from "../lib/plainObjects";
 
-const ALLOWED_SUBS: Record<string, string> = {
+const ALLOWED_SUBS: Record<string, string> = table({
   gta6: "GTA6",
-};
+});
 
 type RedditPost = {
   id: string;

@@ -148,8 +148,7 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       const raw = typeof body.username === "string" ? body.username : "";
       let name = (raw || "").trim().slice(0, 32);
       if (!name) {
-        const suf = Math.floor(Math.random() * 9000 + 1000);
-        name = `Guest-${suf}`;
+        name = `Guest-${randomInt(1000, 10000)}`;
       }
       const usernameKey = name.toLowerCase();
       const u = await prisma.user.upsert({

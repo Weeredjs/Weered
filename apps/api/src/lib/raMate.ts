@@ -10,6 +10,7 @@
 // Keep FLOOR_MAP true to the screens: when a control moves, move it here.
 
 import { ownerName } from "./owner";
+import { table } from "./plainObjects";
 
 export const GUIDE = `Your floor in five steps
 Your floor is live the moment you pay. It has its own address, carries your firm's name, and belongs to you. These five steps make it yours, and most people finish in fifteen minutes. The checklist on your floor ticks each one off as you go.
@@ -42,7 +43,7 @@ export const FLOOR_MAP = `Where things are on a firm's floor (Reply All):
 - Accounts: everyone signs in; the only way in without an account is a guest pass. Reply All is free for people; a firm's floor is $100 a month or $1,000 a year.`;
 
 /** The only pages Mate may link to. Keys are what the model writes. */
-export const LINKS: Record<string, { label: string; href: (floor: string) => string }> = {
+export const LINKS: Record<string, { label: string; href: (floor: string) => string }> = table({
   guide: { label: "Setup guide", href: () => "https://replyall.group/help/floor" },
   "guide-look": {
     label: "Guide: logo and colours",
@@ -82,7 +83,7 @@ export const LINKS: Record<string, { label: string; href: (floor: string) => str
   pricing: { label: "Pricing", href: () => "https://replyall.group/pricing" },
   contact: { label: "Contact us", href: () => "https://replyall.group/contact" },
   guidelines: { label: "Community guidelines", href: () => "https://replyall.group/guidelines" },
-};
+});
 
 /** Mate's instructions. The floor goes by its address, which is letters, digits
  *  and hyphens. Its name isn't in them: its owner writes that, and nothing an

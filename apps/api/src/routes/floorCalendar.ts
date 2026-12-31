@@ -46,6 +46,7 @@ import {
   type FloorBooking,
   type FloorCal,
   type Rsvp,
+  reminderLine,
 } from "../lib/floorCalendar";
 
 const ORIGIN = "https://replyall.group";
@@ -313,9 +314,8 @@ async function mailBookingReminder(
   const subject = soon
     ? `Starting in 15 minutes: ${cal.hostName}`
     : `${capital(dayWord(b.start, tz))} at ${timeIn(b.start, tz)}: ${cal.hostName}`;
-  const line = soon
-    ? `Your time with <b>${esc(cal.hostName)}</b> starts at <b>${esc(timeIn(b.start, tz))}</b>. Come up to the floor.`
-    : `A reminder: you meet <b>${esc(cal.hostName)}</b> ${dayWord(b.start, tz)} at <b>${esc(timeIn(b.start, tz))}</b>.`;
+  const bold = (s: string) => `<b>${esc(s)}</b>`;
+  const [day, at] = [dayWord(b.start, tz), timeIn(b.start, tz)];
   await mail({
     to: b.email,
     floor: f.name,
@@ -323,10 +323,14 @@ async function mailBookingReminder(
     subject,
     html: letter(
       f.name,
-      [`Hi ${esc(first(b.name))},`, line, button(comeIn(f.id, b.pass), `Go to ${f.name}`)],
+      [
+        `Hi ${esc(first(b.name))},`,
+        reminderLine(soon, bold(cal.hostName), bold(at), day),
+        button(comeIn(f.id, b.pass), `Go to ${f.name}`),
+      ],
       `Can't make it? Reply to this email, or <a href="${esc(`${bookUrl(f.id)}?cancel=${b.key}`)}" style="color:#5b6b80">cancel the booking</a>.`,
     ),
-    text: `Hi ${first(b.name)},\n\n${line.replace(/<[^>]+>/g, "")}\n\nThe floor: ${comeIn(f.id, b.pass)}\n\nCan't make it? Reply to this email.`,
+    text: `Hi ${first(b.name)},\n\n${reminderLine(soon, cal.hostName, at, day)}\n\nThe floor: ${comeIn(f.id, b.pass)}\n\nCan't make it? Reply to this email.`,
   });
 }
 

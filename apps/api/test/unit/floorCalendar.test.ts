@@ -5,6 +5,7 @@ import {
   asStore,
   dueReminders,
   floorCal,
+  reminderLine,
   whenIn,
   type CalFile,
 } from "../../src/lib/floorCalendar";
@@ -64,6 +65,17 @@ describe("reminders", () => {
     expect(dueReminders(start, start - 2 * H, {}, start - 12 * 60_000)).toEqual(["soon"]);
     expect(dueReminders(start, start - 10 * 60_000, {}, start - 5 * 60_000)).toEqual([]);
     expect(dueReminders(start, start - 2 * H, {}, start + 60_000)).toEqual([]);
+  });
+});
+
+describe("the reminder's sentence", () => {
+  it("keeps the host's name as written in the plain text", () => {
+    expect(reminderLine(false, "Lee & Sons", "2:30 p.m. Atlantic", "tomorrow")).toBe(
+      "A reminder: you meet Lee & Sons tomorrow at 2:30 p.m. Atlantic.",
+    );
+    expect(reminderLine(true, "Lee & Sons", "2:30 p.m. Atlantic", "today")).toBe(
+      "Your time with Lee & Sons starts at 2:30 p.m. Atlantic. Come up to the floor.",
+    );
   });
 });
 

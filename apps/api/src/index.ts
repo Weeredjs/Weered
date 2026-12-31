@@ -188,7 +188,7 @@ import handoverRoutes from "./routes/handover";
 import { seedSyntheticActivity, capturePublicActivity } from "./lib/publicActivity";
 import { WebSocketServer } from "ws";
 import cors from "@fastify/cors";
-import { randomBytes } from "crypto";
+import { randomInt } from "crypto";
 import { RoomRole } from "@prisma/client";
 import {
   canAccessStaff,
@@ -496,9 +496,8 @@ async function resolveUserId(raw: string): Promise<string> {
 
 const ROOM_ALPH = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 function shortRoomId(len = 6): string {
-  const b = randomBytes(len);
   let out = "";
-  for (let i = 0; i < len; i++) out += ROOM_ALPH[b[i] % ROOM_ALPH.length];
+  for (let i = 0; i < len; i++) out += ROOM_ALPH[randomInt(ROOM_ALPH.length)];
   return out;
 }
 

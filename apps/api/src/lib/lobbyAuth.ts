@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { GlobalRole, LobbyRole } from "@prisma/client";
 import { type AuthedUser } from "./roomState";
 import { onStandInName } from "./standInName";
+import { isBuiltInName } from "./plainObjects";
 
 // Role/permission helpers (staff + lobby owner/mod). Extracted from
 // index.ts so the authorization logic is importable + unit-testable.
@@ -73,6 +74,7 @@ export async function isNameReserved(
   // The names the site makes up itself (a deleted account, a visitor, someone
   // new from Google or Discord): taken first, they stopped that being made.
   if (scope !== "LOBBY" && /^(deleted_|guest_|[gd]_\d{8,})/i.test(name.trim())) return true;
+  if (isBuiltInName(name.trim())) return true;
   const normalized = name.toLowerCase().replaceAll(/[^a-z0-9]/g, "");
   if (!normalized) return false;
   const match = await prisma.reservedName.findFirst({

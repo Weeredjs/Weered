@@ -2,6 +2,7 @@ import { log } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import { BoundedMap } from "../lib/boundedMap";
+import { table } from "../lib/plainObjects";
 
 export default async function pubgRoutes(app: FastifyInstance) {
   const PUBG_API_BASE = "https://api.pubg.com";
@@ -230,7 +231,7 @@ export default async function pubgRoutes(app: FastifyInstance) {
     },
   );
 
-  const LEADERBOARD_SHARD_MAP: Record<string, string> = {
+  const LEADERBOARD_SHARD_MAP: Record<string, string> = table({
     steam: "pc-na",
     pc: "pc-na",
     xbox: "xbox-na",
@@ -243,7 +244,7 @@ export default async function pubgRoutes(app: FastifyInstance) {
     "xbox-eu": "xbox-eu",
     "psn-na": "psn-na",
     "psn-eu": "psn-eu",
-  };
+  });
 
   app.get(
     "/pubg/leaderboard/:platform/:mode",

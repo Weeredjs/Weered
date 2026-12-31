@@ -172,6 +172,13 @@ export function timeIn(iso: string, tz?: string): string {
   return `${time} ${zoneName(zone)}`;
 }
 
+/** A visitor's reminder in one sentence. The mail's page gets the name and the
+ *  time in bold; its plain text gets them as they are. */
+export const reminderLine = (soon: boolean, host: string, at: string, day: string): string =>
+  soon
+    ? `Your time with ${host} starts at ${at}. Come up to the floor.`
+    : `A reminder: you meet ${host} ${day} at ${at}.`;
+
 /** "today" or "tomorrow", by the floor's own clock. The day-before note goes
  *  out late after a stop, and used to say "tomorrow" on the day itself. */
 export function dayWord(iso: string, tz?: string, now = Date.now()): "today" | "tomorrow" {

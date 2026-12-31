@@ -1,4 +1,4 @@
-import { stripTags } from "@/lib/stripTags";
+import { entityLetter, stripTags } from "@/lib/stripTags";
 
 export const runtime = "nodejs";
 
@@ -21,10 +21,19 @@ function stripHtml(html: string): string {
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
     .replaceAll("&quot;", '"')
-    .replaceAll(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number.parseInt(n, 10)))
+    .replaceAll(/&#(\d+);/g, (_, n) => entityLetter(Number.parseInt(n, 10)))
     .replaceAll("&amp;", "&")
     .replaceAll(/\s+/g, " ")
     .trim();
+}
+
+/** Reddit's own pages: a post that only links to one of those is the post. */
+function onReddit(href: string): boolean {
+  try {
+    return /(^|\.)reddit\.com$/i.test(new URL(href).hostname);
+  } catch {
+    return true;
+  }
 }
 
 function parseAtomEntries(feed: string): any[] {
@@ -76,7 +85,7 @@ function parseAtomEntries(feed: string): any[] {
     const hrefMatches = [...content.matchAll(/href="([^"]+)"/gi)];
     for (const hm of hrefMatches) {
       const href = hm[1];
-      if (!href.includes("reddit.com") && href.startsWith("http")) {
+      if (/^https?:\/\//i.test(href) && !onReddit(href)) {
         url = href;
         break;
       }

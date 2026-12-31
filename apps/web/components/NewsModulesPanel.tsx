@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import ModuleTabBar from "./ModuleTabBar";
 import { onActivate } from "@/lib/a11y";
-import { stripTags } from "@/lib/stripTags";
+import { entityLetter, stripTags } from "@/lib/stripTags";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -47,8 +47,8 @@ function stripHtml(s: string): string {
     .replaceAll("&gt;", ">")
     .replaceAll("&quot;", '"')
     .replaceAll("&apos;", "'")
-    .replaceAll(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(Number.parseInt(h, 16)))
-    .replaceAll(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replaceAll(/&#x([0-9a-fA-F]+);/g, (_, h) => entityLetter(Number.parseInt(h, 16)))
+    .replaceAll(/&#(\d+);/g, (_, n) => entityLetter(Number(n)))
     .replaceAll("&amp;", "&")
     .replaceAll(/\s+/g, " ")
     .trim();

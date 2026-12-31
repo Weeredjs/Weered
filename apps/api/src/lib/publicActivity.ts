@@ -1,4 +1,5 @@
 import { BoundedMap } from "./boundedMap";
+import { table } from "./plainObjects";
 export type PublicActivity = {
   id: string;
   ts: number;
@@ -35,7 +36,7 @@ export function getActivity(limit = 30): PublicActivity[] {
   return BUFFER.slice(-limit).reverse();
 }
 
-const ROLE_BY_LOBBY: Record<string, string[]> = {
+const ROLE_BY_LOBBY: Record<string, string[]> = table({
   dnd: ["a wizard", "a rogue", "a paladin", "a ranger", "a bard", "a cleric"],
   fakeout: ["a trader", "a desk", "a whale", "a degen", "a swing trader"],
   windrose: ["a hunter", "a bounty seeker"],
@@ -54,7 +55,7 @@ const ROLE_BY_LOBBY: Record<string, string[]> = {
   marathon: ["a runner"],
   hq: ["a regular"],
   news: ["a reader"],
-};
+});
 export function anonymousFor(lobbyId?: string): string {
   const key = String(lobbyId || "").toLowerCase();
   const pool = ROLE_BY_LOBBY[key];

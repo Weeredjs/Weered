@@ -4,7 +4,9 @@
 // carrier's underwriter. Nothing typed is stored or logged. Figures come only
 // from the broker; missing ones stay as [brackets].
 
-export const APPEAL_GROUNDS = {
+import { table } from "./plainObjects";
+
+export const APPEAL_GROUNDS = table({
   large_claim: "A large claim that has ended or won't recur, or belongs in pooling",
   trend: "The trend assumption is higher than the group's own experience or the market",
   tlr: "The target loss ratio (expenses, tax, profit) is too high for this group",
@@ -15,13 +17,13 @@ export const APPEAL_GROUNDS = {
   history: "A long, profitable history with the carrier (surplus, no deficit)",
   design: "Plan changes the client is prepared to make",
   market: "The client is prepared to take the plan to market",
-} as const;
+} as const);
 export type AppealGround = keyof typeof APPEAL_GROUNDS;
 
-export const APPEAL_TONES = {
+export const APPEAL_TONES = table({
   collaborative: "Collaborative: asking for a revised offer",
   firm: "Firm: the client will market the plan without a revised offer",
-} as const;
+} as const);
 export type AppealTone = keyof typeof APPEAL_TONES;
 
 export type AppealLine = { line: string; asked: string; target: string };

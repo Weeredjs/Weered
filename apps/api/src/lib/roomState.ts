@@ -9,6 +9,7 @@ import { FATHOM_PRESENCE, FATHOM_USER } from "./fathomAgent";
 import { doorShouldBeLocked, myOfficeShouldBeLocked, walkInsOn } from "./officeDoor";
 import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "./myOffice";
 import { privacyOf } from "./officeRoomAccess";
+import { isBuiltInName } from "./plainObjects";
 import { restoreOfficeRow } from "./officeRows";
 import {
   hasSeat,
@@ -302,7 +303,7 @@ export function normalizeRoomId(input: string): string {
       break;
     }
   }
-  if (s.startsWith("lobby:")) return "";
+  if (s.startsWith("lobby:") || isBuiltInName(s)) return "";
   return s.length > ROOM_ID_MAX ? "" : s;
 }
 

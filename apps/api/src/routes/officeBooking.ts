@@ -351,8 +351,9 @@ async function mailNudge(b: Booking) {
 }
 
 const sameKey = (a: string, b?: string) => {
-  if (!b || a.length !== b.length) return false;
-  return timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  if (!b) return false;
+  const [x, y] = [Buffer.from(a), Buffer.from(b)];
+  return x.length === y.length && timingSafeEqual(x, y);
 };
 
 /** A plain page for the one-click links, in ECEB's letter look. Its script
@@ -679,7 +680,7 @@ export default async function officeBookingRoutes(app: FastifyInstance, opts: Op
 <p><textarea id="dn" placeholder="A line to ${esc(first)} (optional)"></textarea></p>
 <p><button class="q" data-do="decline">Tell ${esc(first)}</button></p></div>
 </div>`;
-    return sendPage(reply, 200, pageHtml(`${b.name}, ${when}`, body, POST_SCRIPT(k)));
+    return sendPage(reply, 200, pageHtml(`${b.name}, ${when}`, body, POST_SCRIPT(b.decideKey!)));
   });
 
   app.post(
@@ -743,7 +744,7 @@ export default async function officeBookingRoutes(app: FastifyInstance, opts: Op
     const body = `<div id="main"><h1>${esc(whenPlain(start))} Atlantic<span data-local="${esc(start)}"></span></h1>
 <p>With ${esc(ownerName())}, ${esc(officeFirm())}. ${esc(String(store.settings.slotMin))} minutes, in the office: no app, no sign-in.</p>
 <p><button data-do="take" data-start="${esc(start)}">Book it</button></p></div>`;
-    return sendPage(reply, 200, pageHtml("Book this time", body, POST_SCRIPT(k)));
+    return sendPage(reply, 200, pageHtml("Book this time", body, POST_SCRIPT(b.offerKey!)));
   });
 
   app.post(

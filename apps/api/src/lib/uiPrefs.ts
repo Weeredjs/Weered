@@ -4,6 +4,8 @@
 // browser and the desktop app agree. Everything a client sends is
 // whitelisted here; unknown keys and bad values are dropped.
 
+import { table } from "./plainObjects";
+
 export const UI_THEMES = [
   "nebula",
   "press",
@@ -58,7 +60,7 @@ export const UI_INTERESTS = ["work", "community", "games", "place"] as const;
 // section sits in which region, and blocks. The web client cleans every
 // block's settings again when it reads them; here the shape is checked and
 // the size bounded.
-const SHELL_CORES: Record<string, readonly string[]> = {
+const SHELL_CORES: Record<string, readonly string[]> = table({
   card: ["left"],
   nav: ["left"],
   presence: ["left"],
@@ -94,7 +96,7 @@ const SHELL_CORES: Record<string, readonly string[]> = {
   create: ["home", "left", "right"],
   change: ["home", "left", "right"],
   homechat: ["home", "left", "right"],
-};
+});
 export const SHELL_BLOCK_TYPES = [
   "welcome",
   "links",

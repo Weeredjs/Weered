@@ -8,12 +8,13 @@ import type { AffFile } from "./floorAffiliation";
 import { cleanEmail } from "./officeBooking";
 import { officeFloors } from "./officeFloors";
 import { plain, tags, webAddress } from "./proProfile";
+import { table } from "./plainObjects";
 
 export const FLOOR_PAGES_FILE = () =>
   process.env.FLOOR_PAGES_FILE || "/opt/weered/floor-pages.json";
 
 /** Where a firm serves, in the order people list them: coast to coast. */
-export const PLACES: Record<string, string> = {
+export const PLACES: Record<string, string> = table({
   BC: "British Columbia",
   AB: "Alberta",
   SK: "Saskatchewan",
@@ -27,7 +28,7 @@ export const PLACES: Record<string, string> = {
   YT: "Yukon",
   NT: "Northwest Territories",
   NU: "Nunavut",
-};
+});
 
 export type FloorPage = {
   on: boolean;

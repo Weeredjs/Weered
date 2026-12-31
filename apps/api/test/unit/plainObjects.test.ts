@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { own } from "../../src/lib/plainObjects";
+import { isBuiltInName, own, table } from "../../src/lib/plainObjects";
 
 // The parent every plain object shares (lib/plainObjects.ts).
 describe("the parent every plain object shares", () => {
@@ -42,5 +42,43 @@ describe("own", () => {
       expect(own(rec as Record<string, unknown>, name)).toBeUndefined();
     expect(own(undefined, "sam")).toBeUndefined();
     expect(own(null, "sam")).toBeUndefined();
+  });
+});
+
+// Our own tables, looked up by a name somebody sent.
+describe("table", () => {
+  const T: Record<string, string> = table({ a: "A", b: "B" });
+  it("answers to what it holds and to nothing else", () => {
+    expect(T.a).toBe("A");
+    expect(Object.keys(T)).toEqual(["a", "b"]);
+    expect(JSON.stringify(T)).toBe('{"a":"A","b":"B"}');
+    for (const name of ["constructor", "__proto__", "toString", "c"]) {
+      expect(T[name]).toBeUndefined();
+      expect(name in T).toBe(false);
+    }
+  });
+
+  it("holds for the tables people's words reach", async () => {
+    const { cleanSettings, defaultSettings } = await import("../../src/lib/officeBooking");
+    const { gameNews } = await import("../../src/lib/gameNews");
+    const set = cleanSettings({ tz: "America/Regina" }, defaultSettings());
+    expect(set.tz).toBe("America/Regina");
+    expect(cleanSettings({ tz: "constructor" }, set).tz).toBe("America/Regina");
+    expect(await gameNews("constructor")).toBeNull();
+  });
+});
+
+describe("names nobody gets", () => {
+  it("knows the ones every object answers to", () => {
+    for (const name of ["constructor", "__proto__", "valueOf"])
+      expect(isBuiltInName(name)).toBe(true);
+    for (const name of ["construction", "proto", "sam", "gta6"])
+      expect(isBuiltInName(name)).toBe(false);
+  });
+
+  it("keeps them from lobbies and from people", async () => {
+    const { isNameReserved } = await import("../../src/lib/lobbyAuth");
+    expect(await isNameReserved("constructor", "LOBBY")).toBe(true);
+    expect(await isNameReserved("__proto__", "USERNAME")).toBe(true);
   });
 });

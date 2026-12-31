@@ -12,6 +12,11 @@ describe("normalizeRoomId and the retired lobby: form", () => {
     expect(normalizeRoomId("  lobby:gta6  ")).toBe("");
   });
 
+  it("refuses a name every object answers to, however it is encoded", () => {
+    for (const id of ["constructor", "__proto__", "%5F%5Fproto%5F%5F", " toString "])
+      expect(normalizeRoomId(id)).toBe("");
+  });
+
   it("leaves real room ids alone", () => {
     expect(normalizeRoomId("lobby")).toBe("lobby");
     expect(normalizeRoomId("gta6")).toBe("gta6");
