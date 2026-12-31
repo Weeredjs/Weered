@@ -1,0 +1,21 @@
+Speech to text in the host's own browser, for meeting transcripts on Reply All
+(components/room/RoomRecording.tsx, lib/transcribe.ts, worker.js here).
+Everything below is served from /asr/ on our own server; the browser asks no
+other site for anything while transcribing. Fetched 2026-12-10.
+
+transformers.min.js
+  @huggingface/transformers 4.3.2, dist/transformers.min.js (npm registry).
+  Apache License 2.0. https://github.com/huggingface/transformers.js
+
+ort/ort-wasm-simd-threaded.asyncify.mjs, ort/ort-wasm-simd-threaded.asyncify.wasm
+  onnxruntime-web 1.31.0-dev.20260914-8d85527a0, dist/ (npm registry), the
+  version transformers 4.3.2 asks for. MIT License. https://github.com/microsoft/onnxruntime
+
+models/onnx-community/whisper-base.en/
+  https://huggingface.co/onnx-community/whisper-base.en (the config, tokenizer
+  and preprocessor files, and onnx/encoder_model_quantized.onnx and
+  onnx/decoder_model_merged_quantized.onnx). OpenAI's Whisper base.en,
+  converted to ONNX. MIT License.
+
+Only worker.js and this file are in the repository. The rest (about 105 MB) is
+copied to /opt/weered/apps/web/public/asr on the server before a deploy.

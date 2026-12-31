@@ -1,0 +1,298 @@
+/* =====================================================================
+   HOME ON A SHORT WINDOW — a laptop's
+   =====================================================================
+   On a desk monitor Home ends at the foot of the window: the news, the
+   lobbies going past, then the build cards beside the chat. A laptop's
+   window is a third shorter and used to cut that last row across the middle.
+   Each step below takes height from what can give it, so the row still ends
+   at the foot. Heights are Home's own pixels (the Size setting zooms them).
+
+   The front row of stories gets what the rest leaves it: 100cqh less the
+   news' own frame, the lobbies and the last row. Change the height of one of
+   those and change the sum with it. --home-said is what's been announced.
+   A phone lists everything and scrolls, so it isn't measured. */
+.weered-home-view {
+  padding-bottom: 8px;
+}
+@media (min-width: 761px) {
+  .weered-home-view {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+  }
+  .weered-home-view > * {
+    flex-shrink: 0;
+  }
+  /* What's left of the window under a new member's welcome. */
+  .weered-home-fit {
+    container: home-view / size;
+    flex: 1 0 0;
+    padding-bottom: 8px;
+  }
+  /* The same 8px once more, for when it does have to scroll. */
+  .weered-home-grid {
+    padding-bottom: 8px;
+  }
+}
+/* On the smallest that welcome is one line and its two buttons. */
+@media (min-width: 761px) and (max-height: 660px) {
+  .ftp-face,
+  .ftp-more {
+    display: none;
+  }
+}
+.home-news .home-news-tile.is-spill {
+  display: none;
+}
+.home-news:has(> .home-news-said) {
+  --home-said: 46px;
+}
+
+/* ── A little short: 1536x864 and up ─────────────────────────────────── */
+@container home-view (max-height: 889px) {
+  @container home-news (min-width: 961px) {
+    .home-news-front {
+      height: clamp(200px, 100cqh - 580px - var(--home-said, 0px), clamp(246px, 16cqw, 380px));
+    }
+  }
+  .is-half .has-mine .home-build-line {
+    display: none;
+  }
+  /* One line of ways in; what doesn't fit is in the composer they open. */
+  .is-half .home-build-lobby .home-build-row {
+    max-height: 35px;
+    overflow: hidden;
+  }
+}
+
+/* ── A laptop: two stories a side, a lower strip ─────────────────────── */
+@container home-view (max-height: 785px) {
+  .weered-shell-slot-home > .home-news {
+    margin-top: 10px;
+    padding: 6px 10px 10px;
+  }
+  .home-news-head {
+    min-height: 26px;
+    margin-bottom: 5px;
+  }
+  .home-news-head h2 {
+    font-size: 21px;
+  }
+  .home-news-side > :nth-child(3) {
+    display: none;
+  }
+  .home-news .home-news-tile.is-spill {
+    display: flex;
+  }
+  @container home-news (min-width: 601px) {
+    .home-news-front {
+      gap: 10px;
+      height: clamp(150px, 100cqh - 516px - var(--home-said, 0px), 200px);
+    }
+    /* The words take more of a lower picture. */
+    .is-lead > .home-news-pic::after {
+      background: linear-gradient(
+        180deg,
+        rgba(6, 5, 14, 0) 6%,
+        rgba(6, 5, 14, 0.82) 58%,
+        rgba(6, 5, 14, 0.95) 100%
+      );
+    }
+    .is-lead > .home-news-words {
+      padding: 10px 14px;
+    }
+    .is-lead .home-news-title {
+      font-size: 18px;
+    }
+    .is-lead .home-news-play {
+      top: 32%;
+      width: 40px;
+      height: 40px;
+    }
+    .is-lead .home-news-play::after {
+      border-width: 8px 0 8px 14px;
+    }
+  }
+  /* A narrower Home: the big one and two beside it. */
+  @container home-news (min-width: 601px) and (max-width: 960px) {
+    .home-news-front {
+      grid-template-areas: "lead a";
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .home-news-side ~ .home-news-side {
+      display: none;
+    }
+  }
+
+  .weered-drift {
+    --drift-h: 84px;
+    height: calc(var(--drift-h) + 22px);
+  }
+  .weered-shell-slot-home .weered-drift {
+    margin-top: 8px;
+  }
+
+  .is-half .home-build-wrap {
+    padding-top: 12px;
+  }
+  .weered-shell-slot-home .weered-chathere-hold {
+    min-height: max(290px, var(--chat-room, 0px));
+  }
+  .weered-chathere-hold .weered-chathere {
+    top: 12px;
+  }
+  .weered-chathere-hold .weered-chathere-head {
+    padding: 7px 14px;
+  }
+  /* The tools beside the message box, not under it. */
+  .weered-chathere-hold .weered-say {
+    flex-direction: row;
+    align-items: center;
+  }
+  .weered-chathere-hold .weered-say > input {
+    flex: 1;
+    order: 1;
+    min-width: 0;
+  }
+  .weered-chathere-hold .weered-say-tools {
+    display: contents;
+  }
+  .weered-chathere-hold .weered-say-gap {
+    display: none;
+  }
+  .weered-chathere-hold .weered-say-tools > button:last-child {
+    order: 2;
+  }
+}
+
+/* ── A smaller one (1080p at 125%): the last row a size down ─────────── */
+@container home-view (max-height: 699px) {
+  @container home-news (min-width: 601px) {
+    .home-news-front {
+      height: clamp(136px, 100cqh - 466px - var(--home-said, 0px), 200px);
+    }
+  }
+  .is-half .home-build {
+    gap: 10px;
+  }
+  .is-half .home-build-body {
+    gap: 6px;
+    padding: 9px 18px;
+  }
+  .is-half :is(.home-build-lobby, .home-build-shell).has-mine .home-build-body {
+    padding-bottom: 42px;
+  }
+  .is-half .home-build-line,
+  .is-half .has-mine.home-build-lobby .home-build-row {
+    display: none;
+  }
+  .is-half .has-mine .home-build-sketch {
+    max-width: 108px;
+  }
+  /* A narrow card keeps its title to one line. */
+  @container (max-width: 520px) {
+    .is-half .home-build-title {
+      font-size: 20px;
+    }
+    .is-half .home-build-lobby .home-build-body {
+      max-width: 78%;
+    }
+  }
+  .weered-shell-slot-home .weered-chathere-hold {
+    min-height: max(260px, var(--chat-room, 0px));
+  }
+  .weered-chathere-hold .weered-square-tags {
+    display: none;
+  }
+}
+
+/* ── The smallest: 1366x768, 1080p at 150% ───────────────────────────── */
+@container home-view (max-height: 609px) {
+  .weered-shell-slot-home > .home-news {
+    margin-top: 8px;
+    padding: 5px 9px 9px;
+  }
+  .home-news-head {
+    min-height: 24px;
+    margin-bottom: 4px;
+  }
+  @container home-news (min-width: 601px) {
+    .home-news-front {
+      gap: 9px;
+      height: clamp(96px, 100cqh - 396px - var(--home-said, 0px), 200px);
+    }
+    .home-news-tile.is-row .home-news-words {
+      gap: 2px;
+      padding: 4px 10px;
+    }
+    .home-news-tile.is-row .home-news-title {
+      font-size: 12.5px;
+    }
+    .is-lead .home-news-title {
+      font-size: 17px;
+    }
+    .is-lead .home-news-play {
+      top: 8px;
+      right: 8px;
+      left: auto;
+      width: 28px;
+      height: 28px;
+      transform: none;
+    }
+    .is-lead .home-news-play::after {
+      border-width: 6px 0 6px 10px;
+    }
+  }
+  .weered-drift {
+    --drift-h: 66px;
+    height: calc(var(--drift-h) + 16px);
+  }
+  .weered-shell-slot-home .weered-drift {
+    margin-top: 5px;
+  }
+  .weered-drift-info {
+    bottom: 7px;
+  }
+  .weered-drift-logo {
+    width: 30px;
+    height: 30px;
+  }
+  .is-half .home-build-wrap {
+    padding-top: 9px;
+  }
+  .weered-chathere-hold .weered-chathere {
+    top: 9px;
+  }
+  /* The look card: its buttons beside its name. */
+  .is-half .home-build-shell .home-build-body {
+    flex-flow: row wrap;
+    align-content: center;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0 16px;
+    max-width: none;
+  }
+  .is-half .home-build-shell .home-build-row {
+    margin-top: 0;
+    padding-top: 0;
+  }
+  .is-half .home-build-shell .home-build-sketch {
+    display: none;
+  }
+  .weered-shell-slot-home .weered-chathere-hold {
+    min-height: max(244px, var(--chat-room, 0px));
+  }
+}
+/* Room for one line of a story's title. */
+@container home-view (max-height: 529px) {
+  @container home-news (min-width: 601px) {
+    .home-news-tile.is-row .home-news-title {
+      -webkit-line-clamp: 1;
+    }
+    .is-lead .home-news-play {
+      top: 6px;
+      width: 22px;
+      height: 22px;
+    }
+  }
+}

@@ -1,0 +1,46 @@
+name: Desktop Check
+
+# The desktop app compiles on Linux too. Only a release built it there, so a
+# library that no longer did was found out half way through 0.1.12 (2026-12-22).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/src-tauri/**"
+      - ".github/workflows/desktop-check.yml"
+  pull_request:
+    paths:
+      - "apps/desktop/src-tauri/**"
+      - ".github/workflows/desktop-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Compiles on Linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+
+      - name: Cache Rust target dir
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: "apps/desktop/src-tauri -> target"
+
+      - name: Install Linux webview deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Compile
+        run: cargo check --locked --manifest-path apps/desktop/src-tauri/Cargo.toml

@@ -1,0 +1,38 @@
+@import "tailwindcss";
+/* globals.css split into concern files 2026-05-31 (byte-safe; same source
+   order -> identical cascade). Original preserved at globals.css.prebak.
+   Add new rules to the matching styles/*.css file, NOT here. */
+@import "./styles/00-base.css";
+@import "./styles/01-fonts.css";
+@import "./styles/10-themes.css";
+@import "./styles/20-dock-rails.css";
+@import "./styles/30-broadcast-retint.css";
+@import "./styles/40-core-layout.css";
+@import "./styles/42-bar.css";
+@import "./styles/43-phone.css";
+@import "./styles/44-boot.css";
+@import "./styles/50-sections.css";
+@import "./styles/51-start.css";
+@import "./styles/52-home.css";
+@import "./styles/52-home-news.css";
+@import "./styles/52-home-short.css";
+@import "./styles/53-guide.css";
+@import "./styles/54-build.css";
+@import "./styles/55-auth.css";
+@import "./styles/56-looks.css";
+@import "./styles/57-ops.css";
+@import "./styles/58-lobby-cards.css";
+@import "./styles/59-familiar.css";
+@import "./styles/60-lobby-themes.css";
+@import "./styles/70-marketing-seo.css";
+@import "./styles/80-chrome-min.css";
+@import "./styles/90-desktop-chrome.css";
+@import "./styles/95-nebula.css";
+@import "./styles/96-nebula-panels.css";
+@import "./styles/97-shell-design.css";
+@import "./styles/98-nebula-structure.css";
+@import "./styles/99-nebula-blizzard.css";
+@import "./styles/99-nebula-bars.css";
+@import "./styles/99-nebula-buttons.css";
+@import "./styles/99-nebula-frames.css";
+@import "./styles/99-nebula-afloat.css";

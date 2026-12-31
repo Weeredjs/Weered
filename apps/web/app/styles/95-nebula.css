@@ -1,0 +1,1141 @@
+/* =====================================================================
+   NEBULA — Weered's glass-and-starfield site theme
+   =====================================================================
+   One layout, six colourways (data-weered-palette: violet, ocean, ember,
+   aurora, and the colourless graphite and void). Every colour derives from
+   channels written as space-separated RGB so `rgb(var(--nb-a) / .3)` works:
+     --nb-a    accent          --nb-b     deep accent     --nb-c  second glow
+     --nb-ink  card glass      --nb-ink-2 columns, sheets
+     --nb-on   text on an accent fill     --nb-mute muted text
+   lib/uiPrefs.ts PALETTES carries the same values for the setup preview.
+
+   The sky itself is components/NebulaSky.tsx (clouds, aurora, parallax
+   stars, twinkles, shooting stars); this file paints it and everything
+   floating over it: three glass columns (left rail, centre canvas, right
+   rail) whose cards share one language — rounded glass, a lit hairline on
+   top, small-caps labels, pill buttons, accent glow on what is active.
+
+   Scope: html[data-weered-theme="nebula"] minus themed lobbies
+   (data-weered-lobby), which keep their own skin. The trailing :not(#nb)
+   matches every <html> and adds an id's weight, so each rule here outranks
+   the minimal-chrome stylesheet (80-chrome-min.css), whose slanted banners,
+   textures and squared corners Nebula replaces wholesale. Without it any
+   chrome-min selector one notch more specific (its :has() banners) won. */
+
+/* ── Tokens ───────────────────────────────────────────────────────────── */
+html[data-weered-theme="nebula"] {
+  --nb-a: 139 92 246;
+  --nb-b: 124 58 237;
+  --nb-c: 49 46 129;
+  --nb-hi: #c4b5fd;
+  --nb-bg: #07060f;
+  --nb-ink: 13 11 28;
+  --nb-ink-2: 9 7 20;
+  --nb-on: #fff;
+  --nb-mute: 203 200 230;
+}
+html[data-weered-theme="nebula"][data-weered-palette="ocean"] {
+  --nb-a: 56 189 248;
+  --nb-b: 2 132 199;
+  --nb-c: 30 58 138;
+  --nb-hi: #bae6fd;
+  --nb-bg: #040a12;
+  --nb-ink: 8 15 28;
+  --nb-ink-2: 5 10 20;
+  --nb-mute: 190 210 230;
+}
+html[data-weered-theme="nebula"][data-weered-palette="ember"] {
+  --nb-a: 251 146 60;
+  --nb-b: 234 88 12;
+  --nb-c: 127 29 29;
+  --nb-hi: #fed7aa;
+  --nb-bg: #0d0705;
+  --nb-ink: 24 13 10;
+  --nb-ink-2: 16 9 7;
+  --nb-mute: 232 208 196;
+}
+html[data-weered-theme="nebula"][data-weered-palette="aurora"] {
+  --nb-a: 52 211 153;
+  --nb-b: 5 150 105;
+  --nb-c: 76 29 149;
+  --nb-hi: #a7f3d0;
+  --nb-bg: #040d0b;
+  --nb-ink: 8 21 19;
+  --nb-ink-2: 5 14 13;
+  --nb-mute: 196 226 214;
+}
+/* The colourless pair. Graphite is a mid grey; Void is near black. Their
+   accent is silver, so text on an accent fill turns dark (--nb-on). */
+html[data-weered-theme="nebula"][data-weered-palette="graphite"] {
+  --nb-a: 214 218 226;
+  --nb-b: 138 144 156;
+  --nb-c: 96 101 114;
+  --nb-hi: #f1f3f6;
+  --nb-bg: #2c2e34;
+  --nb-ink: 66 69 78;
+  --nb-ink-2: 52 55 62;
+  --nb-on: #15161a;
+  --nb-mute: 206 209 216;
+}
+html[data-weered-theme="nebula"][data-weered-palette="void"] {
+  --nb-a: 226 228 233;
+  --nb-b: 120 124 134;
+  --nb-c: 44 46 54;
+  --nb-hi: #f4f5f7;
+  --nb-bg: #040405;
+  --nb-ink: 17 17 20;
+  --nb-ink-2: 9 9 11;
+  --nb-on: #0b0b0d;
+  --nb-mute: 196 198 204;
+}
+
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) {
+  --weered-bg: var(--nb-bg);
+  --weered-panel: rgb(var(--nb-ink) / 0.78);
+  --weered-panel2: rgb(var(--nb-ink-2) / 0.86);
+  --weered-border: rgb(var(--nb-a) / 0.18);
+  --weered-border2: rgb(var(--nb-a) / 0.32);
+  --weered-bd: rgb(var(--nb-a) / 0.18);
+  --weered-bd2: rgb(var(--nb-a) / 0.32);
+  --weered-text: rgb(248 247 255 / 0.96);
+  --weered-muted: rgb(var(--nb-mute) / 0.66);
+  /* !important: chrome-min pins these to purple with !important at the root
+     (and again on the Burner), which leaked violet into every colourway. */
+  --weered-accent: rgb(var(--nb-a)) !important;
+  --weered-accent-1: rgb(var(--nb-a));
+  --weered-accent-2: rgb(var(--nb-b));
+  --weered-accent-bg: rgb(var(--nb-a) / 0.16) !important;
+  --weered-accent-ring: rgb(var(--nb-a) / 0.38) !important;
+  --weered-accent-text: var(--nb-hi) !important;
+  --weered-accent-grad: linear-gradient(135deg, rgb(var(--nb-a)), rgb(var(--nb-b)));
+  --weered-user-panel-accent: rgb(var(--nb-b) / 0.45);
+  --weered-user-panel-bg: rgb(var(--nb-ink) / 0.7);
+  --weered-scrollbar-track: transparent;
+  --weered-scrollbar-thumb: rgb(var(--nb-a) / 0.22);
+  --weered-scrollbar-thumb-hover: rgb(var(--nb-a) / 0.4);
+  /* Shared surfaces */
+  --nb-glass:
+    linear-gradient(180deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.012)),
+    rgb(var(--nb-ink) / 0.6);
+  --nb-line: rgb(var(--nb-a) / 0.2);
+  --nb-font: var(--font-rajdhani), "Rajdhani", system-ui, sans-serif;
+  --nb-shadow: 0 18px 44px -26px rgb(var(--nb-b) / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+@property --nb-spin {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+/* ── The sky (components/NebulaSky.tsx) ───────────────────────────────── */
+.nb-sky {
+  display: none;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) {
+  background: var(--nb-bg) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) body {
+  background: transparent !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .nb-sky {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 50% 120%, rgb(var(--nb-c) / 0.35), transparent 60%), var(--nb-bg);
+}
+.nb-sky > * {
+  position: absolute;
+  pointer-events: none;
+}
+/* Pointer parallax (NebulaSky sets --mx/--my). `translate` stacks with the
+   drift animations, which own `transform`. Nearer layers lean further. */
+.nb-sky {
+  --mx: 0;
+  --my: 0;
+}
+.nb-cloud,
+.nb-aurora,
+.nb-stars-far,
+.nb-stars-near,
+.nb-sparkles {
+  transition: translate 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.nb-cloud {
+  translate: calc(var(--mx) * -34px) calc(var(--my) * -34px);
+}
+.nb-aurora {
+  translate: calc(var(--mx) * -20px) calc(var(--my) * -14px);
+}
+.nb-stars-far {
+  translate: calc(var(--mx) * -8px) calc(var(--my) * -8px);
+}
+.nb-stars-near {
+  translate: calc(var(--mx) * -18px) calc(var(--my) * -18px);
+}
+.nb-sparkles {
+  translate: calc(var(--mx) * -28px) calc(var(--my) * -28px);
+}
+html[data-weered-reduce-motion="1"] .nb-sky > * {
+  translate: none !important;
+}
+.nb-cloud {
+  width: 78vmax;
+  height: 78vmax;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  will-change: transform;
+}
+.nb-cloud-1 {
+  left: -28vmax;
+  top: -34vmax;
+  background: radial-gradient(
+    closest-side,
+    rgb(var(--nb-b) / 0.62),
+    rgb(var(--nb-b) / 0.18) 55%,
+    transparent 72%
+  );
+  animation: nb-cloud-1 38s ease-in-out infinite alternate;
+}
+.nb-cloud-2 {
+  right: -30vmax;
+  top: -18vmax;
+  background: radial-gradient(
+    closest-side,
+    rgb(var(--nb-c) / 0.85),
+    rgb(var(--nb-c) / 0.25) 55%,
+    transparent 72%
+  );
+  animation: nb-cloud-2 52s ease-in-out infinite alternate;
+}
+.nb-cloud-3 {
+  left: 18vw;
+  bottom: -46vmax;
+  background: radial-gradient(
+    closest-side,
+    rgb(var(--nb-a) / 0.32),
+    rgb(var(--nb-b) / 0.12) 55%,
+    transparent 72%
+  );
+  animation: nb-cloud-3 64s ease-in-out infinite alternate;
+}
+.nb-aurora {
+  left: -25%;
+  right: -25%;
+  top: 6%;
+  height: 42vh;
+  background: linear-gradient(
+    100deg,
+    transparent 8%,
+    rgb(var(--nb-a) / 0.14) 28%,
+    rgb(var(--nb-c) / 0.32) 46%,
+    rgb(var(--nb-b) / 0.2) 62%,
+    transparent 86%
+  );
+  filter: blur(42px);
+  mix-blend-mode: screen;
+  transform: skewY(-9deg);
+  animation: nb-aurora 24s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.nb-stars {
+  will-change: transform;
+}
+.nb-stars-far {
+  inset: -560px;
+  background-image:
+    radial-gradient(circle at 60px 110px, rgb(255 255 255 / 0.7) 0 0.8px, transparent 1.6px),
+    radial-gradient(circle at 330px 40px, rgb(255 255 255 / 0.55) 0 0.7px, transparent 1.4px),
+    radial-gradient(circle at 470px 380px, rgb(var(--nb-a) / 0.8) 0 0.9px, transparent 1.8px),
+    radial-gradient(circle at 210px 470px, rgb(255 255 255 / 0.6) 0 0.8px, transparent 1.6px),
+    radial-gradient(circle at 520px 210px, rgb(255 255 255 / 0.5) 0 0.7px, transparent 1.4px),
+    radial-gradient(circle at 141px 289px, rgb(255 255 255 / 0.45) 0 0.6px, transparent 1.2px),
+    radial-gradient(circle at 411px 133px, rgb(255 255 255 / 0.45) 0 0.6px, transparent 1.2px),
+    radial-gradient(circle at 300px 520px, rgb(var(--nb-a) / 0.6) 0 0.6px, transparent 1.2px),
+    radial-gradient(circle at 18px 380px, rgb(255 255 255 / 0.4) 0 0.6px, transparent 1.2px);
+  background-size: 560px 560px;
+  animation: nb-drift-far 240s linear infinite;
+}
+.nb-stars-near {
+  inset: -320px;
+  background-image:
+    radial-gradient(circle at 23px 41px, rgb(255 255 255 / 0.9) 0 0.8px, transparent 1.5px),
+    radial-gradient(circle at 81px 197px, rgb(255 255 255 / 0.75) 0 0.7px, transparent 1.4px),
+    radial-gradient(circle at 142px 89px, rgb(255 255 255 / 0.65) 0 0.7px, transparent 1.4px),
+    radial-gradient(circle at 211px 263px, rgb(255 255 255 / 0.85) 0 0.8px, transparent 1.5px),
+    radial-gradient(circle at 263px 132px, rgb(255 255 255 / 0.6) 0 0.7px, transparent 1.4px),
+    radial-gradient(circle at 177px 15px, rgb(255 255 255 / 0.55) 0 0.6px, transparent 1.2px),
+    radial-gradient(circle at 52px 278px, rgb(255 255 255 / 0.7) 0 0.7px, transparent 1.4px),
+    radial-gradient(circle at 300px 226px, rgb(var(--nb-a) / 0.95) 0 0.9px, transparent 1.7px),
+    radial-gradient(circle at 236px 58px, rgb(var(--nb-a) / 0.75) 0 0.7px, transparent 1.4px);
+  background-size: 320px 320px;
+  animation: nb-drift-near 90s linear infinite;
+}
+.nb-sparkles,
+.nb-shooting {
+  inset: 0;
+}
+.nb-sparkles i {
+  position: absolute;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 6px 1px rgb(255 255 255 / 0.85),
+    0 0 16px 3px rgb(var(--nb-a) / 0.7);
+  opacity: 0.2;
+  animation: nb-twinkle var(--d) ease-in-out var(--dl) infinite;
+}
+/* A four-point glint on each bright star */
+.nb-sparkles i::before,
+.nb-sparkles i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--s) * 7);
+  height: 1px;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.85), transparent);
+}
+.nb-sparkles i::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.nb-shooting i {
+  position: absolute;
+  width: 170px;
+  height: 2px;
+  border-radius: 2px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, transparent, rgb(var(--nb-a) / 0.55) 55%, #fff);
+  box-shadow: 0 0 10px rgb(var(--nb-a) / 0.6);
+  opacity: 0;
+  animation: nb-shoot var(--d) linear var(--dl) infinite;
+}
+.nb-vignette {
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(0 0 0 / 0.5) 100%);
+}
+@keyframes nb-cloud-1 {
+  from {
+    transform: translate3d(-4%, -3%, 0) scale(1) rotate(0deg);
+  }
+  to {
+    transform: translate3d(9%, 7%, 0) scale(1.2) rotate(28deg);
+  }
+}
+@keyframes nb-cloud-2 {
+  from {
+    transform: translate3d(4%, 0, 0) scale(1.08) rotate(0deg);
+  }
+  to {
+    transform: translate3d(-12%, 9%, 0) scale(0.9) rotate(-24deg);
+  }
+}
+@keyframes nb-cloud-3 {
+  from {
+    transform: translate3d(0, 5%, 0) scale(0.94);
+  }
+  to {
+    transform: translate3d(10%, -9%, 0) scale(1.16) rotate(16deg);
+  }
+}
+@keyframes nb-aurora {
+  from {
+    transform: skewY(-9deg) translate3d(-7%, 0, 0) scaleY(0.85);
+    opacity: 0.7;
+  }
+  to {
+    transform: skewY(-6deg) translate3d(7%, 4%, 0) scaleY(1.15);
+    opacity: 1;
+  }
+}
+@keyframes nb-drift-near {
+  to {
+    transform: translate3d(-320px, 320px, 0);
+  }
+}
+@keyframes nb-drift-far {
+  to {
+    transform: translate3d(-560px, 560px, 0);
+  }
+}
+@keyframes nb-twinkle {
+  0%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.6);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+@keyframes nb-shoot {
+  0% {
+    opacity: 0;
+    transform: rotate(145deg) translateX(0) scaleX(0.35);
+  }
+  1.5% {
+    opacity: 1;
+  }
+  7% {
+    opacity: 0;
+    transform: rotate(145deg) translateX(var(--len)) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(145deg) translateX(var(--len)) scaleX(1);
+  }
+}
+@keyframes nb-spin {
+  to {
+    --nb-spin: 360deg;
+  }
+}
+/* Starfield off keeps the clouds and aurora, drops the stars. */
+html[data-weered-stars="off"] .nb-stars,
+html[data-weered-stars="off"] .nb-sparkles,
+html[data-weered-stars="off"] .nb-shooting {
+  display: none;
+}
+/* The sky holds still unless Moving sky is on (Change your drip): the clouds,
+   the aurora and the star field stay put, no star shoots and nothing leans with
+   the pointer. The bright stars still twinkle. Still, it's one picture: with
+   will-change left on, the star sheets alone held a screen's worth of graphics
+   memory ten times over, and in the phone app, which is allowed far less than a
+   browser, panels came up blank. */
+html:not([data-weered-sky-motion="on"]) :is(.nb-cloud, .nb-aurora, .nb-stars) {
+  animation: none !important;
+  will-change: auto !important;
+}
+/* Moving, in the phone app: the clouds drift and the star sheets don't. */
+html[data-phone-app] .nb-stars {
+  animation: none !important;
+  will-change: auto !important;
+}
+html:not([data-weered-sky-motion="on"]) .nb-sky > * {
+  translate: none !important;
+}
+html:not([data-weered-sky-motion="on"]) .nb-shooting {
+  display: none;
+}
+/* The app's own Reduce motion setting writes "1" (and "0" when off), and so
+   does Light effects (lib/displaySettings.ts). */
+html[data-weered-reduce-motion="1"] .nb-sky *,
+html[data-weered-reduce-motion="1"] .nb-sky *::before,
+html[data-weered-reduce-motion="1"] .nb-sky *::after,
+html[data-weered-light="1"] .nb-sky *,
+html[data-weered-light="1"] .nb-sky *::before,
+html[data-weered-light="1"] .nb-sky *::after {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nb-sky *,
+  .nb-sky *::before,
+  .nb-sky *::after {
+    animation: none !important;
+  }
+}
+
+/* ── Frame: three glass columns over the sky ──────────────────────────── */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-shell {
+  background: transparent !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-shell::before,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-shell::after {
+  display: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-left,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-right {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.008)),
+    rgb(var(--nb-ink-2) / 0.52) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  border: 1px solid rgb(var(--nb-a) / 0.16) !important;
+  border-radius: 22px !important;
+  box-shadow:
+    0 26px 70px -30px rgb(0 0 0 / 0.95),
+    inset 0 1px 0 rgb(255 255 255 / 0.06) !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--nb-a) / 0.28) transparent;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-left::-webkit-scrollbar,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-right::-webkit-scrollbar {
+  width: 5px;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-left::-webkit-scrollbar-track,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-right::-webkit-scrollbar-track {
+  background: transparent;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-left::-webkit-scrollbar-thumb,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-right::-webkit-scrollbar-thumb {
+  background: rgb(var(--nb-a) / 0.28);
+  border-radius: 99px;
+}
+/* The centre canvas: same glass, no blur (it is the big one), a lit edge. */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) main.weered-center {
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgb(var(--nb-b) / 0.12), transparent 60%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.03), rgb(255 255 255 / 0.006)),
+    rgb(var(--nb-ink-2) / 0.36) !important;
+  border: 1px solid rgb(var(--nb-a) / 0.14) !important;
+  border-radius: 22px !important;
+  box-shadow:
+    0 30px 90px -40px rgb(0 0 0 / 0.95),
+    inset 0 1px 0 rgb(255 255 255 / 0.05) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  main.weered-center
+  > .weered-center-body
+  > div {
+  background: transparent !important;
+}
+
+/* ── Shared pieces ────────────────────────────────────────────────────── */
+/* A card: glass, lit hairline along the top. */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-left-section,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-presence,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-section,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-settings-section,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .home-pulse {
+  position: relative !important;
+  background: var(--nb-glass) !important;
+  border: 1px solid var(--nb-line) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--nb-shadow) !important;
+  overflow: hidden !important;
+  clip-path: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-left-section::before,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-presence::before,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-section::before,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-settings-section::before,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .home-pulse::before {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 14% !important;
+  right: 14% !important;
+  bottom: auto !important;
+  width: auto !important;
+  height: 1px !important;
+  background: linear-gradient(90deg, transparent, rgb(var(--nb-a) / 0.95), transparent) !important;
+  clip-path: none !important;
+  opacity: 0.75 !important;
+  border-radius: 0 !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-left-section::after,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-presence::after,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-section::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* Small-caps labels: every section title in both rails. */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-left-section
+  > .weered-left-title,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-presence
+  > .weered-presence-head,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  > div:first-child,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  .weered-rr-section-title {
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  clip-path: none !important;
+  box-shadow: none !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  color: rgb(255 255 255 / 0.5) !important;
+  opacity: 1 !important;
+  font-family: var(--nb-font) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.16em !important;
+  text-transform: uppercase !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-left-section
+  > .weered-left-title,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-presence
+  > .weered-presence-head {
+  padding: 13px 14px 6px !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  > div:first-child {
+  padding: 0 2px !important;
+  margin-bottom: 10px !important;
+  justify-content: space-between !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  .weered-rr-section-title {
+  padding: 0 !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-presence-title {
+  font: inherit !important;
+  color: inherit !important;
+  letter-spacing: inherit !important;
+  text-transform: inherit !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-presence-head
+  .weered-presence-sub {
+  margin-left: auto;
+  color: rgb(255 255 255 / 0.35) !important;
+  font-size: 10.5px !important;
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+}
+
+/* Fields */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  .weered-presence-search,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-right, .weered-overlay-panel-right)
+  .weered-rr-search {
+  width: calc(100% - 20px) !important;
+  margin: 4px 10px 6px !important;
+  padding: 9px 12px !important;
+  border-radius: 11px !important;
+  border: 1px solid rgb(255 255 255 / 0.1) !important;
+  background: rgb(0 0 0 / 0.32) !important;
+  color: #fff !important;
+  font-family: var(--nb-font) !important;
+  font-size: 14px !important;
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-right, .weered-overlay-panel-right)
+  .weered-rr-search {
+  width: 100% !important;
+  margin: 0 0 8px !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  .weered-presence-search::placeholder,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-right, .weered-overlay-panel-right)
+  .weered-rr-search::placeholder {
+  color: rgb(255 255 255 / 0.38) !important;
+  text-transform: none !important;
+  letter-spacing: 0.02em !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-shell input:focus,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-shell textarea:focus,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-afloat input:focus,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-sheet input:focus,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-sheet select:focus {
+  outline: none !important;
+  border-color: rgb(var(--nb-a) / 0.6) !important;
+  box-shadow: 0 0 0 3px rgb(var(--nb-a) / 0.18) !important;
+}
+
+/* Pill buttons: primary (accent gradient) and ghost (glass). */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .home-btn,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-primary,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-join,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-invite,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rail-close,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-chat-fullscreen-cta,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-sheet-btn,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-btn {
+  clip-path: none !important;
+  border-radius: 999px !important;
+  font-family: var(--nb-font) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  text-transform: none !important;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    box-shadow 0.18s,
+    transform 0.18s !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .home-btn {
+  padding: 8px 18px !important;
+  font-size: 13px !important;
+  height: auto !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .home-btn-primary,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-join,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  > div:first-child
+  .weered-rr-primary {
+  border: 1px solid rgb(255 255 255 / 0.22) !important;
+  background: linear-gradient(135deg, rgb(var(--nb-a)), rgb(var(--nb-b))) !important;
+  color: var(--nb-on) !important;
+  box-shadow:
+    0 8px 22px -8px rgb(var(--nb-a) / 0.85),
+    inset 0 1px 0 rgb(255 255 255 / 0.22) !important;
+}
+/* Invite rides next to Join on friend rows: a glass pill, green for "come here". */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-invite {
+  border: 1px solid rgb(34 197 94 / 0.4) !important;
+  background: rgb(34 197 94 / 0.12) !important;
+  color: rgb(167 243 208) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-invite:hover:not(:disabled) {
+  border-color: rgb(34 197 94 / 0.75) !important;
+  box-shadow: 0 0 18px -4px rgb(34 197 94 / 0.7) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-join,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-invite {
+  padding: 3px 10px !important;
+  font-size: 11px !important;
+  line-height: 1.45 !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .home-btn-ghost,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rail-close,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-chat-fullscreen-cta,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-sheet-btn,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-btn {
+  border: 1px solid rgb(var(--nb-a) / 0.4) !important;
+  background: rgb(var(--nb-a) / 0.1) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .home-btn:hover,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-primary:hover,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-join:hover,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rail-close:hover,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-chat-fullscreen-cta:hover,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-sheet-btn:hover,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgb(var(--nb-a) / 0.8) !important;
+  box-shadow: 0 0 22px -4px rgb(var(--nb-a) / 0.75) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  > div:first-child
+  .weered-rr-primary {
+  height: auto !important;
+  padding: 3px 12px !important;
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+  clip-path: none !important;
+  border-radius: 999px !important;
+  font-family: var(--nb-font) !important;
+  text-transform: none !important;
+  letter-spacing: 0.04em !important;
+}
+
+/* ── Left rail ────────────────────────────────────────────────────────── */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-left-inner {
+  padding: 12px 10px 12px 12px !important;
+  gap: 12px !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-left-section,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-presence {
+  margin: 0 !important;
+  padding: 0 0 8px !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-left-section
+  > *:not(.weered-left-title),
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-presence
+  > *:not(.weered-presence-head) {
+  margin-right: 0 !important;
+  margin-top: 2px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+/* The ID card, with a slow light running round its edge. */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-usercorner {
+  margin: 0 !important;
+  border-radius: 18px !important;
+  overflow: hidden !important;
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgb(var(--nb-b) / 0.58), transparent 60%),
+    radial-gradient(90% 90% at 100% 100%, rgb(var(--nb-c) / 0.6), transparent 65%),
+    rgb(var(--nb-ink) / 0.72) !important;
+  border: 1px solid rgb(var(--nb-a) / 0.3) !important;
+  box-shadow:
+    0 18px 44px -20px rgb(var(--nb-b) / 0.9),
+    inset 0 1px 0 rgb(255 255 255 / 0.1) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-usercorner::before,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-usercorner > span {
+  display: none !important;
+  content: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-usercorner::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  z-index: 2 !important;
+  border-radius: inherit !important;
+  padding: 1.5px !important;
+  clip-path: none !important;
+  opacity: 1 !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+  background: conic-gradient(
+    from var(--nb-spin),
+    transparent 0deg 250deg,
+    rgb(var(--nb-a) / 0.9) 300deg,
+    var(--nb-hi) 330deg,
+    transparent 360deg
+  ) !important;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  /* A gradient the browser repaints, not one it can move: at sixty a second it
+     kept a quarter of a core busy (2026-11-06). Fifteen looks the same. */
+  animation: nb-spin 7s steps(105) infinite;
+}
+html[data-weered-reduce-motion="1"] .weered-usercorner::after,
+html[data-weered-light="1"] .weered-usercorner::after {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-weered-theme="nebula"] .weered-usercorner::after {
+    animation: none !important;
+  }
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-usercorner
+  .weered-avatar {
+  box-shadow:
+    0 0 0 3px rgb(var(--nb-ink) / 0.9),
+    0 0 0 5px rgb(var(--nb-a) / 0.55),
+    0 10px 26px rgb(var(--nb-a) / 0.45) !important;
+}
+/* Nav rows: quiet until hovered; the current page glows. */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  .weered-left-link {
+  margin: 2px 8px !important;
+  padding: 9px 12px !important;
+  border-radius: 12px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: rgb(255 255 255 / 0.78) !important;
+  font-family: var(--nb-font) !important;
+  font-size: 15.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    color 0.18s,
+    box-shadow 0.18s !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  .weered-left-link
+  * {
+  font-family: inherit !important;
+  letter-spacing: inherit !important;
+  text-transform: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  .weered-left-link:hover {
+  background: rgb(255 255 255 / 0.055) !important;
+  color: #fff !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  .weered-left-link-active,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  .weered-left-link-active:hover {
+  background: linear-gradient(90deg, rgb(var(--nb-a) / 0.36), rgb(var(--nb-a) / 0.07)) !important;
+  border-color: rgb(var(--nb-a) / 0.55) !important;
+  color: #fff !important;
+  box-shadow:
+    0 0 26px -6px rgb(var(--nb-a) / 0.8),
+    inset 3px 0 0 rgb(var(--nb-a)),
+    inset 0 1px 0 rgb(255 255 255 / 0.1) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  a:hover {
+  background: rgb(255 255 255 / 0.05) !important;
+  border-radius: 12px !important;
+}
+/* People rows. Presence (left), Friends and Crew (right) are all one
+   PresenceRow and look the same wherever they sit: no box at rest, the whole
+   row lights on hover, and no rank stripe, avatar ring, frame, status dot or
+   row tint (the Presence list never showed them; the second line says where
+   someone is). Offline friends and crew dim. */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-presence-row,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-friend-row,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-crew-row {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  transition: background 0.18s !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-friend-row,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-crew-row {
+  background: transparent !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-presence-row:hover,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-friend-row:hover,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-crew-row:hover {
+  background: rgb(255 255 255 / 0.05) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-presence-row
+  .weered-presence-row-inner,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-friend-row
+  .weered-presence-row-inner,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-crew-row
+  .weered-presence-row-inner {
+  padding: 6px 10px 6px 12px !important;
+  gap: 10px !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+/* The clickable wrapper is a role=button div, which the global button style
+   (40-core-layout.css) boxes and bolds; the left rail's strip-down hid that,
+   the right rail's rows wore it. */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-presence-row-link {
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  font-weight: inherit !important;
+  filter: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-presence-row, .weered-rr-friend-row, .weered-rr-crew-row)
+  .weered-presence-row-inner {
+  background: transparent !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-presence-row, .weered-rr-friend-row, .weered-rr-crew-row)
+  .weered-presence-row-inner
+  > span[style*="position: absolute"],
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-presence-row, .weered-rr-friend-row, .weered-rr-crew-row)
+  .weered-avatar
+  + span {
+  display: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-presence-row, .weered-rr-friend-row, .weered-rr-crew-row)
+  .weered-avatar {
+  border-radius: 50% !important;
+  box-shadow: none !important;
+  animation: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-rr-friend-row, .weered-rr-crew-row)[data-offline]
+  .weered-presence-row-inner {
+  opacity: 0.55;
+  transition: opacity 0.18s;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-rr-friend-row, .weered-rr-crew-row)[data-offline]:hover
+  .weered-presence-row-inner {
+  opacity: 0.9;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  div:has(> .weered-rr-friend-row),
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  div:has(> .weered-rr-crew-row) {
+  gap: 0 !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-left, .weered-overlay-panel-left)
+  .weered-avatar {
+  border-radius: 50% !important;
+}
+
+/* ── Right rail: the Control Panel ────────────────────────────────────── */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-section {
+  margin: 0 0 12px !important;
+  padding: 13px 12px 12px !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-mod-panel,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-create-panel {
+  background: rgb(0 0 0 / 0.26) !important;
+  border: 1px solid rgb(255 255 255 / 0.06) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  padding: 12px !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-chatlock {
+  background: rgb(0 0 0 / 0.35) !important;
+  border-radius: 999px !important;
+  padding: 3px !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rr-chatlock button {
+  border-radius: 999px !important;
+  font-family: var(--nb-font) !important;
+  letter-spacing: 0.08em !important;
+}
+/* Card rows: rooms, discover, the empty-state suggestions. (People rows are
+   unboxed; see "People rows" above.) */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  > div:not(:first-child)
+  > div[style*="border-radius"],
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  > div:not(:first-child)
+  > button {
+  border-radius: 12px !important;
+  border: 1px solid rgb(255 255 255 / 0.06) !important;
+  background: rgb(255 255 255 / 0.025) !important;
+  clip-path: none !important;
+  transition:
+    background 0.18s,
+    border-color 0.18s,
+    box-shadow 0.18s !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  > div:not(:first-child)
+  > div[style*="border-radius"]:hover,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .weered-rr-section
+  > div:not(:first-child)
+  > button:hover {
+  background: rgb(var(--nb-a) / 0.1) !important;
+  border-color: rgb(var(--nb-a) / 0.4) !important;
+  box-shadow: 0 0 20px -8px rgb(var(--nb-a) / 0.8) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  :is(.weered-right, .weered-overlay-panel-right)
+  [class*="weered-rr-room-card"] {
+  border-radius: 12px !important;
+  clip-path: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rail-close {
+  padding: 5px 12px !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-btn {
+  padding: 6px 14px !important;
+  font-size: 12.5px !important;
+}
+
+/* Icon strip (Crew, Friends, DMs, Panel) */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rail-quick,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rail-tab {
+  background: var(--nb-glass) !important;
+  border: 1px solid var(--nb-line) !important;
+  border-radius: 14px !important;
+  clip-path: none !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 30px -18px rgb(var(--nb-b) / 0.8) !important;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rail-quick:hover,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rail-tab:hover,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rail-quick.is-hot {
+  border-color: rgb(var(--nb-a) / 0.55) !important;
+  box-shadow: 0 0 22px -6px rgb(var(--nb-a) / 0.7) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rail-quick-label,
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-rail-tab-label {
+  color: rgb(255 255 255 / 0.72) !important;
+}
+
+/* ── Chat drawer ──────────────────────────────────────────────────────── */
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .lobby-chat-drawer {
+  background:
+    linear-gradient(180deg, rgb(var(--nb-b) / 0.12), transparent 22%), rgb(var(--nb-ink-2) / 0.8) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  backdrop-filter: blur(20px) saturate(1.2);
+  border-left: 1px solid rgb(var(--nb-a) / 0.2) !important;
+  box-shadow: -24px 0 60px -30px rgb(0 0 0 / 0.9) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .lobby-chat-drawer::before {
+  display: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .lobby-drawer-header {
+  background: transparent !important;
+  border-bottom: 1px solid rgb(var(--nb-a) / 0.16) !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .lobby-drawer-title {
+  color: var(--nb-hi) !important;
+  font-family: var(--nb-font) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.18em !important;
+  text-transform: uppercase !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .weered-chat-fullscreen-cta {
+  padding: 5px 13px !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .lobby-drawer-close {
+  border-radius: 999px !important;
+  background: rgb(255 255 255 / 0.06) !important;
+  border: 1px solid rgb(255 255 255 / 0.12) !important;
+  color: rgb(255 255 255 / 0.8) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .lobby-drawer-close:hover {
+  border-color: rgb(var(--nb-a) / 0.6) !important;
+  color: #fff !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb)
+  .lobby-chat-drawer
+  input:not([type="file"]) {
+  border-radius: 14px !important;
+  background: rgb(0 0 0 / 0.32) !important;
+  border: 1px solid rgb(255 255 255 / 0.1) !important;
+}
+html[data-weered-theme="nebula"]:not([data-weered-lobby]):not(#nb) .lobby-chat-tab {
+  background: rgb(var(--nb-ink) / 0.85) !important;
+  border: 1px solid var(--nb-line) !important;
+  border-right: 0 !important;
+  border-radius: 12px 0 0 12px !important;
+  color: var(--nb-hi) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* Burner, Home, sheets and edges continue in 96-nebula-panels.css. */

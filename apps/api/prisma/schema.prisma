@@ -1,0 +1,3619 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoomRole {
+  OWNER
+  MOD
+  MEMBER
+}
+
+enum LobbyRole {
+  OWNER
+  MOD
+  MEMBER
+}
+
+enum JoinMode {
+  OPEN // Anyone can join instantly
+  APPROVAL // Request to join, admin approves
+  PASSWORD // Must enter lobby password
+  PAID // Must subscribe to a lobby tier
+}
+
+enum GlobalRole {
+  USER
+  SUPPORT
+  STAFF
+  ADMIN
+  GOD
+}
+
+enum ModuleType {
+  FEED
+  MARATHON
+  BUNGIE
+  TWITCH
+  YOUTUBE
+  CUSTOM
+  MLB
+  PGA
+  NEWS
+  NONE
+  RIOT
+  FORTNITE
+  TRADING
+  POKER
+  HEADQUARTERS
+  ASSETTOCORSA
+  CS2
+  DIVISION2
+  DOTA2
+  STUDY
+  PUBG
+  DND
+  POE
+  POE2
+  WINDROSE
+  REDDIT
+  HELLDIVERS2
+  CHESS
+  EVE
+  MINECRAFT
+  MTG
+  HLL
+  COWORK
+  HLLV
+  BAR
+  VIRTUAL_AIRLINE
+}
+
+model NewsArticle {
+  id          String   @id @default(cuid())
+  guid        String   @unique
+  url         String
+  title       String
+  description String   @default("")
+  imageUrl    String?
+  source      String
+  sourceIcon  String?
+  category    String
+  publishedAt DateTime
+  fetchedAt   DateTime @default(now())
+  heat        Int      @default(0)
+
+  @@index([category, heat])
+  @@index([publishedAt])
+}
+
+model Lobby {
+  id           String     @id
+  name         String     @default("")
+  description  String     @default("")
+  verified     Boolean    @default(false)
+  pinned       Boolean    @default(false)
+  // Featured = promoted placement on the home dashboard's curated cards
+  // (shows featured-first). The monetization hook: sell these slots later.
+  // Distinct from `pinned` (system/seeded) and the single hero featuredLobbyId.
+  featured     Boolean    @default(false)
+  // Unlisted = reachable by direct link, but absent from every listing surface:
+  // browse, search (lobby AND room), and the geo map. This is NOT a privacy
+  // control — an unlisted lobby is still readable by anyone holding the link,
+  // and join/admit rules are what actually gate entry. It exists so a lobby can
+  // be handed to a specific audience (a client preview, a private community)
+  // without appearing to everyone else first.
+  unlisted     Boolean    @default(false)
+  // Kept out of search engines by its owner (lib/discoverability.ts): the lobby
+  // page, its About page and its forum threads carry noindex and leave the
+  // sitemap. `unlisted` is Weered's own listings; an unlisted lobby is kept out
+  // of search engines too. Featured and pinned lobbies are placed by Weered and
+  // stay public.
+  searchHidden Boolean    @default(false)
+  // Held = made by a free account and kept unlisted until it earns its place:
+  // three people besides the owner have joined (lib/listingHold.ts). Lobbies
+  // became free for everyone 2026-11-02; this keeps empty ones out of Explore.
+  listingHeld  Boolean    @default(false)
+  // <id>.weered.ca, switched on by the owner; it answers while the owner's
+  // plan covers it (Felon one lobby, Condemned three: lib/weeredHosts.ts).
+  subdomain    Boolean    @default(false)
+  moduleType   ModuleType @default(FEED)
+  moduleConfig Json?
+
+  // Search keywords ΓÇö e.g. ["destiny", "destiny2", "bungie", "guardian"]
+  keywords String[] @default([])
+
+  // Branding ΓÇö used for pinned lobby cards and lobby page theming
+  accentColor String? // hex e.g. "#4F88C6"
+  logoUrl     String? // square logo for search card / lobby header
+  bannerUrl   String? // wide banner for lobby hero area
+  websiteUrl  String? // embedded in Content tab
+  // linkedSubreddits stored in moduleConfig as { subreddits: string[] }
+
+  // Lobby admin ΓÇö custom role titles and module toggles
+  // roleNames: JSON map of levelΓåÆtitle, e.g. {"5":"Boss","4":"Lieutenant","3":"Bouncer","2":"VIP","1":"Viewer"}
+  roleNames      Json?
+  // roleIcons: JSON map of level->icon shown beside the names of members at that
+  // level, e.g. {"5":"[crown]","4":"[shield]","3":"","2":"","1":""}. A level with
+  // an empty or absent value simply shows no icon.
+  // Presence carries only a member's LEVEL; every surface resolves the icon from
+  // this map, so changing an icon updates everywhere at once instead of leaving
+  // stale copies on each connected user.
+  roleIcons      Json?
+  // enabledModules: the everyday tools lobby rooms offer ("What's inside":
+  // voice, video, screen, youtube, twitch), plus reddit. Rooms honour it since
+  // 2026-10-30; a game's own module comes with moduleType regardless.
+  enabledModules String[] @default(["voice", "video", "screen", "youtube", "twitch", "reddit"])
+
+  ownerId   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Membership gating
+  joinMode     JoinMode @default(OPEN)
+  joinPassword String? // only used when joinMode=PASSWORD
+
+  // Revenue sharing — manual payout percentage for lobby owner (0-100)
+  revenueSharePct Float @default(0)
+
+  // Per-lobby member perks shown in the Join overlay (max 5 enforced at API).
+  // Empty array = fall back to platform-default perk list. Owner-editable.
+  memberPerks String[] @default([])
+
+  // Design mode (2026-10-29): the lobby's own arrangement. Tab order, labels and
+  // visibility, the landing tab, the Home canvas blocks, theme preset, ambient
+  // effect. Null = the stock layout, so a lobby nobody designed renders exactly
+  // as before. Shape and defaults live in apps/web/lib/lobbyLayout.ts.
+  layout Json?
+
+  // The lobby on its own domain (e.g. club.example.com). Caddy issues the
+  // certificate on demand only for hosts registered here (GET /domains/check).
+  // domainStatus: "pending" until the DNS points at us, then "live".
+  customDomain     String?   @unique
+  domainStatus     String?
+  domainVerifiedAt DateTime?
+
+  // ── AutoMod-light ─────────────────────────────────────────────────────────
+  // Owner-configurable per-lobby moderation. The chat WS handler checks these
+  // before persisting/broadcasting a message.
+  // - blockedWords: case-insensitive substring matches; matched messages are
+  //   silently dropped (sender sees a soft notice).
+  // - blockedDomains: substrings matched against any URL in the message.
+  // - newAccountChatHours: messages from accounts younger than N hours are
+  //   blocked. 0 = disabled.
+  // - newAccountLinkHours: links from accounts younger than N hours are
+  //   blocked; they can still chat. 0 = disabled.
+  blockedWords        String[] @default([])
+  blockedDomains      String[] @default([])
+  newAccountChatHours Int      @default(0)
+  newAccountLinkHours Int      @default(0)
+
+  // Deleted by its owner or staff (lib/lobbyDelete.ts): gone from everywhere at
+  // once, erased after 30 days. Until then staff can bring it back and nobody
+  // can take its id. deletedRestore keeps what to put back.
+  deletedAt      DateTime?
+  deletedById    String?
+  deletedRestore Json?
+
+  rooms            Room[]
+  members          LobbyMember[]
+  bans             LobbyBan[]
+  messages         LobbyMessage[]
+  adminMessages    LobbyAdminMessage[]
+  audit            LobbyAudit[]
+  tiers            LobbyTier[]
+  events           Event[]
+  forumPosts       ForumPost[]
+  joinRequests     LobbyJoinRequest[]
+  communityServers CommunityServer[]
+  automations      LobbyAutomation[]
+  customBlocks     CustomBlock[]
+  pages            LobbyPage[]
+
+  // The lobby's AI host (routes/lobbyExtras.ts, lib/lobbyHost.ts): a character
+  // in the lobby chat who welcomes people and answers when mentioned.
+  // {on, name, emoji, persona, welcome, welcomeLines[]}
+  hostConfig Json?
+}
+
+/// Community game servers registered against a lobby (e.g. WindrosePlus-enabled
+/// Windrose servers). Owner-claimed, publicly visible in the lobby directory.
+model CommunityServer {
+  id           String    @id @default(cuid())
+  lobbyId      String
+  ownerId      String
+  name         String
+  host         String
+  dashboardUrl String?
+  queryUrl     String?
+  apiKey       String? // CRCON API key (server-side only; never serialized to clients)
+  bmServerId   String? // BattleMetrics id — joins this server to rallies for verified seeding
+  region       String?
+  description  String?
+  tags         String[]  @default([])
+  maxSlots     Int?
+  framework    String?
+  status       String    @default("pending")
+  lastSeenAt   DateTime?
+  lastState    Json?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  lobby Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  owner User  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([lobbyId])
+  @@index([ownerId])
+  @@index([lobbyId, status])
+}
+
+model LobbyMember {
+  id        String    @id @default(cuid())
+  lobbyId   String
+  userId    String
+  name      String    @default("")
+  role      LobbyRole @default(MEMBER)
+  roleLevel Int       @default(1) // 1=Member, 2=Trusted, 3=Moderator, 4=Admin, 5=Owner
+  // What they told the lobby's front door on the way in: rules accepted, 18+,
+  // answers with their questions (apps/api/src/lib/lobbyDoor.ts DoorEntry).
+  door      Json?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  lobby Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+
+  @@unique([lobbyId, userId])
+}
+
+model LobbyBan {
+  id        String   @id @default(cuid())
+  lobbyId   String
+  userId    String
+  reason    String   @default("")
+  createdAt DateTime @default(now())
+
+  lobby Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+
+  @@unique([lobbyId, userId])
+}
+
+model LobbyJoinRequest {
+  id             String    @id @default(cuid())
+  lobbyId        String
+  userId         String
+  userName       String    @default("")
+  message        String    @default("") // optional "why I want to join"
+  // The front door's answers, for the reviewer (lib/lobbyDoor.ts DoorEntry);
+  // copied to LobbyMember.door on approval.
+  answers        Json?
+  status         String    @default("PENDING") // PENDING, APPROVED, DENIED
+  reviewedById   String?
+  reviewedByName String?
+  reviewedAt     DateTime?
+  denyReason     String?
+  createdAt      DateTime  @default(now())
+
+  lobby Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+
+  @@unique([lobbyId, userId])
+  @@index([lobbyId, status])
+}
+
+model LobbyMessage {
+  id        String    @id
+  lobbyId   String
+  userId    String
+  userName  String    @default("")
+  body      String
+  ts        DateTime  @default(now())
+  editedAt  DateTime?
+  deletedAt DateTime?
+
+  lobby Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+
+  @@index([lobbyId, ts])
+}
+
+// The request board: games and features people want on Weered. One vote per
+// user (voterIds), voteCount kept alongside so the board sorts in the database.
+model FeatureRequest {
+  id        String   @id @default(cuid())
+  kind      String   @default("game") // "game" | "feature"
+  title     String
+  note      String   @default("")
+  userId    String
+  userName  String   @default("")
+  lobbyId   String?
+  voterIds  String[] @default([])
+  voteCount Int      @default(1)
+  status    String   @default("open") // open | planned | building | shipped | declined
+  staffNote String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, voteCount])
+  @@index([createdAt])
+}
+
+model LobbyAudit {
+  id        String   @id
+  lobbyId   String
+  type      String
+  actorId   String
+  actorName String
+  targetId  String?
+  note      String?
+  ts        DateTime @default(now())
+
+  lobby Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+
+  @@index([lobbyId, ts])
+}
+
+model LobbyAdminMessage {
+  id       String   @id
+  lobbyId  String
+  userId   String
+  userName String   @default("")
+  body     String
+  ts       DateTime @default(now())
+
+  lobby Lobby @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+
+  @@index([lobbyId, ts])
+}
+
+model Room {
+  id              String        @id
+  name            String        @default("")
+  description     String        @default("")
+  locked          Boolean       @default(false)
+  // Chat lock (separate from `locked`, the door): while on, only the room's
+  // moderators can post (sockets/messaging.ts chat:send).
+  chatLocked      Boolean       @default(false)
+  // Slow mode (room:slow): seconds between one person's messages; 0 = off.
+  slowSec         Int           @default(0)
+  // Who the room's moderators muted (mod:mute), until they're unmuted.
+  mutedUserIds    String[]      @default([])
+  pinned          Boolean       @default(false)
+  isEvent         Boolean       @default(false)
+  passwordHash    String?
+  ownerId         String?
+  lobbyId         String?
+  // Owner-authored appearance — surfaces in the room header and room cards.
+  // Icon mirrors the pinned/event aesthetic (small square badge); banner is
+  // a wide image behind the header; accent tints UI chrome.
+  iconUrl         String?
+  bannerUrl       String?
+  accentColor     String?
+  // Which stage module the room opens with on first join. Owner-set at create.
+  defaultModule   String?
+  // Modules the owner has disabled in this room — module:set events that
+  // request a disabled mode are rejected. Empty = nothing disabled.
+  disabledModules String[]      @default([])
+  // Voice publish gating. OPEN = anyone can publish; QUEUED = members
+  // raise hand and a mod approves; LISTEN_ONLY = only mods/owner publish.
+  voiceMode       VoiceRoomMode @default(OPEN)
+  // Entry gating by LOBBY level. 0 = anyone (every room before 2026-09-25);
+  // N > 0 = only lobby members at level N or above, plus global staff. Checked
+  // in doJoin and /voice/token and it fails CLOSED, unlike the role-icon lookup
+  // beside it. This is the private crew / staff-only room: before it existed a
+  // room in a private lobby could be joined by anyone holding its id.
+  minLevel        Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  lobby    Lobby?        @relation(fields: [lobbyId], references: [id], onDelete: SetNull)
+  members  RoomMember[]
+  bans     RoomBan[]
+  messages RoomMessage[]
+  audit    RoomAudit[]
+  npcs     RoomNpc[]
+
+  @@unique([lobbyId, name])
+  @@index([ownerId])
+}
+
+model RoomMember {
+  id          String   @id @default(cuid())
+  roomId      String
+  userId      String
+  name        String   @default("")
+  description String   @default("")
+  role        RoomRole @default(MEMBER)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([userId])
+}
+
+model RoomBan {
+  id        String   @id @default(cuid())
+  roomId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+}
+
+model RoomMessage {
+  id              String    @id
+  roomId          String
+  userId          String
+  userName        String    @default("")
+  body            String
+  ts              DateTime  @default(now())
+  editedAt        DateTime?
+  deletedAt       DateTime?
+  // Reply-to — snapshot of parent so preview stays stable across edits/deletes
+  replyToId       String?
+  replyToUserId   String?
+  replyToUserName String?
+  replyToBody     String?
+  // The picture sent with it (ChatAttachment.id). The room shows it again when
+  // it reloads, while the picture is still ACTIVE.
+  attachmentId    String?
+  // Pinned by a moderator (chat:pin); the room's pins reload from this.
+  pinnedAt        DateTime?
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, ts])
+}
+
+model RoomAudit {
+  id        String   @id
+  roomId    String
+  type      String
+  actorId   String
+  actorName String
+  targetId  String?
+  note      String?
+  ts        DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, ts])
+}
+
+model RoomNpc {
+  id        String   @id @default(cuid())
+  roomId    String
+  name      String
+  portrait  String   @default("")
+  config    Json     @default("{}")
+  createdBy String
+  createdAt DateTime @default(now())
+
+  room     Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  messages NpcMessage[]
+
+  @@index([roomId])
+}
+
+model NpcMessage {
+  id        String   @id @default(cuid())
+  npcId     String
+  userId    String?
+  userName  String   @default("")
+  role      String
+  content   String
+  createdAt DateTime @default(now())
+
+  npc RoomNpc @relation(fields: [npcId], references: [id], onDelete: Cascade)
+
+  @@index([npcId, createdAt])
+}
+
+model User {
+  id               String   @id @default(cuid())
+  usernameKey      String   @unique
+  name             String   @default("")
+  description      String   @default("")
+  equippedFlairId  String? // FlairItem currently displayed next to name
+  bio              String?
+  statusText       String? // custom status message (Discord-style vanity status)
+  statusEmoji      String? // emoji or short token shown beside statusText
+  avatarFrame      String? // equipped avatar decoration/frame key (none|gold|flames|crystal|neon|circuit)
+  nameEffect       String? // username color/gradient effect key (none|gold|fire|ice|toxic|royal|rainbow)
+  email            String?  @unique
+  googleId         String?  @unique
+  /// Sign in with Discord (routes/discordAuth.ts), 2026-11-01.
+  discordId        String?  @unique
+  // Sign in at the office with LinkedIn (routes/officeAuth.ts, 2026-11-30).
+  linkedinId       String?  @unique
+  // A member's card at the office: what they do, where, and their LinkedIn page.
+  proTitle         String?
+  proFirm          String?
+  proLink          String?
+  avatar           String?
+  avatarColor      String?
+  bannerUrl        String? // wide banner image for the right-rail ID card
+  favoriteLobbyIds String[] @default([]) // server-synced lobby favorites (cross-device)
+
+  // ── Profile customization (Phase 1: colors only) ──────────────────────
+  // panelBgColor + panelAccentColor drive the user's own ID badge in the
+  // right rail (UserCorner). pillBgColor tints how this user appears in
+  // friends/presence lists when seen by others. pillAccentColor overrides
+  // the left-edge stripe on presence rows (default = role/tier color).
+  // All validated as #RRGGBB.
+  panelBgColor     String?
+  panelAccentColor String?
+  pillBgColor      String?
+  pillAccentColor  String?
+  // A paid member's background on their card, profile and rows: "c:#hex",
+  // "g:#hex,#hex" or "banner" (lib/lookBg.ts).
+  lookBg           String?
+
+  notoriety          Int        @default(0)
+  mediaBannedUntil   DateTime?
+  joinPolicy         String     @default("FRIENDS")
+  invitePolicy       String     @default("FRIENDS")
+  paper              Int        @default(0) // spendable virtual currency
+  lastDailyAt        DateTime? // atomic guard for the daily Paper bonus
+  tier               UserTier   @default(INNOCENT)
+  globalRole         GlobalRole @default(USER)
+  onboardingComplete Boolean    @default(false)
+  isGuest            Boolean    @default(false)
+  guestExpiresAt     DateTime?
+
+  // Global ban — staff-imposed platform-wide ban
+  banned    Boolean   @default(false)
+  banReason String?
+  bannedAt  DateTime?
+  bannedBy  String? // userId of staff member who banned
+
+  // Self-initiated account deletion (GDPR right to erasure)
+  deletedAt DateTime?
+
+  // Session tokens are stateless JWTs; any issued before this instant are
+  // refused (set on password reset, ban and account deletion). Second precision,
+  // like a JWT's iat. Null = no cut-off.
+  tokensValidAfter DateTime?
+
+  // External presence integrations
+  steamId           String? // SteamID64, e.g. "76561198000000000"
+  twitchLogin       String? // Twitch login (lowercase username)
+  xboxGamertag      String? // Xbox gamertag (display)
+  // start.gg identity, stored as the canonical "user/xxxxxxxx" slug rather than
+  // a gamer tag: tags are not unique and change, slugs do neither. Lets a lobby
+  // show which of ITS members are entered in the next event.
+  startggSlug       String?
+  xboxXuid          String? // Xbox user id (numeric) resolved from gamertag
+  psnAccountId      String? // PSN online ID (manual, no live integration; identity-only chip)
+  lichessUsername   String? // Lichess.org username — drives chess activity polling
+  chessComUsername  String? // Chess.com username — drives chess activity polling
+  barUsername       String? // Beyond All Reason name, BAR's exact spelling (its replay filter is case-sensitive)
+  barUserId         Int? // BAR account id, stable across in-game renames
+  livePresence      Json? // { source, activity, detail?, url?, updatedAt } or null
+  uiPrefs           Json? // theme, colour, sidebar order, setup state (src/lib/uiPrefs.ts)
+  presenceCheckedAt DateTime?
+
+  // Streamer overlay token — OBS browser-source URL is /overlay/<token>.
+  // Anyone with the URL can render the user's public live state; rotate to revoke.
+  overlayToken  String? @unique
+  // The overlay's look (routes/overlay.ts): position, size, style, accent, what it
+  // shows, a tagline. Set in Settings, or described (lib/build/jobs/people.ts).
+  overlayConfig Json?
+
+  // GPS location (opt-in only)
+  locationOptIn     Boolean   @default(false)
+  latitude          Float?
+  longitude         Float?
+  locationH3        String? // H3 hex index (resolution 7 ≈ 5km)
+  locationUpdatedAt DateTime?
+
+  // Last-seen presence — set when the user's last WS socket disconnects.
+  // Used by the friends list to show "Last seen in <room> · 2h ago" on
+  // offline rows.
+  lastSeenAt       DateTime?
+  lastSeenLocation String?
+
+  // Where a new account came from: the ?ref= on the link that brought them
+  // (routes/signupSource.ts; 2026-11-04, so outreach can be measured).
+  signupSource  String?
+  // The site that sent them ("google.com", "github.com", "direct") and the
+  // page they first landed on (2026-11-12): most sign-ups carry no ?ref=.
+  signupFrom    String?
+  signupLanding String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  dmSent                DirectMessage[]        @relation("DMSent")
+  dmReceived            DirectMessage[]        @relation("DMReceived")
+  groupThreadsOwned     GroupThread[]          @relation("GroupCreator")
+  groupMemberships      GroupMember[]
+  groupMessagesSent     GroupMessage[]         @relation("GroupMessageSender")
+  blocksSent            UserBlock[]            @relation("BlocksSent")
+  blocksReceived        UserBlock[]            @relation("BlocksReceived")
+  reportsFiled          Report[]               @relation("ReportsFiled")
+  reportsReviewed       Report[]               @relation("ReportsReviewed")
+  reactions             Reaction[]             @relation("ReactionsFrom")
+  LocalAuth             LocalAuth?
+  staffNotes            StaffNote[]            @relation("StaffNoteTarget")
+  staffPosts            StaffPost[]            @relation("StaffPostAuthor")
+  notorietyEvents       NotorietyEvent[]
+  gameAccounts          UserGameAccount[]
+  pushSubs              PushSubscription[]
+  expoPushTokens        ExpoPushToken[]
+  paperTransactions     PaperTransaction[]
+  inventory             UserItem[]
+  marketListings        MarketListing[]        @relation("MarketSeller")
+  communityServers      CommunityServer[]
+  banAppeals            BanAppeal[]            @relation("BanAppealUser")
+  bugReports            BugReport[]            @relation("BugReportSubmitter")
+  helldiversLoadouts    HelldiversLoadout[]
+  windroseBuilds        WindroseBuild[]
+  windroseBuildVotes    WindroseBuildVote[]
+  windroseBuildComments WindroseBuildComment[]
+  windroseBuildSaves    WindroseBuildSave[]
+  windroseBuildReports  WindroseBuildReport[]
+  rapSheet              RapSheet?
+}
+
+// A player's rap sheet (2026-11-01, for the GTA VI launch): how they play and
+// when, on a card anyone can share (weered.ca/rap/<name>). Self-reported: no
+// game publisher offers an API for any of this. The handles (PSN, Xbox) stay
+// on User, and the priors are worked out from what's on Weered (routes/rapSheet.ts).
+model RapSheet {
+  userId     String   @id
+  playstyles String[] @default([])
+  hours      String[] @default([])
+  timezone   String   @default("")
+  mic        String   @default("")
+  lookingFor String   @default("")
+  motto      String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// —— Ban Court ——————————————————————————————————————————————————————————————
+// Banned users submit an appeal here. Staff triages from /staff/bans.
+// The user-facing list of currently banned users lives at /ban-court.
+
+model BanAppeal {
+  id           String    @id @default(cuid())
+  userId       String
+  reason       String // user's explanation, ≤ 2000 chars
+  status       String    @default("PENDING") // PENDING, APPROVED, DENIED
+  createdAt    DateTime  @default(now())
+  reviewedBy   String? // staff userId
+  reviewerNote String? // optional note shown back to the appellant
+  reviewedAt   DateTime?
+  // The ban's reason when the appeal was made: an approval clears it from the
+  // user, and the history lost it (ops audit 2026-11-01).
+  banReason    String?
+
+  user User @relation("BanAppealUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+// —— In-app bug reports ——————————————————————————————————————————————————————
+// Submitted from anywhere in the app via the BugReportButton. Staff triages
+// from the staff dashboard. Open / Closed only — keep it simple.
+
+model BugReport {
+  id        String    @id @default(cuid())
+  userId    String? // null for anonymous reports (we still capture browser/page)
+  // BUG = something broke. LOBBY_MODULE_REQUEST = lobby owner asking for a
+  // custom module / config. FEEDBACK = generic suggestion. Same queue, the
+  // category just routes triage attention.
+  category  String    @default("BUG")
+  page      String    @default("") // window.location.pathname at submit time
+  userAgent String    @default("")
+  body      String // user description, ≤ 4000 chars
+  status    String    @default("OPEN") // OPEN, CLOSED
+  staffNote String?
+  createdAt DateTime  @default(now())
+  closedAt  DateTime?
+  closedBy  String?
+
+  user User? @relation("BugReportSubmitter", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([category, status])
+}
+
+// —— Site Config (key-value) ————————————————————————————————————————————————
+// Stores platform-wide settings: featuredLobbyId, registrationOpen, etc.
+// Staff-managed via /staff/config endpoints.
+
+/// People the registration cap turned away who asked to hear when there's
+/// room. One address each.
+model WaitlistEntry {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
+
+model SiteConfig {
+  key       String   @id // e.g. "featuredLobbyId", "registrationOpen"
+  value     String   @default("") // stored as string, parsed by consumer
+  updatedAt DateTime @updatedAt
+}
+
+model RecentVisit {
+  id        String   @id @default(cuid())
+  userId    String
+  roomId    String? // ad-hoc room ID (null if lobby visit)
+  lobbyId   String? // lobby ID (null if ad-hoc room visit)
+  name      String   @default("") // display name at time of visit
+  visitedAt DateTime @default(now())
+
+  @@unique([userId, roomId]) // one entry per user+room
+  @@unique([userId, lobbyId]) // one entry per user+lobby
+  @@index([userId, visitedAt])
+}
+
+model LocalAuth {
+  id                    String    @id @default(cuid())
+  username              String    @unique
+  passwordHash          String
+  email                 String?   @unique
+  emailVerified         Boolean   @default(false)
+  verifyToken           String?   @unique
+  verifyTokenExp        DateTime?
+  passwordResetToken    String?   @unique
+  passwordResetTokenExp DateTime?
+  userId                String    @unique
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+}
+
+model StaffNote {
+  id         String   @id @default(cuid())
+  targetId   String
+  authorId   String
+  authorName String   @default("")
+  body       String
+  createdAt  DateTime @default(now())
+
+  target User @relation("StaffNoteTarget", fields: [targetId], references: [id], onDelete: Cascade)
+}
+
+model GlobalAudit {
+  id         String   @id @default(cuid())
+  actorId    String
+  actorName  String   @default("")
+  action     String
+  targetId   String?
+  targetName String?
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  // Any kind of target: a person, room, lobby, report, mod. It was a foreign key
+  // to User, so every action on anything else failed to save, silently (ops
+  // audit 2026-11-01). Dropped 2026-11-02.
+
+  @@index([createdAt])
+}
+
+enum UserTier {
+  INNOCENT
+  INDICTED
+  FELON
+  CONDEMNED // $25, 2026-11-02 (lib/tiers.ts)
+  KINGPIN
+}
+
+model NotorietyEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  points    Int
+  refId     String? // optional source linkage (e.g. tournamentId that awarded this)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, action])
+}
+
+// —— Notifications ——————————————————————————————————————————————————————————
+
+enum NotificationType {
+  DM_RECEIVED
+  FRIEND_REQUEST
+  FRIEND_ACCEPTED
+  CREW_INVITE
+  ROOM_INVITE
+  MENTION
+  CHALLENGE_STARTED
+  CHALLENGE_COMPLETED
+  NOTORIETY_RANKUP
+  LOBBY_EVENT
+  SYSTEM
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String           @default("")
+  actionUrl String?
+  actorId   String?
+  actorName String?
+  meta      Json?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  /// The site it belongs on, "weered" or "ra" (Reply All); null shows on both.
+  site      String?
+
+  @@index([userId, read, createdAt])
+  @@index([userId, createdAt])
+}
+
+model DirectMessage {
+  id              String    @id @default(cuid())
+  fromId          String
+  toId            String
+  body            String
+  readAt          DateTime?
+  createdAt       DateTime  @default(now())
+  editedAt        DateTime?
+  deletedAt       DateTime?
+  // Reply-to — snapshot of parent so preview stays stable across edits/deletes
+  replyToId       String?
+  replyToUserId   String?
+  replyToUserName String?
+  replyToBody     String?
+  /// The site it was sent on, "weered" or "ra" (Reply All): each lists only its
+  /// own. Null = sent before 2026-12-20, when nothing recorded it; shows on both.
+  site            String?
+
+  from User @relation("DMSent", fields: [fromId], references: [id], onDelete: Cascade)
+  to   User @relation("DMReceived", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@index([fromId, toId, createdAt])
+  @@index([toId, readAt])
+}
+
+// ── Group messages ──────────────────────────────────────────────────────────
+// Discord-style group threads. A creator spins one up with N friends; any
+// member can send. lastReadAt on the membership row drives unread counts.
+model GroupThread {
+  id            String   @id @default(cuid())
+  name          String? // optional thread title; falls back to member-name list
+  createdById   String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  // Bumped on every new message so thread list ordering doesn't need to
+  // re-aggregate from GroupMessage.
+  lastMessageAt DateTime @default(now())
+  /// The site it was started on, "weered" or "ra"; null shows on both.
+  site          String?
+
+  createdBy User           @relation("GroupCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  members   GroupMember[]
+  messages  GroupMessage[]
+
+  @@index([lastMessageAt])
+}
+
+model GroupMember {
+  id         String    @id @default(cuid())
+  threadId   String
+  userId     String
+  role       String    @default("MEMBER") // OWNER | MEMBER
+  joinedAt   DateTime  @default(now())
+  lastReadAt DateTime  @default(now())
+  leftAt     DateTime?
+
+  thread GroupThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([threadId, userId])
+  @@index([userId, leftAt])
+}
+
+model GroupMessage {
+  id        String    @id @default(cuid())
+  threadId  String
+  senderId  String
+  body      String
+  createdAt DateTime  @default(now())
+  editedAt  DateTime?
+  deletedAt DateTime?
+
+  // Reply-to — snapshot of the parent so the preview survives edits / deletes.
+  replyToId       String?
+  replyToUserId   String?
+  replyToUserName String?
+  replyToBody     String?
+
+  thread GroupThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender User        @relation("GroupMessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+}
+
+// ── User blocks ─────────────────────────────────────────────────────────────
+model UserBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  blocker User @relation("BlocksSent", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+// ── Message reactions ───────────────────────────────────────────────────────
+enum ReactionTargetType {
+  ROOM_MESSAGE
+  DIRECT_MESSAGE
+  CREW_MESSAGE
+}
+
+model Reaction {
+  id         String             @id @default(cuid())
+  targetType ReactionTargetType
+  targetId   String
+  userId     String
+  emoji      String
+  createdAt  DateTime           @default(now())
+
+  user User @relation("ReactionsFrom", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([targetType, targetId, userId, emoji])
+  @@index([targetType, targetId])
+  @@index([userId])
+}
+
+// ── Reports ─────────────────────────────────────────────────────────────────
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  ACTIONED
+  DISMISSED
+}
+
+enum ReportTargetType {
+  MESSAGE
+  USER
+  ROOM
+  LOBBY
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  HATE_SPEECH
+  THREATS
+  NSFW
+  MINOR_SAFETY
+  IMPERSONATION
+  SELF_HARM
+  OTHER
+}
+
+model Report {
+  id           String           @id @default(cuid())
+  reporterId   String
+  targetType   ReportTargetType
+  targetId     String
+  context      String? // roomId / lobbyId for message reports
+  reason       ReportReason
+  note         String?
+  status       ReportStatus     @default(OPEN)
+  bodySnapshot String? // captured content at time of report (for MESSAGE)
+  createdAt    DateTime         @default(now())
+  reviewedAt   DateTime?
+  reviewedById String?
+
+  reporter User  @relation("ReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
+  reviewer User? @relation("ReportsReviewed", fields: [reviewedById], references: [id])
+
+  @@index([status, createdAt])
+  @@index([reporterId])
+  @@index([targetType, targetId])
+}
+
+// ΓöÇΓöÇ Crew / Dojo ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+
+enum CrewRole {
+  LEADER
+  OFFICER
+  MEMBER
+}
+
+model Crew {
+  id          String   @id @default(cuid())
+  name        String
+  tag         String   @default("")
+  // The tag in capitals: one crew per tag, so a tag can be claimed (and is an
+  // address, weered.ca/crew/TAG). Null while a crew has none. lib/crewTag.ts.
+  tagKey      String?  @unique
+  description String   @default("")
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // ── Published crew profile ─────────────────────────────────────────
+  // When a crew opts to be publicly listed in a lobby, these fields
+  // surface on a cards-view in that lobby. publicInLobbies gates where.
+  logoUrl         String?
+  bannerUrl       String?
+  accentColor     String? // "#xxxxxx"
+  // Crew tag display shape — drives the [TAG] chip rendering in friends/profile
+  tagShape        String   @default("rounded") // rounded | square | diamond
+  homePort        String? // free text — "Tortuga", "Caribbean-3 server", etc.
+  recruiting      Boolean  @default(false)
+  recruitingNote  String   @default("")
+  publicInLobbies String[] @default([]) // lobbyIds where this profile appears
+
+  members      CrewMember[]
+  crewMessages CrewMessage[]
+  joinRequests CrewJoinRequest[]
+
+  @@index([recruiting])
+}
+
+model CrewMessage {
+  id              String    @id @default(cuid())
+  crewId          String
+  crew            Crew      @relation(fields: [crewId], references: [id], onDelete: Cascade)
+  userId          String
+  userName        String    @default("")
+  body            String
+  createdAt       DateTime  @default(now())
+  editedAt        DateTime?
+  deletedAt       DateTime?
+  // Reply-to — snapshot of parent so preview stays stable across edits/deletes
+  replyToId       String?
+  replyToUserId   String?
+  replyToUserName String?
+  replyToBody     String?
+
+  @@index([crewId, createdAt])
+}
+
+model CrewMember {
+  id          String   @id @default(cuid())
+  crewId      String
+  userId      String
+  name        String   @default("")
+  description String   @default("")
+  role        CrewRole @default(MEMBER)
+  joinedAt    DateTime @default(now())
+
+  crew Crew @relation(fields: [crewId], references: [id], onDelete: Cascade)
+
+  @@unique([crewId, userId])
+  @@index([userId])
+}
+
+enum JoinRequestStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+// A user's request to join a crew (the apply→approve/decline flow). Distinct
+// from CrewMember invites: this is member-initiated. One live request per
+// (crew,user) — re-applying after a decline reuses the row (status reset).
+model CrewJoinRequest {
+  id        String            @id @default(cuid())
+  crewId    String
+  userId    String
+  userName  String            @default("")
+  note      String            @default("")
+  status    JoinRequestStatus @default(PENDING)
+  createdAt DateTime          @default(now())
+  decidedAt DateTime?
+  decidedBy String?
+
+  crew Crew @relation(fields: [crewId], references: [id], onDelete: Cascade)
+
+  @@unique([crewId, userId])
+  @@index([crewId, status])
+}
+
+// ΓöÇΓöÇ Friends ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+
+enum FriendStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  BLOCKED
+}
+
+model FriendRequest {
+  id        String       @id @default(cuid())
+  fromId    String
+  toId      String
+  status    FriendStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([fromId, toId])
+  @@index([toId, status])
+  @@index([fromId, status])
+}
+
+model FeedItem {
+  id          String   @id @default(cuid())
+  url         String   @unique
+  title       String
+  thumbnail   String?
+  domain      String
+  sourceName  String
+  category    String
+  heat        Int      @default(0)
+  usersInRoom Int      @default(0)
+  fetchedAt   DateTime @default(now())
+  postedAt    DateTime @default(now())
+
+  @@index([category, heat])
+  @@index([fetchedAt])
+}
+
+// ΓöÇΓöÇ Game Accounts ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+// Stores per-user OAuth tokens and cached playcard data for each game integration.
+// gameType maps to ModuleType (BUNGIE = Destiny 2, etc.)
+
+model UserGameAccount {
+  id       String     @id @default(cuid())
+  userId   String
+  gameType ModuleType
+
+  // OAuth
+  accessToken  String?
+  refreshToken String?
+  tokenExpiry  DateTime?
+
+  // Game identity
+  externalId  String? // e.g. Bungie membershipId
+  displayName String  @default("")
+  platform    String  @default("") // e.g. "pc", "xbox", "psn"
+
+  // Cached playcard ΓÇö refreshed on hover if stale (5 min TTL)
+  cardData     Json?
+  cardCachedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, gameType])
+  @@index([userId])
+}
+
+// ΓöÇΓöÇ Invites ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+
+enum InviteType {
+  PLATFORM
+  ROOM
+  LOBBY
+  CREW
+  GUEST
+}
+
+model Invite {
+  id        String     @id @default(cuid())
+  token     String     @unique @default(cuid())
+  type      InviteType @default(PLATFORM)
+  targetId  String? // roomId, lobbyId, or crewId ΓÇö null for PLATFORM
+  createdBy String // userId of creator
+  note      String?
+  maxUses   Int        @default(1)
+  uses      Int        @default(0)
+  expiresAt DateTime?
+  createdAt DateTime   @default(now())
+
+  @@index([token])
+  @@index([createdBy])
+}
+
+// ΓöÇΓöÇ Subscriptions (Stripe-backed) ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+
+enum SubTier {
+  FREE // Innocent ΓÇö default
+  INDICTED // $6/mo ΓÇö colored username, video streaming, custom fonts
+  FELON // $14/mo ΓÇö above + own up to 3 lobbies
+  CONDEMNED // $25: three lobbies at <lobby>.weered.ca, your own domain
+  KINGPIN // Staff-granted ΓÇö unlimited lobbies, all modules
+}
+
+model Subscription {
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  tier              SubTier   @default(FREE)
+  stripeCustomerId  String?   @unique
+  stripeSubId       String?   @unique // Stripe subscription ID
+  stripePriceId     String? // Which price they're on
+  status            String    @default("inactive") // active, past_due, canceled, inactive
+  currentPeriodEnd  DateTime?
+  cancelAtPeriodEnd Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([stripeCustomerId])
+}
+
+// ΓöÇΓöÇ Lobby Paid Tiers ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+// Lobby owners can create paid subscription tiers that auto-promote members.
+
+model LobbyTier {
+  id              String   @id @default(cuid())
+  lobbyId         String
+  name            String // e.g. "VIP", "Patron", "Supporter"
+  description     String   @default("")
+  priceMonthly    Int // cents, e.g. 500 = $5.00
+  grantLevel      Int      @default(2) // roleLevel to auto-assign (1-4, never 5)
+  color           String? // hex accent for badge display
+  stripePriceId   String?  @unique // Stripe Price ID (created dynamically)
+  stripeProductId String? // Stripe Product ID
+  sortOrder       Int      @default(0) // display order
+  active          Boolean  @default(true) // soft-disable without deleting
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  lobby       Lobby          @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  subscribers LobbyTierSub[]
+
+  @@index([lobbyId, active])
+}
+
+model LobbyTierSub {
+  id                String    @id @default(cuid())
+  lobbyTierId       String
+  lobbyId           String // denormalized for fast queries
+  userId            String
+  stripeSubId       String?   @unique // Stripe subscription ID
+  stripeCustomerId  String? // Stripe customer (may reuse from platform Subscription)
+  status            String    @default("inactive") // active, past_due, canceled, inactive
+  currentPeriodEnd  DateTime?
+  cancelAtPeriodEnd Boolean   @default(false)
+  // What the subscription changed, so ending it undoes exactly that: the
+  // member's level before (0 = no membership) and the level it gave them (null
+  // = it raised nothing). Both null on subscriptions older than 2026-09-27.
+  priorLevel        Int?
+  grantedLevel      Int?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  tier LobbyTier @relation(fields: [lobbyTierId], references: [id], onDelete: Cascade)
+
+  @@unique([lobbyId, userId]) // one active lobby sub per user per lobby
+  @@index([userId])
+  @@index([stripeSubId])
+}
+
+// ΓöÇΓöÇ LFG / Fireteam Board ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+
+enum LfgStatus {
+  OPEN
+  FULL
+  CLOSED
+  COMPLETED // host marked the group as having run + finished (feeds reliability/notoriety)
+}
+
+model LfgPost {
+  id             String    @id @default(cuid())
+  lobbyId        String
+  userId         String
+  userName       String    @default("")
+  activity       String // e.g. "Raid: Crota's End", "Nightfall", "Trials of Osiris"
+  description    String    @default("")
+  maxPlayers     Int       @default(6)
+  players        String[]  @default([]) // userId array of joined players
+  playerNames    String[]  @default([]) // display names parallel array
+  status         LfgStatus @default(OPEN)
+  platform       String    @default("crossplay") // pc, xbox, psn, crossplay
+  gameMode       String? // e.g. "solo", "duo", "squad", "zero-build", "ranked", "creative"
+  rankTier       String? // e.g. "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Elite", "Unreal", "Champion"
+  region         String? // e.g. "NAE", "NAW", "EU", "OCE", "ASIA", "BR"
+  tags           String[]  @default([]) // ["casual", "competitive", "chill", "sweaty", "mic-required", "no-mic"]
+  metadata       Json? // extensible game-specific data
+  // Optional role slots (additive — flat boards like HD2/Windrose leave these
+  // empty and keep join/leave semantics). When roleSlots is non-empty the post
+  // is a role-based session: roleSlots[i] is the role name, roleClaims[i] is the
+  // userId in that slot ("" = open), roleClaimNames[i] the display name.
+  roleSlots      String[]  @default([])
+  roleClaims     String[]  @default([])
+  roleClaimNames String[]  @default([])
+  // Optional scheduled start (The100.io-style "Thursday 8pm" sessions). null =
+  // "now / ASAP". timezone is a display label like "EST".
+  scheduledFor   DateTime?
+  scheduledTz    String    @default("")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([lobbyId, status])
+  @@index([lobbyId, createdAt])
+}
+
+// ── Fortnite Wishlist ──────────────────────────────────────────────────────
+model FortniteWishlist {
+  id         String    @id @default(cuid())
+  userId     String
+  cosmeticId String // fortnite-api.com item ID
+  name       String    @default("")
+  type       String    @default("") // Outfit, Pickaxe, Glider, etc.
+  rarity     String    @default("")
+  image      String?
+  notified   Boolean   @default(false) // has user been notified it's in shop?
+  notifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@unique([userId, cosmeticId])
+  @@index([cosmeticId])
+  @@index([userId])
+}
+
+// ΓöÇΓöÇ Bungie Manifest Cache ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+// Caches Bungie API responses (Xur inventory, weekly reset, etc.) with TTL
+
+model BungieCache {
+  key       String   @id // e.g. "xur_inventory", "weekly_reset", "nightfall"
+  data      Json
+  fetchedAt DateTime @default(now())
+  expiresAt DateTime
+}
+
+// — Reserved Names —————————————————————————————————————————————————————————
+// Blocks lobby IDs and usernames from being claimed. Staff-managed via admin panel.
+
+enum ReservedScope {
+  BOTH // blocks lobbies AND usernames
+  LOBBY // blocks lobby IDs only
+  USERNAME // blocks usernames only
+}
+
+model ReservedName {
+  id        String        @id @default(cuid())
+  name      String        @unique // lowercase, normalized
+  scope     ReservedScope @default(BOTH)
+  reason    String        @default("")
+  addedBy   String        @default("system") // userId or "system" for seed
+  createdAt DateTime      @default(now())
+}
+
+// ΓöÇΓöÇ Events ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+// Global + lobby-scoped events with promotion pipeline.
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELED
+  COMPLETED
+}
+
+enum PromotionStatus {
+  NONE
+  PENDING
+  APPROVED
+  DENIED
+}
+
+model Event {
+  id String @id @default(cuid())
+
+  // Core
+  title         String
+  description   String  @default("")
+  category      String  @default("") // free-text: "raid_night", "watch_party", "ban_court", etc.
+  coverImageUrl String?
+
+  // Scheduling
+  startsAt DateTime
+  endsAt   DateTime?
+  timezone String    @default("UTC")
+
+  // Scope — null lobbyId = global event
+  lobbyId String?
+  lobby   Lobby?  @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+
+  // Status
+  status EventStatus @default(DRAFT)
+
+  // Creator
+  createdById   String
+  createdByName String @default("")
+
+  // Promotion pipeline (lobby events requesting global visibility)
+  promotionStatus         PromotionStatus @default(NONE)
+  promotionNote           String? // lobby owner's pitch to staff
+  promotionReviewedById   String?
+  promotionReviewedByName String?
+  promotionReviewedAt     DateTime?
+  promotionDenyReason     String?
+
+  // Staff decides per-event whether to fire system:broadcast on publish
+  broadcastOnPublish Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([lobbyId, status, startsAt])
+  @@index([status, startsAt])
+  @@index([createdById])
+}
+
+model StaffPost {
+  id         String   @id @default(cuid())
+  authorId   String
+  authorName String   @default("")
+  body       String
+  pinned     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  author User @relation("StaffPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}
+
+// —— Push Notification Subscriptions ———————————————————————————————————————
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  /// The site it was turned on at, "weered" or "ra"; null (older) gets both.
+  site      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Expo (mobile) push tokens. Separate from web push because Expo uses a
+// different transport (https://exp.host/--/api/v2/push/send) and opaque
+// token strings instead of endpoint+keys.
+model ExpoPushToken {
+  id         String   @id @default(cuid())
+  userId     String
+  token      String   @unique
+  platform   String? // "ios" | "android"
+  createdAt  DateTime @default(now())
+  lastUsedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ── Forum ─────────────────────────────────────────────────────────────────────
+
+enum ForumCategory {
+  BUG_REPORT
+  FEATURE_REQUEST
+  DISCUSSION
+  ANNOUNCEMENT
+}
+
+model ForumPost {
+  id           String        @id @default(cuid())
+  title        String
+  body         String
+  category     ForumCategory @default(DISCUSSION)
+  sectionId    String?
+  lobbyId      String?
+  authorId     String
+  authorName   String        @default("")
+  pinned       Boolean       @default(false)
+  locked       Boolean       @default(false)
+  score        Int           @default(0)
+  commentCount Int           @default(0)
+  tags         Json          @default("[]")
+  removedAt    DateTime?
+  removedById  String?
+  removeReason String?
+  createdAt    DateTime      @default(now())
+  editedAt     DateTime? // its author changed the words; updatedAt moves on every vote
+  updatedAt    DateTime      @updatedAt
+
+  lobby         Lobby?              @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  section       ForumSection?       @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  comments      ForumComment[]
+  votes         ForumVote[]         @relation("PostVotes")
+  bookmarks     ForumBookmark[]
+  subscriptions ForumSubscription[]
+  reports       ForumReport[]
+  news          NewsThread[]
+
+  @@index([lobbyId, createdAt])
+  @@index([lobbyId, score])
+  @@index([category, createdAt])
+  @@index([sectionId, createdAt])
+  @@index([sectionId, score])
+  @@index([score])
+  @@index([pinned, createdAt])
+  @@index([authorId])
+  @@index([removedAt])
+}
+
+// A news story's thread (lib/newsFeed.ts): one row for each link that names the
+// story, all to the same post in the Commons' forum. `story` is the card as it
+// was when the thread was opened, for when the paper's feed has moved on.
+model NewsThread {
+  url       String   @id
+  feed      String
+  postId    String
+  story     Json
+  createdAt DateTime @default(now())
+
+  post ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([feed, createdAt])
+}
+
+model ForumComment {
+  id           String    @id @default(cuid())
+  postId       String
+  parentId     String?
+  depth        Int       @default(0)
+  path         String    @default("")
+  authorId     String
+  authorName   String    @default("")
+  body         String
+  score        Int       @default(0)
+  removedAt    DateTime?
+  removedById  String?
+  removeReason String?
+  createdAt    DateTime  @default(now())
+  editedAt     DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  post     ForumPost      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent   ForumComment?  @relation("CommentTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children ForumComment[] @relation("CommentTree")
+  votes    ForumVote[]    @relation("CommentVotes")
+  reports  ForumReport[]
+
+  @@index([postId, createdAt])
+  @@index([parentId])
+  @@index([postId, path])
+  @@index([removedAt])
+}
+
+model ForumVote {
+  id        String  @id @default(cuid())
+  userId    String
+  postId    String?
+  commentId String?
+  value     Int // +1 or -1
+
+  post    ForumPost?    @relation("PostVotes", fields: [postId], references: [id], onDelete: Cascade)
+  comment ForumComment? @relation("CommentVotes", fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@unique([userId, commentId])
+  @@index([postId])
+  @@index([commentId])
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ── DESTINY META-GAME LAUNCHER ──────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════════════════════
+
+enum ChallengeScope {
+  GLOBAL
+  LOBBY
+  CREW
+  TOURNAMENT
+}
+
+enum ChallengeStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+  FAILED
+  ABANDONED
+}
+
+enum TournamentFormat {
+  LEADERBOARD
+  BRACKET
+  BRACKET_DOUBLE
+  ROUND_ROBIN
+  CHALLENGE_RACE
+}
+
+enum TournamentStatus {
+  REGISTRATION
+  ACTIVE
+  COMPLETED
+  CANCELED
+}
+
+enum TournamentEntryType {
+  SOLO
+  CREW
+}
+
+enum MatchStatus {
+  PENDING // waiting for previous round to finish
+  READY // both entries known, can start
+  LIVE // match started (someone marked it live)
+  REPORTED // result reported, awaiting confirmation
+  CONFIRMED // result final, winner advanced
+  DISPUTED // conflicting reports, admin needed
+  CANCELED // admin canceled
+}
+
+// ── Challenge definition — reusable template ────────────────────────────────
+
+model ChallengeDefinition {
+  id String @id @default(cuid())
+
+  title       String
+  description String  @default("")
+  iconUrl     String?
+  category    String  @default("") // crucible, pve, raid, seasonal
+  difficulty  Int     @default(1) // 1-5
+
+  scope       ChallengeScope @default(GLOBAL)
+  lobbyId     String?
+  crewId      String?
+  createdById String
+
+  // Objective spec — JSON DSL array
+  objectives   Json // Array of ObjectiveSpec
+  requireAll   Boolean @default(true)
+  requireCount Int?
+
+  // Activity-level modifier requirements. Modifiers are Bungie modifier
+  // hashes (strings). For a completion to count, the activity's
+  // modifierHashes set must include ALL of these. Empty = no modifier req.
+  requiredModifiers     Json @default("[]")
+  // Difficulty tier minimum (1=Normal, 2=Hero, 3=Legend, 4=Master, 5=GM).
+  // Null = any difficulty counts.
+  requireDifficultyTier Int?
+  // Optional party size constraints (Bungie returns fireteam composition
+  // in PGCR — fireteamIds.length).
+  minPartySize          Int?
+  maxPartySize          Int?
+
+  // Chain support
+  chainParentId String?
+  chainOrder    Int     @default(0)
+
+  // Recurrence
+  isRecurring   Boolean @default(false)
+  recurSchedule String? // weekly_tuesday, daily
+
+  // Rewards
+  notorietyReward Int     @default(0)
+  paperReward     Int     @default(0)
+  crewRepReward   Int     @default(0)
+  badgeId         String?
+
+  // Slice D: optional source-tag — used by helldiversWorker to mark MO challenges
+  // and dedupe on the MO id. Null for normal manually-authored challenges.
+  kind        String?
+  externalRef String?
+
+  status    ChallengeStatus @default(DRAFT)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  instances   ChallengeInstance[]
+  chainParent ChallengeDefinition?  @relation("ChallengeChain", fields: [chainParentId], references: [id])
+  chainSteps  ChallengeDefinition[] @relation("ChallengeChain")
+
+  @@index([scope, status])
+  @@index([lobbyId, status])
+  @@index([category, status])
+  @@index([kind, externalRef])
+}
+
+// ── Challenge instance — time-bound run of a definition ─────────────────────
+
+model ChallengeInstance {
+  id           String @id @default(cuid())
+  definitionId String
+
+  startsAt DateTime
+  endsAt   DateTime?
+  status   ChallengeStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now())
+
+  definition  ChallengeDefinition   @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+  enrollments ChallengeEnrollment[]
+
+  @@index([definitionId, status])
+  @@index([status, startsAt])
+  @@index([status, endsAt])
+}
+
+// ── Challenge enrollment — player's progress on an instance ─────────────────
+
+model ChallengeEnrollment {
+  id         String @id @default(cuid())
+  instanceId String
+  userId     String
+
+  status EnrollmentStatus @default(ACTIVE)
+
+  // Progress per objective: { "obj_1": { current: 35, target: 50, completed: false } }
+  progress Json @default("{}")
+
+  lastCheckedAt          DateTime?
+  lastActivityInstanceId String?
+
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  instance ChallengeInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@unique([instanceId, userId])
+  @@index([userId, status])
+  @@index([status, lastCheckedAt])
+}
+
+// ── Activity log — processed Bungie match history ───────────────────────────
+
+model BungieActivityLog {
+  id                 String @id @default(cuid())
+  userId             String
+  membershipId       String
+  activityInstanceId String // Bungie PGCR instanceId
+
+  activityHash String
+  activityName String   @default("")
+  mode         Int
+  modeName     String   @default("")
+  period       DateTime
+
+  kills     Int     @default(0)
+  deaths    Int     @default(0)
+  assists   Int     @default(0)
+  score     Int     @default(0)
+  standing  Int     @default(0) // 0=Victory, 1=Defeat
+  completed Boolean @default(false)
+  duration  Int     @default(0) // seconds
+
+  weaponKills    Json     @default("[]") // [{ hash, name, kills }]
+  subclassHash   String?
+  fireteamIds    String[] @default([])
+  // Activity modifiers active during this run, sourced from activity manifest.
+  modifierHashes Json     @default("[]") // ["123456", "789012"]
+  difficultyTier Int? // 1-5 if known
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, activityInstanceId])
+  @@index([userId, period])
+  @@index([userId, mode, period])
+}
+
+// ── Chess activity log — Lichess + Chess.com game history ───────────────────
+//
+// Parallel to BungieActivityLog. Worker polls users' linked chess accounts
+// (~5 min cadence) and ingests each finished game once. Challenge worker
+// reads from here for chess-specific objectives (wins, streaks, rating
+// climb, opening-specific clears, time-control limits).
+model ChessActivityLog {
+  id             String @id @default(cuid())
+  userId         String
+  provider       String // "LICHESS" | "CHESS_COM"
+  externalGameId String // provider-prefixed unique game id
+  username       String // the username this game was played under (for audit)
+
+  // Game metadata
+  playedAt         DateTime
+  timeControl      String // "bullet" | "blitz" | "rapid" | "classical" | "correspondence"
+  initialSeconds   Int? // base time in seconds
+  incrementSeconds Int? // increment per move
+  rated            Boolean  @default(true)
+  variant          String   @default("standard") // "standard" | "chess960" | "atomic" | "antichess" | ...
+
+  // Player state
+  color          String // "WHITE" | "BLACK"
+  rating         Int? // player's rating going into the game
+  ratingDiff     Int? // rating delta after (positive = gained)
+  opponent       String? // opponent username
+  opponentRating Int?
+
+  // Outcome
+  result      String // "WIN" | "LOSS" | "DRAW"
+  termination String? // "normal" | "resignation" | "timeout" | "checkmate" | "stalemate" | "agreement"
+  movesCount  Int? // ply count
+
+  // Opening (ECO + name when available)
+  ecoCode     String? // e.g. "B01" for Scandinavian Defense
+  openingName String? // e.g. "Sicilian Defense: Najdorf"
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, externalGameId])
+  @@index([userId, playedAt])
+  @@index([userId, timeControl, playedAt])
+  @@index([userId, result])
+}
+
+// ── Tournament ──────────────────────────────────────────────────────────────
+
+model Tournament {
+  id String @id @default(cuid())
+
+  title       String
+  description String  @default("")
+  iconUrl     String?
+
+  format    TournamentFormat    @default(LEADERBOARD)
+  entryType TournamentEntryType @default(SOLO)
+
+  lobbyId     String?
+  createdById String
+
+  scoringRule Json // { type, definitionId, stat, ... }
+
+  registrationOpensAt DateTime
+  startsAt            DateTime
+  endsAt              DateTime
+  status              TournamentStatus @default(REGISTRATION)
+
+  maxEntries Int @default(100)
+  minEntries Int @default(2)
+
+  rewards Json @default("[]")
+
+  // CHALLENGE_RACE: pool of challenge definition IDs that count toward this race.
+  // Empty array means "any challenge in this lobby counts". Each completion
+  // awards `pointsPerCompletion` to the entry's score.
+  challengePoolIds    Json    @default("[]")
+  pointsPerCompletion Int     @default(100)
+  pointsToWin         Int? // if set, first entry to reach this wins
+  raceWinCondition    String? // "THRESHOLD" | "DEADLINE" | "ALL_COMPLETED"
+
+  // Featured-strip override. Null = AUTO (show in strip from 24h before startsAt).
+  // "UPCOMING" forces upcoming-banner from creation. "ACTIVE" forces active-banner.
+  featuredMode String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  entries TournamentEntry[]
+  matches TournamentMatch[]
+
+  @@index([status, startsAt])
+  @@index([lobbyId, status])
+}
+
+model TournamentEntry {
+  id           String @id @default(cuid())
+  tournamentId String
+
+  userId      String?
+  crewId      String?
+  displayName String  @default("")
+
+  score Float @default(0)
+  rank  Int?
+
+  scoreBreakdown Json @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, userId])
+  @@unique([tournamentId, crewId])
+  @@index([tournamentId, score])
+}
+
+// ── Tournament BRACKET match — single-elim node ─────────────────────────────
+// Each match belongs to a round + bracket position. Winners advance via
+// nextMatchId — a tree where leaves are first-round matches and the root
+// is the final. Reporting is two-step: a player (or admin) reports the
+// result, the opponent (or admin) confirms. Confirm auto-advances the
+// winner into nextMatch's empty slot. Disputed reports require admin.
+
+model TournamentMatch {
+  id              String @id @default(cuid())
+  tournamentId    String
+  round           Int // 1 = first round
+  bracketPosition Int // ordinal within the round (0-indexed)
+
+  entryAId String? // TournamentEntry.id, may be null for byes
+  entryBId String?
+
+  scoreA        Int?
+  scoreB        Int?
+  winnerEntryId String?
+
+  status MatchStatus @default(PENDING)
+
+  reportedById String?
+  reportedAt   DateTime?
+  confirmedAt  DateTime?
+
+  scheduledAt DateTime?
+  liveAt      DateTime?
+  twitchLogin String? // optional caster handle to embed when LIVE
+  notes       String?
+
+  nextMatchId String?
+  nextMatch   TournamentMatch?  @relation("Advance", fields: [nextMatchId], references: [id])
+  prevMatches TournamentMatch[] @relation("Advance")
+
+  // Double-elimination support: bracketSide tags WINNERS / LOSERS / GRAND.
+  // loserMatchId points to the losers-bracket match the LOSER drops into
+  // when this match is in the WINNERS bracket. Null for ROUND_ROBIN +
+  // single-elim BRACKET (where loser is just eliminated).
+  bracketSide  String? // "WINNERS" | "LOSERS" | "GRAND" — null for single-elim/round-robin
+  loserMatchId String?
+  loserMatch   TournamentMatch?  @relation("LoserDrop", fields: [loserMatchId], references: [id])
+  loserDrops   TournamentMatch[] @relation("LoserDrop")
+
+  // Bungie auto-detect (Destiny 2 only). When both participants appear in
+  // the same BungieActivityLog row during the match window, we auto-confirm
+  // with the real scores from Bungie's PGCR. expectedActivityHash optionally
+  // restricts to a specific mode/playlist (Trials, Comp, etc.).
+  expectedActivityHash String?
+  pgcrInstanceId       String?
+  autoDetectedAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, round, bracketPosition])
+  @@index([tournamentId, status])
+  @@index([nextMatchId])
+}
+
+// ── Badges ──────────────────────────────────────────────────────────────────
+
+model ChallengeBadge {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  iconUrl     String   @default("")
+  rarity      Int      @default(1)
+  createdAt   DateTime @default(now())
+}
+
+model UserBadge {
+  id       String   @id @default(cuid())
+  userId   String
+  badgeId  String
+  earnedAt DateTime @default(now())
+
+  @@unique([userId, badgeId])
+  @@index([userId])
+}
+
+// —— Outreach CRM ————————————————————————————————————————————————————————————
+
+enum OutreachStatus {
+  LEAD
+  CONTACTED
+  REPLIED
+  IN_PROGRESS
+  PARTNERED
+  DECLINED
+  STALE
+}
+
+enum OutreachCategory {
+  GAME_STUDIO
+  ESPORTS_ORG
+  CONTENT_CREATOR
+  BRAND_SPONSOR
+  MEDIA
+  COMMUNITY
+  PLATFORM
+  TRADING
+  CRYPTO
+  OTHER
+}
+
+model OutreachContact {
+  id           String           @id @default(cuid())
+  name         String
+  company      String
+  email        String           @default("")
+  role         String           @default("")
+  category     OutreachCategory @default(OTHER)
+  status       OutreachStatus   @default(LEAD)
+  notes        String           @default("")
+  postUrl      String           @default("")
+  lastContact  DateTime?
+  nextFollowUp DateTime?
+  createdById  String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([status])
+  @@index([category])
+  @@index([createdAt])
+}
+
+// ── Paper Trading ────────────────────────────────────────────────────────────
+// Virtual trading engine: users paper-trade crypto with fake money in lobbies.
+// Competitions add time-bounded tournaments with leaderboards.
+
+enum OrderSide {
+  BUY
+  SELL
+}
+
+enum OrderType {
+  MARKET
+  LIMIT
+  STOP
+}
+
+enum OrderStatus {
+  PENDING // limit/stop waiting to fill
+  FILLED
+  CANCELLED
+}
+
+enum PositionStatus {
+  OPEN
+  CLOSED
+}
+
+enum CompetitionStatus {
+  UPCOMING
+  ACTIVE
+  ENDED
+}
+
+enum PaperAccountMode {
+  CASUAL // $100K start — for fun, no Notoriety, low Paper conversion
+  RANKED // $1K start — counts toward Notoriety, 10× Paper conversion, leaderboards split
+}
+
+enum VoiceRoomMode {
+  OPEN // anyone in the room can publish mic/camera/screen
+  QUEUED // raise hand, mod approves before publishing is allowed
+  LISTEN_ONLY // only mods + owner can publish; queue is disabled
+}
+
+model PaperAccount {
+  id            String           @id @default(cuid())
+  userId        String
+  lobbyId       String
+  competitionId String?
+  mode          PaperAccountMode @default(CASUAL)
+
+  cashBalance  Float    @default(100000) // starting + remaining cash
+  startBalance Float    @default(100000) // frozen at creation for P&L calc
+  realizedPnl  Float    @default(0) // locked-in profit/loss from closed positions
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  positions PaperPosition[]
+  orders    PaperOrder[]
+
+  @@unique([userId, lobbyId, competitionId, mode])
+  @@index([lobbyId])
+  @@index([competitionId])
+  @@index([userId])
+  @@index([lobbyId, mode])
+}
+
+model PaperPosition {
+  id        String       @id @default(cuid())
+  accountId String
+  account   PaperAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  symbol      String // e.g. "BTCUSDT"
+  side        OrderSide // BUY = long, SELL = short
+  quantity    Float // amount of asset
+  entryPrice  Float // average entry price
+  entryValue  Float // quantity * entryPrice at open
+  exitPrice   Float? // set when closed
+  realizedPnl Float? // profit/loss when closed
+  status      PositionStatus @default(OPEN)
+
+  // Optional auto-exit triggers. The 5s position worker auto-closes the
+  // position when the live mark price crosses one of these. closeReason
+  // records whether a close was manual / SL hit / TP hit for chat chip
+  // annotation.
+  stopLoss    Float?
+  takeProfit  Float?
+  closeReason String? // "MANUAL" | "STOP_LOSS" | "TAKE_PROFIT"
+
+  openedAt DateTime  @default(now())
+  closedAt DateTime?
+
+  @@index([accountId, status])
+  @@index([symbol])
+}
+
+model PaperOrder {
+  id        String       @id @default(cuid())
+  accountId String
+  account   PaperAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  symbol      String
+  side        OrderSide
+  orderType   OrderType   @default(MARKET)
+  quantity    Float // asset quantity
+  price       Float? // limit/stop price (null for market)
+  filledPrice Float? // actual execution price
+  filledAt    DateTime?
+  status      OrderStatus @default(PENDING)
+  createdAt   DateTime    @default(now())
+
+  @@index([accountId])
+  @@index([symbol, status])
+}
+
+model TradingCompetition {
+  id           String            @id @default(cuid())
+  lobbyId      String
+  name         String            @default("Trading Competition")
+  description  String            @default("")
+  startBalance Float             @default(100000)
+  startTime    DateTime
+  endTime      DateTime
+  status       CompetitionStatus @default(UPCOMING)
+  createdById  String
+  createdAt    DateTime          @default(now())
+
+  @@index([lobbyId, status])
+  @@index([startTime])
+}
+
+// ── Paper Economy ────────────────────────────────────────────────────────────
+// Virtual currency earned through gameplay, spent in store/marketplace/tournaments.
+
+enum PaperTxType {
+  EARN_FAKEOUT // profit from FakeOut paper trading
+  EARN_CHALLENGE // challenge/tournament completion
+  EARN_DAILY // daily login bonus
+  EARN_TRADE_SOLD // sold item on marketplace
+  EARN_GIFT // received from another user or system
+  EARN_COMPETITION // competition prize payout
+  SPEND_STORE // purchased from store
+  SPEND_MARKET // purchased from marketplace
+  SPEND_TOURNAMENT // tournament buy-in
+  SPEND_GIFT // gifted to another user
+  SPEND_UNLOCK // unlocked gated area/feature
+  ADJUSTMENT // admin adjustment
+  POKER_BUYIN // poker table buy-in
+  POKER_WIN // poker hand winnings
+  POKER_CASHOUT // poker table cash-out
+}
+
+model PaperTransaction {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        PaperTxType
+  amount      Int // positive = earned, negative = spent
+  balance     Int // balance AFTER this transaction (running total)
+  description String      @default("")
+  refId       String? // optional reference (itemId, listingId, competitionId, etc.)
+  createdAt   DateTime    @default(now())
+
+  @@index([userId, createdAt])
+  @@index([type])
+}
+
+// ── Windrose Bounty Board ───────────────────────────────────────────────────
+// Players post Paper-denominated bounties on in-game targets. A hunter
+// submits proof (text + optional image/clip URL), the poster confirms or
+// rejects, Paper settles. Escrow is held on the poster (deducted at post,
+// refunded on cancel, paid out to claimant on settle). In-game handles are
+// free-text — we can't verify game identity, so the system relies on the
+// poster's manual confirmation.
+
+enum BountyStatus {
+  OPEN // posted, awaiting claim
+  CLAIMED // someone submitted proof, awaiting poster confirmation
+  SETTLED // poster confirmed — Paper released to claimant
+  CANCELLED // poster cancelled while OPEN — Paper refunded
+}
+
+model WindroseBounty {
+  id            String       @id @default(cuid())
+  lobbyId       String       @default("windrose")
+  posterId      String // Weered userId of the poster
+  posterName    String // snapshot of poster's display name
+  targetHandle  String // in-game handle of the mark
+  targetServer  String? // optional — which server the mark plays on
+  amount        Int // Paper escrowed at creation
+  reason        String       @default("")
+  status        BountyStatus @default(OPEN)
+  claimantId    String? // Weered userId of the hunter
+  claimantName  String? // snapshot of hunter's display name
+  proofNote     String? // hunter's submitted text
+  proofImageUrl String? // optional — imgur, gyazo, twitch clip, youtube, etc.
+  createdAt     DateTime     @default(now())
+  claimedAt     DateTime?
+  settledAt     DateTime?
+  cancelledAt   DateTime?
+
+  @@index([lobbyId, status, createdAt])
+  @@index([posterId, createdAt])
+  @@index([claimantId])
+}
+
+// ── Store Items ─────────────────────────────────────────────────────────────
+// Items that can be purchased from the store or traded between users.
+
+enum ItemRarity {
+  COMMON
+  UNCOMMON
+  RARE
+  EPIC
+  LEGENDARY
+}
+
+enum ItemCategory {
+  AVATAR // profile avatar/frame
+  BADGE // profile badge
+  TITLE // custom title display
+  KEY // unlocks gated area or feature
+  CONSUMABLE // one-time use (e.g. tournament entry token)
+  COLLECTIBLE // purely collectible, tradeable
+  ORNAMENT // lobby/room decoration
+}
+
+model StoreItem {
+  id             String       @id @default(cuid())
+  name           String
+  description    String       @default("")
+  category       ItemCategory
+  rarity         ItemRarity   @default(COMMON)
+  imageUrl       String?
+  price          Int // Paper cost
+  maxSupply      Int? // null = unlimited, number = limited mint
+  totalMinted    Int          @default(0)
+  available      Boolean      @default(true)
+  featured       Boolean      @default(false) // show in featured section
+  weeklyRotation Boolean      @default(false) // part of weekly rotating stock
+  rotationWeek   Int? // which ISO week this item is available (null = always)
+  // Items with utility
+  unlockTarget   String? // e.g. lobbyId, roomId, or feature flag this item unlocks
+  metadata       Json? // flexible data: CSS styles, animation, duration, etc.
+  createdAt      DateTime     @default(now())
+
+  instances UserItem[]
+
+  @@index([available, featured])
+  @@index([category])
+  @@index([rarity])
+}
+
+model UserItem {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  itemId        String
+  item          StoreItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  acquiredAt    DateTime  @default(now())
+  equipped      Boolean   @default(false) // is this item currently active/displayed
+  consumed      Boolean   @default(false) // for consumables: has it been used
+  consumedAt    DateTime?
+  // Trade provenance
+  acquiredFrom  String? // "store", "market", "drop", "gift", userId
+  acquiredPrice Int? // what they paid (Paper)
+  mintNumber    Int? // #37 of 50 — for limited items
+
+  @@unique([userId, itemId, mintNumber])
+  @@index([userId, equipped])
+  @@index([itemId])
+}
+
+// ── Marketplace ─────────────────────────────────────────────────────────────
+// User-to-user item trading with Paper currency.
+
+enum ListingStatus {
+  ACTIVE
+  SOLD
+  CANCELLED
+  EXPIRED
+}
+
+model MarketListing {
+  id         String        @id @default(cuid())
+  sellerId   String
+  seller     User          @relation("MarketSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  userItemId String // the UserItem being sold
+  itemId     String // denormalized StoreItem id for search
+  itemName   String        @default("") // denormalized for display
+  itemRarity ItemRarity    @default(COMMON)
+  price      Int // asking price in Paper
+  status     ListingStatus @default(ACTIVE)
+  buyerId    String? // who bought it
+  soldAt     DateTime?
+  expiresAt  DateTime? // optional auto-expire
+  createdAt  DateTime      @default(now())
+
+  @@index([status, itemId])
+  @@index([sellerId])
+  @@index([status, createdAt])
+  @@index([itemRarity, status])
+}
+
+// ── Mods ────────────────────────────────────────────────────
+// Lobby-scoped mod catalog. Nexus is the source of truth; we
+// cache metadata and layer crew-scoped intelligence on top.
+// Discovery is intentionally subtle — no rails tab, just chat
+// embeds, profile lines, and slash commands.
+
+enum ModSource {
+  NEXUS
+  CURSEFORGE
+  MODDB
+  STEAM_WORKSHOP
+}
+
+enum ModCrewRole {
+  RECOMMENDED
+  REQUIRED
+  BANNED
+}
+
+model Mod {
+  id              String    @id @default(cuid())
+  source          ModSource @default(NEXUS)
+  sourceId        String
+  gameSlug        String    @default("windrose")
+  name            String
+  summary         String    @default("")
+  description     String    @default("")
+  author          String    @default("")
+  category        String    @default("")
+  thumbnailUrl    String?
+  sourceUrl       String?
+  endorsements    Int       @default(0)
+  downloads       Int       @default(0)
+  sourceUpdatedAt DateTime?
+  fetchedAt       DateTime  @default(now())
+
+  excluded     Boolean   @default(false)
+  excludedNote String?
+  excludedAt   DateTime?
+
+  versions ModVersion[]
+  crewMods CrewMod[]
+  installs UserModInstall[]
+
+  @@unique([source, sourceId])
+  @@index([gameSlug, endorsements])
+  @@index([gameSlug, sourceUpdatedAt])
+  @@index([excluded])
+}
+
+model ModVersion {
+  id         String    @id @default(cuid())
+  modId      String
+  version    String
+  fileId     String?
+  fileName   String?
+  sizeKb     Int       @default(0)
+  compat     String    @default("")
+  changelog  String    @default("")
+  uploadedAt DateTime?
+  isPrimary  Boolean   @default(false)
+
+  mod Mod @relation(fields: [modId], references: [id], onDelete: Cascade)
+
+  @@index([modId, uploadedAt])
+}
+
+model CrewMod {
+  id        String      @id @default(cuid())
+  crewId    String
+  modId     String
+  role      ModCrewRole @default(RECOMMENDED)
+  note      String      @default("")
+  addedById String
+  addedAt   DateTime    @default(now())
+
+  mod Mod @relation(fields: [modId], references: [id], onDelete: Cascade)
+
+  @@unique([crewId, modId])
+  @@index([crewId])
+}
+
+model CrewModLoadout {
+  id          String   @id @default(cuid())
+  crewId      String
+  name        String
+  description String   @default("")
+  modIds      String[] @default([])
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([crewId])
+}
+
+model UserModInstall {
+  id          String   @id @default(cuid())
+  userId      String
+  modId       String
+  version     String   @default("")
+  installedAt DateTime @default(now())
+
+  mod Mod @relation(fields: [modId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, modId])
+  @@index([userId])
+}
+
+// ─── Campaign Ledger (D&D campaign state) ────────────────────────────────
+// Campaign = a persistent tabletop run, anchored to a room (or later a
+// multi-room party). Holds shared gold, loot/xp ledger, session log,
+// NPC encounter index, plot threads, world-note wiki. Spec-B character
+// sheets will replace `characterName` on CampaignMember with an FK.
+
+enum LedgerEntryType {
+  GOLD
+  ITEM
+  XP
+}
+
+enum NpcEncounterStatus {
+  ALIVE
+  DEAD
+  HOSTILE
+  ALLIED
+  UNKNOWN
+}
+
+enum PlotThreadStatus {
+  OPEN
+  CLOSED
+  DORMANT
+}
+
+model Campaign {
+  id          String   @id @default(cuid())
+  roomId      String
+  name        String
+  description String   @default("")
+  partyGold   Int      @default(0)
+  dmUserId    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members    CampaignMember[]
+  ledger     LedgerEntry[]
+  sessions   SessionLog[]
+  npcs       NpcEncounter[]
+  threads    PlotThread[]
+  notes      WorldNote[]
+  characters Character[]
+
+  @@index([roomId])
+  @@index([dmUserId])
+}
+
+model CampaignMember {
+  id            String   @id @default(cuid())
+  campaignId    String
+  userId        String
+  characterName String   @default("")
+  joinedAt      DateTime @default(now())
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, userId])
+  @@index([userId])
+}
+
+model LedgerEntry {
+  id              String          @id @default(cuid())
+  campaignId      String
+  type            LedgerEntryType
+  delta           Int             @default(0)
+  description     String          @default("")
+  awardedToUserId String?
+  createdAt       DateTime        @default(now())
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, createdAt])
+  @@index([campaignId, type])
+}
+
+model SessionLog {
+  id            String   @id @default(cuid())
+  campaignId    String
+  sessionNumber Int
+  dmUserId      String
+  body          String   @default("")
+  createdAt     DateTime @default(now())
+
+  campaign   Campaign       @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  encounters NpcEncounter[]
+
+  @@unique([campaignId, sessionNumber])
+  @@index([campaignId, createdAt])
+}
+
+model NpcEncounter {
+  id                String             @id @default(cuid())
+  campaignId        String
+  name              String
+  firstMetSessionId String?
+  status            NpcEncounterStatus @default(UNKNOWN)
+  notes             String             @default("")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  campaign        Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  firstMetSession SessionLog? @relation(fields: [firstMetSessionId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId])
+  @@index([campaignId, status])
+}
+
+model PlotThread {
+  id         String           @id @default(cuid())
+  campaignId String
+  title      String
+  body       String           @default("")
+  status     PlotThreadStatus @default(OPEN)
+  createdAt  DateTime         @default(now())
+  closedAt   DateTime?
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, status])
+  @@index([campaignId, createdAt])
+}
+
+model WorldNote {
+  id         String   @id @default(cuid())
+  campaignId String
+  parentId   String?
+  title      String
+  body       String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  campaign Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  parent   WorldNote?  @relation("WorldNoteHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children WorldNote[] @relation("WorldNoteHierarchy")
+
+  @@index([campaignId])
+  @@index([campaignId, parentId])
+}
+
+// ─── Character Sheets (D&D 5e) ───────────────────────────────────────────
+// Per-player character data — ability scores, vitals, spells, inventory,
+// notes. Modifiers and proficiency bonus are derived server-side on read,
+// not stored. campaignId is a soft FK (string only) so this model can be
+// created independently of the campaign-ledger work; the relation will be
+// wired up at integration time.
+
+model Character {
+  id          String    @id @default(cuid())
+  name        String
+  className   String    @default("")
+  level       Int       @default(1)
+  race        String    @default("")
+  alignment   String    @default("")
+  ownerUserId String
+  campaignId  String?
+  campaign    Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  // Optional room scoping. The DM (room owner) sees every character whose
+  // roomId matches their room; players see only their own.
+  roomId      String?
+
+  // Ability scores (raw)
+  str Int @default(10)
+  dex Int @default(10)
+  con Int @default(10)
+  int Int @default(10)
+  wis Int @default(10)
+  cha Int @default(10)
+
+  // Vitals — HP max and AC are user-entered, not auto-computed.
+  hpCurrent Int    @default(0)
+  hpMax     Int    @default(0)
+  hpTemp    Int    @default(0)
+  ac        Int    @default(10)
+  speed     Int    @default(30)
+  hitDice   String @default("")
+
+  // Save proficiencies — array of "STR"|"DEX"|"CON"|"INT"|"WIS"|"CHA".
+  saveProfs  String[] @default([])
+  // Skill proficiencies — JSON: [{ skill: "perception", expertise: false }, ...]
+  skillProfs Json     @default("[]")
+
+  // Spell slots — JSON: { "1": { current, max }, "2": {...}, ... }.
+  spellSlots Json @default("{}")
+  // Spell list — JSON: [{ name, level }]. No full spell data here; that
+  // lives in the Compendium.
+  spells     Json @default("[]")
+
+  // Inventory — JSON: [{ name, qty, equipped, attuned, notes }].
+  inventory Json @default("[]")
+
+  // Coin
+  cp Int @default(0)
+  sp Int @default(0)
+  ep Int @default(0)
+  gp Int @default(0)
+  pp Int @default(0)
+
+  // Features & traits — JSON: [{ title, body, source }] where source is
+  // "race"|"class"|"feat"|"background"|"other".
+  features Json @default("[]")
+
+  // Click-to-roll attacks — JSON: [{ name, expression, damage, notes }].
+  attacks Json @default("[]")
+
+  // Notes — three buckets, all on the model so the DM doesn't need a
+  // separate join to read DM-private content.
+  notesDM     String @default("")
+  notesPlayer String @default("")
+  notesParty  String @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerUserId])
+  @@index([roomId])
+  @@index([campaignId])
+}
+
+// ── Tactical Map (D&D Battle Map) ─────────────────────────────────────────
+enum MapTokenKind {
+  PC
+  NPC
+  MONSTER
+}
+
+model TacticalMap {
+  id          String   @id @default(cuid())
+  roomId      String
+  name        String   @default("Untitled Map")
+  imageUrl    String
+  widthPx     Int
+  heightPx    Int
+  gridSize    Int      @default(50)
+  gridColor   String   @default("#000000")
+  gridOpacity Float    @default(0.35)
+  gridEnabled Boolean  @default(true)
+  fogEnabled  Boolean  @default(true)
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tokens     MapToken[]
+  fogReveals MapFogReveal[]
+
+  @@index([roomId])
+}
+
+model MapToken {
+  id          String       @id @default(cuid())
+  mapId       String
+  name        String       @default("Token")
+  color       String       @default("#C4A55A")
+  imageUrl    String?
+  sizeCells   Int          @default(1)
+  x           Float        @default(0)
+  y           Float        @default(0)
+  z           Int          @default(0)
+  hp          Int          @default(0)
+  hpMax       Int          @default(0)
+  hpVisible   Boolean      @default(true)
+  ownerId     String?
+  hidden      Boolean      @default(false)
+  kind        MapTokenKind @default(PC)
+  combatantId String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  map TacticalMap @relation(fields: [mapId], references: [id], onDelete: Cascade)
+
+  @@index([mapId])
+}
+
+model MapFogReveal {
+  id    String @id @default(cuid())
+  mapId String
+  x     Int
+  y     Int
+
+  map TacticalMap @relation(fields: [mapId], references: [id], onDelete: Cascade)
+
+  @@unique([mapId, x, y])
+  @@index([mapId])
+}
+
+// ── Helldivers 2 — Loadout Sharer (Slice C) ─────────────────────────────
+// Community library of HD2 loadouts. Each loadout = primary + secondary +
+// throwable + armor + helmet (opt) + 4 stratagems, named, faction-tagged,
+// shareable via slug, voted on by the community.
+
+// Fire Mission drill (HLL artillery arcade): one row per user, best run only.
+model HllArtyScore {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  name      String
+  score     Int
+  shots     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([score])
+}
+
+// Stratagem Hero arcade: one row per user, their best run. Upserted only on
+// improvement, so the leaderboard is personal-bests, not spam.
+model HelldiversStratScore {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  name      String
+  score     Int
+  rounds    Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([score])
+}
+
+model HelldiversLoadout {
+  id          String                  @id @default(cuid())
+  slug        String                  @unique
+  name        String
+  description String?
+  authorId    String
+  primary     String
+  secondary   String
+  throwable   String
+  armor       String
+  helmet      String?
+  stratagem1  String
+  stratagem2  String
+  stratagem3  String
+  stratagem4  String
+  faction     String // TERMINIDS | AUTOMATONS | ILLUMINATE | ANY
+  difficulty  String?
+  role        String?
+  upvotes     Int                     @default(0)
+  downvotes   Int                     @default(0)
+  views       Int                     @default(0)
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  author      User                    @relation(fields: [authorId], references: [id])
+  votes       HelldiversLoadoutVote[]
+
+  @@index([faction])
+  @@index([upvotes])
+}
+
+model HelldiversLoadoutVote {
+  id        String            @id @default(cuid())
+  loadoutId String
+  userId    String
+  value     Int // +1 or -1
+  createdAt DateTime          @default(now())
+  loadout   HelldiversLoadout @relation(fields: [loadoutId], references: [id], onDelete: Cascade)
+
+  @@unique([loadoutId, userId])
+}
+
+// ── WINDROSE BUILD SHOWCASE ──────────────────────────────────────────────
+// Community-uploaded build screenshots with metadata, voting, comments,
+// saves, and reports. The centerpiece social surface for the Windrose
+// vertical. Image storage: WebP-converted ≤1MB primary + ≤80KB thumbnail
+// per file, served from /builds/* with immutable cache.
+
+model WindroseBuild {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  title       String
+  description String? @db.Text
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id])
+
+  // Media — JSON array of { url, thumbUrl, width, height, dominantColor, order }
+  // Capped at 3 images per build server-side. dominantColor is a #RRGGBB hex
+  // used as a placeholder background while the image lazy-loads.
+  images       Json    @default("[]")
+  // Primary thumbnail, denormalized for grid card render performance.
+  thumbnailUrl String?
+  primaryColor String? // dominant color of the primary image, #RRGGBB
+
+  // Categorization
+  biome      String? // PLAINS | COAST | CLIFFS | SWAMP | CAVE | MOUNTAIN | ISLAND
+  buildType  String? // SHIP | DOCK | FORTRESS | TAVERN | HIDEOUT | OUTPOST | BRIDGE | MISC
+  difficulty String? // BEGINNER | INTERMEDIATE | ADVANCED | MASTERWORK
+  shipClass  String? // SLOOP | BRIG | GALLEON | FRIGATE — only when buildType=SHIP
+  tags       String[] @default([])
+
+  // Optional metadata users can fill in
+  partsCount     Int?
+  inGameLocation String?
+
+  // Social
+  upvotes   Int @default(0)
+  downvotes Int @default(0)
+  views     Int @default(0)
+  saveCount Int @default(0)
+
+  // Curation
+  featured         Boolean   @default(false)
+  featuredAt       DateTime?
+  // PENDING | APPROVED | REMOVED. First post auto-APPROVED unless prior reports.
+  moderationStatus String    @default("APPROVED")
+
+  // Author opt-ins
+  watermarked Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  votes    WindroseBuildVote[]
+  comments WindroseBuildComment[]
+  saves    WindroseBuildSave[]
+  reports  WindroseBuildReport[]
+
+  @@index([biome])
+  @@index([buildType])
+  @@index([upvotes])
+  @@index([featured, featuredAt])
+  @@index([authorId])
+  @@index([moderationStatus])
+}
+
+model WindroseBuildVote {
+  id        String        @id @default(cuid())
+  buildId   String
+  userId    String
+  value     Int // +1 or -1
+  createdAt DateTime      @default(now())
+  build     WindroseBuild @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id])
+
+  @@unique([buildId, userId])
+  @@index([userId])
+}
+
+model WindroseBuildComment {
+  id        String        @id @default(cuid())
+  buildId   String
+  userId    String
+  body      String        @db.Text
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  build     WindroseBuild @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id])
+
+  @@index([buildId, createdAt])
+}
+
+model WindroseBuildSave {
+  id        String        @id @default(cuid())
+  buildId   String
+  userId    String
+  createdAt DateTime      @default(now())
+  build     WindroseBuild @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id])
+
+  @@unique([buildId, userId])
+  @@index([userId])
+}
+
+model WindroseBuildReport {
+  id        String        @id @default(cuid())
+  buildId   String
+  userId    String
+  reason    String // SPAM | NSFW | THEFT | OFFENSIVE | OTHER
+  note      String?
+  status    String        @default("OPEN") // OPEN | REVIEWED | DISMISSED
+  createdAt DateTime      @default(now())
+  build     WindroseBuild @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id])
+
+  @@index([status])
+}
+
+// ── Flair: equippable account ornaments earned from tournaments + contests ──
+
+enum FlairKind {
+  BADGE // small icon shown next to name
+  BANNER // wide image shown on profile / member card
+  NAMEPLATE // styled name display (color, glow)
+}
+
+enum FlairSource {
+  MANUAL // staff-assigned
+  TOURNAMENT // earned by winning a tournament
+  CONTEST // earned by winning a flair design contest
+  ACHIEVEMENT // earned by hitting a milestone
+  PURCHASE // bought from store
+}
+
+model FlairItem {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  name        String
+  description String      @default("")
+  kind        FlairKind
+  imageUrl    String?
+  color       String? // for NAMEPLATE: hex color
+  rarity      String      @default("COMMON") // COMMON | RARE | EPIC | LEGENDARY
+  source      FlairSource @default(MANUAL)
+  sourceRefId String? // tournament id or contest id that minted this
+  createdById String? // for CONTEST flair: the artist
+  meta        Json        @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ownedBy UserFlair[]
+
+  @@index([source, sourceRefId])
+}
+
+model UserFlair {
+  id           String    @id @default(cuid())
+  userId       String
+  flairItemId  String
+  flairItem    FlairItem @relation(fields: [flairItemId], references: [id], onDelete: Cascade)
+  acquiredAt   DateTime  @default(now())
+  acquiredFrom String? // "tournament:xxx" | "contest:yyy" | "manual"
+
+  @@unique([userId, flairItemId])
+  @@index([userId])
+}
+
+// ── Flair design contests: community submits banner designs, votes pick winner ──
+
+model FlairContest {
+  id                 String    @id @default(cuid())
+  lobbyId            String?
+  title              String
+  description        String    @default("")
+  theme              String    @default("")
+  kind               FlairKind @default(BANNER)
+  status             String    @default("SUBMISSIONS") // SUBMISSIONS | VOTING | COMPLETED | CANCELED
+  submissionOpensAt  DateTime
+  submissionClosesAt DateTime
+  voteOpensAt        DateTime
+  voteClosesAt       DateTime
+  winnerSubmissionId String?
+  rewardFlairId      String? // FlairItem created from the winning submission
+  createdById        String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  submissions FlairSubmission[]
+
+  @@index([lobbyId, status])
+  @@index([status, voteClosesAt])
+}
+
+model FlairSubmission {
+  id        String       @id @default(cuid())
+  contestId String
+  contest   FlairContest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  userId    String
+  imageUrl  String
+  caption   String       @default("")
+  voteCount Int          @default(0) // denormalized for sorting
+  createdAt DateTime     @default(now())
+
+  votes FlairVote[]
+
+  @@unique([contestId, userId]) // one submission per user per contest
+  @@index([contestId, voteCount])
+}
+
+model FlairVote {
+  id           String          @id @default(cuid())
+  contestId    String
+  submissionId String
+  submission   FlairSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  voterId      String
+  createdAt    DateTime        @default(now())
+
+  @@unique([contestId, voterId]) // one vote per user per contest
+  @@index([submissionId])
+}
+
+// ── Forum Tier 2: per-lobby sections, bookmarks, subscriptions, mod tools ──
+
+model ForumSection {
+  id          String   @id @default(cuid())
+  lobbyId     String
+  slug        String
+  name        String
+  description String   @default("")
+  color       String?
+  icon        String?
+  order       Int      @default(0)
+  postsOnly   Boolean  @default(false) // true = only mods can post
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  posts ForumPost[]
+
+  @@unique([lobbyId, slug])
+  @@index([lobbyId, order])
+}
+
+model ForumBookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  post ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId, createdAt])
+  @@index([postId])
+}
+
+model ForumSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  post ForumPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([postId])
+}
+
+enum ForumReportReason {
+  SPAM
+  HARASSMENT
+  HATE_SPEECH
+  NSFW
+  MISINFORMATION
+  OFF_TOPIC
+  OTHER
+}
+
+enum ForumReportStatus {
+  PENDING
+  REVIEWED
+  ACTIONED
+  DISMISSED
+}
+
+model ForumReport {
+  id           String            @id @default(cuid())
+  postId       String?
+  commentId    String?
+  reporterId   String
+  reason       ForumReportReason
+  detail       String            @default("")
+  said         String? // what it said when reported, once its author has changed it
+  status       ForumReportStatus @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  actionTaken  String?
+  createdAt    DateTime          @default(now())
+
+  post    ForumPost?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment ForumComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([postId])
+  @@index([commentId])
+  @@index([reporterId])
+}
+
+enum ForumModActionKind {
+  POST_REMOVE
+  POST_RESTORE
+  POST_LOCK
+  POST_UNLOCK
+  POST_PIN
+  POST_UNPIN
+  COMMENT_REMOVE
+  COMMENT_RESTORE
+  USER_BAN
+  USER_UNBAN
+  USER_TIMEOUT
+}
+
+model ForumModAction {
+  id         String             @id @default(cuid())
+  lobbyId    String?
+  modId      String
+  kind       ForumModActionKind
+  targetType String // "POST" | "COMMENT" | "USER"
+  targetId   String
+  reason     String             @default("")
+  meta       Json               @default("{}")
+  createdAt  DateTime           @default(now())
+
+  @@index([lobbyId, createdAt])
+  @@index([modId, createdAt])
+  @@index([targetType, targetId])
+}
+
+enum ForumAutoModKind {
+  REGEX_FILTER
+  KARMA_MIN
+  ACCOUNT_AGE_MIN
+  LINK_BLOCK
+  WORD_BLOCK
+}
+
+enum ForumAutoModAction {
+  REPORT
+  REMOVE
+  SHADOW_REMOVE
+  REQUIRE_REVIEW
+}
+
+model ForumAutoModRule {
+  id          String             @id @default(cuid())
+  lobbyId     String
+  name        String
+  kind        ForumAutoModKind
+  config      Json               @default("{}")
+  action      ForumAutoModAction
+  enabled     Boolean            @default(true)
+  createdById String
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([lobbyId, enabled])
+}
+
+// ── Minecraft pairing + presence ───────────────────────────────────────────
+// Short-lived device-code pairing flow used by the Weered Connect Fabric mod.
+// Mod POSTs /mc/pair/start to get a code, displays it to the player, polls
+// /mc/pair/poll until the user confirms in-browser at /connect/minecraft.
+
+model McPairingCode {
+  code       String    @id
+  userId     String? // null until confirmed
+  token      String? // null until confirmed
+  mcUuid     String?
+  mcUsername String?
+  expiresAt  DateTime
+  createdAt  DateTime  @default(now())
+  consumedAt DateTime?
+
+  @@index([expiresAt])
+}
+
+// Active in-game presence — who is on this Realm right now. Refreshed by the
+// mod every ~60s while in-game; rows with stale lastSeenAt are considered
+// offline. Server keying: serverAddress = literal host:port for public/direct
+// servers, or "REALM:<ownerUUID>:<realmName>" for Realms.
+
+model McPresence {
+  id            String   @id @default(cuid())
+  userId        String
+  mcUuid        String
+  mcUsername    String
+  serverAddress String
+  serverName    String?
+  isRealm       Boolean  @default(false)
+  worldName     String?
+  lastSeenAt    DateTime @default(now())
+
+  @@unique([userId, serverAddress])
+  @@index([serverAddress, lastSeenAt])
+  @@index([userId])
+}
+
+// ── Announcements ───────────────────────────────────────────────────────────
+// Staff-authored system messages. Replaces the old single in-memory siteBanner.
+// pinned = shows as a banner; sticky = user can't dismiss it (e.g. Maintenance);
+// non-sticky pinned banners are dismissible per-browser. Unpinned rows are
+// history (re-pinnable). DB-backed so it survives restarts.
+model Announcement {
+  id            String   @id @default(cuid())
+  message       String
+  level         String   @default("info") // info | warning | urgent
+  pinned        Boolean  @default(false)
+  sticky        Boolean  @default(false) // pinned + sticky = can't dismiss
+  createdById   String
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+
+  @@index([pinned, createdAt])
+  @@index([createdAt])
+}
+
+model ChatAttachment {
+  id         String    @id @default(cuid())
+  uploaderId String
+  roomId     String    @default("")
+  url        String
+  thumbUrl   String
+  width      Int       @default(0)
+  height     Int       @default(0)
+  bytes      Int       @default(0)
+  phash      String    @default("")
+  trusted    Boolean   @default(false)
+  status     String    @default("ACTIVE")
+  reports    Int       @default(0)
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([uploaderId])
+  @@index([status, expiresAt])
+  @@index([phash])
+  @@index([url])
+}
+
+model BlockedImageHash {
+  id        String   @id @default(cuid())
+  phash     String   @unique
+  reason    String   @default("")
+  createdAt DateTime @default(now())
+}
+
+/// start.gg OAuth grant for a lobby (tier 5).
+///
+/// A DELIBERATELY SEPARATE TABLE with no relation to Lobby. The obvious home
+/// would have been Lobby.moduleConfig beside the reference it authorises — but
+/// moduleConfig is serialised by the PUBLIC GET /lobbies/:id, so putting tokens
+/// there would publish an organiser's credentials to anyone who opened the
+/// lobby. No relation is declared so the grant cannot be dragged into a
+/// response by an `include` either.
+model StartggAuth {
+  id           String    @id @default(cuid())
+  lobbyId      String    @unique
+  userSlug     String?
+  scope        String    @default("")
+  accessToken  String
+  refreshToken String?
+  expiresAt    DateTime?
+  grantedById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+// ── SLIPPI RANKED BOARD ───────────────────────────────────────────────────────
+//
+// A Melee lobby's ranked board. Members hand the room their own Slippi
+// connect code; the API reads that code's public ranked profile from Slippi
+// (the same read Slippi's own profile pages and every scene rank bot make),
+// keeps the last good read here, and refreshes it hourly. The board renders
+// from this table, never from Slippi directly, so a Slippi outage shows a
+// dated board rather than an empty one.
+model SlippiEntry {
+  id                String    @id @default(cuid())
+  lobbyId           String
+  code              String // "MANG#0", upper-cased
+  addedById         String?
+  displayName       String    @default("")
+  ordinal           Float?
+  updates           Int       @default(0) // rating updates this season; <5 = placements
+  wins              Int       @default(0)
+  losses            Int       @default(0)
+  globalPlacement   Int?
+  regionalPlacement Int?
+  continent         String?
+  characters        Json? // [{ character, gameCount }]
+  fetchedAt         DateTime? // last successful read
+  lastError         String? // null while the last read succeeded
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([lobbyId, code])
+  @@index([lobbyId])
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// ── GAME SERVER AGGREGATE ────────────────────────────────────────────────────
+//
+// Our own server history, so the lobby can answer questions a live snapshot
+// cannot: when does this box usually fill, is it up right now versus normally,
+// is tonight's seed working.
+//
+// The data is public — Steam's master server list, the same source every
+// tracker reads — so there is no access to buy. What a tracker actually sells
+// is the polling and the history, which is what these two tables are.
+//
+// Volume: ~300 HLL servers polled every 10 minutes is ~43k samples/day. Raw
+// samples are pruned on a rolling window; the rhythm we care about is derived,
+// not kept forever.
+// ══════════════════════════════════════════════════════════════════════════════
+
+model GameServer {
+  // Steam's server steamid: stable across name and IP changes, unlike addr.
+  id          String   @id
+  appId       Int
+  name        String   @default("")
+  addr        String   @default("")
+  gamePort    Int?
+  map         String?
+  region      String?
+  country     String?
+  maxPlayers  Int      @default(0)
+  players     Int      @default(0)
+  version     String?
+  dedicated   Boolean  @default(true)
+  online      Boolean  @default(true)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  samples GameServerSample[]
+
+  @@index([appId, lastSeenAt])
+  @@index([appId, players])
+  @@index([name])
+}
+
+model GameServerSample {
+  id       BigInt   @id @default(autoincrement())
+  serverId String
+  players  Int
+  map      String?
+  at       DateTime @default(now())
+
+  server GameServer @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, at])
+  @@index([at])
+}
+
+// ---- Muster: drill attendance read off a unit's own server ----------------
+// A unit's roll is its in-game names, not Weered accounts: attendance has to
+// work on day one, before half the platoon has signed up. A Drill is a time
+// window over one or more of the lobby's RCON-linked servers; sightings are
+// the names the roster showed during that window; marks are an officer's
+// hand overrides (LOA, ELOA, AWOL, Excused) on top of the automatic read.
+
+model MusterMember {
+  id        String   @id @default(cuid())
+  lobbyId   String
+  name      String
+  nameKey   String // normalised for matching: lower-case, trimmed
+  squad     String   @default("")
+  status    String   @default("ACTIVE") // ACTIVE | RESERVE | INACTIVE
+  userId    String?
+  note      String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([lobbyId, nameKey])
+  @@index([lobbyId, status])
+}
+
+model Drill {
+  id          String   @id @default(cuid())
+  lobbyId     String
+  eventId     String?  @unique
+  title       String
+  serverIds   String[] @default([])
+  windowStart DateTime
+  windowEnd   DateTime
+  polls       Int      @default(0)
+  status      String   @default("SCHEDULED") // SCHEDULED | RUNNING | DONE
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  sightings DrillSighting[]
+  marks     DrillMark[]
+
+  @@index([lobbyId, windowStart])
+  @@index([status, windowEnd])
+}
+
+model DrillSighting {
+  id          String   @id @default(cuid())
+  drillId     String
+  nameKey     String
+  name        String
+  clan        String   @default("")
+  seenPolls   Int      @default(0)
+  firstSeenAt DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  drill Drill @relation(fields: [drillId], references: [id], onDelete: Cascade)
+
+  @@unique([drillId, nameKey])
+}
+
+model DrillMark {
+  id        String   @id @default(cuid())
+  drillId   String
+  nameKey   String
+  status    String // PRESENT | ABSENT | LOA | ELOA | AWOL | EXCUSED
+  note      String   @default("")
+  byUserId  String
+  byName    String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  drill Drill @relation(fields: [drillId], references: [id], onDelete: Cascade)
+
+  @@unique([drillId, nameKey])
+}
+
+// ── Station board ─────────────────────────────────────────────────────────
+// The venue floor, not the bracket. start.gg holds the bracket and Weered
+// holds the setups and who is on them, because start.gg's own station feature
+// is defined-and-abandoned in practice: across fifteen events running live on
+// 2026-09-12, TOs had configured 14-16 stations each and not one set was
+// assigned to any of them. Assigning there is tedious and the players never
+// see the result, so the loop is never worth closing. Here the display IS the
+// payoff, so it is.
+model Station {
+  id        String   @id @default(cuid())
+  lobbyId   String
+  number    Int // the number called out on the mic: "set up on 4"
+  label     String   @default("") // "Main stage", "Stream setup" — optional
+  kind      String   @default("") // 'GameCube / 20" CRT' — mirrors the setups board
+  state     String   @default("OPEN") // OPEN | PLAYING | DOWN
+  note      String   @default("") // "controller port 2 is flaky"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  assignments StationAssignment[]
+
+  @@unique([lobbyId, number])
+  @@index([lobbyId, state])
+}
+
+// One set, queued to one station. position 0 is on the setup now; 1 and up are
+// the on-deck queue in order. Player names are snapshotted at assign time so a
+// board still reads correctly when start.gg is slow or unreachable.
+model StationAssignment {
+  id         String    @id @default(cuid())
+  stationId  String
+  lobbyId    String
+  setId      String // start.gg set id, or a free-text label for an unbracketed match
+  identifier String    @default("") // the set letter on the bracket: "A", "BF"
+  roundText  String    @default("") // "Winners Quarter-Final"
+  eventName  String    @default("") // "Melee Singles"
+  players    String[] // entrant names as they read on the bracket
+  position   Int       @default(0) // 0 = playing, 1+ = on deck
+  calledAt   DateTime?
+  startedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  station Station @relation(fields: [stationId], references: [id], onDelete: Cascade)
+
+  @@unique([lobbyId, setId])
+  @@index([stationId, position])
+}
+
+// A member's claim on one slot of a virtual-airline group flight (the vOCN
+// FRA/MUC bank). The flight itself — waves, callsigns, departure times — is
+// DEFINED by the airline's data source (the sample generator today, vAMSYS
+// Slotted Events in stage two); only the human act of claiming lives here.
+//
+// Both uniques are the rules, enforced by the database rather than by a
+// check-then-write in the route: one pilot per slot, and one slot per pilot per
+// flight. Two people pressing "claim" on the last open slot in the same
+// millisecond get one success and one P2002, never a double booking.
+model VaSlotClaim {
+  id        String   @id @default(cuid())
+  lobbyId   String
+  flightKey String // group flight id from the source, e.g. "autumn-sun-bank"
+  slotKey   String // slot id within that flight, e.g. "FRA-W1-03"
+  userId    String
+  userName  String   @default("")
+  pilotId   String? // the airline's pilot id when the member is linked to one
+  claimedAt DateTime @default(now())
+
+  @@unique([lobbyId, flightKey, slotKey])
+  @@unique([lobbyId, flightKey, userId])
+  @@index([lobbyId, flightKey])
+}
+
+/// A lobby's automations (routes/lobbyExtras.ts, lib/lobbyAutomations.ts):
+/// scheduled posts in its chat, alerts ("ping me when 4 are in War Room") and
+/// feeds from other sites (YouTube uploads, Twitch going live, any RSS).
+/// kind: post | alert | feed; spec is that kind's shape (lib/build/jobs/people.ts).
+/// Alerts belong to the member who set them (createdById); posts and feeds to
+/// the lobby's staff.
+model LobbyAutomation {
+  id          String    @id @default(cuid())
+  lobbyId     String
+  kind        String
+  spec        Json
+  active      Boolean   @default(true)
+  createdById String
+  nextRunAt   DateTime?
+  lastRunAt   DateTime?
+  lastResult  String?
+  // Feeds: what was already seen; alerts: whether the room is over its threshold.
+  state       Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  lobby       Lobby     @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+
+  @@index([lobbyId])
+  @@index([kind, active, nextRunAt])
+}
+
+/// A custom block or game (the real-code builder): a small page the AI wrote,
+/// run in the walled-off box (web lib/blockSandbox.ts). The Home layout points
+/// at it by id; the code lives here, out of the layout's 48k.
+model CustomBlock {
+  id          String      @id @default(cuid())
+  lobbyId     String
+  kind        String      @default("block") // block | game
+  title       String
+  height      String      @default("m")
+  code        String
+  prompt      String      @default("")
+  createdById String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  lobby       Lobby       @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+  data        BlockData[]
+
+  @@index([lobbyId])
+}
+
+/// What a custom block keeps for everyone (weered.get/set/list): one row per key.
+model BlockData {
+  id          String      @id @default(cuid())
+  blockId     String
+  key         String
+  value       Json
+  updatedById String      @default("")
+  updatedBy   String      @default("")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  block       CustomBlock @relation(fields: [blockId], references: [id], onDelete: Cascade)
+
+  @@unique([blockId, key])
+  @@index([blockId, createdAt])
+}
+
+/// A lobby's pages (the Pages tab): a clan wiki, a build guide, house rules, in
+/// markdown (web components/forum/Markdown.tsx renders it).
+model LobbyPage {
+  id          String   @id @default(cuid())
+  lobbyId     String
+  slug        String
+  title       String
+  body        String
+  order       Int      @default(0)
+  createdById String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lobby       Lobby    @relation(fields: [lobbyId], references: [id], onDelete: Cascade)
+
+  @@unique([lobbyId, slug])
+  @@index([lobbyId, order])
+}

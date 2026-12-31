@@ -1,0 +1,339 @@
+/* The tab bar's height, for all that stops at its top edge. With the phone app's
+   keyboard up there's no bar: the page ends where the keys begin, and the bar
+   sat on them, over the box being typed in (apps/mobile WebShell says when). */
+:root {
+  --weered-bar-h: 56px;
+}
+html[data-typing] {
+  --weered-bar-h: 0px;
+}
+html[data-typing] .weered-mobile-nav {
+  display: none !important;
+}
+/* ── Phone fixes (2026-11-09) ───────────────────────────────────────────────── */
+.weered-mobile-legal {
+  display: none;
+}
+@media (max-width: 767px) {
+  /* The column stops at the tab bar's top edge and scrolls inside that. It ran
+     under the 56px bar and leaned on 64px of bottom padding, which a page that
+     overflows its box never reaches: a lobby's chat box (attach, GIF, emoji,
+     send) sat under the tab bar at the bottom of the scroll. */
+  .weered-center {
+    padding-bottom: 8px;
+    max-height: calc(100dvh - var(--weered-bar-h) - var(--wtop, 0px)) !important;
+  }
+  /* The site footer sits under the tab bar and runs off the screen; its
+     links live at the foot of the Menu instead (MobileLegalLinks). */
+  html:has(.weered-mobile-nav) .site-footer {
+    display: none !important;
+  }
+  .weered-mobile-legal {
+    display: flex;
+    /* The rail numbers its sections from 1; these go after the last. */
+    order: 99;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    padding: 12px 14px 16px;
+  }
+  .weered-mobile-legal a {
+    font-size: 12px;
+    color: var(--weered-muted, rgba(148, 163, 184, 0.75));
+    text-decoration: none;
+    padding: 4px 0;
+  }
+  /* A room keeps one row of tabs, the one by your thumb: the header's copy
+     and the "Voice chat available" banner (the stage has its own Join voice)
+     left the stage about 190px on a phone. */
+  .weered-room-head-pills,
+  .weered-room-voice-prompt {
+    display: none !important;
+  }
+}
+/* Wider than a phone, the header's tabs are the room's one row (2026-11-10:
+   the same tabs sat at the top and the bottom). */
+@media (min-width: 768px) {
+  .weered-room-tabbar {
+    display: none !important;
+  }
+}
+
+/* Downtown on a phone: title, Create and × on one row, the search under them.
+   In one row the × sat 32px off the screen's right edge and the search shrank
+   to a sliver. */
+@media (max-width: 767px) {
+  .weered-dt-head {
+    flex-wrap: wrap;
+    gap: 10px !important;
+    padding: 12px 14px 10px !important;
+  }
+  .weered-dt-search {
+    order: 5;
+    flex: 1 1 100% !important;
+    max-width: none !important;
+  }
+  .weered-dt-create {
+    padding: 7px 12px !important;
+    margin-left: auto;
+  }
+  .weered-dt-create-sub {
+    display: none;
+  }
+  .weered-dt-close {
+    flex-shrink: 0;
+  }
+}
+
+/* The site footer: hidden where the tab bar covers it (above), and on a page
+   without the tab bar (pricing, terms) its links scroll sideways instead of
+   running off the screen. The marketing header drops "Why Weered" so its
+   button stops wrapping to three lines. */
+@media (max-width: 767px) {
+  .site-footer-left {
+    display: none !important;
+  }
+  .site-footer-nav {
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 14px !important;
+    max-width: 100%;
+  }
+  .site-footer-nav a {
+    white-space: nowrap;
+    font-size: 12px !important;
+    color: rgba(255, 255, 255, 0.62) !important;
+  }
+  /* "Lobbies" goes where the button beside it does, and crowded the name. */
+  .weered-mkt-lobbies,
+  .weered-mkt-why {
+    display: none;
+  }
+  .weered-mkt-cta {
+    white-space: nowrap;
+    padding: 7px 12px !important;
+  }
+}
+
+/* With Menu or Panel open, the tab bar still works: the dimmed backdrop
+   stopped at the screen's foot over the bar, so tapping Panel with the Menu
+   open only closed the Menu. */
+@media (max-width: 767px) {
+  .weered-overlay-backdrop {
+    bottom: var(--weered-bar-h);
+  }
+}
+/* They are buttons by role, and wore the button's outline and round corners:
+   a thin rounded line around the whole screen. */
+.weered-overlay-backdrop,
+.weered-dock-drawer-backdrop {
+  border: none;
+  border-radius: 0;
+}
+
+/* Forum votes: a thumb-sized target (they were 17px). The words on a comment
+   (Reply, link, edit, delete) too, without spreading its lines apart. */
+@media (max-width: 767px) {
+  .weered-vote {
+    min-width: 32px;
+    min-height: 30px;
+  }
+  .weered-comment-act {
+    min-height: 30px;
+    margin: -8px -5px;
+    padding: 0 5px !important;
+  }
+}
+
+/* The W menu (Settings, Notifications, Send feedback, Log out) sits in the
+   right rail, hidden below 1100px (40-core-layout.css): on those widths it is
+   a row under the profile card in Menu (LeftRail, 2026-12-13). */
+.weered-menu-account {
+  display: none;
+}
+@media (max-width: 1099px) {
+  /* order 1: with the profile card (the rail orders its sections), after it. */
+  .weered-menu-account {
+    display: block;
+    order: 1;
+    margin: 0 0 10px;
+  }
+}
+.weered-rail-logo.weered-logo-menu-wide {
+  position: relative;
+  width: 100%;
+  height: 48px;
+  gap: 10px;
+  justify-content: flex-start;
+  padding: 0 14px 0 6px;
+  margin: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.035);
+  cursor: pointer;
+}
+.weered-rail-logo.weered-logo-menu-wide img {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+}
+.weered-logo-menu-wide-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(237, 233, 255, 0.92);
+  text-align: left;
+}
+
+/* The tab bar stays in view over Messages, Communities and the sheets
+   (Settings, profiles) (2026-12-13: they covered it, so the way out
+   was hidden). They stop at its top edge; its buttons close them first
+   (ShellGate MobileNav). Only where the bar is on the page: a guest's lobby
+   has none. */
+@media (max-width: 767px) {
+  html:has(.weered-mobile-nav) .weered-dock-drawer,
+  html:has(.weered-mobile-nav) .weered-dock-drawer-backdrop,
+  html:has(.weered-mobile-nav) .weered-dt-overlay,
+  html:has(.weered-mobile-nav) .weered-sheet-root {
+    bottom: var(--weered-bar-h) !important;
+  }
+  /* A sheet is the whole screen's width: at 92% it sat off to the right
+     with a strip of page down its left side. */
+  .weered-sheet {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-left: none !important;
+  }
+}
+
+/* Nothing behind the tab bar (reported 2026-12-14: Save, Send and Create sat under
+   it on Reply All). A window drawn below the bar's layer stops at its top edge;
+   the bar's buttons close it first (weered:sheets:clear). A window drawn over
+   the bar is as tall as its own backdrop, never 100vh, which on a phone counts
+   what's behind the browser's bars. */
+@media (max-width: 767px) {
+  html:has(.weered-mobile-nav) :is(.weered-chat-fullscreen, .ofc-dir-veil, .ofc-setup-veil) {
+    bottom: var(--weered-bar-h) !important;
+  }
+  /* And nothing behind an announcement at the top (SystemBroadcast measures it). */
+  html:has(.weered-mobile-nav)
+    :is(.weered-chat-fullscreen, .lobby-chat-drawer, .weered-room-chat, .weered-overlay-panel) {
+    top: var(--weered-strip-h, 0px) !important;
+  }
+  html:has(.weered-mobile-nav) :is(.ofc-decor, .ofc-forum.is-panel, .weered-room-forum) {
+    bottom: calc(var(--weered-bar-h) + 8px) !important;
+  }
+  html:has(.weered-mobile-nav) .ofc-decor {
+    top: 64px;
+    right: 12px;
+  }
+  /* What's on a room's stage, between the top and the bar. */
+  html:has(.weered-mobile-nav) :is(.ars-stage, .frl-stage) {
+    top: calc((100dvh - var(--weered-bar-h)) / 2);
+    height: calc(100dvh - var(--weered-bar-h) - 20px);
+  }
+  /* The top bar's menus scroll inside themselves on a short screen. */
+  .ofc-menu {
+    max-height: calc(100dvh - 140px);
+    overflow-y: auto;
+  }
+  /* Opened on a phone, a chat already has the whole screen. */
+  .weered-chat-fullscreen-cta[aria-label="Go fullscreen"] {
+    display: none !important;
+  }
+  /* The page scrolls down, never across: one row too wide slid all of it. */
+  .weered-center {
+    overflow-x: hidden;
+  }
+}
+
+/* The Locator is off on phones. The computer's rail has hidden its link since
+   June (80-chrome-min.css); the Menu never did. Links to it elsewhere carry
+   .weered-not-phone, on the same line as lib/phoneScreen.ts;
+   app/map/MapGate.tsx is the page itself. */
+.weered-overlay-panel-left a.weered-left-link[href="/map"] {
+  display: none !important;
+}
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) {
+  .weered-not-phone {
+    display: none !important;
+  }
+}
+.weered-map-off {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 20px;
+  text-align: center;
+  color: rgba(226, 232, 240, 0.85);
+}
+.weered-map-off h1 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.weered-map-off p {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.weered-map-off button,
+.weered-map-off a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* The messages panel covers a phone's whole screen, so its blur had nothing to
+   show and cost the phone app the memory it draws with. */
+@media (max-width: 767px) {
+  .weered-dock-drawer .weered-dock {
+    backdrop-filter: none !important;
+  }
+}
+
+/* In the phone app the page isn't drawn behind a panel that covers it: the two
+   together went past the memory Android gives an app's page to draw with, and
+   what doesn't fit comes up blank (apps/mobile/SHELL.md, Drawing). */
+@media (max-width: 767px) {
+  html[data-phone-app]:has(.weered-overlay-panel, .weered-sheet-root) .weered-center {
+    visibility: hidden;
+  }
+}
+
+/* A room's voice controls take a second row on a phone. In one they ran over
+   the word before them, and off the screen's edge once in the call. */
+@media (max-width: 767px) {
+  .weered-stage-head,
+  .weered-stage-ctl {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .weered-stage-ctl button {
+    white-space: nowrap;
+  }
+  .weered-stage-head {
+    position: relative;
+  }
+  .weered-stage-ctl > button[title="Close"] {
+    position: absolute;
+    top: -5px;
+    right: 0;
+  }
+}
+
+/* The smallest phones have room for the name and the button, no more. */
+@media (max-width: 359px) {
+  .weered-mkt-premium {
+    display: none;
+  }
+}

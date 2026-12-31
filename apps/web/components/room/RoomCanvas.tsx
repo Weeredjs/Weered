@@ -1,0 +1,1461 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useWeered, useRoomUsers, useRoomMsgs } from "../WeeredProvider";
+import BungieLinkPill from "../BungieLinkPill";
+import RoomHeader from "./RoomHeader";
+import RoomDenied from "./RoomDenied";
+import VocnTabLogo from "./VocnTabLogo";
+import RoomChatPanel from "../RoomChatPanel";
+import RoomStage, { StageMode } from "./RoomStage";
+import PreJoin from "./PreJoin";
+import {
+  ALL_MODULES,
+  DEFAULT_ROOM_MODULES,
+  LOBBY_MODULE_MAP,
+  LOBBY_SWITCHED,
+  OFFICE_MODULE_SKIN,
+} from "./roomModules";
+import LaunchPad from "./LaunchPad";
+import { dialedInHere, setDialedIn } from "../../lib/chatDialIn";
+import { useOverlay } from "../overlays/OverlayProvider";
+import { useVoice } from "../VoiceContext";
+import ArticleReader from "./ArticleReader";
+import BrowserFrame from "./BrowserFrame";
+import { toBrowserUrl } from "@/lib/browserUrl";
+import OfficeRail from "./OfficeRail";
+import MeetingFaceStrip from "./MeetingFaceStrip";
+import { weeredToast } from "../../lib/toast";
+import { onActivate } from "@/lib/a11y";
+import { safeUrl } from "@/lib/safeUrl";
+import {
+  isThemeableLobby,
+  useKeepDefaultTheme,
+  isBilingualLobby,
+  lobbyHasModules,
+  usePublishLobbyViews,
+} from "../../lib/lobbyChrome";
+import { applyChrome, currentChrome, rememberSkin } from "../../lib/lobbyThemes";
+import { hydrateLobbyLang, clearLobbyLang } from "../../lib/lobbyLang";
+import { isOfficeRoomId } from "@/lib/officeRooms";
+import { headCount, isPerson } from "@/lib/people";
+import { isProHost } from "@/lib/officeFloors";
+import FloorForum from "../office/FloorForum";
+import { openCalendar } from "../office/CalendarOverlay";
+import { isMyOfficeRoom } from "@/lib/myOffice";
+import RoomQa from "./RoomQa";
+import RoomCalls from "./RoomCalls";
+import RoomForumDrawer from "./RoomForumDrawer";
+import { isHostOf } from "@/lib/hostOf";
+import WatchTogetherHelp from "./WatchTogetherHelp";
+import { OFFICE_FIRM } from "@/lib/owner";
+
+// A short "knock-knock" chime for office walk-ins — synthesized (no asset to
+// ship/cache). Best-effort: silently no-ops if WebAudio is unavailable or the
+// context can't resume (e.g. no user gesture yet).
+function playKnockChime() {
+  try {
+    const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const fire = () => {
+      const now = ctx.currentTime;
+      [0, 0.19].forEach((t, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.value = i === 0 ? 680 : 560;
+        g.gain.setValueAtTime(0.0001, now + t);
+        g.gain.exponentialRampToValueAtTime(0.28, now + t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.15);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(now + t);
+        o.stop(now + t + 0.17);
+      });
+      setTimeout(() => {
+        try {
+          ctx.close();
+        } catch {}
+      }, 700);
+    };
+    if (ctx.state === "suspended" && ctx.resume) ctx.resume().then(fire).catch(fire);
+    else fire();
+  } catch {}
+}
+
+// Only allow https lichess.org URLs to reach the chess <iframe>/<a> sinks,
+// no matter the source (user input, server module state, or WS update). Blocks
+// javascript:/arbitrary-URL injection (CodeQL js/xss, js/client-side-url-redirect).
+function safeChessUrl(s: string): string {
+  try {
+    const u = new URL(s);
+    if (u.protocol === "https:" && (u.hostname === "lichess.org" || u.hostname.endsWith(".lichess.org"))) return s;
+  } catch {}
+  return "";
+}
+
+function TwitchIcon({ size = 11, color = "#9146FF", style }: { size?: number; color?: string; style?: React.CSSProperties }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 256 268" style={{ display: "inline-block", verticalAlign: "middle", flexShrink: 0, ...style }}>
+      <path d="M17.458 0L0 46.556v185.81h63.983v34.934h34.932l34.898-34.934h52.36L256 162.954V0H17.458zm23.259 23.263H232.73v128.029l-40.739 40.736H128L93.113 226.93v-34.902H40.717V23.263zm64.008 116.405H128V69.844h-23.275v69.824zm63.997 0h23.275V69.844h-23.275v69.824z" fill={color} />
+    </svg>
+  );
+}
+
+function YouTubeIcon({ size = 11, color = "#FF0000", style }: { size?: number; color?: string; style?: React.CSSProperties }) {
+  return (
+    <svg width={size} height={Math.round(size * 0.72)} viewBox="0 0 159 110" style={{ display: "inline-block", verticalAlign: "middle", flexShrink: 0, ...style }}>
+      <path d="M154 17.5c-1.82-6.73-7.07-12-13.8-13.8C128.04 0 79.5 0 79.5 0S30.96 0 18.8 3.7C12.07 5.5 6.82 10.77 5 17.5 1.3 29.66 1.3 55 1.3 55s0 25.34 3.7 37.5c1.82 6.73 7.07 12 13.8 13.8C30.96 110 79.5 110 79.5 110s48.54 0 60.7-3.7c6.73-1.82 12-7.07 13.8-13.8 3.7-12.16 3.7-37.5 3.7-37.5s0-25.34-3.7-37.5z" fill={color} />
+      <path d="M64 78.8V31.2L105 55 64 78.8z" fill="#fff" />
+    </svg>
+  );
+}
+
+
+function safeJsonParse<T>(s: string | null, fallback: T): T {
+  try { if (!s) return fallback; return JSON.parse(s) as T; } catch { return fallback; }
+}
+
+const ROOM_NAME_CACHE_KEY = "weered:roomnames:v1";
+
+const CHAT_WIDTH_DESKTOP = 580;
+const CHAT_WIDTH_MOBILE  = 300;
+const CHAT_HEIGHT_DESKTOP = 420;
+
+export default function RoomCanvas({ roomId }: { roomId: string }) {
+  const w: any = useWeered();
+  const activeRid = (w?.activeRoomId || "").replace("room:", "");
+  const liveUsers = useRoomUsers(activeRid);
+  const liveMsgs = useRoomMsgs(activeRid);
+  const joinStatus = w?.statusByRoom?.[activeRid] || w?.statusByRoom?.["room:" + activeRid] || w?.statusByRoom?.[roomId] || "idle";
+  const { openSheet: _openSheet } = useOverlay();
+  const voice = useVoice();
+  const [stageMode, setStageMode] = useState<StageMode>("voice");
+
+  const SOLO_KEY = `weered:room:${roomId}:solo`;
+  // Office: the ECEB control surface for meeting rooms, a first-class stage module
+  // (owner/staff only). LOCAL-only toggle — never synced to the room like the
+  // game/AV modules, so it can't leak to guests and the server can't clobber it.
+  // Staff land on it by default when entering a meeting room.
+  const isOfficeRoom = isOfficeRoomId(String(roomId || ""));
+  const [officeStage, setOfficeStage] = useState(() => isOfficeRoomId(String(roomId || "")));
+  // The floor's forum beside the room, for this viewer only.
+  const [roomForum, setRoomForum] = useState(false);
+  const [soloViewing, setSoloViewing] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try { return localStorage.getItem(SOLO_KEY) === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try { localStorage.setItem(SOLO_KEY, soloViewing ? "1" : "0"); } catch {}
+  }, [soloViewing, SOLO_KEY]);
+  const soloRef = useRef(soloViewing);
+  useEffect(() => { soloRef.current = soloViewing; }, [soloViewing]);
+
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const apply = () => setIsMobile(mq.matches);
+    apply();
+    try { mq.addEventListener("change", apply); return () => mq.removeEventListener("change", apply); }
+    catch { mq.addListener(apply); return () => mq.removeListener(apply); }
+  }, []);
+  const CHAT_WIDTH = isMobile ? CHAT_WIDTH_MOBILE : CHAT_WIDTH_DESKTOP;
+
+  const initialModuleAppliedRef = useRef(false);
+  useEffect(() => {
+    if (initialModuleAppliedRef.current) return;
+    if (!roomId) return;
+    let cancelled = false;
+    fetch(`https://api.weered.ca/rooms/${encodeURIComponent(roomId)}`)
+      .then(r => r.json())
+      .then(j => {
+        if (cancelled || initialModuleAppliedRef.current) return;
+        const dm = j?.room?.defaultModule;
+        if (typeof dm === "string" && dm && dm !== "voice") {
+          setStageMode(dm as StageMode);
+        }
+        initialModuleAppliedRef.current = true;
+      })
+      .catch(() => { initialModuleAppliedRef.current = true; });
+    return () => { cancelled = true; };
+  }, [roomId]);
+
+  const [lobbyContext, setLobbyContext] = useState<{ id: string; name: string; logoUrl?: string; moduleType?: string; enabledModules?: string[]; hasStartgg?: boolean } | null>(null);
+  const currentLobbyId = w?.currentLobbyId || null;
+  useEffect(() => {
+    if (!currentLobbyId || currentLobbyId === "lobby") { setLobbyContext(null); return; }
+    fetch(`https://api.weered.ca/lobbies/${encodeURIComponent(currentLobbyId)}`)
+      .then(r => r.json())
+      .then(j => {
+        if (j?.ok && j?.lobby) {
+          setLobbyContext({
+            id: j.lobby.id,
+            name: j.lobby.name || j.lobby.id,
+            logoUrl: j.lobby.logoUrl || undefined,
+            moduleType: j.lobby.moduleType || undefined,
+            enabledModules: j.lobby.enabledModules || undefined,
+            // The scoped rail in a room must offer the same sections as the
+            // lobby, Brackets included, or navigation changes at the door.
+            hasStartgg: !!j.lobby.moduleConfig?.startgg?.ref,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [currentLobbyId]);
+
+  const MODULES = useMemo(() => {
+    let base: typeof ALL_MODULES;
+    if (currentLobbyId === "gta6") {
+      const allowed = ["voice", "gta", "youtube", "twitch", "video", "screen"];
+      base = ALL_MODULES.filter(m => allowed.includes(m.id));
+    } else if (!lobbyContext?.moduleType) {
+      base = ALL_MODULES.filter(m => DEFAULT_ROOM_MODULES.includes(m.id));
+    } else {
+      const allowed = LOBBY_MODULE_MAP[lobbyContext.moduleType] || DEFAULT_ROOM_MODULES;
+      base = ALL_MODULES.filter(m => allowed.includes(m.id));
+    }
+    const switchedOn = lobbyContext?.enabledModules;
+    if (Array.isArray(switchedOn))
+      base = base.filter((m) => !LOBBY_SWITCHED.includes(m.id) || switchedOn.includes(m.id));
+    // vOCN's own rooms wear the airline's logo on the Crew Hub tab.
+    if (currentLobbyId === "vocn") base = base.map((m) => (m.id === "va" ? { ...m, icon: "__vocn__" } : m));
+    // The Office is a first-class module in meeting rooms, for office staff only.
+    const meId = String(w?.me?.id || "");
+    const role = String(w?.globalRole || w?.me?.globalRole || "USER").toUpperCase();
+    const officeAccess =
+      ["GOD", "STAFF", "SUPPORT", "ADMIN"].includes(role) ||
+      (!!meId && w?.meta?.ownerId === meId) ||
+      (Array.isArray(w?.meta?.mods) && w.meta.mods.includes(meId));
+    if (isOfficeRoom && officeAccess) {
+      base = [...base, { id: "office", icon: "◧", label: "Office", live: true }];
+    }
+    // The community's forum, beside the room: Reply All's floors, and every
+    // community on Weered but the Town Square (r/weered review 2026-12-10).
+    if (currentLobbyId && (isProHost() || currentLobbyId !== "lobby"))
+      base = [...base, { id: "forum", icon: isProHost() ? "☷" : "💬", label: "Forum", live: true }];
+    if (isProHost() && isMyOfficeRoom(String(roomId || ""))) base = [...base, { id: "calendar", icon: "▦", label: "Calendar", live: true }];
+    // Advisory-office labels for meeting rooms only (display-only; ids unchanged).
+    if (isOfficeRoom) {
+      base = base.map((m) => {
+        const skin = OFFICE_MODULE_SKIN[m.id];
+        return skin ? { ...m, label: skin.label, icon: skin.icon ?? m.icon } : m;
+      });
+    }
+    // What the room offers, for its owner's Modules list (RightRailRoom.tsx).
+    try {
+      (window as any).__weeredRoomModules = { roomId, list: base.filter((m) => m.id !== "office").map((m) => ({ id: m.id, label: m.label })) };
+      window.dispatchEvent(new CustomEvent("weered:room:modules"));
+    } catch {}
+    // A module the room's owner switched off is gone from its tabs, for
+    // everyone (the People tab stays).
+    const off: string[] = Array.isArray(w?.meta?.disabledModules) ? (w.meta.disabledModules as string[]) : [];
+    if (off.length) base = base.filter((m) => m.id === "voice" || m.id === "office" || !off.includes(m.id));
+    return base;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lobbyContext?.moduleType, lobbyContext?.enabledModules, currentLobbyId, isOfficeRoom, w?.me?.id, w?.globalRole, w?.meta?.ownerId, w?.meta?.mods, w?.meta?.disabledModules, roomId]);
+
+  // A tool the lobby switched off never takes the stage, whether it arrives as
+  // the room's default, from the room's shared state or from a link.
+  const lobbySwitchedOn = lobbyContext?.enabledModules;
+  const lobbyOff = (mode: StageMode) =>
+    !!mode &&
+    LOBBY_SWITCHED.includes(mode) &&
+    Array.isArray(lobbySwitchedOn) &&
+    !lobbySwitchedOn.includes(mode);
+  const voiceOff = lobbyOff("voice");
+  useEffect(() => {
+    if (lobbyOff(stageMode)) setStageMode(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stageMode, lobbyContext?.enabledModules]);
+
+  // A room is inside its lobby, so its scoped rail needs the same section
+  // list the lobby page publishes — otherwise the rail has nothing to show.
+  usePublishLobbyViews(
+    lobbyContext?.id || "",
+    lobbyHasModules(lobbyContext?.id || "", lobbyContext?.moduleType),
+    !!lobbyContext?.hasStartgg,
+  );
+
+  const keepDefaultTheme = useKeepDefaultTheme();
+  useEffect(() => {
+    const id = lobbyContext?.id;
+    if (id) rememberSkin("room", roomId, isThemeableLobby(id) ? id : null);
+    if (id && isThemeableLobby(id)) {
+      const d = document.documentElement;
+      if (!keepDefaultTheme) d.setAttribute("data-weered-lobby", id);
+      // Leave min chrome, or the theme is invisible.
+      //
+      // 80-chrome-min.css strips the rail flat when data-weered-chrome="min":
+      //   html[data-weered-chrome="min"] .weered-left * {
+      //     background: transparent !important; box-shadow: none !important;
+      //     border-color: transparent !important; }
+      // That is a blanket !important at equal-or-higher specificity than any
+      // lobby theme rule, so no reskin can survive it. The lobby page already
+      // handles this — `wantMin = forceMin || (!forceFull && !wantLobbyTheme)`
+      // — but rooms never did, which is why a themed lobby went flat the
+      // moment you walked into one of its rooms. Restore on the way out so
+      // ordinary rooms keep the stripped-down chrome they are meant to have.
+      const hadMin = !keepDefaultTheme && d.getAttribute("data-weered-chrome") === "min";
+      if (hadMin) d.removeAttribute("data-weered-chrome");
+      // A bilingual lobby stays bilingual inside its rooms — walking from the
+      // lobby into a room used to drop the member back to English.
+      const bilingual = isBilingualLobby(id);
+      if (bilingual) hydrateLobbyLang();
+      return () => {
+        applyChrome(...currentChrome(location.pathname, location.search)); // the next page's skin, not a wipe
+        if (bilingual) clearLobbyLang();
+      };
+    }
+  }, [lobbyContext?.id, keepDefaultTheme]);
+
+  const [articleUrl, setArticleUrl]     = useState<string>("");
+  const [browserUrl, setBrowserUrl]     = useState<string>("");
+  const [browserInput, setBrowserInput] = useState<string>("");
+
+  const [twitchChannel, setTwitchChannel] = useState<string>("");
+  const [twitchInput, setTwitchInput]     = useState<string>("");
+
+  const [chessSource, setChessSource] = useState<string>("");
+  const [chessInput, setChessInput]   = useState<string>("");
+
+  const [chatOpen, setChatOpen]         = useState(() => typeof window !== "undefined" ? window.innerWidth > 767 : true);
+  // Dial In belongs to this room: leaving it, or moving to another, collapses
+  // the chat (lib/chatDialIn.ts).
+  const dialId = String(roomId || "").replace(/^room:/, "");
+  const [chatFullscreen, setChatFullscreen] = useState(() => typeof window !== "undefined" && dialedInHere(dialId));
+  const toggleChatFullscreen = () => {
+    setChatFullscreen(v => {
+      setDialedIn(dialId, !v);
+      return !v;
+    });
+    setChatOpen(true);
+  };
+  const dialRoom = useRef(dialId);
+  useEffect(() => {
+    if (dialRoom.current === dialId) return;
+    setDialedIn(dialRoom.current, false);
+    dialRoom.current = dialId;
+    setChatFullscreen(false);
+  }, [dialId]);
+  useEffect(() => () => setDialedIn(dialRoom.current, false), []);
+  useEffect(() => {
+    if (!chatFullscreen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") toggleChatFullscreen(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [chatFullscreen]);
+  const [chatUnread, setChatUnread]     = useState(false);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+
+  const [voicePrompt, setVoicePrompt] = useState(true);
+
+  const prevVoiceConnRef = React.useRef(voice.connState);
+  React.useEffect(() => {
+    const prev = prevVoiceConnRef.current;
+    if ((prev === "connected" || prev === "connecting") && voice.connState === "idle") {
+      setVoicePrompt(true);
+    }
+    prevVoiceConnRef.current = voice.connState;
+  }, [voice.connState]);
+
+  // Re-arm the prompt on room change. RoomCanvas doesn't remount between rooms
+  // (same /room/[id] route), so without this a single "Not now" dismissal would
+  // suppress the voice prompt for every room you join afterward. The render
+  // condition still hides it if you're already connected/connecting.
+  React.useEffect(() => {
+    setVoicePrompt(true);
+  }, [roomId]);
+
+  const selfSetRef = useRef(false);
+
+  const serverModule = w?.moduleState;
+  const prevServerModuleRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (selfSetRef.current) { selfSetRef.current = false; return; }
+    if (JSON.stringify(serverModule) === JSON.stringify(prevServerModuleRef.current)) return;
+    prevServerModuleRef.current = serverModule;
+
+    if (!serverModule || !serverModule.mode) {
+      setStageMode(null);
+      return;
+    }
+
+    const mode = serverModule.mode as StageMode;
+    setStageMode(mode);
+
+    if (mode === "twitch" && serverModule.channel) {
+      setTwitchChannel(serverModule.channel);
+      setTwitchInput(serverModule.channel);
+    }
+    if (mode === "browser" && serverModule.url) {
+      setBrowserUrl(serverModule.url);
+      setBrowserInput(serverModule.url);
+    }
+    if (mode === "chess" && serverModule.source) {
+      setChessSource(serverModule.source);
+      setChessInput(serverModule.source);
+    }
+    if (mode === "article" && serverModule.url) {
+      setArticleUrl(serverModule.url);
+    }
+  }, [serverModule]);
+
+  useEffect(() => {
+    function onModuleState(ev: any) {
+      const detail = ev?.detail;
+      if (!detail || detail.roomId !== roomId) return;
+      if (selfSetRef.current) { selfSetRef.current = false; return; }
+      if (soloRef.current) return;
+
+      const mod = detail.activeModule;
+      if (!mod || !mod.mode) {
+        setStageMode(null);
+        return;
+      }
+
+      const mode = mod.mode as StageMode;
+      setStageMode(mode);
+
+      if (mode === "twitch" && mod.channel) {
+        setTwitchChannel(mod.channel);
+        setTwitchInput(mod.channel);
+      }
+      if (mode === "browser" && mod.url) {
+        setBrowserUrl(mod.url);
+        setBrowserInput(mod.url);
+      }
+      if (mode === "chess" && mod.source) {
+        setChessSource(mod.source);
+        setChessInput(mod.source);
+      }
+    }
+    window.addEventListener("weered:module:state", onModuleState);
+    return () => window.removeEventListener("weered:module:state", onModuleState);
+  }, [roomId]);
+
+  function toEmbedUrl(url: string): string {
+    try {
+      const u = new URL(url);
+      if ((u.hostname === "youtube.com" || u.hostname.endsWith(".youtube.com")) && u.searchParams.get("v")) {
+        return `https://www.youtube.com/embed/${u.searchParams.get("v")}?autoplay=0`;
+      }
+      if ((u.hostname === "youtube.com" || u.hostname.endsWith(".youtube.com")) && u.pathname.startsWith("/shorts/")) {
+        const id = u.pathname.replace("/shorts/", "").split("/")[0];
+        if (id) return `https://www.youtube.com/embed/${id}?autoplay=0`;
+      }
+      if (isHostOf(u.hostname, "youtu.be")) {
+        const id = u.pathname.slice(1).split("/")[0];
+        if (/^[A-Za-z0-9_-]{6,20}$/.test(id)) return `https://www.youtube.com/embed/${id}?autoplay=0`;
+      }
+      if ((u.hostname === "youtube.com" || u.hostname.endsWith(".youtube.com"))) {
+        return "__youtube_blocked__";
+      }
+    } catch {}
+    return url;
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const art = params.get("article");
+    if (art) {
+      const decoded = decodeURIComponent(art);
+      setArticleUrl(decoded);
+      selfSetRef.current = true;
+      w?.setModuleState?.("article", { url: decoded });
+      setStageMode("article");
+    }
+    const twitch = params.get("twitch");
+    if (twitch) {
+      const channel = decodeURIComponent(twitch).trim().toLowerCase();
+      setTwitchChannel(channel);
+      setTwitchInput(channel);
+      setStageMode("twitch");
+    }
+  }, []);
+
+  const msgs = liveMsgs;
+  const prevMsgCountRef = useRef(msgs.length);
+  useEffect(() => {
+    if (msgs.length > prevMsgCountRef.current) {
+      if (!chatOpen) {
+        setChatUnread(true);
+        setChatUnreadCount(c => c + 1);
+      }
+    }
+    prevMsgCountRef.current = msgs.length;
+  }, [msgs.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (chatOpen) { setChatUnread(false); setChatUnreadCount(0); }
+  }, [chatOpen]);
+
+  const roomLabel = useMemo(() => {
+    const name = String(w?.meta?.name || w?.meta?.title || w?.meta?.label || w?.admin?.name || "").trim();
+    // Office rooms never show a raw room id ("mtg-eceb-office") as the title.
+    // Display-only: the id keeps doing all the functional work everywhere else.
+    if (isOfficeRoom && (!name || name === roomId)) return "The Review Room";
+    if (name) return name;
+    try { return decodeURIComponent(roomId || ""); } catch { return roomId || ""; }
+  }, [w?.meta?.name, w?.meta?.title, w?.meta?.label, w?.admin?.name, roomId, isOfficeRoom]);
+
+  const roomThumbnail = useMemo(() => {
+    if (w?.meta?.thumbnail) return w.meta.thumbnail;
+    if (!articleUrl) return null;
+    try {
+      const u = new URL(articleUrl);
+      if ((u.hostname === "youtube.com" || u.hostname.endsWith(".youtube.com")) && u.searchParams.get("v")) {
+        return `https://img.youtube.com/vi/${u.searchParams.get("v")}/hqdefault.jpg`;
+      }
+      if ((u.hostname === "youtube.com" || u.hostname.endsWith(".youtube.com")) && u.pathname.startsWith("/shorts/")) {
+        const id = u.pathname.replace("/shorts/", "").split("/")[0];
+        if (id) return `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
+      }
+      if (isHostOf(u.hostname, "youtu.be")) {
+        const id = u.pathname.replace("/", "");
+        if (id) return `https://img.youtube.com/vi/${id}/hqdefault.jpg`;
+      }
+    } catch {}
+    return null;
+  }, [w?.meta?.thumbnail, articleUrl]);
+
+  const memberCount = headCount(liveUsers, w?.meta);
+  const locked      = Boolean(w?.meta?.locked);
+
+  useEffect(() => {
+    if (!roomId || !roomLabel || roomLabel === roomId) return;
+    try {
+      const cache = JSON.parse(localStorage.getItem(ROOM_NAME_CACHE_KEY) || "{}");
+      const entry = typeof cache[roomId] === "object" ? cache[roomId] : { name: cache[roomId] || roomLabel };
+      const updated = { ...entry, name: roomLabel, count: memberCount };
+      if (JSON.stringify(cache[roomId]) === JSON.stringify(updated)) return;
+      cache[roomId] = updated;
+      localStorage.setItem(ROOM_NAME_CACHE_KEY, JSON.stringify(cache));
+      try { window.dispatchEvent(new CustomEvent("weered:roomnames:update")); } catch {}
+    } catch {}
+  }, [roomId, roomLabel, memberCount]);
+
+  const aboutKey = `weered.room.about.${roomId}`;
+  const linksKey = `weered.room.links.${roomId}`;
+  const [about,       setAbout      ] = useState("");
+  const [links,       setLinks      ] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      setAbout(String(localStorage.getItem(aboutKey) || ""));
+      setLinks(safeJsonParse<string[]>(localStorage.getItem(linksKey), []));
+    } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomId]);
+
+  useEffect(() => {
+    try { localStorage.setItem(aboutKey, about || ""); } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [about, roomId]);
+
+  useEffect(() => {
+    try { localStorage.setItem(linksKey, JSON.stringify(links || [])); } catch {}
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [links, roomId]);
+
+
+
+  const handleModuleClick = (id: NonNullable<StageMode>) => {
+    // Office is a LOCAL-only surface: toggle it, close any synced module behind
+    // it, and never broadcast it (guests must never receive an office module).
+    if (id === "forum") return setRoomForum((v) => !v);
+    if (id === "calendar") return openCalendar();
+    if (id === "office") {
+      const open = !officeStage;
+      setOfficeStage(open);
+      if (open && stageMode !== null) {
+        setStageMode(null);
+        selfSetRef.current = true;
+        w?.setModuleState?.(null);
+      }
+      return;
+    }
+    if (officeStage) setOfficeStage(false);
+    const newMode = stageMode === id ? null : id;
+    if (newMode) {
+      const disabled: string[] = (w?.meta?.disabledModules as string[] | undefined) || [];
+      const isStaff = ["GOD", "STAFF", "SUPPORT", "ADMIN"].includes(String(w?.globalRole || w?.me?.globalRole || "USER").toUpperCase());
+      const meId = String(w?.me?.id || "");
+      const isOwner = !!(meId && w?.meta?.ownerId === meId);
+      if (disabled.includes(newMode) && !isStaff && !isOwner) {
+        weeredToast.error(`The "${newMode}" module is disabled in this room.`);
+        return;
+      }
+    }
+    setStageMode(newMode);
+    selfSetRef.current = true;
+    if (soloViewing) return;
+    if (newMode) {
+      const opts: any = {};
+      if (newMode === "twitch" && twitchChannel) opts.channel = twitchChannel;
+      if (newMode === "chess" && chessSource) opts.source = chessSource;
+      if (newMode === "browser" && browserUrl) opts.url = browserUrl;
+      w?.setModuleState?.(newMode, opts);
+    } else {
+      w?.setModuleState?.(null);
+    }
+  };
+
+  const stageActive = stageMode !== null;
+  const isFullStageMode = stageActive && !["youtube","browser","twitch","article","chess"].includes(stageMode);
+
+  const shareUrl = typeof window !== "undefined"
+    ? `${window.location.origin}/room/${encodeURIComponent(roomId)}`
+    : "";
+
+  const meId: string = String(w?.me?.id || "");
+  const roomOwnerId: string = String(w?.meta?.ownerId || "");
+  const myGlobalRole = String(w?.globalRole || w?.me?.globalRole || "USER").toUpperCase();
+  const isStaffGlobal = ["GOD", "STAFF", "SUPPORT"].includes(myGlobalRole);
+  const isRoomOwner = (!!meId && meId === roomOwnerId) || isStaffGlobal;
+  const isRoomMod = !!(w?.meta?.mods && Array.isArray(w.meta.mods) && w.meta.mods.includes(meId)) || isStaffGlobal;
+
+  // --- OFFICE KNOCK ALERTS ---
+  // The operator can't stare at the room all day: when a guest knocks, chime +
+  // fire an OS/browser notification + flash the tab title. Lives here (not in
+  // OfficeRail) so it works even when the Office tab isn't the open module and
+  // whether or not Weered is the focused browser tab. Staff-gated, office-only.
+  const officeStaff = isOfficeRoom && (isRoomOwner || isRoomMod);
+  const knockList: any[] = Array.isArray(w?.admin?.knocks) ? w.admin.knocks : [];
+  const knockCount = knockList.length;
+  const knockSig = knockList
+    .map((k: any) => String(k?.userId || k?.id || ""))
+    .filter(Boolean)
+    .join(",");
+  const seenKnockIdsRef = useRef<Set<string>>(new Set());
+  const notifyAskedRef = useRef(false);
+
+  // Ask for notification permission once, after the operator is in an office room.
+  useEffect(() => {
+    if (!officeStaff || notifyAskedRef.current) return;
+    notifyAskedRef.current = true;
+    if (typeof Notification !== "undefined" && Notification.permission === "default") {
+      void Notification.requestPermission().catch(() => {});
+    }
+  }, [officeStaff]);
+
+  // Alert on a genuinely NEW knock id (not on admits/refreshes that shrink the list).
+  useEffect(() => {
+    if (!officeStaff) return;
+    const ids = knockList.map((k: any) => String(k?.userId || k?.id || "")).filter(Boolean);
+    const seen = seenKnockIdsRef.current;
+    const fresh = ids.filter((id) => !seen.has(id));
+    seenKnockIdsRef.current = new Set(ids);
+    if (fresh.length === 0) return;
+    const who =
+      knockList.find((k: any) => String(k?.userId || k?.id || "") === fresh[0])?.name || "Someone";
+    playKnockChime();
+    try {
+      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+        const n = new Notification("Someone is at the door", {
+          body: `${who} is at the door of the Review Room.`,
+          tag: "office-knock",
+          renotify: true,
+        } as NotificationOptions);
+        n.onclick = () => {
+          try {
+            window.focus();
+          } catch {}
+          n.close();
+        };
+      } else {
+        weeredToast?.(`${who} is at the door of the Review Room.`);
+      }
+    } catch {}
+  }, [knockSig, officeStaff]);
+
+  // Flash the browser tab title while knocks are pending (permission-free fallback).
+  useEffect(() => {
+    if (!isOfficeRoom) return;
+    const base = `The Review Room · ${OFFICE_FIRM}`;
+    document.title = knockCount > 0 ? `🔔 (${knockCount}) at the door · ${base}` : base;
+  }, [knockCount, isOfficeRoom]);
+
+  return (
+    <div className="flex flex-col min-w-0" style={{ position: "relative", overflow: "hidden", height: "100%" }}>
+
+      {joinStatus === "knocking" && (
+        <div style={{ position: "absolute", inset: 0, zIndex: 200, background: "rgba(10,10,18,0.92)", backdropFilter: "blur(12px)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16 }}>
+          <div style={{ width: 56, height: 56, borderRadius: "50%", background: "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 20%, transparent)", border: "2px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 50%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, animation: "weered-pulse 2s ease-in-out infinite" }}>🚪</div>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 6 }}>{isProHost() ? "You knocked" : "Waiting for admittance"}</div>
+            <div style={{ fontSize: 13, opacity: 0.5 }}>{isProHost() ? "We've told them you're at the door. Hang on a moment." : "A moderator will let you in shortly"}</div>
+          </div>
+          <button onClick={() => { try { w?.leave?.(); } catch {} try { window.history.back(); } catch {} }} style={{ marginTop: 8, padding: "8px 20px", borderRadius: 9, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.6)", fontSize: 13, cursor: "pointer" }}>Cancel</button>
+          <style>{`@keyframes weered-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.95)}}`}</style>
+        </div>
+      )}
+
+      {joinStatus === "denied" && <RoomDenied roomIds={[activeRid, "room:" + activeRid, roomId]} />}
+      {roomForum && currentLobbyId && (isProHost() ? (
+        <FloorForum lobbyId={currentLobbyId} floorName={lobbyContext?.name || "this floor"} onClose={() => setRoomForum(false)} />
+      ) : (
+        <RoomForumDrawer lobbyId={currentLobbyId} lobbyName={lobbyContext?.name} roomName={String(roomLabel || "")} onClose={() => setRoomForum(false)} />
+      ))}
+
+
+      <RoomHeader
+        title={roomLabel}
+        memberCount={memberCount}
+        locked={locked}
+        thumbnail={roomThumbnail}
+        iconUrl={w?.meta?.iconUrl || null}
+        bannerUrl={w?.meta?.bannerUrl || null}
+        accentColor={w?.meta?.accentColor || null}
+        pills={MODULES.map(m => ({ ...m, active: m.id === "office" ? officeStage : m.id === "forum" ? roomForum : stageMode === m.id }))}
+        users={liveUsers.filter(isPerson)}
+        lobbyName={lobbyContext?.name || w?.meta?.lobbyName || null}
+        lobbyLogo={lobbyContext?.logoUrl || w?.meta?.lobbyLogo || null}
+        onPillClick={(id) => handleModuleClick(id as NonNullable<StageMode>)}
+        onLeave={() => {
+          try { w?.leave?.(); } catch {}
+          const lobbyId = lobbyContext?.id;
+          if (lobbyId) {
+            window.location.href = `/lobby/${encodeURIComponent(lobbyId)}`;
+          } else {
+            window.location.href = "/home";
+          }
+        }}
+      />
+
+      <RoomMemberToolbar
+        soloViewing={soloViewing}
+        setSoloViewing={setSoloViewing}
+        voiceState={w?.voiceByRoom?.[`room:${roomId}`] || w?.voiceByRoom?.[roomId] || null}
+        isOwner={!!isRoomOwner}
+        isMod={!!isRoomMod}
+        meId={String(w?.me?.id || "")}
+        onRaise={() => w?.raiseHand?.()}
+        onLower={() => w?.lowerHand?.()}
+        lobbyModuleType={lobbyContext?.moduleType ?? null}
+        roomId={roomId}
+      />
+
+      <LaunchPad roomId={roomId} moduleType={lobbyContext?.moduleType} />
+
+      {/* Reply All: everyone picks mic and camera, then joins the call (PreJoin). */}
+      {isProHost() && !voiceOff && <PreJoin roomId={roomId} roomName={String(roomLabel || "")} joinStatus={String(joinStatus)} />}
+      {/* Not while People is on stage: it has its own Join voice (2026-11-10). */}
+      {!isProHost() && voicePrompt && !voiceOff && stageMode !== "voice" && voice.connState !== "connected" && voice.connState !== "connecting" && (
+        <div className="weered-room-voice-prompt" style={{ flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 16px", gap: 12, background: "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 8%, transparent)", borderBottom: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 18%, transparent)" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#22c55e", boxShadow: "0 0 8px #22c55e", flexShrink: 0 }} />
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "rgba(226,232,240,0.9)" }}>Voice chat available</div>
+              <div style={{ fontSize: 11, color: "rgba(148,163,184,0.55)", marginTop: 1 }}>Join to hear and speak with others</div>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+            <button onClick={() => setVoicePrompt(false)} style={{ padding: "5px 13px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.05)", color: "rgba(148,163,184,0.7)", fontSize: 12, fontWeight: 600, cursor: "pointer" }}>Not now</button>
+            <button className="weered-voice-join" onClick={() => { setVoicePrompt(false); void (voice.connect(roomId)); }} style={{ padding: "5px 16px", borderRadius: 8, border: "none", background: "var(--weered-room-accent, #7c3aed)", color: "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>Join voice</button>
+          </div>
+        </div>
+      )}
+
+      {voice.connState === "connected" && voice.activeRoomId === roomId && (
+        <div style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "6px 16px", background: "rgba(34,197,94,0.08)", borderBottom: "1px solid rgba(34,197,94,0.15)" }}>
+          <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#22c55e", boxShadow: "0 0 6px #22c55e", flexShrink: 0 }} />
+          <span style={{ fontSize: 11, color: "rgba(134,239,172,0.8)", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>Voice active</span>
+          <div style={{ display: "flex", gap: 6, marginLeft: 4 }}>
+            {voice.tiles.slice(0, 5).map(t => (
+              <span key={t.sid} style={{ fontSize: 11, color: t.isMuted ? "rgba(148,163,184,0.5)" : "rgba(134,239,172,0.9)" }}>
+                {t.name}{t.isMuted ? " 🔇" : ""}
+              </span>
+            ))}
+          </div>
+          <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+            <button onClick={() => voice.toggleMute()} style={{ padding: "3px 10px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.06)", color: "rgba(226,232,240,0.7)", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>
+              {voice.muted ? "🔇 Unmute" : "🎙 Mute"}
+            </button>
+            <button onClick={() => voice.disconnect()} style={{ padding: "3px 10px", borderRadius: 6, border: "1px solid rgba(239,68,68,0.25)", background: "rgba(239,68,68,0.1)", color: "#fca5a5", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>
+              Leave
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Meeting face strip: participant cameras ride above the stage so the client
+          stays visible while the office presentation is up (self-hides until voice
+          is connected). */}
+      {isOfficeRoom && <MeetingFaceStrip />}
+
+      <div
+        className={[
+          `border-b border-white/[0.07] overflow-auto`,
+          isFullStageMode ? "" : "transition-all duration-300 ease-in-out",
+          stageActive ? "bg-black/30" : "bg-transparent",
+        ].join(" ")}
+        style={(() => {
+          if (!stageActive && !officeStage) return { height: "40px", flexShrink: 0 };
+          return { flex: 1, minHeight: 0, overflow: "auto" };
+        })()}
+      >
+        {!stageActive && !officeStage && (
+          <div className="flex items-center px-4 h-10">
+            <span className="text-[9px] font-bold tracking-[0.14em] uppercase text-white/20">
+              Stage -- pick a tab
+            </span>
+          </div>
+        )}
+
+        {officeStage && (isRoomOwner || isRoomMod) && (
+          <div style={{ height: "100%", overflowY: "auto", background: "#0A1D35" }}>
+            <div style={{ maxWidth: "none", margin: 0, padding: "16px 22px 44px" }}>
+              <OfficeRail
+                knocks={Array.isArray(w?.admin?.knocks) ? w.admin.knocks : []}
+                onAdmit={(id: string) => {
+                  try {
+                    w?.admit?.(id);
+                  } catch {}
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {!officeStage && stageActive && stageMode !== "browser" && stageMode !== "twitch" && stageMode !== "article" && (
+          <div style={{ height: "100%" }}>
+            <RoomStage roomId={roomId} mode={stageMode} moduleType={lobbyContext?.moduleType} allow={{ video: !lobbyOff("video"), screen: !lobbyOff("screen") }} roomUsers={(() => {
+              const wsUsers = liveUsers;
+              const me: any = w?.me;
+              const meId = String(me?.id || "");
+              if (meId && !wsUsers.some((u: any) => String(u?.id || "") === meId)) {
+                return [me, ...wsUsers];
+              }
+              return wsUsers;
+            })()} onClose={() => { setStageMode(null); selfSetRef.current = true; w?.setModuleState?.(null); }} />
+          </div>
+        )}
+
+        {stageActive && stageMode === "browser" && (
+          <div style={{ position: "relative", height: "100%", display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", background: "rgba(0,0,0,0.4)", borderBottom: "1px solid rgba(255,255,255,0.06)", flexShrink: 0 }}>
+              <span style={{ fontSize: 11, color: "rgba(100,116,139,0.4)" }}>🔒</span>
+              <input
+                value={browserInput}
+                onChange={e => setBrowserInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    const u = toBrowserUrl(browserInput);
+                    if (!u) return;
+                    setBrowserUrl(safeUrl(u)); setBrowserInput(u);
+                    selfSetRef.current = true;
+                    w?.setModuleState?.("browser", { url: u });
+                  }
+                }}
+                style={{ flex: 1, padding: "4px 8px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 6, color: "rgba(203,213,225,0.8)", fontSize: 11, outline: "none", fontFamily: "monospace" }}
+              />
+              <button onClick={() => window.open(safeUrl(browserUrl), "_blank")} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&#8599;</button>
+              <button onClick={() => { setStageMode(null); selfSetRef.current = true; w?.setModuleState?.(null); }} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&times;</button>
+            </div>
+            {(() => {
+              const embedUrl = toEmbedUrl(browserUrl);
+              if (embedUrl === "__youtube_blocked__") return (
+                <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16, background: "rgba(0,0,0,0.3)", padding: 32 }}>
+                  <YouTubeIcon size={48} color="rgba(255,0,0,0.3)" />
+                  <div style={{ fontSize: 14, fontWeight: 700, color: "rgba(226,232,240,0.7)" }}>YouTube blocks direct embedding</div>
+                  <div style={{ fontSize: 12, color: "rgba(148,163,184,0.5)", textAlign: "center", maxWidth: 320 }}>Use the YouTube tab above to sync playback for everyone</div>
+                  <button onClick={() => { handleModuleClick("youtube"); setStageMode("youtube"); }} style={{ marginTop: 8, padding: "10px 24px", borderRadius: 8, background: "rgba(239,68,68,0.2)", border: "1px solid rgba(239,68,68,0.4)", color: "rgba(252,165,165,0.9)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                    Open YouTube tab
+                  </button>
+                </div>
+              );
+              return <BrowserFrame url={browserUrl} embedUrl={embedUrl} />;
+            })()}
+          </div>
+        )}
+
+        {stageActive && stageMode === "article" && articleUrl && (
+          <ArticleReader
+            url={articleUrl}
+            onClose={() => { setStageMode(null); setArticleUrl(""); selfSetRef.current = true; w?.setModuleState?.(null); }}
+          />
+        )}
+
+        {stageActive && stageMode === "twitch" && (
+          <div style={{ position: "relative", height: "100%", display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", background: "rgba(145,70,255,0.08)", borderBottom: "1px solid rgba(145,70,255,0.15)", flexShrink: 0 }}>
+              <TwitchIcon size={14} color="rgba(145,70,255,0.8)" />
+              <input
+                value={twitchInput}
+                onChange={e => setTwitchInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    const ch = twitchInput.trim().toLowerCase().replace(/^https?:\/\/(www\.)?twitch\.tv\//i, "").split(/[/?#]/)[0];
+                    if (ch) {
+                      setTwitchChannel(ch);
+                      setTwitchInput(ch);
+                      selfSetRef.current = true;
+                      w?.setModuleState?.("twitch", { channel: ch });
+                    }
+                  }
+                }}
+                placeholder="Enter Twitch channel name..."
+                style={{ flex: 1, padding: "4px 8px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(145,70,255,0.15)", borderRadius: 6, color: "rgba(203,213,225,0.8)", fontSize: 11, outline: "none", fontFamily: "monospace" }}
+              />
+              {twitchChannel && (
+                <a href={`https://www.twitch.tv/${twitchChannel}`} target="_blank" rel="noopener noreferrer" style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(145,70,255,0.15)", background: "rgba(145,70,255,0.08)", color: "rgba(216,180,254,0.7)", fontSize: 11, cursor: "pointer", textDecoration: "none" }}>↗ Twitch</a>
+              )}
+              <button onClick={() => { setTwitchChannel(""); setTwitchInput(""); setStageMode(null); selfSetRef.current = true; w?.setModuleState?.(null); }} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&times;</button>
+            </div>
+            {twitchChannel ? (
+              <iframe
+                src={`https://player.twitch.tv/?channel=${twitchChannel}&parent=${typeof window !== "undefined" ? window.location.hostname : "weered.ca"}&muted=false`}
+                style={{ flex: 1, border: "none", display: "block", width: "100%" }}
+                allowFullScreen
+                allow="autoplay; encrypted-media"
+                title={`Twitch - ${twitchChannel}`}
+              />
+            ) : (
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, background: "rgba(0,0,0,0.2)" }}>
+                <TwitchIcon size={40} color="rgba(145,70,255,0.25)" />
+                <div style={{ fontSize: 13, opacity: 0.4 }}>Enter a Twitch channel name above to start watching</div>
+                <div style={{ fontSize: 11, opacity: 0.25 }}>You can paste a full twitch.tv URL or just the channel name</div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {stageActive && stageMode === "chess" && (
+          <div style={{ position: "relative", height: "100%", display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 10px", background: "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 8%, transparent)", borderBottom: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 18%, transparent)", flexShrink: 0, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 14, color: "rgba(196,181,253,0.85)" }}>♟</span>
+              <button
+                onClick={() => {
+                  const url = "https://lichess.org/tv/frame?theme=brown&bg=dark";
+                  setChessSource(url); setChessInput(url);
+                  selfSetRef.current = true;
+                  w?.setModuleState?.("chess", { source: url });
+                }}
+                style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 25%, transparent)", background: chessSource.includes("/tv/") ? "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 18%, transparent)" : "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 6%, transparent)", color: "rgba(216,180,254,0.9)", fontSize: 11, cursor: "pointer", fontWeight: 600 }}
+              >Lichess TV</button>
+              <button
+                onClick={() => {
+                  const url = "https://lichess.org/training/frame?theme=brown&bg=dark";
+                  setChessSource(url); setChessInput(url);
+                  selfSetRef.current = true;
+                  w?.setModuleState?.("chess", { source: url });
+                }}
+                style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 25%, transparent)", background: chessSource.includes("/training/") ? "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 18%, transparent)" : "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 6%, transparent)", color: "rgba(216,180,254,0.9)", fontSize: 11, cursor: "pointer", fontWeight: 600 }}
+              >Daily Puzzle</button>
+              <input
+                value={chessInput}
+                onChange={e => setChessInput(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === "Enter") {
+                    const raw = chessInput.trim();
+                    if (!raw) return;
+                    let url = raw;
+                    try {
+                      const u = new URL(raw);
+                      if (isHostOf(u.hostname, "lichess.org")) {
+                        const path = u.pathname.replace(/\/$/, "");
+                        if (path === "/tv" || path.startsWith("/tv/")) {
+                          url = `https://lichess.org${path.includes("/frame") ? path : path + "/frame"}?theme=brown&bg=dark`;
+                        }
+                        else if (path === "/training" || path.startsWith("/training/")) {
+                          url = `https://lichess.org${path.includes("/frame") ? path : path + "/frame"}?theme=brown&bg=dark`;
+                        }
+                        else if (path.startsWith("/study/")) {
+                          url = `https://lichess.org/embed${path}?theme=brown&bg=dark`;
+                        }
+                        else if (path.startsWith("/broadcast/")) {
+                          url = `https://lichess.org/embed${path}?theme=brown&bg=dark`;
+                        }
+                        else {
+                          const m = path.match(/^\/([a-zA-Z0-9]{8})(\/(white|black))?$/);
+                          if (m) {
+                            url = `https://lichess.org/embed/${m[1]}${m[3] ? "/" + m[3] : ""}?theme=brown&bg=dark`;
+                          }
+                        }
+                      }
+                    } catch {
+                      if (/^[a-zA-Z0-9]{8}$/.test(raw)) {
+                        url = `https://lichess.org/embed/${raw}?theme=brown&bg=dark`;
+                      }
+                    }
+                    setChessSource(url); setChessInput(url);
+                    selfSetRef.current = true;
+                    w?.setModuleState?.("chess", { source: url });
+                  }
+                }}
+                placeholder="Paste a Lichess URL (game / study / broadcast)..."
+                style={{ flex: 1, minWidth: 160, padding: "4px 8px", background: "rgba(255,255,255,0.05)", border: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 18%, transparent)", borderRadius: 6, color: "rgba(203,213,225,0.85)", fontSize: 11, outline: "none", fontFamily: "monospace" }}
+              />
+              {safeChessUrl(chessSource) && (
+                <a href={safeChessUrl(chessSource).replace("/frame", "").replace("/embed/", "/").split("?")[0]} target="_blank" rel="noopener noreferrer" style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 18%, transparent)", background: "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 8%, transparent)", color: "rgba(216,180,254,0.8)", fontSize: 11, cursor: "pointer", textDecoration: "none" }}>↗ Lichess</a>
+              )}
+              <button onClick={() => { setChessSource(""); setChessInput(""); setStageMode(null); selfSetRef.current = true; w?.setModuleState?.(null); }} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&times;</button>
+            </div>
+            {safeChessUrl(chessSource) ? (
+              <iframe
+                src={safeChessUrl(chessSource)}
+                style={{ flex: 1, border: "none", display: "block", width: "100%", background: "#262421" }}
+                allow="autoplay"
+                title="Lichess"
+              />
+            ) : (
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, background: "rgba(0,0,0,0.2)", padding: 20, textAlign: "center" }}>
+                <span style={{ fontSize: 42, opacity: 0.25 }}>♟</span>
+                <div style={{ fontSize: 13, opacity: 0.55, maxWidth: 360 }}>Pick a feed above — Lichess TV (live featured game), Daily Puzzle, or paste any Lichess URL (game, study, broadcast).</div>
+                <div style={{ fontSize: 11, opacity: 0.3 }}>Chess.com doesn&apos;t allow embedding. Lichess only.</div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className={isFullStageMode ? "flex" : (stageActive || officeStage) ? "flex" : "flex flex-1 min-h-0"} style={{ position: "relative", overflow: "visible", ...(isFullStageMode ? { flexShrink: 0, maxHeight: 50 } : (stageActive || officeStage) ? { flexShrink: 0, height: 0 } : {}) }}>
+
+        <div className={isFullStageMode ? "" : "flex flex-col flex-1 min-w-0 min-h-0"} style={{ position: "relative" }}>
+
+          {!isFullStageMode && (
+            <div className="flex-1 min-h-0" />
+          )}
+
+          <div style={{ display: "none" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+              {MODULES.map((m) => {
+                const isActive = m.id === "office" ? officeStage : m.id === "forum" ? roomForum : stageMode === m.id;
+                const isLive   = m.live;
+                const isTwitch = m.icon === "__twitch__";
+                const isYT     = m.icon === "__youtube__";
+
+                const accent = isTwitch ? "#9146FF" : isYT ? "#FF0000" : m.id === "voice" ? "#22c55e" : m.id === "browser" ? "#94a3b8" : "#7C3AED";
+
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={!isLive}
+                    onClick={() => isLive && handleModuleClick(m.id)}
+                    style={{
+                      display: "inline-flex", alignItems: "center", gap: 5,
+                      padding: "6px 14px", borderRadius: 999,
+                      fontSize: 11, fontWeight: 700, letterSpacing: "0.04em",
+                      fontFamily: "monospace", cursor: isLive ? "pointer" : "default",
+                      transition: "all 0.15s ease",
+                      border: isActive
+                        ? `1px solid ${accent}88`
+                        : isLive
+                          ? `1px solid ${accent}30`
+                          : "1px solid rgba(255,255,255,0.06)",
+                      background: isActive
+                        ? `${accent}22`
+                        : isLive
+                          ? `${accent}0a`
+                          : "rgba(255,255,255,0.02)",
+                      color: isActive
+                        ? "#fff"
+                        : isLive
+                          ? "rgba(226,232,240,0.65)"
+                          : "rgba(255,255,255,0.18)",
+                      boxShadow: isActive ? `0 0 14px ${accent}35, 0 0 4px ${accent}20` : "none",
+                    }}
+                    onMouseEnter={e => {
+                      if (!isLive || isActive) return;
+                      const el = e.currentTarget;
+                      el.style.background = `${accent}18`;
+                      el.style.borderColor = `${accent}50`;
+                      el.style.color = "rgba(226,232,240,0.9)";
+                      el.style.boxShadow = `0 0 10px ${accent}20`;
+                    }}
+                    onMouseLeave={e => {
+                      if (!isLive || isActive) return;
+                      const el = e.currentTarget;
+                      el.style.background = `${accent}0a`;
+                      el.style.borderColor = `${accent}30`;
+                      el.style.color = "rgba(226,232,240,0.65)";
+                      el.style.boxShadow = "none";
+                    }}
+                  >
+                    {isTwitch ? (
+                      <TwitchIcon
+                        size={13}
+                        color={isActive ? "#9146FF" : isLive ? "rgba(145,70,255,0.75)" : "rgba(255,255,255,0.18)"}
+                      />
+                    ) : isYT ? (
+                      <YouTubeIcon
+                        size={15}
+                        color={isActive ? "#FF0000" : isLive ? "rgba(255,0,0,0.6)" : "rgba(255,255,255,0.18)"}
+                      />
+                    ) : (
+                      <span style={{ fontSize: 12, lineHeight: 1, filter: m.id === "browser" ? "grayscale(1)" : undefined }}>{m.icon}</span>
+                    )}
+                    {m.label}
+                    {isActive && (
+                      <span style={{
+                        fontSize: 8, fontWeight: 800, letterSpacing: "0.1em",
+                        padding: "1px 5px", borderRadius: 4,
+                        background: `${accent}44`, color: accent,
+                        textTransform: "uppercase",
+                      }}>ON</span>
+                    )}
+                    {!isLive && !isActive && (
+                      <span style={{
+                        fontSize: 8, fontWeight: 700, letterSpacing: "0.08em",
+                        padding: "1px 5px", borderRadius: 4,
+                        background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.22)",
+                        textTransform: "uppercase",
+                      }}>SOON</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div
+          onClick={() => { setChatOpen(o => !o); setChatUnread(false); }}
+          onKeyDown={onActivate(() => { setChatOpen(o => !o); setChatUnread(false); })}
+          tabIndex={0}
+          role="button"
+          style={{
+            position: isMobile ? "fixed" : "absolute",
+            right: chatOpen ? (isMobile ? "100%" : CHAT_WIDTH) : 0,
+            bottom: isMobile ? 56 : CHAT_HEIGHT_DESKTOP,
+            transform: isMobile ? "none" : "translateY(100%)",
+            writingMode: "vertical-rl",
+            textOrientation: "mixed",
+            padding: "14px 8px",
+            background: chatOpen ? "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 22%, transparent)" : "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 12%, transparent)",
+            border: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 30%, transparent)",
+            borderRight: "none",
+            borderRadius: "10px 0 0 10px",
+            color: chatOpen ? "color-mix(in srgb, var(--weered-room-accent-2, #a78bfa) 95%, transparent)" : "color-mix(in srgb, var(--weered-room-accent-2, #a78bfa) 60%, transparent)",
+            fontSize: 10,
+            fontWeight: 800,
+            letterSpacing: "0.13em",
+            cursor: "pointer",
+            userSelect: "none",
+            backdropFilter: "blur(8px)",
+            WebkitBackdropFilter: "blur(8px)",
+            transition: "right 0.34s cubic-bezier(0.22,1,0.36,1), background 0.2s ease, color 0.2s ease",
+            zIndex: 100,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 7,
+          }}
+        >
+          {chatUnread && !chatOpen && (
+            <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#a78bfa", boxShadow: "0 0 7px color-mix(in srgb, var(--weered-room-accent-2, #a78bfa) 90%, transparent)", flexShrink: 0 }} />
+          )}
+          {chatUnreadCount > 0 && !chatOpen && (
+            <span style={{
+              background: "var(--weered-room-accent, #7c3aed)",
+              color: "#fff",
+              fontSize: 9,
+              fontWeight: 900,
+              borderRadius: 6,
+              padding: "1px 4px",
+              minWidth: 14,
+              textAlign: "center",
+              writingMode: "horizontal-tb",
+              letterSpacing: 0,
+              flexShrink: 0,
+            }}>
+              {chatUnreadCount > 99 ? "99+" : chatUnreadCount}
+            </span>
+          )}
+          <span style={{ writingMode: "horizontal-tb", fontSize: 10, lineHeight: 1 }}>{chatOpen ? "›" : "‹"}</span>
+          <span>CHAT</span>
+        </div>
+
+        <div
+          onTouchStart={e => { (e.currentTarget as any)._swipe = { x: e.touches[0].clientX, t: Date.now() }; }}
+          onTouchMove={e => {
+            const s = (e.currentTarget as any)._swipe; if (!s) return;
+            const dx = e.touches[0].clientX - s.x;
+            if (dx > 0) { (e.currentTarget as any)._swipeDx = dx; }
+          }}
+          onTouchEnd={e => {
+            const dx = (e.currentTarget as any)._swipeDx || 0;
+            const dt = Date.now() - ((e.currentTarget as any)._swipe?.t || Date.now());
+            if (dx > 60 || (dx > 20 && dx / Math.max(1, dt) > 0.3)) setChatOpen(false);
+            (e.currentTarget as any)._swipe = null;
+            (e.currentTarget as any)._swipeDx = 0;
+          }}
+          className={`weered-room-chat${chatFullscreen ? " weered-chat-fullscreen" : ""}`}
+          style={(chatFullscreen ? {
+              position: "fixed",
+              top: "var(--wtb-h, 0px)", right: 0, bottom: 0,
+              width: "auto",
+              height: "auto",
+              borderLeft: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 22%, transparent)",
+              borderTop: "none",
+              borderRadius: 0,
+              background: "color-mix(in srgb, var(--weered-room-surface-2, #080814) 97%, transparent)",
+              backdropFilter: "blur(28px) saturate(1.6)",
+              WebkitBackdropFilter: "blur(28px) saturate(1.6)",
+              display: "flex",
+              flexDirection: "column" as const,
+              zIndex: 120,
+              transition: "none",
+              overflow: "hidden",
+            } : {
+              position: isMobile ? "fixed" as const : "absolute" as const,
+              bottom: isMobile ? 56 : 0,
+              right: 0,
+              ...(isMobile
+                ? { top: 0, left: 0, width: chatOpen ? "100%" : 0 }
+                : { height: CHAT_HEIGHT_DESKTOP, width: chatOpen ? CHAT_WIDTH : 0 }
+              ),
+              overflow: "hidden",
+              borderLeft: chatOpen && !isMobile ? "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 22%, transparent)" : "none",
+              borderTop: chatOpen && !isMobile ? "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 15%, transparent)" : "none",
+              borderRadius: chatOpen && !isMobile ? "10px 0 0 0" : 0,
+              background: isMobile ? "color-mix(in srgb, var(--weered-room-surface-2, #080814) 97%, transparent)" : "color-mix(in srgb, var(--weered-room-surface-2, #080814) 52%, transparent)",
+              backdropFilter: "blur(28px) saturate(1.6)",
+              WebkitBackdropFilter: "blur(28px) saturate(1.6)",
+              display: "flex",
+              flexDirection: "column" as const,
+              zIndex: 99,
+              transition: "width 0.34s cubic-bezier(0.22,1,0.36,1)",
+            })}
+        >
+          {chatOpen && (
+            <>
+              {isMobile && (
+                <div style={{
+                  position: "absolute", inset: 0, zIndex: 0,
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                  pointerEvents: "none", opacity: 0.14,
+                  flexDirection: "column", gap: 6,
+                }}>
+                  <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: "#a78bfa" }}>
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                  <span style={{ fontFamily: "'DM Mono', monospace", fontSize: 10, letterSpacing: "0.2em", textTransform: "uppercase", color: "#a78bfa" }}>swipe to close</span>
+                </div>
+              )}
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "9px 12px 8px", borderBottom: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 12%, transparent)", flexShrink: 0, position: "relative", zIndex: 1, gap: 8 }}>
+                <span style={{ fontSize: 10, fontWeight: 800, color: "color-mix(in srgb, var(--weered-room-accent-2, #a78bfa) 70%, transparent)", letterSpacing: "0.10em", textTransform: "uppercase" }}>
+                  Chat{chatFullscreen ? " · Fullscreen" : ""}
+                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <button
+                    onClick={toggleChatFullscreen}
+                    title={chatFullscreen ? "Collapse chat (Esc)" : "Go fullscreen — room to breathe"}
+                    aria-label={chatFullscreen ? "Collapse chat" : "Go fullscreen"}
+                    className="weered-chat-fullscreen-cta"
+                    style={{
+                      display: "inline-flex", alignItems: "center", gap: 6,
+                      padding: "5px 12px 5px 10px",
+                      borderRadius: 7,
+                      border: `1px solid ${chatFullscreen ? "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 60%, transparent)" : "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 45%, transparent)"}`,
+                      background: chatFullscreen
+                        ? "linear-gradient(135deg, color-mix(in srgb, var(--weered-room-accent, #7c3aed) 35%, transparent), color-mix(in srgb, var(--weered-room-accent-2, #a78bfa) 22%, transparent))"
+                        : "linear-gradient(135deg, color-mix(in srgb, var(--weered-room-accent, #7c3aed) 22%, transparent), color-mix(in srgb, var(--weered-room-accent-2, #a78bfa) 10%, transparent))",
+                      color: chatFullscreen ? "rgba(237,223,255,1)" : "rgba(196,181,253,0.95)",
+                      fontFamily: "inherit",
+                      fontSize: 10,
+                      fontWeight: 800,
+                      letterSpacing: "0.12em",
+                      textTransform: "uppercase",
+                      cursor: "pointer",
+                      boxShadow: chatFullscreen
+                        ? "0 0 12px color-mix(in srgb, var(--weered-room-accent, #7c3aed) 35%, transparent), inset 0 1px 0 rgba(255,255,255,0.08)"
+                        : "0 0 8px color-mix(in srgb, var(--weered-room-accent, #7c3aed) 18%, transparent), inset 0 1px 0 rgba(255,255,255,0.05)",
+                      transition: "all .15s",
+                    }}
+                  >
+                    {chatFullscreen ? (
+                      <>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                        <span>Collapse</span>
+                      </>
+                    ) : (
+                      <>
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                        <span>Dial In</span>
+                      </>
+                    )}
+                  </button>
+                  {!chatFullscreen && (
+                    <button
+                      onClick={() => setChatOpen(false)}
+                      title="Close chat"
+                      style={{ width: 22, height: 22, borderRadius: 5, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.5)", fontSize: 12, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+                    >
+                      &times;
+                    </button>
+                  )}
+                </div>
+              </div>
+              <RoomChatPanel
+                roomId={roomId}
+                style={{ flex: 1, minHeight: 0, overflow: "hidden", position: "relative", zIndex: 1 }}
+              />
+            </>
+          )}
+        </div>
+
+      </div>
+
+      {/* The tab row by your thumb, on a phone; a wider screen has the header's
+          (styles/43-phone.css; 2026-11-10: rooms showed both). */}
+      <div className="weered-room-tabbar" style={{ flexShrink: 0, borderTop: "1px solid rgba(255,255,255,0.07)", padding: "10px 16px 8px", background: "transparent", zIndex: 20 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+          {MODULES.map((m) => {
+            const isActive = m.id === "office" ? officeStage : m.id === "forum" ? roomForum : stageMode === m.id;
+            const isLive = m.live;
+            const isTwitch = m.icon === "__twitch__";
+            const isYT = m.icon === "__youtube__";
+            const accent = isTwitch ? "#9146FF" : isYT ? "#FF0000" : m.id === "voice" ? "#22c55e" : m.id === "browser" ? "#94a3b8" : m.id === "va" ? "#FFCD00" : "#7C3AED";
+            return (
+              <button key={m.id} type="button" disabled={!isLive} onClick={() => isLive && handleModuleClick(m.id)} className={m.icon === "__vocn__" ? "weered-tab-vocn" : undefined} data-on={isActive || undefined} title={m.icon === "__vocn__" ? "Open the Crew Hub" : undefined}
+                style={{
+                  display: "inline-flex", alignItems: "center", gap: 5,
+                  padding: "6px 14px", borderRadius: 999, fontSize: 11, fontWeight: 700,
+                  letterSpacing: "0.04em", fontFamily: "monospace", cursor: isLive ? "pointer" : "default",
+                  transition: "all 0.15s ease",
+                  border: isActive ? `1px solid ${accent}66` : "1px solid rgba(255,255,255,0.06)",
+                  background: isActive ? `${accent}22` : "rgba(255,255,255,0.02)",
+                  color: isActive ? accent : isLive ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.15)",
+                }}
+              >
+                {isTwitch ? <TwitchIcon size={13} color={isActive ? "#9146FF" : isLive ? "rgba(145,70,255,0.75)" : "rgba(255,255,255,0.18)"} />
+                  : isYT ? <YouTubeIcon size={15} color={isActive ? "#FF0000" : isLive ? "rgba(255,0,0,0.6)" : "rgba(255,255,255,0.18)"} />
+                  : m.icon === "__vocn__" ? <VocnTabLogo />
+                  : <span style={{ fontSize: 12, lineHeight: 1, filter: m.id === "browser" ? "grayscale(1)" : undefined }}>{m.icon}</span>}
+                {m.icon !== "__vocn__" && m.label}
+                {isActive && <span style={{ fontSize: 8, fontWeight: 800, letterSpacing: "0.1em", padding: "1px 5px", borderRadius: 4, background: `${accent}44`, color: accent, textTransform: "uppercase" }}>ON</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {voice.connState === "connected" && voice.activeRoomId && voice.activeRoomId !== roomId && (
+        <div style={{
+          position: "fixed", bottom: 80, right: 16, zIndex: 9999,
+          display: "flex", alignItems: "center", gap: 10,
+          padding: "10px 14px",
+          background: "rgba(8,8,16,0.92)",
+          border: "1px solid rgba(34,197,94,0.35)",
+          borderRadius: 12,
+          backdropFilter: "blur(16px)",
+          boxShadow: "0 0 20px rgba(34,197,94,0.15)",
+          minWidth: 220,
+        }}>
+          <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#22c55e", boxShadow: "0 0 8px #22c55e", flexShrink: 0 }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 10, color: "rgba(134,239,172,0.7)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>Voice connected</div>
+            <div style={{ fontSize: 12, color: "rgba(226,232,240,0.8)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{voice.activeRoomId === roomId ? roomLabel : (w?.metaByRoom?.[voice.activeRoomId]?.name || voice.activeRoomId.replaceAll("-", " "))}</div>
+          </div>
+          <button onClick={() => voice.toggleMute()} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.06)", color: "rgba(226,232,240,0.7)", fontSize: 11, cursor: "pointer" }}>
+            {voice.muted ? "🔇" : "🎙"}
+          </button>
+          <button onClick={() => voice.disconnect()} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(239,68,68,0.2)", background: "rgba(239,68,68,0.1)", color: "#fca5a5", fontSize: 11, cursor: "pointer" }}>
+            &times;
+          </button>
+        </div>
+      )}
+
+    </div>
+  );
+}
+
+function RoomMemberToolbar({
+  soloViewing,
+  setSoloViewing,
+  voiceState,
+  isOwner,
+  isMod,
+  meId,
+  onRaise,
+  onLower,
+  lobbyModuleType,
+  roomId,
+}: {
+  soloViewing: boolean;
+  setSoloViewing: (v: boolean) => void;
+  voiceState: { mode: "OPEN" | "QUEUED" | "LISTEN_ONLY"; queue: string[]; speakers: string[] } | null | undefined;
+  isOwner: boolean;
+  isMod: boolean;
+  meId: string;
+  onRaise: () => void;
+  onLower: () => void;
+  lobbyModuleType?: string | null;
+  roomId: string;
+}) {
+  const mode = voiceState?.mode || "OPEN";
+  const queue = voiceState?.queue || [];
+  const speakers = voiceState?.speakers || [];
+  const handRaised = queue.includes(meId);
+  const isSpeaker = speakers.includes(meId);
+
+  const showRaise   = mode === "QUEUED" && !isMod && !isOwner && !isSpeaker;
+  const showSpeaker = mode === "QUEUED" && isSpeaker && !isMod && !isOwner;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-4 py-1.5 border-b border-white/[0.05]" style={{ background: "rgba(8,8,14,0.4)" }}>
+      <button
+        type="button"
+        onClick={() => setSoloViewing(!soloViewing)}
+        title={soloViewing
+          ? "Solo viewing on — your module switches don't broadcast and others' don't affect you."
+          : "Sync viewing — module switches are shared with the room."}
+        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase transition-colors ${
+          soloViewing
+            ? "border-violet-400/40 bg-violet-500/[0.10] text-violet-200"
+            : "border-white/[0.10] bg-white/[0.02] text-white/45 hover:bg-white/[0.05]"
+        }`}
+      >
+        <span style={{ fontSize: 11 }}>{soloViewing ? "◉" : "○"}</span>
+        {soloViewing ? "Watching solo" : "Watching together"}
+      </button>
+
+      <WatchTogetherHelp />
+
+      {lobbyModuleType === "BUNGIE" && <BungieLinkPill size="xs" />}
+
+      {showRaise && (
+        <button
+          type="button"
+          onClick={handRaised ? onLower : onRaise}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 text-[10px] font-semibold tracking-wider uppercase transition-colors ${
+            handRaised
+              ? "border-amber-300/45 bg-amber-400/15 text-amber-100"
+              : "border-amber-300/30 bg-amber-400/[0.06] text-amber-200/85 hover:bg-amber-400/15"
+          }`}
+        >
+          <span style={{ fontSize: 11 }}>✋</span>
+          {handRaised ? `Hand raised · #${queue.indexOf(meId) + 1}` : "Raise hand"}
+        </button>
+      )}
+
+      <RoomQa roomId={roomId} host={isOwner || isMod} />
+      <RoomCalls roomId={roomId} />
+
+      {showSpeaker && (
+        <span
+          title="Mod approved you to speak. You can broadcast voice now."
+          className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/[0.08] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase text-emerald-200/85"
+        >
+          <span style={{ fontSize: 11 }}>●</span> Approved speaker
+        </span>
+      )}
+
+      {/* Reply All's Arsenal and Fathom buttons land here (lib/useRoomSlot.ts). */}
+      <span data-room-slot="tools" className="ml-auto flex flex-wrap items-center gap-2" />
+
+      {mode === "LISTEN_ONLY" && !isMod && !isOwner && (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-2.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase text-white/35">
+          Listen only
+        </span>
+      )}
+    </div>
+  );
+}
+

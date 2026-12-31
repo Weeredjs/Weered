@@ -1,0 +1,31 @@
+{
+  "name": "@weered/mobile",
+  "version": "0.3.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "check": "tsc --noEmit -p .",
+    "align": "expo install --check",
+    "prebuild": "expo prebuild --platform android --clean",
+    "build": "bash scripts/build.sh"
+  },
+  "dependencies": {
+    "expo": "~55.0.32",
+    "expo-constants": "~55.0.17",
+    "expo-keep-awake": "~55.0.0",
+    "expo-notifications": "~55.0.27",
+    "expo-splash-screen": "~55.0.25",
+    "expo-status-bar": "~55.0.0",
+    "expo-system-ui": "~55.0.22",
+    "expo-web-browser": "~55.0.20",
+    "react": "19.2.0",
+    "react-native": "0.83.10",
+    "react-native-safe-area-context": "~5.6.2",
+    "react-native-webview": "~13.16.2"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.0",
+    "babel-preset-expo": "~55.0.25",
+    "typescript": "~5.9.2"
+  }
+}

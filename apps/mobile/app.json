@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Weered",
+    "slug": "weered",
+    "owner": "weered-app",
+    "scheme": "weered",
+    "version": "0.3.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0c0b0a",
+    "icon": "./assets/icon.png",
+    "platforms": ["android"],
+    "android": {
+      "package": "ca.weered.app",
+      "versionCode": 3,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0e0a1c"
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE"
+      ],
+      "googleServicesFile": "./google-services.json",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "weered.ca" },
+            { "scheme": "https", "host": "www.weered.ca" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": [
+      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#5800E5" }],
+      [
+        "expo-splash-screen",
+        { "image": "./assets/logo.png", "imageWidth": 160, "backgroundColor": "#0c0b0a" }
+      ],
+      "./plugins/withUploadKey.js"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "0f724a63-8c65-43e2-b085-fe7d90b6508b"
+      }
+    }
+  }
+}

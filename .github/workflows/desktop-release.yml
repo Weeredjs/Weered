@@ -1,0 +1,140 @@
+name: Desktop Release
+
+# Triggers on git tag pushes shaped like `desktop-v0.2.0` so we don't fire
+# the workflow on unrelated tags. Manual `workflow_dispatch` is also allowed
+# for testing.
+#
+# `desktop-v0.2.0-linux` (or `-windows`) builds that one alone and adds it to
+# the release desktop-v0.2.0 already out: for when one of the two failed. The
+# other's files, and what installs were offered, stay as they are.
+on:
+  push:
+    tags:
+      - "desktop-v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release tag (e.g. desktop-v0.2.0)"
+        required: true
+        type: string
+
+jobs:
+  pick:
+    name: Which release, for what
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+      platforms: ${{ steps.pick.outputs.platforms }}
+    steps:
+      - id: pick
+        env:
+          ASKED: ${{ github.event.inputs.tag_name || github.ref_name }}
+        # macOS builds are off for v0.1.x (#TODO-mac): the native shell isn't
+        # there yet, and Mac users have the PWA. macos-latest with aarch64 and
+        # x86_64 targets goes in this list when it is.
+        run: |
+          [[ "$ASKED" =~ ^(desktop-v[0-9]+\.[0-9]+\.[0-9]+)(-linux|-windows)?$ ]] || { echo "not a desktop release: $ASKED"; exit 1; }
+          linux='{"platform":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu"}'
+          windows='{"platform":"windows-latest","target":"x86_64-pc-windows-msvc"}'
+          case "${BASH_REMATCH[2]}" in
+            -linux) list="$linux" ;;
+            -windows) list="$windows" ;;
+            *) list="$linux,$windows" ;;
+          esac
+          echo "tag=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "platforms={\"include\":[$list]}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: pick
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.pick.outputs.platforms) }}
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      # Third-party actions are pinned to a commit (the tag in a comment): this
+      # job holds the updater signing key and a write token, and a moved tag
+      # would run someone else's code with both (fan-out audit, 2026-11-13).
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        # Must run BEFORE setup-node — setup-node@v5 auto-caches pnpm if it
+        # finds a lockfile, and needs pnpm already on PATH to do that.
+        # Version is read from package.json's "packageManager" field.
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      - name: Install Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust target dir
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: "apps/desktop/src-tauri -> target"
+
+      - name: Install Linux webview deps
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+
+      - name: Install Node deps
+        run: pnpm install --frozen-lockfile
+
+      # The Rust packages are fixed by src-tauri/Cargo.lock, as the Node ones
+      # are by pnpm's. This stops the release if the lock file is missing or
+      # behind Cargo.toml, before the step below that holds the signing key.
+      - name: Fetch the locked Rust packages
+        run: cargo fetch --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
+
+      # ── Build, sign, and publish ───────────────────────────
+      # The source repo is public, so tauri-action creates the Release here
+      # (Weeredjs/Weered) and uploads installers + signed updater bundles
+      # (.nsis.zip + .sig) + latest.json in one in-process step. The signed
+      # bundles are short-lived build artifacts cleaned between steps, so a
+      # later hand-rolled upload (softprops/gh) misses them. Letting
+      # tauri-action own the upload is the only reliable path. (Releases
+      # moved off the separate Weered-releases repo once the source repo
+      # went public, 2026-06-17.)
+      - name: Build, sign + publish Tauri app
+        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
+        env:
+          # Default token is fine — this step doesn't create a release.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Tauri updater signing — REQUIRED for .sig file generation.
+          # Without these the auto-updater never gets valid signatures.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: apps/desktop
+          tauriScript: pnpm tauri
+          tagName: ${{ needs.pick.outputs.tag }}
+          releaseName: "Weered Desktop ${{ needs.pick.outputs.tag }}"
+          releaseBody: |
+            Automated build via GitHub Actions.
+
+            See https://weered.ca/desktop for installation instructions.
+          releaseDraft: false
+          prerelease: false

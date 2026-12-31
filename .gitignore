@@ -1,0 +1,181 @@
+# ── Build outputs ─────────────────────────────────────────────
+apps/web/.next/
+# The deploy's side-by-side web builds and its record of the last deploy
+# (scripts/deploy.sh, server-deploy.sh).
+apps/web/.next-staged/
+apps/web/.next-prev/
+.deployed-commit
+apps/web/out/
+apps/web/dist/
+apps/web/build/
+apps/api/dist/
+
+# ── Dependencies ──────────────────────────────────────────────
+**/node_modules/
+
+# ── Env / secrets ─────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+!.env.local.example
+apps/web/.env.local
+secrets/
+*.pem
+*.key
+
+# ── Editor / patch / backup debris (never commit these) ──────
+*.bak
+*.bak.*
+*.bak_*
+**/*.bak
+**/*.bak.*
+**/*.bak_*
+*.broken
+**/*.broken
+**/*.broken.*
+*.preRepair
+**/*.preRepair
+**/*.preRepair.*
+*.orig
+**/*.orig
+*~
+*.swp
+.idea/
+.vscode/launch.json
+_patch_*.ps1
+_patch_*.txt
+*.ps1
+*.LINED*.txt
+_ui_backup_*/
+*_bak_*/
+
+# ── Desktop (Tauri) ───────────────────────────────────────────
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+
+# ── Archives ──────────────────────────────────────────────────
+*.tgz
+*.zip
+weered-source.zip
+weered-brand-kit.zip
+
+# ── Logs ──────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# ── OS ────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+apps/api/manifest-cache/
+apps/api/uploads/
+seo-tools/venv/
+*.prebak
+apps/mod/.gradle/
+apps/mod/build/
+apps/mod/run/
+
+# AI tooling — local only, never versioned
+.claude/
+
+# build artifacts (untracked)
+*.tsbuildinfo
+.next/
+
+_drain_baseline/
+
+# Runtime + build artifacts (untracked)
+.build/
+apps/desktop/dist/*
+!apps/desktop/dist/index.html
+
+# Playwright E2E
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/blob-report/
+apps/web/.playwright/
+
+# coverage + sonar scanner artifacts
+coverage/
+.scannerwork/
+
+# GSC service-account key (never commit)
+seo-tools/gsc-sa.json
+# Its reports, and other sites' queries: written and kept on the server.
+seo-tools/output/
+seo-tools/queries-*.json
+__pycache__/
+office-hours.json
+office-waiting.json
+office-ratecards.json
+
+# The office note board: visitors' private notes. Written by the API at run
+# time; a nightly job on the server commits whatever is in this folder.
+office-board.json
+
+# Office follow-up bookings: clients' names and emails, and the calendar
+# feed's key (api lib/officeBooking.ts). Written at run time, never committed.
+office-bookings.json
+office-bookings.json.tmp
+office-floors.json
+office-floors.json.tmp
+# Reply All <-> Fathom links: members' sealed tokens (lib/fathomLink.ts).
+fathom-links.json
+fathom-links.json.*.tmp
+my-offices.json
+office-seats.json
+*.json.*.tmp
+*.json.tmp
+my-offices.json.*.tmp
+pro-profiles.json
+pro-profiles.json.*.tmp
+office-room-access.json
+office-room-access.json.*.tmp
+office-spots.json
+office-spots.json.*.tmp
+arsenal
+
+# The voice server's settings hold the key that signs every voice pass. The
+# repository keeps services/livekit/livekit.example.yaml; the real file lives
+# on the server only.
+services/livekit/livekit.yaml
+services/livekit/*.bak*
+
+# Member map uploads (written by the API at run time; never commit them)
+apps/web/public/maps/*
+!apps/web/public/maps/.gitkeep
+floor-calendars.json
+floor-calls.json
+floor-pages.json
+floor-calendars.json.*.tmp
+floor-calls.json.*.tmp
+floor-pages.json.*.tmp
+# Copies of any of these made by hand on the server before a change.
+/*.json.bak*
+/*.json.before-*
+floor-affiliations.json
+floor-affiliations.json.*.tmp
+floor-onboarding.json
+floor-onboarding.json.*.tmp
+ra-mate-log.jsonl
+ai-spend.json
+phone-totals.json
+floor-claims.json
+floor-claims.json.*.tmp
+floor-rosters.json
+floor-rosters.json.tmp
+retention-runs.jsonl
+ra-mate-log.jsonl.tmp
+# Big media (films) live on the droplet, not in this public repo: copy them into
+# /opt/weered/apps/web/public/media before a deploy builds the web app.
+apps/web/public/media/*
+!apps/web/public/media/.gitkeep
+
+# The speech model and its runtime for transcripts made in the browser
+# (components/room/RoomRecording.tsx): about 105 MB, kept out of the repo.
+# Copy them to /opt/weered/apps/web/public/asr before a deploy builds the web
+# app (sources and licences in public/asr/SOURCES.txt, which is kept).
+apps/web/public/asr/*
+!apps/web/public/asr/worker.js
+!apps/web/public/asr/SOURCES.txt

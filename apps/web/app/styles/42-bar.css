@@ -1,0 +1,381 @@
+/* =====================================================================
+   THE BAR AT THE TOP OF EVERY PAGE (2026-11-06)
+   =====================================================================
+   components/shell/UniversalBar.tsx, with its search in components/search/
+   UniversalSearch.tsx. Home's own header, with the search, everywhere. It runs
+   the width of the frame, as it did on Home. */
+
+/* The centre column: the bar, then the page in a box of its own, which a
+   page fills with height: 100% or inset: 0. A page that would have been as
+   tall as the window takes min-height: var(--weered-page-h, 100vh): the box
+   here, the window on a page outside the frame. */
+.weered-center {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.weered-center-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  --weered-page-h: 100%;
+}
+/* A page taller than its box scrolls in it, under the bar: a crew's page
+   didn't, and its save button was out of reach. A page that fills the box never
+   overflows it, so it shows no scrollbar. A phone scrolls the whole column, bar
+   and all, as it did (40-core-layout.css). */
+@media (min-width: 768px) {
+  .weered-center-body {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+}
+/* The 80px under a page held a floating feedback pill, gone since 11-02; a
+   page now runs to the frame's foot, as a lobby and a room already did. */
+@media (min-width: 1100px) {
+  .weered-center {
+    padding-bottom: var(--weered-pad-y);
+  }
+}
+
+/* A guest has no frame (ShellGate): the bar and the lobby, the page alone. */
+.weered-guest-frame {
+  position: fixed;
+  top: var(--wtop, 0px);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  box-sizing: border-box;
+}
+@media (max-width: 767px) {
+  .weered-guest-frame {
+    position: static;
+    min-height: 100vh;
+    padding: 8px;
+  }
+}
+
+.weered-ubar {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  /* Edge to edge in the frame, over the frame's own padding. */
+  margin: calc(-1 * var(--weered-pad-y)) calc(-1 * var(--weered-pad-x)) 0;
+}
+@media (max-width: 1099px) {
+  .weered-ubar {
+    margin: -12px -12px 0;
+  }
+}
+@media (max-width: 767px) {
+  .weered-ubar {
+    margin: -6px -6px 0;
+  }
+}
+.weered-guest-frame > .weered-ubar {
+  margin: -16px -16px 0;
+}
+@media (max-width: 767px) {
+  .weered-guest-frame > .weered-ubar {
+    margin: -8px -8px 0;
+  }
+}
+
+/* The time of day over "Hey, you". */
+.weered-ubar-greet {
+  flex: 1 1 160px;
+  min-width: 120px;
+}
+.weered-ubar-hello {
+  min-height: 12px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.25);
+}
+.weered-ubar-hey {
+  margin-top: 3px;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.weered-ubar-hey span {
+  color: #5800e5;
+}
+
+/* The search, then the two buttons Home's header always had. */
+.weered-ubar-search {
+  position: relative;
+  flex: 0 1 560px;
+  min-width: 0;
+}
+.weered-ubar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.weered-ubar .home-topbar-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  filter: none;
+  transition: all 0.15s;
+}
+.weered-ubar .weered-ubar-downtown {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f4f2ff;
+}
+.weered-ubar .weered-ubar-downtown:hover {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.12);
+}
+.weered-ubar .weered-ubar-customize {
+  border: 1px solid rgba(88, 0, 229, 0.55);
+  background: rgba(88, 0, 229, 0.18);
+  color: #f4f2ff;
+}
+.weered-ubar .weered-ubar-customize:hover {
+  border-color: rgba(124, 58, 237, 0.85);
+  background: rgba(88, 0, 229, 0.3);
+}
+.weered-ubar .weered-ubar-desktop {
+  padding: 7px 12px;
+  border: 1px solid rgba(245, 183, 0, 0.25);
+  background: linear-gradient(135deg, rgba(245, 183, 0, 0.12), rgba(245, 183, 0, 0.04));
+  color: #f5b700;
+}
+.weered-ubar .weered-ubar-desktop:hover {
+  border-color: rgba(245, 183, 0, 0.45);
+  background: linear-gradient(135deg, rgba(245, 183, 0, 0.22), rgba(245, 183, 0, 0.08));
+  color: #f5b700;
+}
+.weered-ubar .weered-ubar-guide {
+  border: 1px solid rgba(124, 58, 237, 0.25);
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.15), rgba(124, 58, 237, 0.08));
+  color: #a78bfa;
+}
+.weered-ubar .weered-ubar-guide:hover {
+  border-color: rgba(124, 58, 237, 0.4);
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.25), rgba(124, 58, 237, 0.15));
+}
+
+/* A narrow bar (a laptop with both rails open): Desktop app steps aside and
+   Communities keeps its skyline, so the search keeps its width (measured
+   2026-12-11: four full buttons left it 120px in an 800px bar). */
+.weered-ubar {
+  container: weered-ubar / inline-size;
+}
+@container weered-ubar (max-width: 1060px) {
+  .weered-ubar .weered-ubar-desktop {
+    display: none;
+  }
+  .weered-ubar .weered-ubar-downtown {
+    padding: 7px 10px;
+  }
+  .weered-ubar-downtown .weered-ubar-label {
+    display: none;
+  }
+}
+
+/* Designing Home: the page is what's being worked on. */
+html[data-weered-shell-design="1"] .weered-ubar-search,
+html[data-weered-shell-design="1"] .weered-ubar-actions {
+  display: none !important;
+}
+
+/* A phone: your name on a line of its own, the search under it full width,
+   and the two buttons left to the menu (as Home's header did). */
+@media (max-width: 600px) {
+  .weered-ubar-search {
+    flex: 1 1 100%;
+  }
+  .weered-ubar .home-topbar-secondary {
+    display: none;
+  }
+  /* Communities stays, as its skyline; Customize as its palette. */
+  .weered-ubar .weered-ubar-downtown,
+  .weered-ubar .weered-ubar-customize {
+    display: inline-flex;
+    padding: 8px 10px;
+  }
+  .weered-ubar-downtown .weered-ubar-label,
+  .weered-ubar-customize .weered-ubar-label {
+    display: none;
+  }
+}
+
+/* ── The search ────────────────────────────────────────────────────────── */
+.weered-find {
+  position: relative;
+  width: 100%;
+}
+.weered-find-lens {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  color: rgba(203, 213, 225, 0.45);
+  pointer-events: none;
+  z-index: 1;
+}
+.weered-find .weered-find-input {
+  width: 100%;
+  box-sizing: border-box;
+  outline: none;
+}
+.weered-find.is-bar .weered-find-input {
+  padding: 7px 28px 7px 30px;
+  font-size: 13px;
+}
+.weered-find.is-tile .weered-find-lens {
+  left: 12px;
+}
+.weered-find.is-tile .weered-find-input {
+  padding: 9px 30px 9px 34px;
+  font-size: 13px;
+}
+.weered-find-busy {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  border: 2px solid rgba(167, 139, 250, 0.25);
+  border-top-color: rgba(167, 139, 250, 0.9);
+  animation: weeredFindSpin 0.7s linear infinite;
+}
+@keyframes weeredFindSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* On the page itself, under its box (UniversalSearch places it): no tile or
+   sidebar the box sits in clips it or stacks over it. */
+.weered-find-list {
+  position: fixed;
+  overflow-y: auto;
+  z-index: 1000;
+  padding: 4px 0 6px;
+  background: rgba(12, 12, 20, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(12px);
+}
+.weered-find-section {
+  padding: 8px 14px 4px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(148, 163, 184, 0.5);
+}
+.weered-find-list .weered-find-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  margin: 0;
+  border: none;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: none;
+  color: rgba(243, 244, 246, 0.98);
+  font-family: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+.weered-find-list .weered-find-row:hover,
+.weered-find-list .weered-find-row.is-active {
+  background: rgba(124, 58, 237, 0.16);
+  border-left-color: #7c3aed;
+  filter: none;
+}
+.weered-find-pic {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.weered-find-pic.is-round {
+  border-radius: 50%;
+}
+.weered-find-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 3px;
+  box-sizing: border-box;
+}
+.weered-find-pic.is-round img {
+  object-fit: cover;
+  padding: 0;
+}
+.weered-find-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.weered-find-name {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.weered-find-sub {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.weered-find-none {
+  padding: 12px 16px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.45);
+  text-align: center;
+}

@@ -1,0 +1,19 @@
+Insurer icons for Reply All's insurer desk (components/office/CarrierDesk.tsx).
+Each is the icon the insurer's own website serves for itself, fetched from its
+own domain on 2026-12-10, resized to 64x64. Shown only beside a link to that
+insurer's own site. Initials stand in for any insurer without one.
+
+bbd          https://www.bbd.ca/wp-content/uploads/2020/04/BBD-Favicon.png
+beneva       https://www.beneva.ca/themes/custom/beneva/favicons/apple-touch-icon.png
+canada-life  https://www.canadalife.com/content/dam/canadalife/favicons/favicon-32x32.png
+chambers     https://www.chamberplan.ca/img/favicon.png
+cooperators  https://www.cooperators.ca/-/media/cooperators/common-images/favicon.ico
+desjardins   https://www.desjardins.com/favicon.ico
+empire       https://www.empire.ca/themes/custom/empirelifetheme/favicon.ico
+equitable    https://equitable.ca/images/equitable.ico
+greenshield  https://www.greenshield.ca (site icon, greenshield-favicon-256x256.png)
+ia           https://ia.ca/apple-touch-icon.png
+manulife     https://www.manulife.ca/favicon.ico
+medavie      https://images.medaviebc.ca/favicon/apple-touch-icon.png
+rbc          https://www.rbcinsurance.com (site icon, cropped-favicon.png)
+sun-life     https://www.sunlife.ca/favicon.ico
