@@ -1,0 +1,9 @@
+name: Weered
+
+# One question is left out, and nothing else. Every request passes one site-wide
+# limit (apps/api/src/index.ts), which the scan can't see: it only knows a limit
+# written on the route itself, so it flagged every route there is. Each release
+# checks that the limit is really there (scripts/smoke.sh).
+query-filters:
+  - exclude:
+      id: js/missing-rate-limiting
