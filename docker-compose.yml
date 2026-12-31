@@ -17,7 +17,9 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: weered
-      POSTGRES_PASSWORD: REDACTED_DB_PASSWORD
+      # Only read when the database is first made. The value is in the .env beside
+      # this file on the server, never here.
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set it in the .env beside this file}"
       POSTGRES_DB: weered
     ports:
       # Loopback only. Docker publishes straight past ufw via the DOCKER
