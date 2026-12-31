@@ -24,7 +24,7 @@
     "@fastify/swagger": "^9.10.0",
     "@fastify/swagger-ui": "^6.1.5",
     "@prisma/client": "^5.22.0",
-    "@sentry/node": "^10.78.2",
+    "@sentry/node": "^10.78.3",
     "@tensorflow/tfjs": "^4.22.0",
     "@types/nodemailer": "^8.0.2",
     "bcryptjs": "^3.0.3",
