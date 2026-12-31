@@ -21,6 +21,7 @@ import {
   readStore,
   writeStore,
 } from "../../src/lib/officeBooking";
+import officeBookingRoutes from "../../src/routes/officeBooking";
 
 // Monday 2026-11-16, 08:00 Halifax.
 const NOW = Date.parse("2026-11-16T12:00:00Z");
@@ -37,9 +38,11 @@ const press = (path: string, payload: any) =>
 beforeAll(async () => {
   vi.stubEnv("OFFICE_BOOKINGS_FILE", join(dir, "bookings.json"));
   vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
-  const routes = (await import("../../src/routes/officeBooking")).default;
   app = Fastify();
-  await routes(app, { authFromHeader: () => null, officeHostFromReq: async () => null });
+  await officeBookingRoutes(app, {
+    authFromHeader: () => null,
+    officeHostFromReq: async () => null,
+  });
 });
 afterAll(async () => {
   await app.close();

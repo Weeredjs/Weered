@@ -22,6 +22,7 @@ vi.mock("../../src/lib/prisma", () => ({
 }));
 
 import { applyFloorSettings, floorCal, readCal, writeCal } from "../../src/lib/floorCalendar";
+import floorCalendarRoutes from "../../src/routes/floorCalendar";
 
 const HOUR = 60 * 60_000;
 // Tuesday 2027-07-06, 10:00 Halifax: a summer day, when every Node agrees.
@@ -38,9 +39,8 @@ const tick = async () => {
 beforeAll(async () => {
   vi.stubEnv("FLOOR_CALENDARS_FILE", join(dir, "calendars.json"));
   vi.useFakeTimers({ now: START - 72 * HOUR, toFake: ["Date", "setInterval", "clearInterval"] });
-  const routes = (await import("../../src/routes/floorCalendar")).default;
   app = Fastify();
-  await routes(app, { authFromHeader: () => null });
+  await floorCalendarRoutes(app, { authFromHeader: () => null });
 });
 afterAll(async () => {
   await app.close();

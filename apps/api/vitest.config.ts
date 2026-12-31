@@ -9,6 +9,7 @@ export default defineConfig({
     // Several tests read the whole source tree. On a busy PC that alone passed
     // the default five seconds, and a good push was turned away for it.
     testTimeout: 30_000,
+    hookTimeout: 30_000,
     coverage: {
       provider: "v8",
       reporter: ["text-summary", "lcov"],
