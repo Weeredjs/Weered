@@ -330,7 +330,7 @@ import { sessionHook } from "./lib/sessionHook";
 import { sayRestarting } from "./lib/restartNotice";
 import { allowEmptyJsonBody } from "./lib/emptyJson";
 import { mayEnterStaffRoom } from "./lib/staffRooms";
-import { withinBudget } from "./lib/roomGate";
+import { frameFits, withinBudget } from "./lib/roomGate";
 import { idsAreShort } from "./lib/socketFrames";
 import { awardPaper } from "./lib/economy";
 import { BoundedMap } from "./lib/boundedMap";
@@ -1722,11 +1722,11 @@ async function main() {
         // every other kind (a room's module, the launch pad, the map, dice,
         // reactions, poker, moderation) had none. The busiest thing a page
         // does, a game's block frames, is eight a second; this allows twenty.
-        // Counted before the frame is read, and a socket far past it is closed:
-        // frames over it were still parsed, and nothing was ever cut off
-        // (hardening 2026-12-20).
-        if (!withinBudget(ws, "all", 200, 10_000)) {
-          if (!withinBudget(ws, "over", 400, 10_000))
+        // Counted and weighed before the frame is read (lib/roomGate.ts), and a
+        // socket far past it is closed (hardening 2026-12-20).
+        const fits = frameFits(ws, (raw as Buffer).length);
+        if (!fits || !withinBudget(ws, "all", 200, 10_000)) {
+          if (!fits || !withinBudget(ws, "over", 400, 10_000))
             try {
               ws.close(4029, "too_many_frames");
             } catch (e) {

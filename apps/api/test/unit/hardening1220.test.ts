@@ -150,15 +150,14 @@ describe("the lows (2026-12-20)", () => {
     for (const f of ["lfg", "tournaments", "challenges", "events", "lobbyExtras", "chess"])
       expect(src(`src/routes/${f}.ts`)).toMatch(/app\.addHook\(\s*"preHandler",\s*lobbyBanGate/);
   });
-  it("a socket's frames are counted before they are read", () => {
+  it("a socket's frames are counted and weighed before they are read", () => {
     const s = src("src/index.ts");
-    const i = s.indexOf('if (!withinBudget(ws, "all", 200, 10_000)) {');
-    expect(i).toBeGreaterThan(0);
-    expect(i).toBeLessThan(
-      s.indexOf("const msg = safeJson(raw);", i - 2000) === -1
-        ? Infinity
-        : s.indexOf("const msg = safeJson(raw);"),
-    );
+    const read = s.indexOf("const msg = safeJson(raw);");
+    expect(read).toBeGreaterThan(0);
+    for (const first of ['withinBudget(ws, "all", 200, 10_000)', "frameFits(ws, "]) {
+      expect(s.indexOf(first), first).toBeGreaterThan(0);
+      expect(s.indexOf(first), first).toBeLessThan(read);
+    }
     expect(src("src/sockets/tradingWs.ts")).toMatch(
       /if \(!text\.includes\('"trading:'\)\) return;/,
     );

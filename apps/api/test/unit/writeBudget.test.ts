@@ -1,10 +1,9 @@
 import { describe, it, expect, afterEach } from "vitest";
 import Fastify from "fastify";
-import { Readable } from "node:stream";
 import {
   WRITE_BUDGETS,
-  bodySize,
   budgetKeys,
+  bytesComing,
   makeWriteBudget,
   registerWriteBudget,
   type Allowances,
@@ -108,21 +107,27 @@ describe("whose allowance a request counts against", () => {
   });
 
   it("refuses a stranger's first 16 MB request outright, before it is read", () => {
-    // The largest body any route takes is 16 MB; nobody signed out has a use
-    // for one, and each used to be read in full before the route could refuse.
+    // Nobody signed out has a use for one.
     expect(WRITE_BUDGETS.signedOut).toBeLessThan(16 * MB);
     const b = makeWriteBudget({ now: () => 0 });
     expect(b.spend(16 * MB, budgetKeys("6.6.6.6", null, 16 * MB))).toBeGreaterThan(0);
   });
 });
 
-describe("the size of a body that stated none", () => {
-  it("is its length as text", () => {
-    expect(bodySize(null)).toBe(0);
-    expect(bodySize(undefined)).toBe(0);
-    expect(bodySize("abcd")).toBe(4);
-    expect(bodySize(Buffer.from("abcdef"))).toBe(6);
-    expect(bodySize({ a: "xyz" })).toBe(JSON.stringify({ a: "xyz" }).length);
+describe("how much a request is about to send", () => {
+  it("is the length it states", () => {
+    expect(bytesComing({ "content-length": "1800" }, MB)).toBe(1800);
+  });
+
+  it("is the most a route accepts when it comes in pieces and states none", () => {
+    expect(bytesComing({ "transfer-encoding": "chunked" }, MB)).toBe(MB);
+  });
+
+  it("is nothing when there is no body", () => {
+    expect(bytesComing({}, MB)).toBe(0);
+    expect(bytesComing(undefined, MB)).toBe(0);
+    expect(bytesComing({ "content-length": "0" }, MB)).toBe(0);
+    expect(bytesComing({ "content-length": "lots" }, MB)).toBe(0);
   });
 });
 
@@ -217,18 +222,18 @@ describe("in front of every route", { timeout: 30_000 }, () => {
     expect((await post(3000, "user-3")).statusCode).toBe(429);
   });
 
-  it("counts a body that came in chunks, with no length stated", async () => {
-    await build({ signedOut: 3000 });
-    const chunked = () =>
+  it("counts a body with no length stated as the most a route accepts", async () => {
+    // Over a real connection, and before the body is read: bigBody.test.ts.
+    await build({ signedOut: 6000 }); // one of 4,000 fits, a second doesn't
+    const unstated = () =>
       app.inject({
-        method: "POST",
-        url: "/store",
+        method: "GET",
+        url: "/read",
         remoteAddress: "6.6.6.6",
-        headers: { "content-type": "application/json" },
-        payload: Readable.from([Buffer.from(JSON.stringify({ text: "y".repeat(2000) }))]),
+        headers: { "transfer-encoding": "chunked" },
       });
-    expect((await chunked()).statusCode).toBe(200);
-    expect((await chunked()).statusCode).toBe(429);
+    expect((await unstated()).statusCode).toBe(200);
+    expect((await unstated()).statusCode).toBe(429);
   });
 
   it("leaves a request with no body alone", async () => {

@@ -51,14 +51,13 @@ describe("allowEmptyJsonBody", () => {
     await a.close();
   });
 
-  // routes/maps.ts reads JSON with its own, larger limit. Adding a parser on top
-  // of a replaced one throws "already present" and the API never started
-  // (caught by E2E, 2026-11-02); a plugin calls this helper instead.
-  it("lets a plugin set its own body limit on top, as maps does", async () => {
+  // The routes are plugins, and each inherits it. Adding a parser on top of a
+  // replaced one throws "already present" and the API never starts (caught by
+  // E2E, 2026-11-02); a route that takes files has takesFile (lib/bigBody.ts).
+  it("reaches a plugin's routes too", async () => {
     const a = Fastify();
     allowEmptyJsonBody(a);
     await a.register(async (child) => {
-      allowEmptyJsonBody(child, { bodyLimit: 12 * 1024 * 1024 });
       child.post("/maps", async (req) => ({ got: req.body }));
     });
     await a.ready();

@@ -8,6 +8,7 @@
 //   POST   /arsenal/screen                { roomId, fileId | null }  put one of mine up, or take it down
 import type { FastifyInstance } from "fastify";
 import { log } from "../lib/logger";
+import { takesFile } from "../lib/bigBody";
 import { screenUpload } from "../lib/imageModeration";
 import { rooms, isModOrOwner } from "../lib/roomState";
 import { isOfficeFloor } from "../lib/officeFloors";
@@ -51,7 +52,7 @@ export default async function arsenalRoutes(app: FastifyInstance, opts: Opts) {
   app.post(
     "/arsenal",
     {
-      bodyLimit: Math.ceil(MAX_BYTES * 1.4) + 4096,
+      ...takesFile(Math.ceil(MAX_BYTES * 1.4) + 4096, member, "sign_in"),
       config: { rateLimit: { max: 30, timeWindow: "10 minutes" } },
     },
     async (req, reply) => {

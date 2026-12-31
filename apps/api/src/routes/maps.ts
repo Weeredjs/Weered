@@ -1,5 +1,5 @@
 import { log, swallow } from "../lib/logger";
-import { allowEmptyJsonBody } from "../lib/emptyJson";
+import { takesFile } from "../lib/bigBody";
 import { screenUpload } from "../lib/imageModeration";
 import { roomIfEnterable } from "../lib/roomAccess";
 import type { FastifyInstance } from "fastify";
@@ -40,12 +40,10 @@ async function isRoomMember(roomId: string, userId: string): Promise<boolean> {
 export default async function mapsRoutes(app: FastifyInstance, opts: Opts) {
   const { authFromHeader, broadcastToRoom } = opts;
 
-  // Map uploads are big: this scope reads JSON up to 12 MB. The root parser
-  // is already replaced (lib/emptyJson.ts), so it is replaced here the same
-  // way, keeping Fastify's prototype-poisoning guards the old copy lacked.
-  allowEmptyJsonBody(app, { bodyLimit: 12 * 1024 * 1024 });
+  // An 8 MB picture is 11 MB once encoded for the request.
+  const picture = takesFile(12 * 1024 * 1024, (req) => authFromHeader(req.headers.authorization));
 
-  app.post("/maps/:roomId/upload", async (req, reply) => {
+  app.post("/maps/:roomId/upload", picture, async (req, reply) => {
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ error: "unauthorized" });
 

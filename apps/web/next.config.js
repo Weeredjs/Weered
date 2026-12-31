@@ -34,7 +34,9 @@ const nextConfig = {
   },
   // Next's own default, which a webpack setting of ours switches off: the build
   // in its own process, so its memory is given back before the pages are made.
-  experimental: { webpackBuildWorker: true },
+  // And no page reads what is sent to it (the API does), so the copy Next keeps
+  // of a request's body for middleware.ts is small. Its own default is 10 MB.
+  experimental: { webpackBuildWorker: true, middlewareClientMaxBodySize: "64kb" },
   images: {
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 60 * 60 * 24 * 7, // 1 week

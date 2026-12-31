@@ -23,10 +23,11 @@ export function mayAct(
 }
 
 /**
- * A per-socket allowance: at most \`max\` of one kind of message per window.
+ * A per-socket allowance: at most `max` of one kind of message per window.
  * The canvas and block relays each had their own; this is the shared one.
+ * `n` is what this one counts for (a frame's bytes, say).
  */
-export function withinBudget(ws: any, key: string, max: number, windowMs: number): boolean {
+export function withinBudget(ws: any, key: string, max: number, windowMs: number, n = 1): boolean {
   const now = Date.now();
   const all = (ws._budgets ||= {} as Record<string, { start: number; n: number }>);
   const w = (all[key] ||= { start: now, n: 0 });
@@ -34,6 +35,18 @@ export function withinBudget(ws: any, key: string, max: number, windowMs: number
     w.start = now;
     w.n = 0;
   }
-  w.n++;
+  w.n += n;
   return w.n <= max;
+}
+
+/** Someone not signed in yet has only that to send: a few hundred characters. */
+export const SIGN_IN_FRAME_MAX = 8 * 1024;
+/** One socket's ten seconds. A busy game comes to a third of a megabyte, and
+ *  the largest frame a page sends, a dice table's list, is 32 KB at a click. */
+export const SOCKET_BYTES = 2 * 1024 * 1024;
+
+/** Is this frame small enough to open? Goes by its size, before it is read. */
+export function frameFits(ws: any, bytes: number): boolean {
+  if (!ws.user && bytes > SIGN_IN_FRAME_MAX) return false;
+  return withinBudget(ws, "bytes", SOCKET_BYTES, 10_000, bytes);
 }

@@ -152,6 +152,27 @@ describe("a request for a server action", () => {
     expect(found).toEqual([]);
   });
 
+  it("and none of its own routes takes a body, so little of one is kept", async () => {
+    const { readdirSync, readFileSync, statSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const routes: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/^route\.tsx?$/.test(name)) routes.push(p);
+      }
+    };
+    walk(join(__dirname, "..", "app"));
+    expect(routes.length).toBeGreaterThan(5);
+    // If one ever does, next.config.js has to let that much through first: past
+    // its limit a body arrives cut short, with nothing said to the route.
+    const takesOne = /export (?:async )?(?:function|const) (?:POST|PUT|PATCH|DELETE)\b/;
+    expect(routes.filter((p) => takesOne.test(readFileSync(p, "utf8")))).toEqual([]);
+    const { experimental } = (await import("../next.config.js")).default as any;
+    expect(experimental.middlewareClientMaxBodySize).toBe("64kb");
+  });
+
   it("opens Reply All on the Commons, and a firm's subdomain on its floor there", async () => {
     // Someone not signed in gets the front page (app/net/home); a member the Commons.
     expect((await visit("https://replyall.group/")).rewrite).toBe("http://replyall.group/net/home");

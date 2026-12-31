@@ -9,6 +9,7 @@ import * as path from "path";
 import crypto from "crypto";
 import { dHash, hamming, screenImage } from "../lib/imageModeration";
 import { diskLow, takeUpload } from "../lib/diskRoom";
+import { takesFile } from "../lib/bigBody";
 
 // Chat image attachments. Gated by notoriety/tier, re-encoded to WebP
 // (strips EXIF + kills polyglots), perceptual-hashed against a permanent
@@ -90,7 +91,10 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
   // Upload — base64 data-URL body (same convention as avatar uploads).
   app.post(
     "/chat/upload",
-    { bodyLimit: 16 * 1024 * 1024, schema: { tags: ["chatMedia"] } },
+    {
+      ...takesFile(16 * 1024 * 1024, (req) => authFromHeader(req.headers.authorization)),
+      schema: { tags: ["chatMedia"] },
+    },
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });

@@ -1,3 +1,4 @@
+import { FILE_OVER } from "./bigBody";
 import { bearerToken } from "./sessionToken";
 
 // How much one account, or one address, may send the API in ten minutes.
@@ -6,9 +7,9 @@ import { bearerToken } from "./sessionToken";
 // make 600 requests a minute. Nothing tied the two together, so one free
 // account could send tens of gigabytes an hour at any route that stores what
 // it is given, and only one of those routes has to lack a size check
-// (hardening pass 2026-11-13: the lobby and event routes did). And a body is
-// read in full before a route can say "sign in first", so a stranger's 16 MB
-// request was read, every time.
+// (hardening pass 2026-11-13: the lobby and event routes did). And an ordinary
+// route reads a body before it can say "sign in first", so a request is always
+// counted before its body is read.
 //
 // Measured on three days of live traffic before choosing the numbers: the
 // largest real request body was 1.8 KB, and no address sent more than 4.3 KB
@@ -43,7 +44,7 @@ export type Allowances = {
 };
 export const WRITE_BUDGETS: Allowances & { windowMs: number } = {
   windowMs: 10 * 60_000,
-  fileOver: MB,
+  fileOver: FILE_OVER,
   text: { account: 32 * MB, address: 128 * MB },
   files: { account: 256 * MB, address: 1024 * MB },
   signedOut: 8 * MB,
@@ -119,17 +120,16 @@ export function budgetKeys(
   ];
 }
 
-/** Roughly how big a parsed body was, for a request that came without a
- *  Content-Length to count before parsing. */
-export function bodySize(body: unknown): number {
-  if (body == null) return 0;
-  if (typeof body === "string") return body.length;
-  if (Buffer.isBuffer(body)) return body.length;
-  try {
-    return JSON.stringify(body)?.length ?? 0;
-  } catch {
-    return 0;
-  }
+/** How much a request is about to send: the length it states, or, sent in
+ *  pieces with none stated, the most an ordinary route accepts. (A route that
+ *  takes files wants the length: lib/bigBody.ts.) Browsers always state it. */
+export function bytesComing(
+  headers: Record<string, unknown> | undefined,
+  mostUnstated: number,
+): number {
+  const stated = Number(headers?.["content-length"]);
+  if (stated > 0) return stated;
+  return headers?.["transfer-encoding"] ? mostUnstated : 0;
 }
 
 /**
@@ -147,26 +147,17 @@ export function registerWriteBudget(
     const bearer = bearerToken(req.headers?.authorization);
     return budgetKeys(String(req.ip || ""), bearer ? userIdOf(bearer) : null, bytes, limits);
   };
-  const refuse = (reply: any, wait: number) =>
-    reply.code(429).header("Retry-After", String(wait)).send({
+  app.addHook("onRequest", async (req, reply) => {
+    const bytes = bytesComing(req.headers, limits.fileOver);
+    if (!bytes) return;
+    const wait = ledger.spend(bytes, keysFor(req, bytes));
+    if (!wait) return;
+    return reply.code(429).header("Retry-After", String(wait)).send({
       ok: false,
       statusCode: 429,
       error: "rate_limited",
       message: "That is a lot to send in a short time. Try again in a few minutes.",
       retryAfterSec: wait,
     });
-  // Counted from the length the request states, before the body is read.
-  app.addHook("onRequest", async (req, reply) => {
-    const declared = Number(req.headers?.["content-length"]);
-    if (!(declared > 0)) return;
-    const wait = ledger.spend(declared, keysFor(req, declared));
-    if (wait) return refuse(reply, wait);
-  });
-  // A body sent in chunks states no length: counted once it has been read.
-  app.addHook("preValidation", async (req, reply) => {
-    if (req.headers?.["content-length"] || req.body == null) return;
-    const size = bodySize(req.body);
-    const wait = ledger.spend(size, keysFor(req, size));
-    if (wait) return refuse(reply, wait);
   });
 }

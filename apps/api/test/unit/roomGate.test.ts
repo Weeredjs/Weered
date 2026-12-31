@@ -1,7 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { mayAct, withinBudget } from "../../src/lib/roomGate";
+import {
+  SIGN_IN_FRAME_MAX,
+  SOCKET_BYTES,
+  frameFits,
+  mayAct,
+  withinBudget,
+} from "../../src/lib/roomGate";
+import { RELAY_MAX_CHARS } from "../../src/sockets/canvas";
+import { BLOCK_FRAME_MAX } from "../../src/sockets/blockRelay";
 import { makeEmptyRoom } from "../../src/lib/roomState";
 import { handleYoutube } from "../../src/sockets/roomMedia";
 
@@ -42,6 +50,28 @@ describe("who may act in a room", () => {
     let n = 0;
     for (let i = 0; i < 20; i++) if (withinBudget(ws, "x", 12, 2000)) n++;
     expect(n).toBe(12);
+  });
+
+  it("takes no more than a sign-in from someone who hasn't signed in", () => {
+    const ws: any = {};
+    expect(frameFits(ws, 600)).toBe(true); // a session key is a few hundred characters
+    expect(frameFits(ws, SIGN_IN_FRAME_MAX)).toBe(true);
+    expect(frameFits(ws, SIGN_IN_FRAME_MAX + 1)).toBe(false);
+    ws.user = { id: "a" };
+    expect(frameFits(ws, SIGN_IN_FRAME_MAX + 1)).toBe(true);
+  });
+
+  it("weighs what a socket sends in ten seconds, with room for the busiest page", () => {
+    // Ten seconds of a game at its full pace, and a dice table's longest list
+    // at every one of ten clicks, in a script of three bytes a letter.
+    const busy: any = { user: { id: "a" } };
+    for (let i = 0; i < 80; i++) expect(frameFits(busy, BLOCK_FRAME_MAX)).toBe(true);
+    for (let i = 0; i < 10; i++) expect(frameFits(busy, RELAY_MAX_CHARS * 3)).toBe(true);
+    // The largest frames the socket takes at all: a few seconds of them, no more.
+    const heavy: any = { user: { id: "b" } };
+    let n = 0;
+    for (let i = 0; i < 200; i++) if (frameFits(heavy, 256 * 1024)) n++;
+    expect(n).toBe(SOCKET_BYTES / (256 * 1024));
   });
 
   it("every message a socket sends is counted, before anything looks at its kind", () => {

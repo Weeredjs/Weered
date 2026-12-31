@@ -8,6 +8,7 @@ import { moderateProfileImage } from "../lib/imageModeration";
 import { canFloatPicture } from "../lib/tiers";
 import { safeFileName } from "../lib/safeFileName";
 import { diskLow, takeUpload } from "../lib/diskRoom";
+import { takesFile } from "../lib/bigBody";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name?: string } | null;
@@ -18,9 +19,11 @@ type Opts = {
 
 export default async function uploadsRoutes(app: FastifyInstance, opts: Opts) {
   const { authFromHeader, awardNotoriety, canAccessStaff, onAvatarChanged } = opts;
+  const signedIn = (req: any) => authFromHeader(req.headers.authorization);
   const AVATAR_DIR = join(process.cwd(), "uploads", "avatars");
   if (!existsSync(AVATAR_DIR)) mkdirSync(AVATAR_DIR, { recursive: true });
-  const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+  const MB = 1024 * 1024;
+  const AVATAR_MAX_BYTES = 2 * MB;
   const SITE_BASE = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
   // Write a moderated WebP, best-effort delete the user's previous file of the
@@ -56,7 +59,7 @@ export default async function uploadsRoutes(app: FastifyInstance, opts: Opts) {
 
   app.post(
     "/profile/avatar/upload",
-    { bodyLimit: 8 * 1024 * 1024, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { ...takesFile(8 * MB, signedIn), config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ error: "unauthorized" });
@@ -168,7 +171,7 @@ export default async function uploadsRoutes(app: FastifyInstance, opts: Opts) {
 
   app.post(
     "/profile/banner/upload",
-    { bodyLimit: 8 * 1024 * 1024, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { ...takesFile(8 * MB, signedIn), config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ error: "unauthorized" });
@@ -225,7 +228,7 @@ export default async function uploadsRoutes(app: FastifyInstance, opts: Opts) {
   // crewImageOk), so a new one replaces the old file.
   app.post(
     "/crews/:crewId/image",
-    { bodyLimit: 8 * 1024 * 1024, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { ...takesFile(8 * MB, signedIn), config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ error: "unauthorized" });
@@ -293,7 +296,7 @@ export default async function uploadsRoutes(app: FastifyInstance, opts: Opts) {
 
   app.post(
     "/lobbies/upload-image",
-    { bodyLimit: 8 * 1024 * 1024, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { ...takesFile(8 * MB, signedIn), config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ error: "unauthorized" });
@@ -358,7 +361,7 @@ export default async function uploadsRoutes(app: FastifyInstance, opts: Opts) {
 
   app.post(
     "/profile/symbol/upload",
-    { bodyLimit: 4 * 1024 * 1024, config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { ...takesFile(4 * MB, signedIn), config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ error: "unauthorized" });
