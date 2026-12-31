@@ -1,11 +1,12 @@
 version: 2
 updates:
+  # Not the phone app (apps/mobile): Expo says which versions go together, so
+  # its packages move with an Expo release. Alerts still cover it.
   - package-ecosystem: "npm"
     directories:
       - "/"
       - "/apps/api"
       - "/apps/web"
-      - "/apps/mobile"
       - "/apps/desktop"
       - "/packages/shared"
     schedule:
