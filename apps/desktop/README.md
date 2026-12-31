@@ -25,7 +25,7 @@ The shell loads `https://weered.ca` in a native webview — the entire web app r
 
 ## Prerequisites
 
-- **Node 20+** and **pnpm 10+**
+- **Node 24+** and **pnpm 10+**
 - **Rust stable** (`rustup install stable`)
 - **Platform-specific webview deps:**
   - **Windows:** WebView2 (preinstalled on Win 11; auto-installed on Win 10 by Tauri bundler)

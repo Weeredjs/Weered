@@ -12,16 +12,29 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 10
     groups:
-      all-dependencies:
+      small-updates:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
+    # A new major version is a piece of work with its own plan, not one of
+    # forty in a weekly pull request. Alerts still name anything unsafe.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "cargo"
     directory: "/apps/desktop/src-tauri"
     schedule:
       interval: "weekly"
     groups:
-      all-crates:
+      small-updates:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
