@@ -99,6 +99,11 @@ probeJson "$API/steam/playing/553850"        '.ok and (.items | type == "array")
 probeJson "$API/desktop/updates/windows-x86_64/0.1.11" \
   '.version == "0.1.12" and (.platforms["windows-x86_64"].signature | length > 0)' "Desktop: 0.1.11 is offered 0.1.12"
 probe200 "$API/desktop/files/0.1.12/Weered_0.1.12_x64-setup.exe" "Desktop: the 0.1.12 installer is here"
+# The one limit every request passes, set where the API starts. Asked for the way
+# a visitor would: this server's own address is allowed more.
+LIMIT=$(curl -sS -o /dev/null -D - --max-time 10 https://api.weered.ca/health | tr -d '\r' | sed -n 's/^x-ratelimit-limit: *//Ip')
+if [ "$LIMIT" = "600" ]; then ok "every visitor's requests are counted ($LIMIT a minute)"
+else fail "requests aren't being counted: the site-wide limit answered '${LIMIT:-nothing}', not 600"; fi
 
 # ════════════════════════════════════════════════════════════════════════
 hdr "TIER 2 — PROCESS HEALTH"
