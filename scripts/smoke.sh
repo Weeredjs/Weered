@@ -129,6 +129,11 @@ if [ "$PM2_WEB_UP" = "online" ]; then
   ok "weered-web online · ${mem_mb}MB · uptime ${age_s}s · $PM2_WEB_RESTARTS restarts"
 else fail "weered-web status: $PM2_WEB_UP"; fi
 
+# A restart of the server starts from pm2's saved list, so it has to match.
+SAVED=$(pm2 jlist 2>/dev/null | python3 "$(dirname "$0")/saved-list.py" "${PM2_HOME:-$HOME/.pm2}/dump.pm2" 2>&1 | tail -1)
+if [ "$SAVED" = "same" ]; then ok "a restart would bring back what's running"
+else warn "pm2's saved list isn't what's running ($SAVED). If it runs right now: pm2 save"; fi
+
 # Recent error volume (last 500 err lines), excluding known noisy upstream
 # failures (news feeds + game-integration APIs that flap/rate-limit upstream).
 # REAL_ERRS = error-lines that are NOT upstream noise (computed directly so it
