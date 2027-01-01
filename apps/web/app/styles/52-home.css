@@ -350,82 +350,6 @@
   transform: translateX(6px);
 }
 
-/* Your Weered in miniature */
-.home-build-sketch {
-  position: absolute;
-  top: 50%;
-  right: 16px;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: 1fr 2.4fr 1fr;
-  gap: 5px;
-  box-sizing: border-box;
-  width: 30%;
-  max-width: 170px;
-  aspect-ratio: 1.4;
-  padding: 7px;
-  border-radius: 6px;
-  border: 1px solid rgba(167, 139, 250, 0.3);
-  background: rgba(0, 0, 0, 0.36);
-  box-shadow: 0 18px 40px -20px rgba(124, 58, 237, 0.85);
-  transform: translateY(-50%);
-}
-.hbs-col {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.hbs-col i {
-  display: block;
-  height: 9px;
-  border-radius: 2px;
-  background: rgba(167, 139, 250, 0.32);
-}
-.hbs-left i:first-child {
-  height: 15px;
-  background: rgba(167, 139, 250, 0.55);
-}
-.hbs-home b {
-  display: block;
-  height: 32%;
-  border-radius: 3px;
-  background: linear-gradient(135deg, rgba(124, 58, 237, 0.8), rgba(56, 189, 248, 0.5));
-}
-.hbs-home span {
-  display: flex;
-  flex: 1;
-  gap: 4px;
-}
-.hbs-home span i {
-  flex: 1;
-  height: auto;
-}
-.hbs-moving {
-  position: absolute;
-  top: 26%;
-  right: 8%;
-  width: 17%;
-  height: 10px;
-  border-radius: 2px;
-  background: #f5b700;
-  box-shadow: 0 0 12px rgba(245, 183, 0, 0.8);
-  animation: hbsMove 6s ease-in-out infinite;
-}
-@keyframes hbsMove {
-  0%,
-  16% {
-    transform: translate(0, 0);
-  }
-  44%,
-  64% {
-    transform: translate(-430%, 160%);
-  }
-  92%,
-  100% {
-    transform: translate(0, 0);
-  }
-}
 .home-build-swatches {
   display: flex;
   flex-wrap: wrap;
@@ -438,19 +362,13 @@
   box-shadow: 0 0 10px rgba(0, 0, 0, 0.45);
 }
 
-html[data-weered-reduce-motion="1"] .hbs-moving {
-  animation: none;
-}
 @media (prefers-reduced-motion: reduce) {
-  .hbs-moving {
-    animation: none;
-  }
   .home-build-art-panel {
     transition: none;
   }
 }
 
-/* A narrow card: the art goes behind the words, the sketch goes. */
+/* A narrow card: the art goes behind the words. */
 @container (max-width: 560px) {
   .home-build-lobby .home-build-body {
     max-width: none;
@@ -468,9 +386,6 @@ html[data-weered-reduce-motion="1"] .hbs-moving {
 @container (max-width: 430px) {
   .home-build-shell .home-build-body {
     max-width: none;
-  }
-  .home-build-sketch {
-    display: none;
   }
   .home-build-title {
     font-size: 24px;
@@ -527,13 +442,6 @@ html[data-weered-reduce-motion="1"] .hbs-moving {
 }
 .is-half .has-mine .home-build-swatches {
   display: none;
-}
-.is-half .home-build-sketch {
-  max-width: 148px;
-}
-.is-half .has-mine .home-build-sketch {
-  top: calc(50% - 18px);
-  max-width: 132px;
 }
 .is-half .home-build-mine {
   padding: 4px 18px 5px;

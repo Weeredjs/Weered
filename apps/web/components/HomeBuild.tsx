@@ -3,8 +3,8 @@
 // "Build your own", the top of Home. Two doors: build a lobby (say what you
 // want and the composer builds it, or go step by step) and design your own
 // Weered (Design mode, and the look in Settings). Lobby owners and admins also
-// get their lobbies here, one click from Home. Styles: app/styles/52-home.css
-// (+ Nebula in 96).
+// get their lobbies here, one click from Home. Styles: app/styles/52-home.css and
+// 52-home-drip.css (+ Nebula in 96).
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,6 +13,7 @@ import { startDesign } from "../lib/shellDesign";
 import { PALETTES, PALETTE_IDS, paletteColours } from "../lib/uiPrefs";
 import { useShellLook } from "../lib/shellDesign";
 import { makePlace, myPlace, placeAddress, type Place } from "../lib/place";
+import HomeDrip from "./HomeDrip";
 import { GATES, setPlaceGate, type Gate } from "./PlaceGate";
 import { useWeered } from "./WeeredProvider";
 import { sizedImage } from "../lib/sizedImage";
@@ -220,7 +221,7 @@ export default function HomeBuild({
           <div
             className={`home-build-card home-build-shell${place !== undefined ? " has-mine" : ""}`}
           >
-            <ShellSketch />
+            <HomeDrip />
             <div className="home-build-body">
               <div className="home-build-eyebrow">Your Weered</div>
               {/* The designer goes by "Change your drip" everywhere. */}
@@ -326,38 +327,5 @@ export default function HomeBuild({
         )}
       </div>
     </section>
-  );
-}
-
-/** Your Weered in miniature: the left sidebar, Home and the right panel,
- *  with one block on its way from the panel to the sidebar. */
-function ShellSketch() {
-  return (
-    <div className="home-build-sketch" aria-hidden>
-      <div className="hbs-col hbs-left">
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
-      <div className="hbs-col hbs-home">
-        <b />
-        <span>
-          <i />
-          <i />
-        </span>
-        <span>
-          <i />
-          <i />
-          <i />
-        </span>
-      </div>
-      <div className="hbs-col hbs-right">
-        <i />
-        <i />
-        <i />
-      </div>
-      <em className="hbs-moving" />
-    </div>
   );
 }

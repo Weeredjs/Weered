@@ -1,0 +1,299 @@
+/* =====================================================================
+   HOME: the picture in "Change your drip" (components/HomeDrip.tsx)
+   =====================================================================
+   A small Weered on the art strip's slants, one colourway to a cut. Colours
+   come from lib/uiPrefs.ts as --d-*; nothing here follows the viewer's own
+   colourway, so the card is as bright on Graphite as it is on Violet. Only
+   opacity and transform move. */
+
+/* The frame: a little of every colour behind the words, and along the top. */
+.home-build-shell::before,
+.home-build-shell::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+.home-build-shell::before {
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(44% 130% at 64% 24%, rgb(139 92 246 / 0.34), transparent 72%),
+    radial-gradient(36% 100% at 44% 122%, rgb(56 189 248 / 0.24), transparent 72%),
+    radial-gradient(30% 90% at 20% -26%, rgb(251 146 60 / 0.2), transparent 72%);
+}
+.home-build-shell::after {
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 4;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #fb923c 16%,
+    #8b5cf6 44%,
+    #38bdf8 72%,
+    #34d399 92%,
+    transparent
+  );
+  opacity: 0.85;
+}
+
+.home-drip {
+  /* What the "Your place" strip covers. */
+  --drip-foot: 0px;
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 1;
+  width: 42%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 18%);
+}
+.has-mine > .home-drip {
+  --drip-foot: 42px;
+}
+
+/* Three cuts, a hairline apart. */
+.home-drip-cut {
+  --d-x: 17%;
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(9% 0, 39.2% 0, 30.2% 100%, 0 100%);
+  transition: transform 0.4s ease;
+}
+.home-drip-cut:nth-child(2) {
+  --d-x: 50%;
+  clip-path: polygon(40.2% 0, 70% 0, 61% 100%, 31.2% 100%);
+}
+.home-drip-cut:nth-child(3) {
+  --d-x: 84%;
+  clip-path: polygon(71% 0, 100% 0, 100% 100%, 62% 100%);
+}
+.home-build-shell:hover .home-drip-cut:nth-child(1) {
+  transform: translateX(-5px);
+}
+.home-build-shell:hover .home-drip-cut:nth-child(3) {
+  transform: translateX(5px);
+}
+
+/* One colourway's sky, and the page on it. */
+.home-drip-skin {
+  position: absolute;
+  inset: 0 -6px;
+  background:
+    radial-gradient(30% 74% at var(--d-x) 0%, var(--d-a), transparent 78%),
+    radial-gradient(34% 78% at calc(var(--d-x) - 9%) 104%, var(--d-b), transparent 76%),
+    linear-gradient(180deg, var(--d-c), var(--d-bg) 128%);
+}
+.home-drip-skin:last-child {
+  opacity: 0;
+}
+.home-drip-page {
+  position: absolute;
+  inset: 11% 5% calc(var(--drip-foot) + 9%) 15%;
+  display: grid;
+  grid-template-columns: 1fr 2.5fr 1fr;
+  gap: 4%;
+}
+.hdp-side,
+.hdp-home,
+.hdp-home span {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.hdp-side,
+.hdp-home {
+  flex-direction: column;
+  gap: 6%;
+}
+.hdp-home span {
+  flex: 1;
+  gap: 5%;
+}
+.hdp-side :is(b, i),
+.hdp-home :is(b, i) {
+  display: block;
+  flex: 1;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.24);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28);
+}
+.hdp-side b {
+  flex: 1.9;
+  background: var(--d-hi);
+}
+.hdp-side b + i {
+  background: var(--d-a);
+}
+.hdp-home b {
+  flex: 1.5;
+  background: linear-gradient(115deg, var(--d-hi), var(--d-a) 46%, var(--d-b));
+}
+.hdp-side.is-people i {
+  position: relative;
+  margin-left: 26%;
+}
+.hdp-side.is-people i::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 3px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--d-hi);
+  transform: translateY(-50%);
+}
+
+/* The block on its way, a pointer on its corner. */
+.home-drip-block {
+  position: absolute;
+  top: 13%;
+  left: 80%;
+  z-index: 2;
+  width: 15%;
+  height: 13px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #ffd75e, #f5b700);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.5),
+    0 0 18px 2px rgb(245 183 0 / 0.75),
+    0 6px 14px rgb(0 0 0 / 0.45);
+}
+.home-drip-block::after {
+  content: "";
+  position: absolute;
+  top: 55%;
+  left: 72%;
+  width: 11px;
+  height: 15px;
+  background: #fff;
+  clip-path: polygon(0 0, 0 80%, 24% 62%, 42% 100%, 62% 91%, 45% 55%, 76% 53%);
+}
+
+/* A 16-second round: right to the middle, to the left, and home. */
+.home-drip-block {
+  animation: dripBlock 16s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+}
+.home-drip-cut:nth-child(1) > :last-child {
+  animation: dripLeft 16s linear infinite;
+}
+.home-drip-cut:nth-child(2) > :last-child {
+  animation: dripMiddle 16s linear infinite;
+}
+.home-drip-cut:nth-child(3) > :last-child {
+  animation: dripRight 16s linear infinite;
+}
+@keyframes dripBlock {
+  0%,
+  8% {
+    transform: translate(0, 0);
+  }
+  22%,
+  34% {
+    transform: translate(-215%, 260%);
+  }
+  48%,
+  68% {
+    transform: translate(-420%, 120%);
+  }
+  90%,
+  100% {
+    transform: translate(0, 0);
+  }
+}
+@keyframes dripRight {
+  0%,
+  9% {
+    opacity: 0;
+  }
+  14%,
+  85% {
+    opacity: 1;
+  }
+  90%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes dripMiddle {
+  0%,
+  21% {
+    opacity: 0;
+  }
+  26%,
+  77% {
+    opacity: 1;
+  }
+  82%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes dripLeft {
+  0%,
+  47% {
+    opacity: 0;
+  }
+  52%,
+  70% {
+    opacity: 1;
+  }
+  75%,
+  100% {
+    opacity: 0;
+  }
+}
+html[data-weered-reduce-motion="1"] :is(.home-drip-block, .home-drip-skin) {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-drip-block,
+  .home-drip-skin {
+    animation: none !important;
+  }
+  .home-drip-cut {
+    transition: none;
+  }
+}
+
+/* A narrow card: only the colours, behind the words. */
+@container (max-width: 560px) {
+  .home-drip {
+    width: 100%;
+    opacity: 0.42;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .home-drip-page,
+  .home-drip-block {
+    display: none;
+  }
+}
+
+/* Beside the chat: as wide as the art strip above it, down to a small laptop. */
+.is-half .has-mine > .home-drip {
+  --drip-foot: 37px;
+}
+@container (min-width: 431px) {
+  .is-half .home-drip {
+    width: 38%;
+    opacity: 1;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 18%);
+  }
+  .is-half .home-drip-page {
+    display: grid;
+  }
+  .is-half .home-drip-block {
+    display: block;
+  }
+}
+/* The art above is faint on a small laptop, so this is softer there too. */
+@container (min-width: 431px) and (max-width: 560px) {
+  .is-half .home-drip {
+    opacity: 0.78;
+  }
+}

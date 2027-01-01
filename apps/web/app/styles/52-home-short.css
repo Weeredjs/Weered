@@ -64,6 +64,14 @@
     overflow: hidden;
   }
 }
+/* On a desk monitor the look card still has room for its line of words. */
+@container home-view (min-height: 800px) {
+  @container (min-width: 700px) {
+    .is-half .home-build-shell.has-mine .home-build-line {
+      display: -webkit-box;
+    }
+  }
+}
 
 /* ── A laptop: two stories a side, a lower strip ─────────────────────── */
 @container home-view (max-height: 785px) {
@@ -186,9 +194,6 @@
   .is-half .has-mine.home-build-lobby .home-build-row {
     display: none;
   }
-  .is-half .has-mine .home-build-sketch {
-    max-width: 108px;
-  }
   /* A narrow card keeps its title to one line. */
   @container (max-width: 520px) {
     .is-half .home-build-title {
@@ -275,9 +280,6 @@
   .is-half .home-build-shell .home-build-row {
     margin-top: 0;
     padding-top: 0;
-  }
-  .is-half .home-build-shell .home-build-sketch {
-    display: none;
   }
   .weered-shell-slot-home .weered-chathere-hold {
     min-height: max(244px, var(--chat-room, 0px));
