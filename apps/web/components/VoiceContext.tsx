@@ -31,7 +31,9 @@ import {
   writeVolume,
   type Ptt,
 } from "../lib/voicePrefs";
-import { mediaHelp } from "../lib/mediaHelp";
+import { mediaHelp, shareHelp } from "../lib/mediaHelp";
+import { keepMic, openMic, otherMicNote, savedMic, switchMic } from "../lib/callMic";
+import { CallRefused, callTrouble } from "../lib/callTrouble";
 import { watchCamera, type CameraWatch } from "../lib/cameraBack";
 import CallNote from "./CallNote";
 
@@ -73,11 +75,14 @@ interface VoiceContextValue {
   /** Why this device's mic or camera didn't start, for the person (lib/mediaHelp.ts). */
   deviceNote: string;
   clearDeviceNote: () => void;
+  /** Why the call didn't start, while connState is "error" (lib/callTrouble.ts). */
   errorMsg: string;
   mics: { deviceId: string; label: string }[];
   micId: string | null;
   inputLevel: number;
   connect: (roomId: string, opts?: { mic?: boolean }) => Promise<void>;
+  /** A call that didn't start, again, with the mic on or off as first asked. */
+  retry: () => void;
   disconnect: () => void;
   toggleMute: () => void;
   toggleDeafen: () => void;
@@ -117,6 +122,8 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   /** Counts each connect and hang-up: a connect still on its way when another
    *  starts, or when you hang up, stands down instead of going live unseen. */
   const callSeqRef = useRef(0);
+  /** What the last connect was asked for, so a retry asks for the same. */
+  const askedRef = useRef<{ mic?: boolean }>({});
   /** This call's cam and screen-share quality, from its voice pass (lib/streamQuality.ts). */
   const qualityRef = useRef(streamSettings("standard"));
   const audioRefs = useRef<Map<string, HTMLAudioElement>>(new Map());
@@ -169,6 +176,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const [deviceNote, setDeviceNote] = useState("");
   const noteFor = (kind: "mic" | "cam", e: any) =>
     setDeviceNote(mediaHelp(kind, String(e?.name || ""), String(e?.message || "")));
+  // The browser is holding the call's sound until the page is tapped. It says so
+  // when the first voice arrives, which is after the call connects.
+  const [soundHeld, setSoundHeld] = useState(false);
   const [mics, setMics] = useState<{ deviceId: string; label: string }[]>([]);
   const [micId, setMicId] = useState<string | null>(null);
   const [inputLevel, setInputLevel] = useState(0);
@@ -281,6 +291,42 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, []);
 
+  /** This page is closing its own mic right now: anything else that mutes it is
+   *  the room's host. */
+  const closingRef = useRef(0);
+
+  /** Opens or closes the mic, and says whether it's open. One that won't open
+   *  says why and shows muted, which is the truth. */
+  const micTo = useCallback(
+    async (room: Room, on: boolean): Promise<boolean> => {
+      if (!on) {
+        closingRef.current++;
+        await room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+        closingRef.current--;
+        return false;
+      }
+      try {
+        const theirs = await openMic(room);
+        if (roomRef.current !== room) return false;
+        micOpenRef.current = true;
+        if (!theirs) {
+          setDeviceNote(otherMicNote(room));
+          void refreshMics();
+        }
+        return true;
+      } catch (e: any) {
+        if (roomRef.current !== room) return false;
+        console.warn("Mic unavailable:", e?.message);
+        noteFor("mic", e);
+        mutedRef.current = true;
+        setMuted(true);
+        stopLevelMeter();
+        return false;
+      }
+    },
+    [refreshMics, stopLevelMeter],
+  );
+
   const rebuildTiles = useCallback((room: Room) => {
     const next: ParticipantTile[] = [];
     const addP = (p: any, isLocal: boolean) => {
@@ -365,7 +411,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       // The mic itself is asked, not the button: one open while the button said
       // Muted stayed open here, and the call heard both devices.
       if (!mutedRef.current || room.localParticipant.isMicrophoneEnabled) {
-        void room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+        void micTo(room, false);
         mutedRef.current = true;
         setMuted(true);
         stopLevelMeter();
@@ -374,7 +420,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       setSoundElsewhere(true);
       rebuildTiles(room);
     },
-    [rebuildTiles, stopLevelMeter],
+    [rebuildTiles, stopLevelMeter, micTo],
   );
 
   /** Their other device left, or this call ended: hear and speak here as before. */
@@ -394,11 +440,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       mutedRef.current = false;
       setMuted(false);
       if (!room) return;
-      void room.localParticipant.setMicrophoneEnabled(pttAllows()).catch(() => {});
+      void micTo(room, pttAllows());
       setTimeout(() => startLevelMeter(room), 200);
       rebuildTiles(room);
     },
-    [rebuildTiles, startLevelMeter],
+    [rebuildTiles, startLevelMeter, micTo],
   );
   /** This device takes the sound back by hand (unmute or undeafen). */
   const takeSound = useCallback(
@@ -416,7 +462,8 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const connect = useCallback(
     async (roomId: string, opts?: { mic?: boolean }) => {
       const enableMic = opts?.mic !== false;
-      if (connState === "connected" && activeRoomId === roomId) return;
+      if (connState === "connected" && activeRoomId === roomId && roomRef.current) return;
+      askedRef.current = opts || {};
       const seq = ++callSeqRef.current;
       const stale = () => seq !== callSeqRef.current;
       // Someone is recording this room: they're told, and choose, before any
@@ -436,6 +483,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
 
       setConnState("connecting");
       setErrorMsg("");
+      setSoundHeld(false);
       setActiveRoomId(roomId);
       setCameraOn(false);
       setScreenShareOn(false);
@@ -451,9 +499,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ roomId, device: callDeviceId() }),
         });
-        if (!res.ok) throw new Error(`Token error ${res.status}`);
-        const { url, token, quality, canPublish } = await res.json();
-        if (!token) throw new Error("No token returned");
+        const pass = await res.json().catch(() => null);
+        if (!res.ok || !pass?.token) throw new CallRefused(String(pass?.error || ""));
+        const { url, token, quality, canPublish } = pass;
         if (stale()) return;
         const q = streamSettings(quality);
         qualityRef.current = q;
@@ -495,8 +543,21 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
           if (!ok && room.localParticipant.isScreenShareEnabled) stopOwnScreen();
         };
         room.on(RoomEvent.RoomMetadataChanged, readScreenRule);
+        // What they may do here changes on the live call, and the call goes on.
+        // The page used to hang up and dial again, and never got back in
+        // (2027-01-01). Back to listening: their mic and camera are off already.
         room.on(RoomEvent.ParticipantPermissionsChanged, (_prev, p) => {
-          if (p === room.localParticipant) readScreenRule();
+          if (p !== room.localParticipant) return;
+          readScreenRule();
+          if (p.permissions?.canPublish !== false) return;
+          cam.want(false);
+          setCameraOn(false);
+          mutedRef.current = true;
+          setMuted(true);
+          stopLevelMeter();
+        });
+        room.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+          if (roomRef.current === room) setSoundHeld(!room.canPlaybackAudio);
         });
 
         room.on(RoomEvent.TrackSubscribed, (track, _pub, participant) => {
@@ -589,8 +650,20 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         });
         room.on(RoomEvent.ActiveSpeakersChanged, () => rebuildTiles(room));
         room.on(RoomEvent.TrackMuted, (pub, p) => {
-          if (p === room.localParticipant && pub.source === Track.Source.ScreenShare)
-            stopOwnScreen();
+          const own = p === room.localParticipant;
+          if (own && pub.source === Track.Source.ScreenShare) stopOwnScreen();
+          // The room's host muted them: the buttons say so, and so does a note.
+          if (
+            own &&
+            pub.source === Track.Source.Microphone &&
+            !closingRef.current &&
+            !mutedRef.current
+          ) {
+            mutedRef.current = true;
+            setMuted(true);
+            stopLevelMeter();
+            setDeviceNote("The host muted your microphone. Unmute when you want to speak.");
+          }
           rebuildTiles(room);
         });
         room.on(RoomEvent.TrackUnmuted, () => rebuildTiles(room));
@@ -662,9 +735,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         // Not where only the hosts speak: asking for a mic there ended in "your
         // mic didn't start", with nothing wrong with it.
         if (enableMic && canPublish !== false) {
-          try {
-            await room.localParticipant.setMicrophoneEnabled(true);
-            micOpenRef.current = true;
+          if (await micTo(room, true)) {
             // The buttons say what the mic is doing. They kept the last call's
             // Muted, so someone who joined with it on was heard and didn't know
             // (hardening 2026-12-22).
@@ -679,25 +750,12 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
             }
             // Push to talk: the mic is ready (and permitted) but closed until
             // the key is held.
-            if (!pttAllows()) await room.localParticipant.setMicrophoneEnabled(false);
-            let pref: string | null = null;
-            try {
-              pref = localStorage.getItem("weered:micId");
-            } catch {}
-            if (pref) {
-              try {
-                await room.switchActiveDevice("audioinput", pref);
-                setMicId(pref);
-              } catch {}
-            }
+            if (!pttAllows()) await micTo(room, false);
+            const usual = savedMic();
+            if (usual && !(await switchMic(room, usual))) setDeviceNote(otherMicNote(room));
             void refreshMics();
             startLevelMeter(room);
             if (voiceFxRef.current !== "off") void applyVoiceFx(room, voiceFxRef.current);
-          } catch (e: any) {
-            console.warn("Mic unavailable:", e?.message);
-            noteFor("mic", e);
-            mutedRef.current = true;
-            setMuted(true);
           }
         } else {
           mutedRef.current = true;
@@ -728,9 +786,14 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         rebuildTiles(room);
       } catch (e: any) {
         if (stale()) return;
+        console.warn("Call didn't start:", e?.message);
+        const failed = roomRef.current;
+        roomRef.current = null;
+        void failed?.disconnect();
+        // The room stays named, so its own page can say why and offer a retry.
+        setActiveRoomId(roomId);
         setConnState("error");
-        setErrorMsg(String(e?.message || e));
-        setActiveRoomId(null);
+        setErrorMsg(callTrouble(e));
       }
     },
     [
@@ -738,6 +801,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       activeRoomId,
       rebuildTiles,
       refreshMics,
+      micTo,
       startLevelMeter,
       applyVoiceFx,
       claimSound,
@@ -746,6 +810,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       stopLevelMeter,
     ],
   );
+
+  const retry = useCallback(() => {
+    if (activeRoomId) void connect(activeRoomId, askedRef.current);
+  }, [activeRoomId, connect]);
 
   const disconnect = useCallback(() => {
     callSeqRef.current++;
@@ -762,28 +830,10 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     setActiveRoomId(null);
     setErrorMsg("");
     setDeviceNote("");
+    setSoundHeld(false);
     setCameraOn(false);
     setScreenShareOn(false);
   }, [stopLevelMeter, soundBack]);
-
-  useEffect(() => {
-    function handler(e: any) {
-      const detail = (e as CustomEvent).detail || {};
-      const rid = String(detail.roomId || "");
-      if (!rid) return;
-      if (!activeRoomId || activeRoomId !== rid) return;
-      const wasMic = !muted;
-      try {
-        void roomRef.current?.disconnect();
-      } catch {}
-      roomRef.current = null;
-      setTimeout(() => {
-        connect(rid, { mic: wasMic }).catch(() => {});
-      }, 50);
-    }
-    window.addEventListener("weered:voice:permission", handler as any);
-    return () => window.removeEventListener("weered:voice:permission", handler as any);
-  }, [activeRoomId, muted, connect]);
 
   // Banned from the site: the call ends here too, not only on the server.
   useEffect(() => {
@@ -800,40 +850,24 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
     // here, once this mic is really open. The other device used to go quiet
     // first, and when this one had no mic the call lost their voice altogether.
     if (open && soundAwayRef.current) {
-      void room.localParticipant
-        .setMicrophoneEnabled(true)
-        .then(() => {
-          if (roomRef.current !== room) return;
-          micOpenRef.current = true;
-          takeSound(room);
-          mutedRef.current = false;
-          setMuted(false);
-          deafenedRef.current = false;
-          setDeafened(false);
-          audioRefs.current.forEach((el) => {
-            el.muted = false;
-          });
-          setTimeout(() => startLevelMeter(room), 200);
-          rebuildTiles(room);
-        })
-        .catch((e: any) => noteFor("mic", e));
+      void micTo(room, true).then((ok) => {
+        if (!ok) return;
+        takeSound(room);
+        mutedRef.current = false;
+        setMuted(false);
+        deafenedRef.current = false;
+        setDeafened(false);
+        audioRefs.current.forEach((el) => {
+          el.muted = false;
+        });
+        setTimeout(() => startLevelMeter(room), 200);
+        rebuildTiles(room);
+      });
       return;
     }
     if (!next) takeSound(room);
     mutedRef.current = next;
-    void room.localParticipant
-      .setMicrophoneEnabled(open)
-      .then(() => {
-        if (open) micOpenRef.current = true;
-      })
-      .catch((e: any) => {
-        if (!open) return;
-        // The mic wouldn't open: say why, and show muted, which is the truth.
-        noteFor("mic", e);
-        mutedRef.current = true;
-        setMuted(true);
-        stopLevelMeter();
-      });
+    void micTo(room, open);
     setMuted(next);
     rebuildTiles(room);
     if (next) stopLevelMeter();
@@ -848,7 +882,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         });
       }
     }
-  }, [muted, rebuildTiles, startLevelMeter, stopLevelMeter, takeSound]);
+  }, [muted, rebuildTiles, startLevelMeter, stopLevelMeter, takeSound, micTo]);
 
   const toggleDeafen = useCallback(() => {
     const room = roomRef.current;
@@ -863,38 +897,35 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       // Deafening also mutes your mic; remember the prior state to restore it.
       mutedBeforeDeafenRef.current = muted;
       if (room && !muted) {
-        void room.localParticipant.setMicrophoneEnabled(false);
+        void micTo(room, false);
         mutedRef.current = true;
         setMuted(true);
         stopLevelMeter();
         rebuildTiles(room);
       }
     } else if (room && !mutedBeforeDeafenRef.current && muted) {
-      void room.localParticipant.setMicrophoneEnabled(pttAllows());
       mutedRef.current = false;
       setMuted(false);
+      void micTo(room, pttAllows());
       setTimeout(() => startLevelMeter(room), 200);
       rebuildTiles(room);
     }
-  }, [muted, rebuildTiles, startLevelMeter, stopLevelMeter, takeSound]);
+  }, [muted, rebuildTiles, startLevelMeter, stopLevelMeter, takeSound, micTo]);
 
   const setMic = useCallback(
     async (deviceId: string) => {
       setMicId(deviceId);
-      try {
-        localStorage.setItem("weered:micId", deviceId);
-      } catch {}
       const room = roomRef.current;
-      if (room) {
-        try {
-          await room.switchActiveDevice("audioinput", deviceId);
-          setTimeout(() => startLevelMeter(room), 200);
-        } catch (e: any) {
-          console.warn("switch mic failed:", e?.message);
-        }
-      }
+      if (!room) return keepMic(deviceId);
+      const moved = await switchMic(room, deviceId);
+      if (roomRef.current !== room) return;
+      // Kept for next time only if it worked; the list goes back to the truth.
+      if (moved) keepMic(deviceId);
+      else setDeviceNote(otherMicNote(room, "That"));
+      void refreshMics();
+      setTimeout(() => startLevelMeter(room), 200);
     },
-    [startLevelMeter],
+    [startLevelMeter, refreshMics],
   );
 
   const toggleCamera = useCallback(async () => {
@@ -925,9 +956,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         next ? { name: screenTrackName() } : undefined,
       );
       setScreenShareOn(next);
+      if (next) setDeviceNote("");
       rebuildTiles(room);
     } catch (e: any) {
       console.warn("Screen share error:", e?.message);
+      setDeviceNote(shareHelp(String(e?.name || ""), String(e?.message || "")));
     }
   }, [screenShareOn, rebuildTiles]);
 
@@ -991,10 +1024,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       heldRef.current = on;
       setTalking(on);
       const r = roomRef.current;
-      if (r)
-        void r.localParticipant
-          .setMicrophoneEnabled(on && !mutedRef.current && !deafenedRef.current)
-          .catch(() => {});
+      if (!r) return;
+      void micTo(r, on && !mutedRef.current && !deafenedRef.current).then((opened) => {
+        // The key was let go while another mic was being found: closed again.
+        if (opened && !heldRef.current) void micTo(r, false);
+      });
     };
     let release: ReturnType<typeof setTimeout> | undefined;
     const press = (code: string, target: EventTarget | null) => {
@@ -1022,8 +1056,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       if (e.button >= 3 && lift(`Mouse${e.button + 1}`)) e.preventDefault();
     };
     const onBlur = () => heldRef.current && open(false);
-    if (room && !heldRef.current)
-      void room.localParticipant.setMicrophoneEnabled(false).catch(() => {});
+    if (room && !heldRef.current) void micTo(room, false);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("mousedown", onMouseDown);
@@ -1040,11 +1073,9 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       setTalking(false);
       const r = roomRef.current;
       if (r && r.state === "connected")
-        void r.localParticipant
-          .setMicrophoneEnabled(!mutedRef.current && !deafenedRef.current && !pttRef.current.on)
-          .catch(() => {});
+        void micTo(r, !mutedRef.current && !deafenedRef.current && !pttRef.current.on);
     };
-  }, [connState, ptt.on, ptt.code]);
+  }, [connState, ptt.on, ptt.code, micTo]);
 
   return (
     <VoiceContext.Provider
@@ -1067,6 +1098,7 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
         micId,
         inputLevel,
         connect,
+        retry,
         disconnect,
         toggleMute,
         toggleDeafen,
@@ -1090,6 +1122,11 @@ export function VoiceProvider({ children }: { children: React.ReactNode }) {
       <CallNote
         note={connState === "connected" ? deviceNote : ""}
         onClose={() => setDeviceNote("")}
+        trouble={connState === "error" ? errorMsg : ""}
+        onRetry={retry}
+        onGiveUp={disconnect}
+        held={soundHeld && connState === "connected"}
+        onHear={() => void roomRef.current?.startAudio().catch(() => {})}
         away={soundElsewhere && connState === "connected"}
         activeRoomId={activeRoomId}
       />

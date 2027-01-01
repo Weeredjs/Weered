@@ -6,6 +6,7 @@ import EmptyState from "./EmptyState";
 import LoadingState from "./LoadingState";
 import { onActivate } from "@/lib/a11y";
 import { isProHost } from "@/lib/officeFloors";
+import { useGoTo } from "@/lib/goTo";
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE as string) || "http://127.0.0.1:4000";
 
@@ -209,6 +210,7 @@ export function NotificationsView({ onBack }: { onBack: () => void }) {
     ACTIONABLE_TYPES.has(n.type) ||
     (!!n.actionUrl && n.actionUrl !== "/home" && n.actionUrl !== "/");
 
+  const goTo = useGoTo();
   const handleClick = (notif: Notif) => {
     if (!notif.read) void markOneRead(notif.id);
 
@@ -232,31 +234,23 @@ export function NotificationsView({ onBack }: { onBack: () => void }) {
         return;
       case "CREW_INVITE": {
         const crewId = notif.meta?.crewId;
+        const to = String(notif.actionUrl || "");
+        // An invitation is taken up on its own page, on both sites. Neither the
+        // crew's page nor the Team tab has a way to say yes (2027-01-01).
+        if (to.startsWith("/invite/")) goTo(to);
         // A crew is a firm's Team on Reply All, and lives in that tab.
-        if (isProHost()) {
-          dispatch({ tab: "crew" });
-        } else if (notif.actionUrl && notif.actionUrl.startsWith("/crew/")) {
-          try {
-            window.location.href = notif.actionUrl;
-          } catch {}
-        } else if (crewId) {
-          try {
-            window.location.href = `/crew/${crewId}`;
-          } catch {}
-        } else {
-          dispatch({ tab: "crew" });
-        }
+        else if (isProHost()) dispatch({ tab: "crew" });
+        else if (to.startsWith("/crew/")) goTo(to);
+        else if (crewId) goTo(`/crew/${crewId}`);
+        else dispatch({ tab: "crew" });
         return;
       }
       default:
         break;
     }
 
-    if (notif.actionUrl && notif.actionUrl !== "/home" && notif.actionUrl !== "/") {
-      try {
-        window.location.href = notif.actionUrl;
-      } catch {}
-    }
+    if (notif.actionUrl && notif.actionUrl !== "/home" && notif.actionUrl !== "/")
+      goTo(notif.actionUrl);
   };
 
   return (

@@ -112,6 +112,20 @@ describe("applyVoicePublish", () => {
   });
 });
 
+describe("muteMic", () => {
+  it("mutes their open microphone on every device, and nothing else of theirs", async () => {
+    const mic = (sid: string, muted = false) => ({ sid, source: TS.MICROPHONE, muted });
+    people = [
+      { identity: "ann", tracks: [mic("TR_m"), cam("TR_c")] },
+      { identity: "ann~phone1", tracks: [mic("TR_m2", true)] },
+      { identity: "bob", tracks: [mic("TR_b")] },
+    ] as any;
+    const { muteMic } = await import("../../src/lib/livekitAdmin");
+    await muteMic("r1", "ann");
+    expect(mutes).toEqual([{ room: "r1", identity: "ann", sid: "TR_m", muted: true }]);
+  });
+});
+
 describe("the call's screen rule", () => {
   it("reads 'hosts' only when the call says so", async () => {
     const { screenPolicyOf } = await import("../../src/lib/livekitAdmin");

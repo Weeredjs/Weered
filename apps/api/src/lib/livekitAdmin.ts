@@ -174,9 +174,17 @@ export async function setScreenPolicy(roomName: string, policy: ScreenPolicy): P
  * End someone's screen share, on every device of theirs. The voice server
  * mutes the share for everyone at once; their own page sees that and stops it.
  */
-export async function stopScreens(
+export const stopScreens = (roomName: string, userId: string, people?: ParticipantInfo[]) =>
+  muteTracks(roomName, userId, SCREEN_SOURCES, people);
+
+/** Mute someone's microphone, on every device of theirs. They can unmute. */
+export const muteMic = (roomName: string, userId: string) =>
+  muteTracks(roomName, userId, new Set([TrackSource.MICROPHONE]));
+
+async function muteTracks(
   roomName: string,
   userId: string,
+  sources: Set<TrackSource>,
   people?: ParticipantInfo[],
 ): Promise<void> {
   const c = serviceClient();
@@ -188,7 +196,7 @@ export async function stopScreens(
         .filter((p) => userOf(p.identity) === userId)
         .flatMap((p) =>
           (p.tracks || [])
-            .filter((t) => SCREEN_SOURCES.has(t.source) && !t.muted)
+            .filter((t) => sources.has(t.source) && !t.muted)
             .map((t) => c.mutePublishedTrack(roomName, p.identity, t.sid, true).catch(swallow)),
         ),
     );

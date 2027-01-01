@@ -5,7 +5,8 @@ import { closeLiveRoom, putOutEverywhere, putOutOfRoom } from "../lib/putOut";
 import { forgetRoomMaps } from "../lib/roomMaps";
 import { cameOnOpenLink } from "../lib/guestVisit";
 import { isModOrOwner as runsRoom, leaveRoom, rankIn, rankOf, roleOf } from "../lib/roomState";
-import { enforceVoice, tellVoiceChanged } from "./voiceWs";
+import { enforceVoice } from "./voiceWs";
+import { isPrivateOffice } from "../lib/officeSeats";
 import { isOfficeRoom } from "../lib/officeRooms";
 import { restoreOfficeRow } from "../lib/officeRows";
 import { isOfficeFloor } from "../lib/officeFloors";
@@ -18,11 +19,8 @@ const CLOSED = { code: 4004, reason: "room:closed" };
 
 /** A new rank counts in the call now, not when they next join it: a co-host made
  *  one mid-session couldn't unmute in a listen-only room (hardening 2026-12-22). */
-export function voiceFollowsRank(room: any, userId: string, send: (ws: any, msg: any) => void) {
+export function voiceFollowsRank(room: any, userId: string) {
   enforceVoice(room, runsRoom, userId);
-  // Where everyone speaks, nothing changes for their page, and being told would
-  // have it leave the call and come back.
-  if ((room.voiceMode || "OPEN") !== "OPEN") tellVoiceChanged(room, userId, send);
 }
 
 /** Mutes are kept on the room's row, so a deploy or an idle hour doesn't lift
@@ -176,6 +174,21 @@ export async function handleRoomMod(
     return;
   }
 
+  /** Whoever is at the door as this person walks in, on every page still open
+   *  and still at it. False: nobody came in. */
+  const letIn = async (userId: string): Promise<boolean> => {
+    let came = false;
+    removeKnock(room, userId);
+    for (const s of [...(room.pending.get(userId) || [])]) {
+      if (s.user?.id !== userId || s.pendingRoomId !== room.roomId || s.readyState > 1) continue;
+      if (!(await doJoin(s, roomId))) continue;
+      came = true;
+      send(s, { type: "room:admitted", roomId });
+    }
+    removePending(room, userId);
+    return came;
+  };
+
   if (msg.type === "room:rename") {
     if (!actorIsMod) return;
     const nextName = String(msg.name || "")
@@ -207,6 +220,10 @@ export async function handleRoomMod(
     room.lockHeld = false;
     await persistRoomBasics(room);
     audit(room, { type: "room:unlock", actorId, actorName });
+    // The door's open: whoever was already at it comes in, where they went on
+    // waiting at an open door. An office has one client in at a time, and its
+    // host lets each of them in.
+    if (!isPrivateOffice(roomId)) for (const id of [...room.pending.keys()]) await letIn(id);
     publishState(room);
     broadcast(room, { type: "room:locked", roomId, locked: false });
     return;
@@ -216,17 +233,18 @@ export async function handleRoomMod(
     if (!actorIsMod) return;
     const targetId = String(msg.userId || "");
     if (!targetId) return;
-    removeKnock(room, targetId);
-    const set = room.pending.get(targetId);
-    if (set && set.size) {
-      for (const s of set) {
-        // Only a page still open and still at this door.
-        if (s.user?.id !== targetId || s.pendingRoomId !== room.roomId || s.readyState > 1)
-          continue;
-        if (await doJoin(s, roomId)) send(s, { type: "room:admitted", roomId });
-      }
-    }
-    removePending(room, targetId);
+    // Letting them in ends a kick: it held, and the host saw the knock go and
+    // nobody come in.
+    room.kickedUntil?.delete(targetId);
+    const waiting = !!room.pending.get(targetId)?.size;
+    if (!(await letIn(targetId)) && waiting)
+      send(ws, {
+        type: "mod:error",
+        roomId,
+        reason: room.banned.has(targetId)
+          ? "They're banned from this room. Lift the ban to let them in."
+          : "They couldn't come in: their role or their link doesn't open this room.",
+      });
     audit(room, { type: "room:admit", actorId, actorName, targetId });
     publishState(room);
     return;
@@ -503,7 +521,7 @@ export async function handleRoomMod(
     }
     audit(room, { type: "mod:promote", actorId, actorName, targetId });
     publishState(room);
-    voiceFollowsRank(room, targetId, send);
+    voiceFollowsRank(room, targetId);
     // Lists re-sort and show the badge now, not at their next poll.
     broadcast(room, {
       type: "presence:role",
@@ -529,7 +547,7 @@ export async function handleRoomMod(
     }
     audit(room, { type: "mod:demote", actorId, actorName, targetId });
     publishState(room);
-    voiceFollowsRank(room, targetId, send);
+    voiceFollowsRank(room, targetId);
     broadcast(room, {
       type: "presence:role",
       roomId,

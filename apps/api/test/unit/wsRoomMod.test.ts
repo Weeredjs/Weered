@@ -57,6 +57,64 @@ beforeEach(() => {
   broadcasts = [];
 });
 
+/** A locked room with these people at its door, each on a page still waiting. */
+function atTheDoor(roomId: string, ...ids: string[]) {
+  const room: any = { ...mkRoom(roomId), locked: true, pending: new Map(), kickedUntil: new Map() };
+  for (const id of ids)
+    room.pending.set(id, new Set([{ user: { id }, pendingRoomId: roomId, readyState: 1 }]));
+  const joined: string[] = [];
+  const opts = mkOpts({
+    removePending: (r: any, id: string) => r.pending.delete(id),
+    doJoin: async (s: any) => {
+      if ((room.kickedUntil.get(s.user.id) || 0) > Date.now() || room.banned.has(s.user.id))
+        return false;
+      joined.push(s.user.id);
+      return true;
+    },
+  });
+  return { room, joined, opts };
+}
+
+describe("ws handleRoomMod - the door", () => {
+  it("unlocking lets in whoever was already at it, and only a moderator may", async () => {
+    const d = atTheDoor("r1", "ann", "bob");
+    await handleRoomMod(ws, { type: "room:unlock" }, mkCtx(d.room, { actorIsMod: false }), d.opts);
+    expect(d.joined).toEqual([]);
+    await handleRoomMod(ws, { type: "room:unlock" }, mkCtx(d.room), d.opts);
+    expect(d.room.locked).toBe(false);
+    expect(d.joined).toEqual(["ann", "bob"]);
+    expect(d.room.pending.size).toBe(0);
+    expect(sent.filter((m) => m.type === "room:admitted")).toHaveLength(2);
+  });
+
+  it("an office's host lets each client in: unlocking it brings in nobody", async () => {
+    const d = atTheDoor("my-0123456789ab", "ann", "bob");
+    await handleRoomMod(ws, { type: "room:unlock" }, mkCtx(d.room), d.opts);
+    expect(d.joined).toEqual([]);
+    expect(d.room.pending.size).toBe(2);
+  });
+
+  it("letting in someone who was kicked ends the kick", async () => {
+    const d = atTheDoor("r1", "ann");
+    d.room.kickedUntil.set("ann", Date.now() + 600_000);
+    await handleRoomMod(ws, { type: "room:admit", userId: "ann" }, mkCtx(d.room), d.opts);
+    expect(d.joined).toEqual(["ann"]);
+    expect(sent.find((m) => m.type === "mod:error")).toBeUndefined();
+  });
+
+  it("says why when the one let in can't come in", async () => {
+    const d = atTheDoor("r1", "ann");
+    d.room.banned.add("ann");
+    await handleRoomMod(ws, { type: "room:admit", userId: "ann" }, mkCtx(d.room), d.opts);
+    expect(d.joined).toEqual([]);
+    expect(sent.find((m) => m.type === "mod:error")?.reason).toMatch(/banned/);
+    // Nobody waiting any more (they closed the page): nothing to explain.
+    sent = [];
+    await handleRoomMod(ws, { type: "room:admit", userId: "ann" }, mkCtx(d.room), d.opts);
+    expect(sent).toEqual([]);
+  });
+});
+
 describe("ws handleRoomMod - mute/ban gates", () => {
   it("mod:mute is a no-op for a non-mod actor", async () => {
     const room = mkRoom();

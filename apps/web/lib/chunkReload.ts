@@ -4,6 +4,8 @@
 // a click while a deploy finished; the server refused the chunk with 400 for
 // those seconds). The cure is a reload, which picks up the current build. Once
 // only: never twice within a minute, so a real outage can't loop.
+import { recordingAtRisk } from "./recordingHold";
+
 const KEY = "weered:chunk-reload";
 
 export function isChunkError(e: unknown): boolean {
@@ -14,9 +16,11 @@ export function isChunkError(e: unknown): boolean {
   );
 }
 
-/** Reload to the current build; false when one was just tried, or when the
- *  browser won't let us remember that one was (blocked storage would loop). */
+/** Reload to the current build; false when one was just tried, when the browser
+ *  won't let us remember that one was (blocked storage would loop), or when it
+ *  would take a recording with it. */
 export function reloadForNewBuild(): boolean {
+  if (recordingAtRisk()) return false;
   try {
     const last = Number(sessionStorage.getItem(KEY) || 0);
     if (Date.now() - last < 60_000) return false;

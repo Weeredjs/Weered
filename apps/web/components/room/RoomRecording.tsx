@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { useWeered } from "../WeeredProvider";
 import { useVoice } from "../VoiceContext";
 import { isProHost } from "@/lib/officeFloors";
-import { onVeil, useEscape } from "@/lib/a11y";
+import { onVeil, useBoxFocus, useEscape } from "@/lib/a11y";
 import { weeredToast } from "@/lib/toast";
 import {
   RoomRecorder,
@@ -19,7 +19,7 @@ import {
   setRecState,
   type RecState,
 } from "@/lib/roomRecorder";
-import { holdRecording } from "@/lib/recordingHold";
+import { holdRecording, recordingRuns } from "@/lib/recordingHold";
 import { RECORDING_CSS, clock } from "./recordingLook";
 
 function send(msg: object) {
@@ -45,6 +45,15 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
   const [recorder, setRecorder] = useState<RoomRecorder | null>(null);
   const [tick, setTick] = useState(0);
   const [asking, setAsking] = useState<{ s: RecState; done: (ok: boolean) => void } | null>(null);
+  const answer = (ok: boolean) => {
+    asking?.done(ok);
+    setAsking(null);
+  };
+  useEscape(!!asking, () => answer(false));
+  const chooseBox = useRef<HTMLDivElement>(null);
+  useBoxFocus(chooseBox, choosing);
+  const askBox = useRef<HTMLDivElement>(null);
+  useBoxFocus(askBox, !!asking);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const confirmRef = useRef<((s: RecState) => void) | null>(null);
   const meRef = useRef(meId);
@@ -126,13 +135,17 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
 
   // Closing the page with a recording running: say so.
   useEffect(() => {
+    recordingRuns(!!recorder);
     if (!recorder) return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    return () => {
+      recordingRuns(false);
+      window.removeEventListener("beforeunload", warn);
+    };
   }, [recorder]);
 
   // Still running, said every few seconds: after a dropped connection or a
@@ -228,6 +241,7 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
               className="rec-btn is-on"
               onClick={() => void stop()}
               title="Stop recording"
+              aria-label="Stop recording"
             >
               <span className="rec-dot" data-keep-shape aria-hidden /> Stop ·{" "}
               {clock(recorder!.elapsed())}
@@ -253,14 +267,16 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
       {button}
 
       {rec.on && (
-        <div className="rec-banner" role="status" aria-live="polite">
+        <div className="rec-banner">
           <span className="rec-dot" data-keep-shape aria-hidden />
-          <b>Recording</b>
-          <span className="rec-by">
+          {/* Said aloud once: the clock beside it changes every second. */}
+          <span className="rec-by" role="status">
+            <b>Recording</b>{" "}
             {mine
-              ? `on this computer · ${clock(recorder!.elapsed())}`
+              ? "on this computer"
               : `${rec.byName || "The host"} is recording this meeting on their computer.`}
           </span>
+          {mine && <span aria-hidden>{clock(recorder!.elapsed())}</span>}
           {(mine || canRecord) && (
             <button
               type="button"
@@ -276,6 +292,8 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
       {choosing && (
         <div className="rec-scrim" role="presentation" onClick={onVeil(() => setChoosing(false))}>
           <div
+            ref={chooseBox}
+            tabIndex={-1}
             className="rec-sheet"
             role="dialog"
             aria-modal="true"
@@ -308,34 +326,28 @@ export default function RoomRecording({ roomId }: { roomId: string }) {
 
       {asking && (
         <div className="rec-scrim">
-          <div className="rec-sheet" role="dialog" aria-label="This meeting is being recorded">
+          <div
+            ref={askBox}
+            tabIndex={-1}
+            className="rec-sheet"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="This meeting is being recorded"
+            aria-describedby="rec-ask"
+          >
             <b className="rec-h">
               <span className="rec-dot" data-keep-shape aria-hidden /> This meeting is being
               recorded
             </b>
-            <p className="rec-p">
+            <p className="rec-p" id="rec-ask">
               {asking.s.byName || "The host"} is recording this meeting on their computer. Your
               voice, and your camera if you turn it on, will be in the recording.
             </p>
             <div className="rec-row">
-              <button
-                type="button"
-                className="rec-go"
-                onClick={() => {
-                  asking.done(true);
-                  setAsking(null);
-                }}
-              >
+              <button type="button" className="rec-go" onClick={() => answer(true)}>
                 Join
               </button>
-              <button
-                type="button"
-                className="rec-go is-quiet"
-                onClick={() => {
-                  asking.done(false);
-                  setAsking(null);
-                }}
-              >
+              <button type="button" className="rec-go is-quiet" onClick={() => answer(false)}>
                 Not now
               </button>
             </div>

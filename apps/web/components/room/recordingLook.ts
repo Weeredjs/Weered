@@ -27,7 +27,7 @@ export const RECORDING_CSS = `
   .rec-by{white-space:normal}
 }
 .rec-scrim{position:fixed;inset:0;z-index:9100;display:flex;align-items:center;justify-content:center;background:rgba(3,10,22,.62);padding:16px}
-.rec-sheet{width:min(440px,100%);display:flex;flex-direction:column;gap:10px;padding:18px;background:#0C1A30;border:1px solid rgba(255,255,255,.12);color:#EEF3F9;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.rec-sheet{outline:none;width:min(440px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:18px;background:#0C1A30;border:1px solid rgba(255,255,255,.12);color:#EEF3F9;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 .rec-h{display:flex;align-items:center;gap:8px;font-size:16px}
 .rec-p{margin:0;font-size:13.5px;line-height:1.5;color:rgba(238,243,249,.86)}
 .rec-name{font-size:12px;color:rgba(163,180,202,.9);word-break:break-all}

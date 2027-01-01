@@ -14,11 +14,12 @@ import { useWeered } from "../WeeredProvider";
 import { goBack } from "./RoomDenied";
 import { callRoomId } from "@/lib/callStaysHere";
 import { doorPhase, type DoorPhase } from "@/lib/doorPhase";
+import { useBoxFocus } from "@/lib/a11y";
 import { mediaHelp } from "@/lib/mediaHelp";
 
 const KEY = "weered:prejoin";
 type Pick = { mic: boolean; cam: boolean };
-function readPick(): Pick {
+export function readPick(): Pick {
   try {
     const j = JSON.parse(localStorage.getItem(KEY) || "null");
     if (j && typeof j === "object") return { mic: j.mic !== false, cam: j.cam === true };
@@ -35,7 +36,6 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
   const [phase, setPhase] = useState<DoorPhase>("ask");
   const picked = useRef(false);
   const [camNote, setCamNote] = useState("");
-  const [soundOff, setSoundOff] = useState(false);
   const preview = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const act = useRef(voice);
@@ -51,6 +51,8 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
     if (here) setPhase("done");
   }, [here]);
   useEffect(() => setPhase((p) => doorPhase(p, joinStatus, picked.current)), [joinStatus]);
+  const box = useRef<HTMLDivElement>(null);
+  useBoxFocus(box, phase === "ask" && !here);
 
   const stopPreview = () => {
     stream.current?.getTracks().forEach((t) => t.stop());
@@ -85,9 +87,6 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
       const v = act.current;
       await v.connect(roomId, { mic: p.mic });
       if (p.cam) await act.current.toggleCamera();
-      // A phone may hold the sound until it's tapped (the pick was a while ago).
-      const room = act.current.getRoom();
-      if (room && !room.canPlaybackAudio) setSoundOff(true);
     },
     [roomId],
   );
@@ -112,22 +111,6 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
     }
   }, [phase, joinStatus, pick, start]);
 
-  if (soundOff)
-    return (
-      <>
-        <style>{PREJOIN_CSS}</style>
-        <button
-          type="button"
-          className="weered-prejoin-sound"
-          onClick={() => {
-            void act.current.getRoom()?.startAudio();
-            setSoundOff(false);
-          }}
-        >
-          Tap to hear the room
-        </button>
-      </>
-    );
   if (phase !== "ask" || here) return null;
 
   const knocking = joinStatus !== "joined";
@@ -137,7 +120,14 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
   const named = roomName && roomName !== roomId && !/^my-[0-9a-f]{12}$/.test(roomName);
   const title = named ? roomName : /^my-[0-9a-f]{12}$/.test(roomId) ? "The office" : "This room";
   return (
-    <div className="weered-prejoin" role="dialog" aria-modal="true" aria-label="Before you go in">
+    <div
+      ref={box}
+      tabIndex={-1}
+      className="weered-prejoin"
+      role="dialog"
+      aria-modal="true"
+      aria-label={knocking ? "While you wait" : "Before you go in"}
+    >
       <style>{PREJOIN_CSS}</style>
       <div className="weered-prejoin-card">
         <p className="weered-prejoin-kicker">{knocking ? "While you wait" : "Before you go in"}</p>
@@ -153,7 +143,11 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
         <div className="weered-prejoin-view">
           {pick.cam ? <video ref={preview} autoPlay playsInline muted /> : <span>Camera off</span>}
         </div>
-        {camNote && <p className="weered-prejoin-note">{camNote}</p>}
+        {camNote && (
+          <p className="weered-prejoin-note" role="alert">
+            {camNote}
+          </p>
+        )}
         <div className="weered-prejoin-picks">
           <button
             type="button"
@@ -196,7 +190,7 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
 }
 
 export const PREJOIN_CSS = `
-.weered-prejoin{position:fixed;inset:0;z-index:9990;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,10,20,.62);backdrop-filter:blur(6px)}
+.weered-prejoin{position:fixed;inset:0;z-index:9990;outline:none;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(4,10,20,.62);backdrop-filter:blur(6px)}
 .weered-prejoin-card{width:min(420px,100%);max-height:calc(100dvh - 32px);overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:14px;background:#0d1b30;border:1px solid rgba(239,159,39,.35);box-shadow:0 24px 60px rgba(0,0,0,.5);color:#e9eef5}
 .weered-prejoin-kicker{margin:0;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#EF9F27}
 .weered-prejoin-card h2{margin:0;font-size:20px;line-height:1.2}
@@ -209,5 +203,4 @@ export const PREJOIN_CSS = `
 .weered-prejoin-go{min-height:46px;border:none;border-radius:10px;background:#EF9F27;color:#14121F;font-size:15px;font-weight:800;cursor:pointer}
 .weered-prejoin-back{min-height:36px;border:none;background:none;color:rgba(233,238,245,.6);font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline}
 .weered-prejoin-fine{margin:0;font-size:12px;line-height:1.4;color:rgba(233,238,245,.55)}
-.weered-prejoin-sound{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9990;min-height:44px;padding:0 18px;border:none;border-radius:999px;background:#EF9F27;color:#14121F;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.4)}
 `;

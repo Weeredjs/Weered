@@ -6,6 +6,7 @@ const admin = vi.hoisted(() => ({
   applyVoicePublish: vi.fn(async () => {}),
   setScreenPolicy: vi.fn(async () => true),
   stopScreens: vi.fn(async () => {}),
+  muteMic: vi.fn(async () => {}),
 }));
 vi.mock("../../src/lib/livekitAdmin", () => admin);
 
@@ -42,6 +43,7 @@ beforeEach(() => {
   admin.applyVoicePublish.mockClear();
   admin.setScreenPolicy.mockClear();
   admin.stopScreens.mockClear();
+  admin.muteMic.mockClear();
 });
 // The handlers allow one change a second per room, so each case has its own.
 const fresh = () => mkRoom(`room-${++n}`).roomId;
@@ -97,5 +99,36 @@ describe("voice:unshare", () => {
     handleVoice(ws("host", id), { type: "voice:unshare", roomId: id, userId: "mod" }, opts());
     handleVoice(ws("host", id), { type: "voice:unshare", roomId: id, userId: "host" }, opts());
     expect(admin.stopScreens).not.toHaveBeenCalled();
+  });
+});
+
+describe("voice:mute", () => {
+  it("a host mutes a guest's microphone; a guest mutes nobody's, a host no other host's", () => {
+    const id = fresh();
+    handleVoice(ws("guest", id), { type: "voice:mute", roomId: id, userId: "other" }, opts());
+    handleVoice(ws("host", id), { type: "voice:mute", roomId: id, userId: "mod" }, opts());
+    expect(admin.muteMic).not.toHaveBeenCalled();
+    handleVoice(ws("host", id), { type: "voice:mute", roomId: id, userId: "guest" }, opts());
+    expect(admin.muteMic).toHaveBeenCalledWith(id, "guest");
+    expect(admin.stopScreens).not.toHaveBeenCalled();
+  });
+});
+
+describe("the stage", () => {
+  // Being told had their page hang up and dial again: a speaker sent back to
+  // the audience dropped out of the call (the voice server changes it there).
+  it("bringing someone up or down tells their page nothing but the room's state", () => {
+    const id = fresh();
+    const room = rooms.get(id);
+    room.voiceMode = "QUEUED";
+    const told: any[] = [];
+    room.sockets.add({ user: { id: "guest" }, readyState: 1 });
+    const o = { ...opts(), send: (_s: any, m: any) => told.push(m) };
+    handleVoice(ws("host", id), { type: "voice:approve", roomId: id, userId: "guest" }, o);
+    expect(room.voiceSpeakers.has("guest")).toBe(true);
+    handleVoice(ws("host", id), { type: "voice:revoke", roomId: id, userId: "guest" }, o);
+    expect(room.voiceSpeakers.has("guest")).toBe(false);
+    expect(told).toEqual([]);
+    expect(admin.applyVoicePublish).toHaveBeenCalledTimes(2);
   });
 });

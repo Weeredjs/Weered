@@ -414,24 +414,24 @@ export default function RoomHeader({
                   justifyContent: "center",
                   gap: 4,
                   padding: "0 10px",
-                  fontSize: 10,
+                  fontSize: 12,
                   fontWeight: 700,
                   cursor: "pointer",
                   transition: "all 0.15s",
-                  border: "1px solid rgba(239,68,68,.12)",
+                  border: "1px solid rgba(239,68,68,.28)",
                   background: "rgba(239,68,68,.05)",
-                  color: "rgba(252,165,165,.45)",
+                  color: "rgba(252,165,165,.9)",
                   letterSpacing: "0.03em",
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.background = "rgba(239,68,68,.12)";
-                  e.currentTarget.style.color = "rgba(252,165,165,.85)";
-                  e.currentTarget.style.borderColor = "rgba(239,68,68,.28)";
+                  e.currentTarget.style.background = "rgba(239,68,68,.2)";
+                  e.currentTarget.style.color = "#fee2e2";
+                  e.currentTarget.style.borderColor = "rgba(239,68,68,.5)";
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.background = "rgba(239,68,68,.05)";
-                  e.currentTarget.style.color = "rgba(252,165,165,.45)";
-                  e.currentTarget.style.borderColor = "rgba(239,68,68,.12)";
+                  e.currentTarget.style.color = "rgba(252,165,165,.9)";
+                  e.currentTarget.style.borderColor = "rgba(239,68,68,.28)";
                 }}
               >
                 Leave

@@ -31,3 +31,12 @@ export function mediaHelp(kind: "mic" | "cam", reason: string, message = ""): st
     return `Your ${what} is busy in another app (Teams, Zoom or a call). Close it there, then try again.`;
   return `Your ${what} didn't start. Check this site's permissions in the browser, then reload the page.`;
 }
+
+/** Why a screen share didn't start; "" when they closed the picker themselves. */
+export function shareHelp(reason: string, message = ""): string {
+  if (reason === "NotAllowedError" || reason === "AbortError")
+    return /system/i.test(message)
+      ? "This computer is blocking screen sharing for your browser. On a Mac: System Settings, Privacy & Security, Screen & System Audio Recording, turn your browser on, then reopen it."
+      : "";
+  return "Your screen couldn't be shared. Try again, or pick a single window or tab.";
+}

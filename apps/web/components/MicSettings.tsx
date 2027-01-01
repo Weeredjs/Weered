@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useVoice } from "./VoiceContext";
 import { VOICE_FX } from "../lib/voiceFx";
 import { keyLabel, usableCode } from "../lib/voicePrefs";
+import { useBoxFocus, useEscape } from "../lib/a11y";
 
 export default function MicSettings() {
   const { mics, micId, inputLevel, setMic, refreshMics, muted, voiceFx, setVoiceFx, ptt, setPtt } =
@@ -40,6 +41,9 @@ export default function MicSettings() {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const btnRef = useRef<HTMLButtonElement | null>(null);
   const popRef = useRef<HTMLDivElement | null>(null);
+  // While it's waiting for a key, Escape only stops the waiting.
+  useEscape(open && !listening, () => setOpen(false));
+  useBoxFocus(popRef, open && !!rect);
 
   function place() {
     const b = btnRef.current;
@@ -91,6 +95,8 @@ export default function MicSettings() {
         ref={btnRef}
         onClick={() => setOpen((o) => !o)}
         title="Microphone settings"
+        aria-label="Microphone settings"
+        aria-expanded={open}
         style={{
           padding: "5px 10px",
           borderRadius: 8,
@@ -124,8 +130,12 @@ export default function MicSettings() {
         createPortal(
           <div
             ref={popRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-label="Microphone settings"
             className="weered-afloat"
             style={{
+              outline: "none",
               position: "fixed",
               ...(up ? { bottom: popBottom } : { top: popTop }),
               maxHeight: Math.max(160, up ? roomAbove : roomBelow),
@@ -155,6 +165,7 @@ export default function MicSettings() {
             </div>
 
             <select
+              aria-label="Microphone"
               value={micId || ""}
               onChange={(e) => setMic(e.target.value)}
               style={{

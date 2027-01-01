@@ -111,14 +111,22 @@ export function putOutEverywhere(
   void removeFromAllVoice(userId).catch(swallow);
 }
 
-/** A room is closing: everyone out, its call ended, and out of memory. */
+/** A room is closing: everyone out, its call ended, and out of memory. Those in
+ *  it hear which floor or community it was on, and go back there. */
 export function closeLiveRoom(roomId: string, notice: Notice, close?: Close): void {
   const room: any = rooms.get(roomId);
   void endCall(roomId).catch(swallow);
   if (!room) return;
+  const lobbyId = room.lobbyId && room.lobbyId !== roomId ? { lobbyId: room.lobbyId } : {};
   for (const s of [...room.sockets] as any[]) {
-    send(s, notice as any);
+    send(s, { ...notice, ...lobbyId } as any);
     s.roomId = undefined;
+    shut(s, close);
+  }
+  // Those at its door too: their page went on saying the host had been told.
+  for (const s of [...room.pending.values()].flatMap((set: Set<any>) => [...set])) {
+    s.pendingRoomId = undefined;
+    send(s, notice as any);
     shut(s, close);
   }
   room.users.clear();

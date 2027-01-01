@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { handlePresence } from "../../src/sockets/presence";
+import { keepSeat, releaseSeat } from "../../src/lib/officeSeats";
 
 // presence:join gate paths (banned / password / locked-knock / clean) + idle +
 // leave, via the extracted handler with a mock socket and spied doJoin/leaveRoom.
@@ -79,6 +80,15 @@ describe("ws handlePresence - join gates + idle/leave", () => {
     expect(sent.find((m) => m.type === "room:knock:queued")).toBeTruthy();
     expect(room.knocks.some((k: any) => k.userId === "alice")).toBe(true);
     expect(joined).toEqual([]);
+  });
+
+  it("a dropped connection walks back in, past the lock and the password", async () => {
+    rooms.set("r1", mkRoom("r1", { locked: true, passwordHash: "$2a$10$x" }));
+    keepSeat("r1", "alice", false);
+    await handlePresence(mkWs(), { type: "presence:join", roomId: "r1" }, mkOpts());
+    releaseSeat("r1", "alice");
+    expect(joined).toEqual(["r1"]);
+    expect(sent).toEqual([]);
   });
 
   it("a clean unlocked room joins via doJoin", async () => {

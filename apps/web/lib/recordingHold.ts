@@ -6,6 +6,14 @@ import type { Recording } from "./roomRecorder";
 export type HeldRecording = Recording & { roomName: string };
 
 let held: HeldRecording | null = null;
+let running = false;
+
+/** One is being made on this page right now. */
+export function recordingRuns(on: boolean) {
+  running = on;
+}
+/** Loading the page again would lose a recording, running or not yet saved. */
+export const recordingAtRisk = () => running || !!held;
 const watching = new Set<() => void>();
 
 export function holdRecording(r: HeldRecording | null) {

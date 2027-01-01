@@ -3,11 +3,15 @@ import InviteModal from "./InviteModal";
 import { LogoMenu } from "./LogoMenu";
 import { useOverlay } from "./overlays/OverlayProvider";
 import { useWeered, useRoomUsers } from "./WeeredProvider";
+import { useVoice } from "./VoiceContext";
+import { callRoomId } from "@/lib/callStaysHere";
+import { userOfIdentity } from "@/lib/screenShare";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { weeredConfirm } from "../lib/confirm";
 import CrewBadge from "./crew/CrewBadge";
 import EmptyState from "./EmptyState";
 import { onActivate } from "@/lib/a11y";
+import { isMyOfficeRoom } from "@/lib/myOffice";
 import { headCount } from "@/lib/people";
 
 type Person = { id?: string; name?: string; handle?: string; role?: string };
@@ -309,6 +313,11 @@ export default function RightRailRoom({ roomId }: { roomId: string }) {
     [people, selectedId],
   );
 
+  // Theirs is open, as far as this page can see: from outside the call it can't.
+  const voice = useVoice();
+  const watching = voice.connState === "connected" && callRoomId(voice.activeRoomId) === callRoomId(roomId);
+  const micOpen = !watching || voice.tiles.some(t => userOfIdentity(t.identity) === selectedId && !t.isMuted);
+
   const copyText = useCallback(async (label: string, text: string) => {
     try { await navigator.clipboard.writeText(text); setNote(`Copied ${label}`); }
     catch { setNote("Copy failed"); }
@@ -466,7 +475,7 @@ export default function RightRailRoom({ roomId }: { roomId: string }) {
                         >
                           <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{String(p.name ?? id)}</span>
                           {(role === "owner" || role === "mod") && <span style={{ fontSize: 10, fontWeight: 800, color: "rgb(216,180,254)" }}>{role === "owner" ? "OWNER" : "MOD"}</span>}
-                          {muted.includes(id)  && <span style={{ fontSize: 10, fontWeight: 800, color: "rgb(253,230,138)" }}>MUTED</span>}
+                          {muted.includes(id)  && <span style={{ fontSize: 10, fontWeight: 800, color: "rgb(253,230,138)" }}>CHAT MUTED</span>}
                         </button>
                       );
                     })}
@@ -474,7 +483,7 @@ export default function RightRailRoom({ roomId }: { roomId: string }) {
                 {selected && (
                   <div style={{ marginTop: 6, fontSize: 11, opacity: 0.65, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                     <span>{String(selected.name ?? selected.id ?? "?")} {selected.role ? `· ${selected.role}` : ""}</span>
-                    {muted.includes(String(selected.id ?? ""))  && <span style={{ fontSize: 9, background: "rgba(245,158,11,.18)", border: "1px solid rgba(245,158,11,.35)", borderRadius: 4, padding: "1px 5px", color: "rgb(253,230,138)" }}>MUTED</span>}
+                    {muted.includes(String(selected.id ?? ""))  && <span style={{ fontSize: 9, background: "rgba(245,158,11,.18)", border: "1px solid rgba(245,158,11,.35)", borderRadius: 4, padding: "1px 5px", color: "rgb(253,230,138)" }}>CHAT MUTED</span>}
                     {banned.includes(String(selected.id ?? "")) && <span style={{ fontSize: 9, background: "rgba(239,68,68,.15)",  border: "1px solid rgba(239,68,68,.3)",  borderRadius: 4, padding: "1px 5px", color: "rgba(252,165,165,.9)" }}>BANNED</span>}
                   </div>
                 )}
@@ -484,9 +493,19 @@ export default function RightRailRoom({ roomId }: { roomId: string }) {
                 <div style={s.label}>User actions</div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
                   {selected && muted.includes(String(selected?.id ?? ""))
-                    ? <button style={s.btnGreen} onClick={() => doAction("unmute")}>Unmute</button>
-                    : <button style={s.btn}      onClick={() => doAction("mute")}>Mute</button>
+                    ? <button style={s.btnGreen} onClick={() => doAction("unmute")}>Unmute chat</button>
+                    : <button style={s.btn}      onClick={() => doAction("mute")} title="They can read the chat, not post">Mute chat</button>
                   }
+                  <button
+                    style={{ ...s.btn, opacity: selected && !micOpen ? 0.5 : 1 }}
+                    disabled={!!selected && !micOpen}
+                    title={micOpen ? "They can unmute when they want to speak" : "Their microphone is off already"}
+                    onClick={() => {
+                      if (!selected) { setNote("Pick someone in the list first."); return; }
+                      ctx?.sendRaw?.({ type: "voice:mute", roomId, userId: String(selected.id ?? "") });
+                      setNote(`Microphone muted for ${selected.name ?? "them"}. They can unmute when they want to speak.`);
+                    }}
+                  >Mute microphone</button>
                   <button style={s.btn}    onClick={() => doAction("kick")}>Kick</button>
                   <button style={s.btnRed} onClick={() => doAction("ban")}>Ban</button>
                   <button style={s.btn}    onClick={() => { const uid = String(selected?.id ?? ""); if (uid) replaceTop("profile", { userId: uid }); }}>View profile</button>
@@ -533,7 +552,7 @@ export default function RightRailRoom({ roomId }: { roomId: string }) {
                           body: JSON.stringify({ roomId }),
                         });
                         const j = await r.json();
-                        setNote(j.ok ? "Chat cleared." : j.error || "Failed.");
+                        setNote(j.ok ? "Chat cleared." : j.message || j.error || "Failed.");
                       } catch { setNote("Request failed."); }
                     }}
                   >Clear Chat</button>
@@ -557,6 +576,15 @@ export default function RightRailRoom({ roomId }: { roomId: string }) {
                     ))}
                   </div>
                 </div>
+                {myRoomRole === "owner" && !isMyOfficeRoom(roomId) && ctx?.meta?.lobbyId !== roomId && (
+                  <button
+                    style={{ ...s.btnRed, width: "100%", marginTop: 8 }}
+                    onClick={async () => {
+                      const ok = await weeredConfirm({ title: "Close this room?", body: "Everyone in it is sent out, and the room goes with its whole chat. This can't be undone.", confirmLabel: "Close the room", destructive: true });
+                      if (ok) ctx?.sendRaw?.({ type: "room:close", roomId });
+                    }}
+                  >Close this room</button>
+                )}
               </div>
             </>)}
 
@@ -776,7 +804,7 @@ function RoomAppearanceEditor({
         touched.current.clear();
         setMsg({ kind: "ok", text: "Saved." });
       }
-      else setMsg({ kind: "err", text: j?.error || "Save failed." });
+      else setMsg({ kind: "err", text: j?.message || j?.error || "Save failed." });
     } catch { setMsg({ kind: "err", text: "Network error." }); }
     finally { setSaving(false); }
   }
@@ -885,7 +913,7 @@ function RoomModulesEditor({
       });
       const j = await r.json();
       if (j?.ok) setMsg({ kind: "ok", text: next.has(mod) ? "Off for this room." : "On for this room." });
-      else { setDisabled(before); setMsg({ kind: "err", text: j?.error || "That didn't save." }); }
+      else { setDisabled(before); setMsg({ kind: "err", text: j?.message || j?.error || "That didn't save." }); }
     } catch { setDisabled(before); setMsg({ kind: "err", text: "Network error." }); }
     finally { setSaving(false); }
   }

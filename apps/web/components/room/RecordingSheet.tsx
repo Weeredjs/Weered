@@ -4,7 +4,8 @@
 // the pages (components/RootFrame.tsx), so walking out of the room while it ran,
 // or before it was saved, doesn't lose it: the room page held the only copy
 // (hardening 2026-12-22). Nothing is uploaded.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useBoxFocus, useEscape } from "@/lib/a11y";
 import { holdRecording, type HeldRecording } from "@/lib/recordingHold";
 import { recordingName } from "@/lib/roomRecorder";
 import { transcribe, transcriptText, type Progress } from "@/lib/transcribe";
@@ -35,6 +36,10 @@ export default function RecordingSheet({ result }: { result: HeldRecording }) {
   });
   const [txHref, setTxHref] = useState("");
   const [discarding, setDiscarding] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useBoxFocus(box, true);
+  // Escape only once it's saved: this is the only copy.
+  useEscape(saved, () => setResult(null));
 
   // A new recording starts with no transcript.
   useEffect(() => setTx({ stage: "idle", note: "", text: "" }), [result]);
@@ -103,7 +108,14 @@ export default function RecordingSheet({ result }: { result: HeldRecording }) {
     <>
       <style>{RECORDING_CSS}</style>
       <div className="rec-scrim">
-        <div className="rec-sheet" role="dialog" aria-label="Your recording">
+        <div
+          ref={box}
+          tabIndex={-1}
+          className="rec-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Your recording"
+        >
           <b className="rec-h">Your recording</b>
           <p className="rec-p">
             {clock(result.durationMs)} · {result.kind === "video" ? "voices and screen" : "voices"}{" "}
@@ -138,9 +150,11 @@ export default function RecordingSheet({ result }: { result: HeldRecording }) {
           {result.voices.length > 0 && (
             <div className="rec-tx">
               {tx.stage === "idle" && (
-                <button type="button" className="rec-go" onClick={() => void makeTranscript()}>
-                  Make a transcript
-                </button>
+                <div className="rec-row">
+                  <button type="button" className="rec-go" onClick={() => void makeTranscript()}>
+                    Make a transcript
+                  </button>
+                </div>
               )}
               {tx.stage === "working" && (
                 <p className="rec-small" role="status" aria-live="polite">

@@ -231,10 +231,18 @@ describe("put out of a room", () => {
   it("a room that closes is out of memory, with everyone told", () => {
     const rid = `itest-shut-${stamp}`;
     const s = socket(id.bob, rid);
-    seat(rid, s);
+    const waiting = socket(id.ann, "");
+    const room = seat(rid, s);
+    room.pending.set(id.ann, new Set([waiting]));
+    room.lobbyId = "harbour";
+    waiting.pendingRoomId = rid;
     closeLiveRoom(rid, { type: "room:closed", roomId: rid }, { code: 4004, reason: "room:closed" });
     expect(rooms.has(rid)).toBe(false);
-    expect(s.got.map((m: any) => m.type)).toEqual(["room:closed"]);
-    expect(s.closed).toBe(4004);
+    for (const one of [s, waiting]) {
+      expect(one.got.map((m: any) => m.type)).toEqual(["room:closed"]);
+      expect(one.closed).toBe(4004);
+    }
+    expect(s.got[0].lobbyId).toBe("harbour"); // where they go next
+    expect(waiting.pendingRoomId).toBeUndefined();
   });
 });

@@ -41,8 +41,8 @@ type Opts = {
   ensureRoomLoaded: (roomId: string) => Promise<any>;
   isModOrOwner: (room: any, userId?: string, globalRole?: string) => boolean;
   doJoin: (ws: any, roomId: string) => Promise<any>;
-  /** Optional: false when joining would create a room the user may not create. */
-  roomCreationAllowed?: (ws: any, roomId: string) => Promise<boolean>;
+  /** Optional: why joining can't make the room this id names (lib/newRooms.ts). */
+  newRoomRefusal?: (ws: any, roomId: string) => Promise<string>;
   publishState: (room: any) => void;
   leaveRoom: (ws: any) => void;
   // GOD-or-allowlist: lets office staff enter the mtg-* meeting namespace
@@ -57,7 +57,7 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
     ensureRoomLoaded,
     isModOrOwner,
     doJoin,
-    roomCreationAllowed,
+    newRoomRefusal,
     publishState,
     leaveRoom,
     isOfficeStaff,
@@ -164,10 +164,11 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
         }
       }
     }
-    // Loading an unknown id creates the room, so the per-user limit on new
-    // rooms is applied here, before that happens (doJoin applies it too).
-    if (roomCreationAllowed && !(await roomCreationAllowed(ws, roomId))) {
-      send(ws, { type: "room:denied", roomId, reason: "rate_limited" });
+    // Loading an unknown id makes the room, so this is asked before that
+    // happens (doJoin asks it too).
+    const noRoom = await newRoomRefusal?.(ws, roomId);
+    if (noRoom) {
+      send(ws, { type: "room:denied", roomId, reason: noRoom });
       return;
     }
     // Staff chat: staff only (lib/staffRooms.ts; doJoin checks again).
@@ -217,7 +218,13 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
       return staffHere;
     };
 
-    if (room.passwordHash && !(await passes())) {
+    // Someone already seated isn't knocking: the door shut behind them (a
+    // walk-in office, lib/officeDoor.ts), and their page joining again then
+    // rang the host with a knock from someone in the room (2026-12-19).
+    // Nor is one whose connection dropped a moment ago (lib/officeSeats.ts),
+    // who has given the password already too.
+    const seated = room.users.has(uid) || hasSeat(roomId, uid);
+    if (room.passwordHash && !seated && !(await passes())) {
       const suppliedPassword = typeof msg.password === "string" ? msg.password : "";
       if (!suppliedPassword) {
         send(ws, { type: "room:password:required", roomId });
@@ -244,11 +251,6 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
       passwordGuesses.delete(guessKey);
     }
 
-    // Someone already seated isn't knocking: the door shut behind them (a
-    // walk-in office, lib/officeDoor.ts), and their page joining again then
-    // rang the host with a knock from someone in the room (2026-12-19).
-    // Nor is one whose connection dropped a moment ago (lib/officeSeats.ts).
-    const seated = room.users.has(uid) || hasSeat(roomId, uid);
     if (room.locked && !seated && !(await passes())) {
       // A confidential room turns away members who weren't invited; a guest knocks.
       if (doorFor(roomId, uid, !!(ws.user as any)?.guest) === "refuse") {

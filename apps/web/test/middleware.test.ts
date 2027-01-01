@@ -283,6 +283,10 @@ describe("a request for a server action", () => {
     expect((await member("/forum")).headers.get("location")).toBe(
       "https://replyall.group/lobby/commons?view=feed",
     );
+    // Weered's Town Square is no page of Reply All's, signed in or not.
+    expect((await member("/lobby")).headers.get("location")).toBe(
+      "https://replyall.group/lobby/commons",
+    );
     // A post's own page (it moves to its floor) and a floor's reports open.
     for (const p of ["/forum/abc", "/forum/mod-queue?lobbyId=commons"])
       expect((await member(p)).headers.get("x-middleware-next"), p).toBe("1");

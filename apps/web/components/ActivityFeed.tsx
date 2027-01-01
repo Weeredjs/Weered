@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import { onActivate } from "@/lib/a11y";
+import { useGoTo } from "@/lib/goTo";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 function getToken() {
@@ -174,22 +175,24 @@ export default function ActivityFeed({ initialCount = 10 }: { initialCount?: num
     return () => window.removeEventListener("weered:notification", handler);
   }, []);
 
-  const handleClick = useCallback((item: FeedItem) => {
-    if (item.type === "dm" && item.fromId) {
-      window.dispatchEvent(
-        new CustomEvent("weered:dock:open", {
-          detail: {
-            mode: "dm",
-            peer: { id: item.fromId, name: item.fromName || item.actorName || "" },
-          },
-        }),
-      );
-      return;
-    }
-    if (item.actionUrl) {
-      window.location.href = item.actionUrl;
-    }
-  }, []);
+  const goTo = useGoTo();
+  const handleClick = useCallback(
+    (item: FeedItem) => {
+      if (item.type === "dm" && item.fromId) {
+        window.dispatchEvent(
+          new CustomEvent("weered:dock:open", {
+            detail: {
+              mode: "dm",
+              peer: { id: item.fromId, name: item.fromName || item.actorName || "" },
+            },
+          }),
+        );
+        return;
+      }
+      if (item.actionUrl) goTo(item.actionUrl);
+    },
+    [goTo],
+  );
 
   if (!loaded) return null;
   if (feed.length === 0) return null;

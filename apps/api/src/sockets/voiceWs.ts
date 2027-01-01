@@ -2,14 +2,19 @@ import { swallow } from "../lib/logger";
 import { VoiceRoomMode } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { roomForOneMore } from "../lib/socketFrames";
-import { applyVoicePublish, setScreenPolicy, stopScreens } from "../lib/livekitAdmin";
+import { applyVoicePublish, muteMic, setScreenPolicy, stopScreens } from "../lib/livekitAdmin";
 import { allowEvery } from "../lib/frameThrottle";
 
 // Voice WS handlers extracted from the index.ts main message handler:
-// voice:mode/raise/lower/approve/revoke + the two voice-exclusive helpers
-// (broadcastVoiceState/pushVoicePermission). Void handler: the dispatcher
-// matches the "voice:" prefix + returns, so every bare `return;` is preserved
-// verbatim. rooms injected by reference (the SAME live Map the WS layer mutates).
+// voice:mode/raise/lower/approve/revoke + broadcastVoiceState. Void handler:
+// the dispatcher matches the "voice:" prefix + returns, so every bare `return;`
+// is preserved verbatim. rooms injected by reference (the SAME live Map the WS
+// layer mutates).
+//
+// Nobody is told here that they may or mayn't speak now: the voice server
+// changes it on the call they're in, and their page hears it from there. Being
+// told had the page hang up and dial again, and a speaker sent back to the
+// audience was out of the call for it (2027-01-01).
 type Opts = {
   broadcast: (room: any, msg: any) => void;
   send: (ws: any, msg: any) => void;
@@ -37,20 +42,8 @@ export function enforceVoice(room: any, isModOrOwner: Opts["isModOrOwner"], only
   );
 }
 
-/** Their page asks again what they may do in the call. */
-export function tellVoiceChanged(room: any, userId: string, send: Opts["send"]) {
-  for (const sock of room.sockets) {
-    if (sock.user?.id !== userId) continue;
-    try {
-      send(sock, { type: "voice:permission", roomId: room.roomId, userId });
-    } catch (e) {
-      swallow(e);
-    }
-  }
-}
-
 export function handleVoice(ws: any, msg: any, opts: Opts): void {
-  const { broadcast, send, normalizeRoomId, rooms, isModOrOwner } = opts;
+  const { broadcast, normalizeRoomId, rooms, isModOrOwner } = opts;
   function broadcastVoiceState(room: any) {
     broadcast(room, {
       type: "voice:state",
@@ -61,7 +54,6 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
     });
   }
   const enforce = (room: any, only?: string) => enforceVoice(room, isModOrOwner, only);
-  const pushVoicePermission = (room: any, userId: string) => tellVoiceChanged(room, userId, send);
 
   if (msg.type === "voice:mode") {
     const roomId = normalizeRoomId(String(msg.roomId || ws.roomId || ""));
@@ -77,10 +69,8 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
     if (!allowEvery(`voicemode:${roomId}`, 1000)) return;
     room.voiceMode = next as any;
     if (next === "LISTEN_ONLY" || next === "OPEN") {
-      const dropped = new Set([...(room.voiceSpeakers || []), ...(room.voiceQueue || [])]);
       room.voiceQueue = new Set();
       room.voiceSpeakers = new Set();
-      for (const uid of dropped) pushVoicePermission(room, uid);
     }
     prisma.room
       .update({ where: { id: roomId }, data: { voiceMode: next as VoiceRoomMode } })
@@ -108,8 +98,9 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
     return;
   }
 
-  // A host stops someone's screen share: someone who isn't a host themselves.
-  if (msg.type === "voice:unshare") {
+  // A host stops someone's screen share, or mutes their microphone: someone who
+  // isn't a host themselves. They can unmute when they're ready to speak.
+  if (msg.type === "voice:unshare" || msg.type === "voice:mute") {
     const roomId = normalizeRoomId(String(msg.roomId || ws.roomId || ""));
     if (!roomId) return;
     const room = rooms.get(roomId);
@@ -121,8 +112,8 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
     for (const sock of room.sockets || [])
       if (sock.user?.id === target) targetRole = sock.user.globalRole || "";
     if (isModOrOwner(room, target, targetRole)) return;
-    if (!allowEvery(`voiceunshare:${roomId}`, 500)) return;
-    void stopScreens(room.roomId, target);
+    if (!allowEvery(`${msg.type}:${roomId}`, 500)) return;
+    void (msg.type === "voice:mute" ? muteMic : stopScreens)(room.roomId, target);
     return;
   }
 
@@ -164,7 +155,6 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
     if (!roomForOneMore(room.voiceSpeakers, target)) return;
     room.voiceSpeakers.add(target);
     broadcastVoiceState(room);
-    pushVoicePermission(room, target);
     enforce(room, target);
     return;
   }
@@ -177,9 +167,8 @@ export function handleVoice(ws: any, msg: any, opts: Opts): void {
     if (!isModOrOwner(room, ws.user.id, ws.user?.globalRole)) return;
     const target = String(msg.userId || "").trim();
     if (!target) return;
-    const removed = room.voiceSpeakers?.delete(target) || false;
+    room.voiceSpeakers?.delete(target);
     room.voiceQueue?.delete(target);
-    if (removed) pushVoicePermission(room, target);
     broadcastVoiceState(room);
     enforce(room, target);
     return;

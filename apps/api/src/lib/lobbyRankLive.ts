@@ -29,6 +29,6 @@ export function applyLobbyRank(lobbyId: string, userId: string, level: number): 
       lobbyRoleLevel: level,
     });
     publishState(r);
-    voiceFollowsRank(r, userId, send);
+    voiceFollowsRank(r, userId);
   }
 }

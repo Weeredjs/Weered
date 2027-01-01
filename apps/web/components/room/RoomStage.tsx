@@ -671,8 +671,8 @@ function VoiceCard({ tile, moduleType, roomUsers, getVideoElement, spot = false,
           }}>
             {tile.name}
           </span>
-          {tile.isLocal && <span style={{ fontSize: 9, opacity: 0.35, fontWeight: 600 }}>(you)</span>}
-          {tile.isMuted && <span style={{ fontSize: 11, opacity: 0.4 }}>🔇</span>}
+          {tile.isLocal && <span style={{ fontSize: 9, opacity: 0.75, fontWeight: 600 }}>(you)</span>}
+          {tile.isMuted && <span role="img" aria-label="Muted" style={{ fontSize: 11, opacity: 0.9 }}>🔇</span>}
         </div>
 
         {mainChar && (
@@ -717,7 +717,7 @@ function VoiceCard({ tile, moduleType, roomUsers, getVideoElement, spot = false,
         )}
 
         {!mainChar && !moduleType?.includes("BUNGIE") && (
-          <div style={{ marginTop: 4, fontSize: 10, opacity: 0.3 }}>
+          <div style={{ marginTop: 4, fontSize: 10, opacity: 0.8 }}>
             {tile.isSpeaking ? "speaking" : tile.isMuted ? "muted" : "connected"}
           </div>
         )}
@@ -771,10 +771,12 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
     await voice.connect(roomId);
   }, [roomId, voice]);
 
+  // Leave leaves the call and nothing else. It closed this stage too, which is
+  // the room's: everyone still talking lost the faces (2027-01-01). The X closes
+  // the stage and leaves the call alone.
   const disconnect = useCallback(() => {
     if (here) voice.disconnect();
-    onClose();
-  }, [voice, onClose, here]);
+  }, [voice, here]);
 
   const toggleMute = useCallback(() => {
     voice.toggleMute();
@@ -806,7 +808,7 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prompted, roomId]);
 
-  const { errorMsg, muted, getVideoElement } = voice;
+  const { muted, getVideoElement } = voice;
   const connState = here ? voice.connState : "idle";
   const tiles = hereTiles;
   const cameraOn = here && voice.cameraOn;
@@ -820,7 +822,7 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
           <span style={{ width: 7, height: 7, borderRadius: "50%", background: live ? "#22c55e" : "rgba(255,255,255,.2)", boxShadow: live ? "0 0 6px #22c55e" : "none", display: "inline-block" }} />
           People
           {connState === "connecting" && <span style={{ opacity: 0.5 }}> connecting…</span>}
-          {connState === "error"      && <span style={{ color: "#fca5a5" }}> {errorMsg}</span>}
+          {connState === "error"      && <span style={{ color: "#fca5a5" }}> not connected</span>}
         </div>
         <div className="weered-stage-ctl" style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {/* Reply All's Record button lands here (components/room/RoomRecording.tsx). */}
@@ -857,8 +859,8 @@ function VoiceStage({ roomId, moduleType, roomUsers, onClose, style, allow }: { 
           {live && (
             <button onClick={disconnect} style={{ padding: "5px 12px", borderRadius: 8, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: "rgba(239,68,68,.15)", color: "#fca5a5" }}>Leave</button>
           )}
-          {connState === "error" && <button onClick={connect} style={{ padding: "5px 12px", borderRadius: 8, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: "var(--weered-room-surface-3)", color: "rgba(255,255,255,.8)" }}>Retry</button>}
-          <button onClick={disconnect} style={{ background: "none", border: "none", cursor: "pointer", opacity: 0.4, fontSize: 16, padding: "2px 4px", color: "#fff" }} title="Close">✕</button>
+          {connState === "error" && <button onClick={voice.retry} style={{ padding: "5px 12px", borderRadius: 8, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: "var(--weered-room-surface-3)", color: "rgba(255,255,255,.8)" }}>Retry</button>}
+          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", opacity: 0.4, fontSize: 16, padding: "2px 4px", color: "#fff" }} title="Close" aria-label="Close">✕</button>
         </div>
       </div>
 
@@ -981,7 +983,7 @@ function VideoTile({ tile, getVideoElement }: { tile: any; getVideoElement: (sid
   );
 }
 
-function VideoStage({ roomId, onClose, style }: { roomId: string; onClose?: () => void; style?: React.CSSProperties }) {
+function VideoStage({ roomId, style }: { roomId: string; style?: React.CSSProperties }) {
   const voice = useVoice();
   const { muted, toggleMute, toggleCamera, connect, disconnect, getVideoElement } = voice;
   // Only this room's call (useInThisCall): a call in another room isn't joined
@@ -1008,14 +1010,14 @@ function VideoStage({ roomId, onClose, style }: { roomId: string; onClose?: () =
       }}>
         <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.5 }}>📹 Video</span>
         <div style={{ flex: 1 }} />
-        {here ? (
+        {here && connState !== "error" ? (
           <>
             <button onClick={toggleMute} style={ctrlBtn}>{muted ? "🔇 Unmute" : "🎙 Mute"}</button>
             <MicSettings />
             <button onClick={toggleCamera} style={{ ...ctrlBtn, ...(cameraOn ? { background: "rgba(239,68,68,.15)", borderColor: "rgba(239,68,68,.3)", color: "rgba(252,165,165,.9)" } : {}) }}>
               {cameraOn ? "📷 Stop Cam" : "📷 Start Cam"}
             </button>
-            <button onClick={() => { disconnect(); onClose?.(); }} style={{ ...ctrlBtn, color: "rgba(239,68,68,.7)" }}>Leave</button>
+            <button onClick={disconnect} style={{ ...ctrlBtn, color: "rgba(239,68,68,.7)" }}>Leave</button>
           </>
         ) : (
           <button onClick={() => void connect(roomId, { mic: false })} style={ctrlBtn}>📹 Join video</button>
@@ -1041,7 +1043,7 @@ function VideoStage({ roomId, onClose, style }: { roomId: string; onClose?: () =
   );
 }
 
-function ScreenStage({ roomId, onClose, style }: { roomId: string; onClose?: () => void; style?: React.CSSProperties }) {
+function ScreenStage({ roomId, style }: { roomId: string; style?: React.CSSProperties }) {
   const voice = useVoice();
   const { muted, toggleMute, toggleScreenShare, connect, disconnect, getVideoElement } = voice;
   // Only this room's call (useInThisCall); sharing here joins this room's.
@@ -1126,7 +1128,7 @@ function ScreenStage({ roomId, onClose, style }: { roomId: string; onClose?: () 
           onStyle={{ background: "rgba(239,68,68,.15)", borderColor: "rgba(239,68,68,.3)", color: "rgba(252,165,165,.9)" }}
         />
         {connState === "connected" && (
-          <button onClick={() => { disconnect(); onClose?.(); }} style={{ ...ctrlBtn, color: "rgba(239,68,68,.7)" }}>Leave</button>
+          <button onClick={disconnect} style={{ ...ctrlBtn, color: "rgba(239,68,68,.7)" }}>Leave</button>
         )}
       </div>
 
@@ -1199,8 +1201,8 @@ export default function RoomStage({ roomId, mode, moduleType, roomUsers, onClose
   if (mode === "dnd") return <DndStage roomId={roomId} onClose={onClose} />;
   if (mode === "youtube") return <YoutubeStage roomId={roomId} onClose={onClose} style={style} />;
   if (mode === "voice")   return <VoiceStage   roomId={roomId} moduleType={moduleType} roomUsers={roomUsers} onClose={onClose} style={style} allow={allow} />;
-  if (mode === "video")   return <VideoStage   roomId={roomId} onClose={onClose} style={style} />;
-  if (mode === "screen")  return <ScreenStage  roomId={roomId} onClose={onClose} style={style} />;
+  if (mode === "video")   return <VideoStage   roomId={roomId} style={style} />;
+  if (mode === "screen")  return <ScreenStage  roomId={roomId} style={style} />;
 
   return (
     <div style={{ padding: 16, opacity: 0.5, fontSize: 13 }}>

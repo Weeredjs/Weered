@@ -33,8 +33,15 @@ const { screenOf, setScreen } = await import("../../src/lib/arsenal");
 const { roomCase, setRoomCase } = await import("../../src/lib/fathomRooms");
 const { officeNames } = await import("../../src/lib/officeRows");
 const { keptWhenIdle } = await import("../../src/lib/roomKinds");
-const { leaveRoom, makeEmptyRoom, officeDoorWant, rooms, settleOfficeDoor, lobbyLevelIn } =
-  await import("../../src/lib/roomState");
+const {
+  leaveRoom,
+  makeEmptyRoom,
+  officeDoorWant,
+  roomInUse,
+  rooms,
+  settleOfficeDoor,
+  lobbyLevelIn,
+} = await import("../../src/lib/roomState");
 
 const MINE = "my-0123456789ab";
 const REVIEW = "mtg-eceb-office";
@@ -70,6 +77,57 @@ afterAll(() => {
   fs.rmSync(FILE, { force: true });
 });
 const later = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+describe("any other room with a door", () => {
+  const SEATS = `${FILE}.seats`;
+  const LOCKED = "r-locked";
+  const back = (id: string) => seats.hasSeat(LOCKED, id);
+
+  it("keeps a place for a dropped connection, not for someone who left", async () => {
+    const a = sit(LOCKED, "ann");
+    const b = sit(LOCKED, "bob");
+    a.room.locked = true;
+    leaveRoom(a.ws, "dropped");
+    leaveRoom(b.ws);
+    expect([back("ann"), back("bob")]).toEqual([true, false]);
+    // They come back and then leave: their place goes at once.
+    leaveRoom(sit(LOCKED, "ann").ws);
+    expect(back("ann")).toBe(false);
+    leaveRoom(sit(LOCKED, "ann").ws, "dropped");
+    await later(61_000);
+    expect(back("ann")).toBe(false);
+    // Nobody is taken off its call for it: only an office's visitors are.
+    expect(removed).toEqual([]);
+  });
+
+  it("an open room keeps none, and one with a password does", () => {
+    const a = sit("r-open", "ann");
+    leaveRoom(a.ws, "dropped");
+    expect(seats.hasSeat("r-open", "ann")).toBe(false);
+    const b = sit("r-pass", "ann");
+    b.room.passwordHash = "$2a$10$x";
+    leaveRoom(b.ws, "dropped");
+    expect(seats.hasSeat("r-pass", "ann")).toBe(true);
+  });
+
+  it("a restart keeps them too, and not those of an open room", () => {
+    sit(LOCKED, "ann").room.locked = true;
+    sit(LOCKED, "operator");
+    sit("r-open", "bob");
+    seats.keepSeats(rooms as any, SEATS);
+    seats._resetSeats();
+    expect(seats.restoreSeats(SEATS)).toBe(1);
+    expect([back("ann"), back("operator")]).toEqual([true, false]);
+    expect(seats.hasSeat("r-open", "bob")).toBe(false);
+  });
+
+  it("is in use while someone waits at its door, so it isn't put away", () => {
+    const room = makeEmptyRoom(LOCKED);
+    expect(roomInUse(room)).toBe(false);
+    room.pending.set("ann", new Set([{} as any]));
+    expect(roomInUse(room)).toBe(true);
+  });
+});
 
 describe("the chat a visitor is sent", () => {
   const say = (room: any, text: string) => room.msgs.push({ id: text, text, ts: Date.now() });
@@ -351,7 +409,7 @@ describe("the office's room", () => {
     expect(keptWhenIdle(MINE, "commons")).toBe(true);
     expect(keptWhenIdle("commons", "commons")).toBe(true);
     expect(keptWhenIdle("@admin-commons", null)).toBe(true);
-    expect(keptWhenIdle("xY12ab", "commons")).toBe(false);
+    expect(keptWhenIdle("xY12ab", "gta")).toBe(false);
     expect(keptWhenIdle("xY12ab", null)).toBe(false);
   });
 

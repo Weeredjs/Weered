@@ -12,9 +12,11 @@ import { privacyOf } from "./officeRoomAccess";
 import { isBuiltInName } from "./plainObjects";
 import { restoreOfficeRow } from "./officeRows";
 import {
+  hasDoor,
   hasSeat,
   heldGuests,
   holdSeat,
+  keepSeat,
   isPrivateOffice,
   isVisitor,
   releaseSeat,
@@ -1065,6 +1067,10 @@ export function publishState(room: RoomState) {
   else sendStateNow(room);
 }
 
+/** Someone is in it, or waiting at its door. */
+export const roomInUse = (room: RoomState): boolean =>
+  room.users.size > 0 || room.sockets.size > 0 || room.pending.size > 0;
+
 /** `how`: "dropped" when the connection went without a goodbye. */
 export function leaveRoom(ws: Sock, how: "left" | "dropped" = "left") {
   const roomId = ws.roomId;
@@ -1113,7 +1119,8 @@ export function leaveRoom(ws: Sock, how: "left" | "dropped" = "left") {
       } else if (visitor || (isOfficeRoom(roomId) && how === "left")) {
         releaseSeat(roomId, userId);
         void removeFromVoice(roomId, userId).catch(swallow);
-      }
+      } else if (how === "left") releaseSeat(roomId, userId);
+      else if (existed && hasDoor(room)) keepSeat(roomId, userId, guest);
       if (isPrivateOffice(roomId)) visitorLeft(roomId, room);
       // A room kept from friends' view isn't named as where they were last either.
       const location = roomKeptFromFriends(roomId, room) ? null : (room as any).name || roomId;

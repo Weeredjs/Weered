@@ -9,6 +9,7 @@ import { useWeered } from "../../WeeredProvider";
 import { useOverlay } from "../OverlayProvider";
 import { weeredToast } from "../../../lib/toast";
 import { onActivate } from "@/lib/a11y";
+import { useGoTo } from "@/lib/goTo";
 import { screenImageFile } from "@/lib/nsfwScreen";
 
 const WEERED_THEME_KEY = "weered_theme_v2";
@@ -361,6 +362,7 @@ export default function ProfileSheet({ userId }: { userId: string }) {
 }
 
 function PersonSheet({ userId }: { userId: string }) {
+  const goTo = useGoTo();
   const w       = useWeered() as any;
   const me      = w?.me;
   const { openSheet } = useOverlay();
@@ -1128,7 +1130,7 @@ function PersonSheet({ userId }: { userId: string }) {
                 onClick={() => {
                   const rid = String((profile as any).currentRoomId);
                   const isLobby = !!(profile as any).currentRoomIsLobby;
-                  try { window.location.href = isLobby ? `/lobby/${encodeURIComponent(rid)}` : `/room/${encodeURIComponent(rid)}`; } catch {}
+                  goTo(`/${isLobby ? "lobby" : "room"}/${encodeURIComponent(rid)}`);
                 }}
                 style={{ ...actionButton, background: "rgba(34,197,94,.10)", borderColor: "rgba(34,197,94,.3)", color: "rgba(134,239,172,.95)" }}
               >

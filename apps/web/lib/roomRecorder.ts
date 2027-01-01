@@ -127,21 +127,38 @@ export class RoomRecorder {
     const unsub = (track: RemoteTrack) => {
       if (track.kind === Track.Kind.Audio) this.remove(track.mediaStreamTrack.id);
     };
-    const local = (pub: any) => {
-      if (pub?.track?.kind === Track.Kind.Audio)
-        this.add(pub.track.mediaStreamTrack, this.room.localParticipant);
-    };
+    const mine = () => this.followMine();
     const gone = () => this.onEnded?.();
     this.room.on(RoomEvent.TrackSubscribed, sub);
     this.room.on(RoomEvent.TrackUnsubscribed, unsub);
-    this.room.on(RoomEvent.LocalTrackPublished, local);
+    this.room.on(RoomEvent.LocalTrackPublished, mine);
     this.room.on(RoomEvent.Disconnected, gone);
+    const watch = setInterval(mine, 400);
     this.off.push(
       () => this.room.off(RoomEvent.TrackSubscribed, sub),
       () => this.room.off(RoomEvent.TrackUnsubscribed, unsub),
-      () => this.room.off(RoomEvent.LocalTrackPublished, local),
+      () => this.room.off(RoomEvent.LocalTrackPublished, mine),
       () => this.room.off(RoomEvent.Disconnected, gone),
+      () => clearInterval(watch),
     );
+  }
+
+  /**
+   * The host's own microphone, whichever it is now. Picking another one, a
+   * headset running flat or a voice effect puts a new microphone behind the same
+   * track, with no event the room passes on: the recording stayed on the old one
+   * and lost the host from there on (2027-01-01).
+   */
+  private followMine() {
+    const me = this.room.localParticipant;
+    const now = new Map<string, MediaStreamTrack>();
+    for (const pub of me.audioTrackPublications.values()) {
+      const t = pub.source === Track.Source.ScreenShareAudio ? null : pub.track?.mediaStreamTrack;
+      if (t) now.set(t.id, t);
+    }
+    for (const [id, s] of this.sources)
+      if (s.identity === me.identity && !now.has(id)) this.remove(id);
+    for (const t of now.values()) this.add(t, me);
   }
 
   /** How long it has run, in ms. */

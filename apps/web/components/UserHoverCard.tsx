@@ -14,6 +14,7 @@ import StatusDot from "./office/StatusDot";
 import FavouriteSpots from "./office/FavouriteSpots";
 import { usePersonCard } from "./office/useOffice";
 import { isProHost } from "@/lib/officeFloors";
+import { useGoTo } from "@/lib/goTo";
 import FathomCard, { isFathomName } from "./office/FathomCard";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
@@ -138,6 +139,7 @@ function HoverFriendRow({
   /** Their place (lib/place.ts), linked from the hover. */
   place?: Place | null;
 }) {
+  const goTo = useGoTo();
   const [status, setStatus] = React.useState<string>("");
   const [busy, setBusy] = React.useState(false);
   React.useEffect(() => {
@@ -272,9 +274,7 @@ function HoverFriendRow({
           onClick={(e) => {
             e.stopPropagation();
             const rid = String(profile.currentRoomId);
-            window.location.href = profile.currentRoomIsLobby
-              ? `/lobby/${encodeURIComponent(rid)}`
-              : `/room/${encodeURIComponent(rid)}`;
+            goTo(`/${profile.currentRoomIsLobby ? "lobby" : "room"}/${encodeURIComponent(rid)}`);
           }}
           style={{
             ...chip,

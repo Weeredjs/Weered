@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useWeered, useRoomUsers, useRoomMsgs } from "../WeeredProvider";
 import BungieLinkPill from "../BungieLinkPill";
 import RoomHeader from "./RoomHeader";
@@ -9,6 +10,7 @@ import VocnTabLogo from "./VocnTabLogo";
 import RoomChatPanel from "../RoomChatPanel";
 import RoomStage, { StageMode } from "./RoomStage";
 import PreJoin from "./PreJoin";
+import DoorSays from "./DoorSays";
 import {
   ALL_MODULES,
   DEFAULT_ROOM_MODULES,
@@ -370,12 +372,21 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
     setVoicePrompt(true);
   }, [roomId]);
 
+  const router = useRouter();
   const selfSetRef = useRef(false);
+  /** Puts this on the room's stage, for everyone in it. Watching solo, it stays
+   *  on your own page: only the tabs did that, and closing your own view took
+   *  everyone else's away (2027-01-01). */
+  const shareStage = (mode: string | null, opts?: { url?: string; channel?: string; source?: string }) => {
+    if (soloRef.current) selfSetRef.current = false;
+    else w?.setModuleState?.(mode, opts);
+  };
 
   const serverModule = w?.moduleState;
   const prevServerModuleRef = useRef<any>(null);
 
   useEffect(() => {
+    if (soloViewing) return;
     if (selfSetRef.current) { selfSetRef.current = false; return; }
     if (JSON.stringify(serverModule) === JSON.stringify(prevServerModuleRef.current)) return;
     prevServerModuleRef.current = serverModule;
@@ -403,7 +414,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
     if (mode === "article" && serverModule.url) {
       setArticleUrl(serverModule.url);
     }
-  }, [serverModule]);
+  }, [serverModule, soloViewing]);
 
   useEffect(() => {
     function onModuleState(ev: any) {
@@ -466,7 +477,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
       const decoded = decodeURIComponent(art);
       setArticleUrl(decoded);
       selfSetRef.current = true;
-      w?.setModuleState?.("article", { url: decoded });
+      shareStage("article", { url: decoded });
       setStageMode("article");
     }
     const twitch = params.get("twitch");
@@ -575,7 +586,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
       if (open && stageMode !== null) {
         setStageMode(null);
         selfSetRef.current = true;
-        w?.setModuleState?.(null);
+        shareStage(null);
       }
       return;
     }
@@ -593,15 +604,14 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
     }
     setStageMode(newMode);
     selfSetRef.current = true;
-    if (soloViewing) return;
     if (newMode) {
       const opts: any = {};
       if (newMode === "twitch" && twitchChannel) opts.channel = twitchChannel;
       if (newMode === "chess" && chessSource) opts.source = chessSource;
       if (newMode === "browser" && browserUrl) opts.url = browserUrl;
-      w?.setModuleState?.(newMode, opts);
+      shareStage(newMode, opts);
     } else {
-      w?.setModuleState?.(null);
+      shareStage(null);
     }
   };
 
@@ -683,6 +693,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
   return (
     <div className="flex flex-col min-w-0" style={{ position: "relative", overflow: "hidden", height: "100%" }}>
 
+      <DoorSays status={String(joinStatus)} />
       {joinStatus === "knocking" && (
         <div style={{ position: "absolute", inset: 0, zIndex: 200, background: "rgba(10,10,18,0.92)", backdropFilter: "blur(12px)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 16 }}>
           <div style={{ width: 56, height: 56, borderRadius: "50%", background: "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 20%, transparent)", border: "2px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 50%, transparent)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, animation: "weered-pulse 2s ease-in-out infinite" }}>🚪</div>
@@ -717,15 +728,12 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
         lobbyLogo={lobbyContext?.logoUrl || w?.meta?.lobbyLogo || null}
         onPillClick={(id) => handleModuleClick(id as NonNullable<StageMode>)}
         onLeave={() => {
+          voice.disconnect();
           try { w?.leave?.(); } catch {}
           const lobbyId = lobbyContext?.id;
-          if (guestRoomId()) {
-            window.location.href = "/foyer/bye"; // a pass for this room alone: the floor isn't theirs
-          } else if (lobbyId) {
-            window.location.href = `/lobby/${encodeURIComponent(lobbyId)}`;
-          } else {
-            window.location.href = "/home";
-          }
+          if (guestRoomId()) window.location.href = "/foyer/bye"; // a pass for this room alone: the floor isn't theirs
+          // Inside the site: loading it afresh lost a recording still running here (RoomRecording.tsx).
+          else router.push(lobbyId ? `/lobby/${encodeURIComponent(lobbyId)}` : "/home");
         }}
       />
 
@@ -834,7 +842,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
                 return [me, ...wsUsers];
               }
               return wsUsers;
-            })()} onClose={() => { setStageMode(null); selfSetRef.current = true; w?.setModuleState?.(null); }} />
+            })()} onClose={() => { setStageMode(null); selfSetRef.current = true; shareStage(null); }} />
           </div>
         )}
 
@@ -851,13 +859,13 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
                     if (!u) return;
                     setBrowserUrl(safeUrl(u)); setBrowserInput(u);
                     selfSetRef.current = true;
-                    w?.setModuleState?.("browser", { url: u });
+                    shareStage("browser", { url: u });
                   }
                 }}
                 style={{ flex: 1, padding: "4px 8px", background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 6, color: "rgba(203,213,225,0.8)", fontSize: 11, outline: "none", fontFamily: "monospace" }}
               />
               <button onClick={() => window.open(safeUrl(browserUrl), "_blank")} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&#8599;</button>
-              <button onClick={() => { setStageMode(null); selfSetRef.current = true; w?.setModuleState?.(null); }} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&times;</button>
+              <button onClick={() => { setStageMode(null); selfSetRef.current = true; shareStage(null); }} aria-label="Close" style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&times;</button>
             </div>
             {(() => {
               const embedUrl = toEmbedUrl(browserUrl);
@@ -879,7 +887,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
         {stageActive && stageMode === "article" && articleUrl && (
           <ArticleReader
             url={articleUrl}
-            onClose={() => { setStageMode(null); setArticleUrl(""); selfSetRef.current = true; w?.setModuleState?.(null); }}
+            onClose={() => { setStageMode(null); setArticleUrl(""); selfSetRef.current = true; shareStage(null); }}
           />
         )}
 
@@ -897,7 +905,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
                       setTwitchChannel(ch);
                       setTwitchInput(ch);
                       selfSetRef.current = true;
-                      w?.setModuleState?.("twitch", { channel: ch });
+                      shareStage("twitch", { channel: ch });
                     }
                   }
                 }}
@@ -907,7 +915,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
               {twitchChannel && (
                 <a href={`https://www.twitch.tv/${twitchChannel}`} target="_blank" rel="noopener noreferrer" style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(145,70,255,0.15)", background: "rgba(145,70,255,0.08)", color: "rgba(216,180,254,0.7)", fontSize: 11, cursor: "pointer", textDecoration: "none" }}>↗ Twitch</a>
               )}
-              <button onClick={() => { setTwitchChannel(""); setTwitchInput(""); setStageMode(null); selfSetRef.current = true; w?.setModuleState?.(null); }} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&times;</button>
+              <button onClick={() => { setTwitchChannel(""); setTwitchInput(""); setStageMode(null); selfSetRef.current = true; shareStage(null); }} aria-label="Close" style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&times;</button>
             </div>
             {twitchChannel ? (
               <iframe
@@ -936,7 +944,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
                   const url = "https://lichess.org/tv/frame?theme=brown&bg=dark";
                   setChessSource(url); setChessInput(url);
                   selfSetRef.current = true;
-                  w?.setModuleState?.("chess", { source: url });
+                  shareStage("chess", { source: url });
                 }}
                 style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 25%, transparent)", background: chessSource.includes("/tv/") ? "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 18%, transparent)" : "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 6%, transparent)", color: "rgba(216,180,254,0.9)", fontSize: 11, cursor: "pointer", fontWeight: 600 }}
               >Lichess TV</button>
@@ -945,7 +953,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
                   const url = "https://lichess.org/training/frame?theme=brown&bg=dark";
                   setChessSource(url); setChessInput(url);
                   selfSetRef.current = true;
-                  w?.setModuleState?.("chess", { source: url });
+                  shareStage("chess", { source: url });
                 }}
                 style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 25%, transparent)", background: chessSource.includes("/training/") ? "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 18%, transparent)" : "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 6%, transparent)", color: "rgba(216,180,254,0.9)", fontSize: 11, cursor: "pointer", fontWeight: 600 }}
               >Daily Puzzle</button>
@@ -987,7 +995,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
                     }
                     setChessSource(url); setChessInput(url);
                     selfSetRef.current = true;
-                    w?.setModuleState?.("chess", { source: url });
+                    shareStage("chess", { source: url });
                   }
                 }}
                 placeholder="Paste a Lichess URL (game / study / broadcast)..."
@@ -996,7 +1004,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
               {safeChessUrl(chessSource) && (
                 <a href={safeChessUrl(chessSource).replace("/frame", "").replace("/embed/", "/").split("?")[0]} target="_blank" rel="noopener noreferrer" style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 18%, transparent)", background: "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 8%, transparent)", color: "rgba(216,180,254,0.8)", fontSize: 11, cursor: "pointer", textDecoration: "none" }}>↗ Lichess</a>
               )}
-              <button onClick={() => { setChessSource(""); setChessInput(""); setStageMode(null); selfSetRef.current = true; w?.setModuleState?.(null); }} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&times;</button>
+              <button onClick={() => { setChessSource(""); setChessInput(""); setStageMode(null); selfSetRef.current = true; shareStage(null); }} aria-label="Close" style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.04)", color: "rgba(148,163,184,0.6)", fontSize: 11, cursor: "pointer" }}>&times;</button>
             </div>
             {safeChessUrl(chessSource) ? (
               <iframe
@@ -1249,7 +1257,6 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
                   <button
                     onClick={toggleChatFullscreen}
                     title={chatFullscreen ? "Collapse chat (Esc)" : "Go fullscreen — room to breathe"}
-                    aria-label={chatFullscreen ? "Collapse chat" : "Go fullscreen"}
                     className="weered-chat-fullscreen-cta"
                     style={{
                       display: "inline-flex", alignItems: "center", gap: 6,
@@ -1356,7 +1363,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
             <div style={{ fontSize: 10, color: "rgba(134,239,172,0.7)", fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase" }}>Voice connected</div>
             <div style={{ fontSize: 12, color: "rgba(226,232,240,0.8)", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{voice.activeRoomId === roomId ? roomLabel : (w?.metaByRoom?.[voice.activeRoomId]?.name || voice.activeRoomId.replaceAll("-", " "))}</div>
           </div>
-          <button onClick={() => voice.toggleMute()} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.06)", color: "rgba(226,232,240,0.7)", fontSize: 11, cursor: "pointer" }}>
+          <button onClick={() => voice.toggleMute()} aria-label={voice.muted ? "Unmute" : "Mute"} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.06)", color: "rgba(226,232,240,0.7)", fontSize: 11, cursor: "pointer" }}>
             {voice.muted ? "🔇" : "🎙"}
           </button>
           <button onClick={() => voice.disconnect()} style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid rgba(239,68,68,0.2)", background: "rgba(239,68,68,0.1)", color: "#fca5a5", fontSize: 11, cursor: "pointer" }}>

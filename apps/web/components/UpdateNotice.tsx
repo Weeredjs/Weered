@@ -6,6 +6,8 @@
 // comes back into view, and every 15 minutes, this asks the server which build
 // it serves (app/build-info) and offers a reload when it has moved on.
 import { useEffect, useState } from "react";
+import { recordingAtRisk } from "@/lib/recordingHold";
+import { weeredToast } from "@/lib/toast";
 
 const MINE = process.env.NEXT_PUBLIC_BUILD || "dev";
 
@@ -63,7 +65,11 @@ export default function UpdateNotice() {
       A new version is ready
       <button
         type="button"
-        onClick={() => window.location.reload()}
+        onClick={() =>
+          recordingAtRisk()
+            ? weeredToast.warn("Stop your recording and save it first. Reloading would lose it.")
+            : window.location.reload()
+        }
         style={{
           padding: "6px 14px",
           borderRadius: 999,

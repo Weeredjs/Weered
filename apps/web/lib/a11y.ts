@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 
 /**
  * Keyboard activation for click-able non-button elements. Fires `fn` on Enter or
@@ -36,6 +36,39 @@ export function onVeil(close: () => void) {
     if (e.target === e.currentTarget) close();
     else e.stopPropagation();
   };
+}
+
+const TAKES_KEYS =
+  "a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled])";
+
+/**
+ * A box over the page has the keyboard while it's open: it goes to the box,
+ * which a screen reader then reads out, Tab stays inside it, and it goes back
+ * to where it was once the box closes. The box needs `tabIndex={-1}`.
+ */
+export function useBoxFocus(box: RefObject<HTMLElement | null>, open: boolean) {
+  useEffect(() => {
+    const el = box.current;
+    if (!open || !el) return;
+    const from = document.activeElement as HTMLElement | null;
+    if (!el.contains(from)) el.focus();
+    const onTab = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Tab") return;
+      const all = [...el.querySelectorAll<HTMLElement>(TAKES_KEYS)];
+      const at = all.indexOf(document.activeElement as HTMLElement);
+      const out = e.shiftKey ? at <= 0 : at === all.length - 1;
+      if (!out) return;
+      e.preventDefault();
+      all[e.shiftKey ? all.length - 1 : 0]?.focus();
+    };
+    el.addEventListener("keydown", onTab);
+    return () => {
+      el.removeEventListener("keydown", onTab);
+      // Not if they've gone somewhere else by themselves.
+      const at = document.activeElement;
+      if (from?.isConnected && (!at || at === document.body || el.contains(at))) from.focus();
+    };
+  }, [box, open]);
 }
 
 /** Escape closes it, for as long as it is open. */

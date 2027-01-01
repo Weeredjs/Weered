@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isChunkError, reloadForNewBuild } from "../lib/chunkReload";
+import { holdRecording, recordingRuns } from "../lib/recordingHold";
 
 // A page left open across a deploy asks for code the server no longer has.
 // Those errors reload once onto the new build; real crashes don't, and a reload
@@ -49,6 +50,18 @@ describe("reloadForNewBuild", () => {
     const reload = stub();
     expect(reloadForNewBuild()).toBe(true);
     expect(reloadForNewBuild()).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("never takes a recording with it, running or not saved yet", () => {
+    const reload = stub();
+    recordingRuns(true);
+    expect(reloadForNewBuild()).toBe(false);
+    recordingRuns(false);
+    holdRecording({} as any);
+    expect(reloadForNewBuild()).toBe(false);
+    holdRecording(null);
+    expect(reloadForNewBuild()).toBe(true);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 

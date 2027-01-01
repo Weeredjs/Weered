@@ -320,7 +320,7 @@ export default function ModeratorToolsPanel(props: { roomId?: string; title?: st
             opacity: !canTarget || isSelf ? 0.5 : 1,
           }}
         >
-          Mute
+          Mute chat
         </button>
 
         <button

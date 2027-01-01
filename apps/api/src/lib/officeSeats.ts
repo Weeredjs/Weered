@@ -12,6 +12,10 @@
 //   visit   when this meeting began and who has been in it. A visitor is sent
 //           the chat from there on, never an earlier client's; the owner is
 //           sent all of it
+//
+// Seats are kept in any other locked or password room too: at every deploy, and
+// whenever a laptop slept, everyone its host had let in was back at the door
+// (2027-01-01).
 import { isOfficeRoom } from "./officeRooms";
 import { isMyOfficeRoom, ownerOfOffice } from "./myOffice";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
@@ -51,6 +55,12 @@ export function holdSeat(roomId: string, userId: string, guest: boolean, now = D
   let m = seats.get(roomId);
   if (!m) seats.set(roomId, (m = new Map()));
   m.set(userId, { until: now + SEAT_MS, guest });
+}
+
+/** The same, in a room that isn't an office: nothing else waits on the seat. */
+export function keepSeat(roomId: string, userId: string, guest: boolean) {
+  holdSeat(roomId, userId, guest);
+  setTimeout(() => releaseIfLapsed(roomId, userId), SEAT_MS + 250).unref();
 }
 
 export function releaseSeat(roomId: string, userId: string) {
@@ -151,14 +161,19 @@ type Kept = {
   visits: { roomId: string; since: number; people: string[] }[];
 };
 
-/** Going down for a restart: note who was seated in an office. They had been
- *  let in, and used to find themselves knocking again mid-meeting. */
+/** A room people have to be let into: its door is locked, or it has a password. */
+export const hasDoor = (room: any): boolean => !!(room?.locked || room?.passwordHash);
+
+/** Going down for a restart: note who was seated in an office, or behind a
+ *  locked door. They had been let in, and used to find themselves knocking
+ *  again mid-meeting. */
 export function keepSeats(rooms: Map<string, any>, file = SEATS_FILE(), now = Date.now()) {
   const kept: Kept = { at: now, seats: [], visits: [] };
   for (const [roomId, room] of rooms) {
-    if (!isPrivateOffice(roomId)) continue;
+    const office = isPrivateOffice(roomId);
+    if (!office && !hasDoor(room)) continue;
     for (const [userId, u] of room.users || [])
-      if (isVisitor(roomId, { id: userId, isGuest: !!u?.isGuest }))
+      if (office ? isVisitor(roomId, { id: userId, isGuest: !!u?.isGuest }) : userId !== "operator")
         kept.seats.push({ roomId, userId, guest: !!u?.isGuest });
     const v = visits.get(roomId);
     if (v) kept.visits.push({ roomId, since: v.since, people: [...v.people] });

@@ -13,6 +13,7 @@ import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, 
 import { hotStore } from "./hotStore";
 import { setFloodFlag } from "@/lib/floodMode"; import { renameAuthor } from "@/lib/chatAuthor"; import { bellTick, unreadTick } from "@/lib/useUnreadIndicator";
 import { watchSession } from "@/lib/staleSession";
+import { roomGone } from "@/lib/roomGone";
 import { endSessionHere } from "@/lib/pushHere";
 import { holdChat, releaseChat, type HeldChat } from "@/lib/chatOutbox";
 import { plural } from "../lib/plural";
@@ -1004,32 +1005,15 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
       if (msg.type === "room:password:required") { setPasswordRoomId(String(msg.roomId || "")); setPasswordError(""); return; }
       if (msg.type === "room:password:wrong")    { setPasswordRoomId(String(msg.roomId || "")); setPasswordError(msg.locked ? "Too many wrong tries. Try again in ten minutes." : "Wrong password."); return; }
       if (msg.type === "room:denied")       { const rid = String(msg.roomId || ""); setDeniedByRoom(prev => ({ ...prev, [rid]: { reason: msg.reason, minLevel: msg.minLevel, minutes: msg.minutes } })); setStatusByRoom(prev => ({ ...prev, [rid]: "denied"   })); return; }
-      if (msg.type === "staff:kicked") {
+      if (msg.type === "room:closed" || msg.type === "room:deleted" || msg.type === "staff:kicked") {
         const rid = String(msg.roomId || "");
         if (rid) setStatusByRoom(prev => ({ ...prev, [rid]: "idle" }));
+        const gone = roomGone(msg.type, rid, window.location.pathname, String(msg.lobbyId || ""));
+        if (!gone) return;
         setActiveRoomId("");
         setJoinedRoomId("");
-        try { router.replace("/lobby"); } catch {}
-        return;
-      }
-      if (msg.type === "room:deleted") {
-        // Its lobby's staff deleted it (the client never heard this before).
-        const rid = String(msg.roomId || "");
-        if (rid) setStatusByRoom(prev => ({ ...prev, [rid]: "idle" }));
-        if (rid && window.location.pathname === `/room/${encodeURIComponent(rid)}`) {
-          weeredToast.warn("This room was deleted.");
-          setActiveRoomId("");
-          setJoinedRoomId("");
-          try { router.replace("/home"); } catch {}
-        }
-        return;
-      }
-      if (msg.type === "room:closed") {
-        const rid = String(msg.roomId || "");
-        if (rid) setStatusByRoom(prev => ({ ...prev, [rid]: "idle" }));
-        setActiveRoomId("");
-        setJoinedRoomId("");
-        try { router.replace("/lobby"); } catch {}
+        weeredToast.warn(gone.say, { duration: 6000 });
+        try { router.replace(gone.to); } catch {}
         return;
       }
       if (msg.type === "room:admitted") {
@@ -1099,13 +1083,6 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
           },
         }));
         try { window.dispatchEvent(new CustomEvent("weered:voice:state", { detail: { roomId: rid, mode: msg.mode, queue: msg.queue, speakers: msg.speakers } })); } catch {}
-        return;
-      }
-
-      if (msg.type === "voice:permission") {
-        const rid = String(msg.roomId || "");
-        const userId = String(msg.userId || "");
-        try { window.dispatchEvent(new CustomEvent("weered:voice:permission", { detail: { roomId: rid, userId } })); } catch {}
         return;
       }
 
@@ -1285,7 +1262,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function logout() {
-    await endSessionHere();
+    if (!(await endSessionHere())) return;
     try { localStorage.removeItem("weered_token"); localStorage.removeItem("weered_user"); localStorage.removeItem("weered:role"); document.documentElement.removeAttribute("data-weered-authed"); } catch {}
     try { window.location.assign("/"); return; } catch { router.replace("/"); } // a fresh page: the cookie is gone first
     setToken(""); setMe(null); setUsersByRoom({}); setMsgsByRoom({});

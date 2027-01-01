@@ -170,7 +170,8 @@ async function route(req: NextRequest) {
     const signedIn = !!req.cookies.get("weered_token")?.value;
     if (path === "/home" && !signedIn)
       return NextResponse.redirect(new URL("/", "https://replyall.group"), 307);
-    if (path === "/" || path === "/home")
+    // So is Weered's Town Square, for a member; anyone else has no such page (below).
+    if (path === "/" || path === "/home" || (signedIn && path === "/lobby"))
       return NextResponse.redirect(new URL("/lobby/commons", "https://replyall.group"), 307);
     // Weered's own public pages aren't Reply All's: no such page here.
     if (!signedIn && WEERED_ONLY.test(path)) {

@@ -70,6 +70,42 @@ describe("CallNote", () => {
     );
     expect(container.innerHTML).toBe("");
   });
+
+  it("says why a call didn't start, offers it again, and lets go once they move on", () => {
+    nav.path = "/room/r1";
+    const retry = vi.fn();
+    const giveUp = vi.fn();
+    const note = (trouble: string) => (
+      <CallNote
+        note=""
+        onClose={() => {}}
+        trouble={trouble}
+        onRetry={retry}
+        onGiveUp={giveUp}
+        away={false}
+        activeRoomId="r1"
+      />
+    );
+    const { container, rerender } = render(note("The call couldn't connect."));
+    expect(screen.getByRole("alert").textContent).toContain("The call couldn't connect.");
+    fireEvent.click(screen.getByText("Retry"));
+    expect(retry).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByLabelText("Dismiss"));
+    expect(giveUp).toHaveBeenCalledTimes(1);
+    nav.path = "/home";
+    rerender(note("The call couldn't connect."));
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("offers the sound when the browser is holding it, on any page", () => {
+    nav.path = "/home";
+    const hear = vi.fn();
+    render(
+      <CallNote note="" onClose={() => {}} held onHear={hear} away={false} activeRoomId="r1" />,
+    );
+    fireEvent.click(screen.getByText("Hear the call"));
+    expect(hear).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("the call says why, not just the console", () => {
@@ -77,7 +113,8 @@ describe("the call says why, not just the console", () => {
   it("a camera that won't start, a mic at join, and a mic at unmute all give a note", () => {
     expect(voice).toMatch(/Camera error:[^\n]*\n\s*noteFor\("cam", e\)/);
     expect(voice).toMatch(/Mic unavailable:[^\n]*\n\s*noteFor\("mic", e\)/);
-    expect(voice).toMatch(/if \(!open\) return;[\s\S]{0,160}noteFor\("mic", e\)/);
+    // Every way the mic opens or closes goes through the one place that says so.
+    expect(voice.match(/setMicrophoneEnabled\(/g)).toHaveLength(1);
     expect(voice).toMatch(/<CallNote/);
   });
   it("the foyer and the pre-join card use the same list", () => {
