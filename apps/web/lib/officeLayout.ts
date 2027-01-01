@@ -1,9 +1,13 @@
-// How a visitor lays out the landing floor's board. A few arrangements, picked
-// from Customize and kept in this browser. <html data-office-layout> carries
-// the choice; the board's grid answers to it (components/office/floorCss.ts).
+// How someone lays out the landing floor's board. A few arrangements, picked
+// from Customize. A member's pick is on their account with the rest of their
+// look, the same on every device they use; a visitor's is in this browser.
+// <html data-office-layout> carries the choice; the board's grid answers to it
+// (components/office/floorCss.ts).
 //
 // A newcomer gets the news, with the insurers' sign-ins, the renewal math and
 // the building a button each under it.
+import { hasAccount } from "./hasAccount";
+import { PREFS_EVENT, readUiPrefs, saveUiPrefsToAccount } from "./uiPrefs";
 
 export type OfficeLayout = { id: string; name: string; note: string };
 
@@ -25,21 +29,48 @@ export const FIRST_LAYOUT = OFFICE_LAYOUTS[0].id;
 
 export function myLayout(): string {
   try {
-    const v = localStorage.getItem(KEY) || "";
+    const v = (hasAccount() ? readUiPrefs().officeLayout : localStorage.getItem(KEY)) || "";
     return IDS.has(v) ? v : FIRST_LAYOUT;
   } catch {
     return FIRST_LAYOUT;
   }
 }
 
-/** Put a layout on the page, and keep it when the visitor chose it. */
-export function applyLayout(id: string, keep = false): void {
-  const layout = IDS.has(id) ? id : FIRST_LAYOUT;
+/** Put a layout on the page. */
+export function applyLayout(id: string): void {
   try {
-    document.documentElement.setAttribute("data-office-layout", layout);
-    if (keep) localStorage.setItem(KEY, layout);
+    document.documentElement.setAttribute("data-office-layout", IDS.has(id) ? id : FIRST_LAYOUT);
     window.dispatchEvent(new Event(LAYOUT_CHANGED));
   } catch {}
+}
+
+/** Arrange the floor this person's way while it's on screen, and again when
+ *  their account brings what they picked on another device. Returns the undo. */
+export function followMyLayout(): () => void {
+  const arrange = () => applyLayout(myLayout());
+  arrange();
+  window.addEventListener(PREFS_EVENT, arrange);
+  return () => {
+    window.removeEventListener(PREFS_EVENT, arrange);
+    document.documentElement.removeAttribute("data-office-layout");
+  };
+}
+
+/** Keep the layout someone picked; false when their account didn't take it.
+ *  Picking the standard one is no pick, so they follow it when it changes: a
+ *  browser that had kept the old standard went on showing it after the news
+ *  took its place. */
+export async function keepLayout(id: string): Promise<boolean> {
+  const pick = IDS.has(id) && id !== FIRST_LAYOUT ? id : "none";
+  if (hasAccount()) {
+    if ((await saveUiPrefsToAccount({ officeLayout: pick })) !== "ok") return false;
+  } else {
+    try {
+      localStorage.setItem(KEY, pick);
+    } catch {}
+  }
+  applyLayout(myLayout());
+  return true;
 }
 
 /** A floor's width as the name its layout goes by (components/office/floorCss.ts):

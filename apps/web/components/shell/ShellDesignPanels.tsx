@@ -330,7 +330,7 @@ export function LayoutsTab({
       {commons && (
         <>
           <div style={label}>The middle of the Commons</div>
-          <LayoutPicker note="Kept in this browser. You'll see it when you close this panel." />
+          <LayoutPicker note="You'll see it when you close this panel." />
         </>
       )}
       <div style={{ fontSize: 12, opacity: 0.6, margin: "12px 0 2px", lineHeight: 1.45 }}>

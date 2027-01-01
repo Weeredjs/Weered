@@ -5,7 +5,14 @@
 // member (components/shell/ShellDesignPanels.tsx).
 
 import React, { useEffect, useState } from "react";
-import { FIRST_LAYOUT, OFFICE_LAYOUTS, applyLayout, myLayout } from "@/lib/officeLayout";
+import { hasAccount } from "@/lib/hasAccount";
+import {
+  FIRST_LAYOUT,
+  LAYOUT_CHANGED,
+  OFFICE_LAYOUTS,
+  keepLayout,
+  myLayout,
+} from "@/lib/officeLayout";
 
 /** A layout as a small diagram of what it puts on the floor. */
 function LayoutGlyph({ id }: { id: string }) {
@@ -57,9 +64,23 @@ function LayoutGlyph({ id }: { id: string }) {
 }
 
 /** The open floor's arrangements (lib/officeLayout.ts). */
-export default function LayoutPicker({ note = "Kept in this browser." }: { note?: string }) {
+export default function LayoutPicker({ note = "" }: { note?: string }) {
   const [mine, setMine] = useState(FIRST_LAYOUT);
-  useEffect(() => setMine(myLayout()), []);
+  const [member, setMember] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const read = () => setMine(myLayout());
+    read();
+    setMember(hasAccount());
+    window.addEventListener(LAYOUT_CHANGED, read);
+    return () => window.removeEventListener(LAYOUT_CHANGED, read);
+  }, []);
+  const pick = async (id: string) => {
+    setMine(id);
+    const kept = await keepLayout(id);
+    setFailed(!kept);
+    if (!kept) setMine(myLayout());
+  };
   return (
     <>
       {OFFICE_LAYOUTS.map((l) => (
@@ -68,10 +89,7 @@ export default function LayoutPicker({ note = "Kept in this browser." }: { note?
           type="button"
           className={`ofc-layout${mine === l.id ? " is-on" : ""}`}
           aria-pressed={mine === l.id}
-          onClick={() => {
-            setMine(l.id);
-            applyLayout(l.id, true);
-          }}
+          onClick={() => void pick(l.id)}
         >
           <LayoutGlyph id={l.id} />
           <span>
@@ -80,7 +98,11 @@ export default function LayoutPicker({ note = "Kept in this browser." }: { note?
           </span>
         </button>
       ))}
-      <div className="ofc-menu-note">{note}</div>
+      <div className="ofc-menu-note" role={failed ? "alert" : undefined}>
+        {failed
+          ? "That didn't save, so it's still as it was. Try again."
+          : `${member ? "Kept with your account, on every device." : "Kept in this browser."} ${note}`}
+      </div>
     </>
   );
 }

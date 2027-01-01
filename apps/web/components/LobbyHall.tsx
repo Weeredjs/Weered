@@ -15,7 +15,7 @@ import FrontDesk from "./office/FrontDesk";
 import FloorWork from "./office/FloorWork";
 import { Board, BoardDoors } from "./office/Atrium";
 import { useFloors } from "./office/useOffice";
-import { applyLayout, floorBand, myLayout } from "@/lib/officeLayout";
+import { floorBand, followMyLayout } from "@/lib/officeLayout";
 import { isProHost } from "@/lib/officeFloors";
 import { headCount } from "@/lib/people";
 
@@ -325,11 +325,10 @@ function OfficeFloorHall({
     if (!kind) return;
     const de = document.documentElement;
     de.setAttribute("data-office-floor", kind);
-    // The board is arranged the way this visitor left it.
-    if (kind === "commons") applyLayout(myLayout());
+    const unfollow = kind === "commons" ? followMyLayout() : null;
     return () => {
+      unfollow?.();
       de.removeAttribute("data-office-floor");
-      de.removeAttribute("data-office-layout");
     };
   }, [kind]);
 

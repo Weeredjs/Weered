@@ -56,6 +56,21 @@ describe("UiPrefsSync", () => {
     expect(document.documentElement.getAttribute("data-weered-shape")).toBe("square");
   });
 
+  it("takes it on a refresh too, and not each time a page opens", async () => {
+    const opened = vi.spyOn(performance, "getEntriesByType");
+    opened.mockReturnValue([{ type: "navigate" } as unknown as PerformanceEntry]);
+    await start();
+    account = { shape: "square", palette: "void" };
+    cleanup();
+    render(<UiPrefsSync />);
+    expect(asked).toBe(1);
+    cleanup();
+    opened.mockReturnValue([{ type: "reload" } as unknown as PerformanceEntry]);
+    render(<UiPrefsSync />);
+    await waitFor(() => expect(readUiPrefs().shape).toBe("square"));
+    expect(asked).toBe(2);
+  });
+
   it("leaves the page alone when nothing changed", async () => {
     await start();
     now += AGAIN_MS + 1;

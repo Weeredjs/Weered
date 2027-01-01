@@ -173,6 +173,9 @@ export type UiPrefs = {
   /** At the office: the member's own place in the menu ("Your brokerage", or
    *  their association), named by them, and the floor it opens. */
   officeHome?: { label: string; floor: string };
+  /** At the office: how the member lays out the Commons, by the arrangement's
+   *  id, or "none" for the standard one (web lib/officeLayout.ts). */
+  officeLayout?: string;
   setup?: "done" | "skipped";
   setupAt?: string;
   interests?: (typeof UI_INTERESTS)[number][];
@@ -397,6 +400,8 @@ export function sanitizeUiPrefs(raw: unknown): UiPrefs {
       typeof home.floor === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(home.floor) ? home.floor : "";
     if (label && floor) out.officeHome = { label, floor };
   }
+  if (typeof src.officeLayout === "string" && /^[a-z0-9-]{1,40}$/.test(src.officeLayout))
+    out.officeLayout = src.officeLayout;
   const setup = oneOf(["done", "skipped"] as const, src.setup);
   if (setup) out.setup = setup;
   if (typeof src.setupAt === "string" && !Number.isNaN(Date.parse(src.setupAt)))

@@ -1,9 +1,9 @@
 "use client";
 
 // Lays the account's UI prefs (theme, colourway, corners, sidebar) over this
-// browser's, once per session and account, and again on coming back to the page
-// after a while: a phone's app stays open for days, and a look picked on the
-// computer never reached it. See lib/uiPrefs.ts.
+// browser's, once per session and account, and again on a refresh or on coming
+// back to the page after a while: a phone's app stays open for days, and a look
+// picked on the computer never reached it. See lib/uiPrefs.ts.
 import { useEffect } from "react";
 import { pullUiPrefs } from "../lib/uiPrefs";
 
@@ -17,6 +17,12 @@ const signedIn = (): string | null => {
   } catch {
     return null;
   }
+};
+
+/** Someone pressed refresh: they want what's newest. */
+const refreshed = (): boolean => {
+  const [nav] = performance.getEntriesByType?.("navigation") ?? [];
+  return (nav as PerformanceNavigationTiming | undefined)?.type === "reload";
 };
 
 export default function UiPrefsSync() {
@@ -34,15 +40,17 @@ export default function UiPrefsSync() {
   }, []);
 
   useEffect(() => {
+    let again = false;
     try {
       const id = signedIn();
       // Another account signing in during the session is pulled for too.
-      if (!id || sessionStorage.getItem(PULLED) === id) return;
+      again = sessionStorage.getItem(PULLED) === id;
+      if (!id || (again && !refreshed())) return;
       sessionStorage.setItem(PULLED, id);
     } catch {
       return;
     }
-    void pullUiPrefs();
+    void pullUiPrefs({ ifChanged: again });
   }, []);
   return null;
 }

@@ -3,8 +3,8 @@ import { onReplyAll } from "@/lib/officeFloors";
 
 // The building bar's own buttons: Customize and, for someone signed in, their
 // name with the way out. Each opens a small menu under it. A look and a layout
-// are the visitor's own and stay in their browser; a firm's floor wears the
-// firm's colours whatever the visitor chose (lib/officeLooks.ts).
+// are a member's own, on their account; a visitor's stay in their browser. A
+// firm's floor wears the firm's colours whatever anyone chose (lib/officeLooks.ts).
 
 import React, { useEffect, useRef, useState } from "react";
 import { OFFICE_LOOKS, isHex, keepMyLook, myLook } from "@/lib/officeLooks";
@@ -14,18 +14,9 @@ import WindowPicker from "./WindowPicker";
 import { saveOfficeColours } from "@/lib/shellDesign";
 import { useKeepOnScreen } from "@/lib/keepOnScreen";
 import { endSessionHere } from "@/lib/pushHere";
+import { hasAccount } from "@/lib/hasAccount";
 
 let colourSave = 0;
-
-/** Someone signed in to an account (not a guest) in this browser. */
-function signedIn(): boolean {
-  try {
-    const u = JSON.parse(localStorage.getItem("weered_user") || "null");
-    return !!(u && u.id && !u.isGuest);
-  } catch {
-    return false;
-  }
-}
 
 /** Tell the page the visitor's look changed (the floor decides what shows). */
 export const LOOK_EVENT = "office:look";
@@ -79,7 +70,7 @@ function LookPanel() {
     window.dispatchEvent(new CustomEvent(LOOK_EVENT));
     // A member keeps it on their account with the rest of their office look.
     // Once the picker is let go of: a colour dragged across saves once.
-    if (signedIn()) {
+    if (hasAccount()) {
       window.clearTimeout(colourSave);
       colourSave = window.setTimeout(() => void saveOfficeColours(look), 900);
     }
@@ -129,7 +120,7 @@ function LookPanel() {
       <div className="ofc-menu-note">
         {onSuite
           ? "This floor wears its firm's colours. Your look shows on the open floor."
-          : "Kept in this browser. A firm's own floor wears its firm's colours."}
+          : `${hasAccount() ? "Kept with your account." : "Kept in this browser."} A firm's own floor wears its firm's colours.`}
       </div>
       <WindowPicker />
     </>

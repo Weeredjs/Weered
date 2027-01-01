@@ -317,3 +317,13 @@ describe("a member's own place in the office's menu", () => {
     expect(sanitizeUiPrefs({ officeHome: "commons" }).officeHome).toBeUndefined();
   });
 });
+
+describe("how a member lays out the Commons", () => {
+  it("keeps an arrangement's id, or none, and leaves the rest of their look alone", () => {
+    const both = mergeUiPrefs({ palette: "ocean" }, { officeLayout: "board" });
+    expect(both).toEqual({ palette: "ocean", officeLayout: "board" });
+    expect(mergeUiPrefs(both, { officeLayout: "none" }).officeLayout).toBe("none");
+    expect(mergeUiPrefs(both, { officeLayout: "<b>" }).officeLayout).toBe("board");
+    expect(sanitizeUiPrefs({ officeLayout: ["board"] }).officeLayout).toBeUndefined();
+  });
+});
