@@ -2,6 +2,7 @@ import { prisma } from "./prisma";
 import { swallow } from "./logger";
 import { hostPassStands } from "./hostPass";
 import { peopleInCalls, removeFromAllVoice, removeFromVoice } from "./livekitAdmin";
+import { strayVisitors } from "./officeVisit";
 import { issuedBeforeCutoff } from "./sessionCutoff";
 import { rooms } from "./roomState";
 import { staffHere } from "./isStaffUser";
@@ -97,17 +98,28 @@ export async function sweepSessions({ sockets, isOfficeStaff }: Opts): Promise<v
     if (!still.has(id)) await removeFromAllVoice(id).catch(swallow);
 }
 
+/** An office's strays as the last sweep saw them, `<room>|<person>`. They go on
+ *  the second one: a page whose connection is on its way back (this server just
+ *  started again, a phone between two networks) keeps its call meanwhile. */
+let straysSeen = new Set<string>();
+
 /**
- * Who is in a call and has been banned since it began, from the site, the
- * lobby or the room. A ban puts them out as it is made (lib/putOut.ts); this
- * catches a call server that didn't answer just then, or a page that dialled
- * straight back in on a token it already had.
+ * Who is in a call and shouldn't be: banned since it began, from the site, the
+ * lobby or the room, kicked from the room a moment ago, or out of an office
+ * they were a visitor in. Each of those puts them out as it happens
+ * (lib/putOut.ts, lib/roomState.ts leaveRoom); this catches a call server that
+ * didn't answer just then, or a page that dialled straight back in on a token
+ * it already had.
  */
 export async function sweepCalls(): Promise<void> {
+  const before = straysSeen;
+  straysSeen = new Set();
   for (const { roomId, userIds } of await peopleInCalls()) {
     if (!userIds.length) continue;
-    const lobbyId = rooms.get(roomId)?.lobbyId || "";
-    const [gone, roomBans, lobbyBans] = await Promise.all([
+    const room = rooms.get(roomId);
+    const lobbyId = room?.lobbyId || "";
+    const kicked = userIds.filter((id) => (room?.kickedUntil?.get(id) ?? 0) > Date.now());
+    const [gone, roomBans, lobbyBans, strays] = await Promise.all([
       prisma.user.findMany({
         where: { id: { in: userIds }, OR: [{ banned: true }, { deletedAt: { not: null } }] },
         select: { id: true },
@@ -122,12 +134,19 @@ export async function sweepCalls(): Promise<void> {
             select: { userId: true },
           })
         : [],
+      strayVisitors(roomId, userIds),
     ]);
     const out = new Set([
       ...gone.map((u) => u.id),
       ...roomBans.map((b) => b.userId),
       ...lobbyBans.map((b) => b.userId),
+      ...kicked,
     ]);
+    for (const id of strays) {
+      const key = `${roomId}|${id}`;
+      straysSeen.add(key);
+      if (before.has(key)) out.add(id);
+    }
     const site = new Set(gone.map((u) => u.id));
     for (const id of out) {
       // Site staff may be where a lobby has shut its door, on its floors too.

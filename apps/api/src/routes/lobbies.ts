@@ -44,7 +44,7 @@ import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { officeListed, privacyOf } from "../lib/officeRoomAccess";
 import { isMyOfficeRoom } from "../lib/myOffice";
 import { buildingsOwn } from "../lib/officeFloors";
-import { namesOccupants } from "../lib/roomOccupants";
+import { shownOccupants } from "../lib/roomOccupants";
 import { leaveLobbyTournaments } from "../lib/tournamentBracket";
 
 type Opts = {
@@ -132,18 +132,13 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         _count: { select: { members: true } },
       },
     });
-    const list = officeListed(found, authFromHeader(req.headers.authorization));
+    const viewer = authFromHeader(req.headers.authorization);
+    const list = officeListed(found, viewer);
     const lastMsgByRoom = await lastMessageMap(list.map((r) => r.id));
     const out = list.map((r) => {
       const wsRoom = rooms.get(r.id);
-      const onlineUsers: { id: string; name: string; avatar?: string }[] = [];
       // A closed room shows how many are inside, never who (lib/roomOccupants).
-      if (wsRoom?.users && namesOccupants(r as any, wsRoom)) {
-        for (const [uid, u] of wsRoom.users) {
-          if (onlineUsers.length >= 4) break;
-          onlineUsers.push({ id: uid, name: u?.name || uid, avatar: u?.avatar || undefined });
-        }
-      }
+      const onlineUsers = shownOccupants(r as any, wsRoom, viewer);
       return {
         id: r.id,
         roomId: r.id,
@@ -334,18 +329,13 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
     // it from Ops.
     if (!lobby || lobby.deletedAt) return reply.code(404).send({ ok: false, error: "not_found" });
 
-    (lobby as any).rooms = officeListed(lobby.rooms, authFromHeader(req.headers.authorization));
+    const viewer = authFromHeader(req.headers.authorization);
+    (lobby as any).rooms = officeListed(lobby.rooms, viewer);
     const lastMsgByRoom = await lastMessageMap(lobby.rooms.map((r: any) => r.id));
     const enrichedRooms = lobby.rooms.map((r: any) => {
       const wsRoom = rooms.get(r.id);
-      const onlineUsers: { id: string; name: string; avatar?: string }[] = [];
       // A closed room shows how many are inside, never who (lib/roomOccupants).
-      if (wsRoom?.users && namesOccupants(r as any, wsRoom)) {
-        for (const [uid, u] of wsRoom.users) {
-          if (onlineUsers.length >= 4) break;
-          onlineUsers.push({ id: uid, name: u?.name || uid, avatar: u?.avatar || undefined });
-        }
-      }
+      const onlineUsers = shownOccupants(r, wsRoom, viewer);
       return {
         ...r,
         onlineCount: wsRoom?.users?.size ?? 0,

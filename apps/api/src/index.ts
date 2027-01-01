@@ -102,6 +102,7 @@ import { settleCheckouts } from "./lib/floorCheckout";
 import { runRetention } from "./lib/retention";
 import officeAuthRoutes from "./routes/officeAuth";
 import { guestMayEnter } from "./lib/guestScope";
+import { guestMaySend } from "./lib/guestAllow";
 import chessRoutes from "./routes/chess";
 import barRoutes from "./routes/bar";
 import startggRoutes from "./routes/startgg";
@@ -313,14 +314,8 @@ import { isMyOfficeRoom } from "./lib/myOffice";
 import { forgetRoomMaps } from "./lib/roomMaps";
 import { restoreOffices } from "./lib/officeRows";
 import { keptWhenIdle } from "./lib/roomKinds";
-import {
-  chatFor,
-  isPrivateOffice,
-  isVisitor,
-  keepSeats,
-  restoreSeats,
-  visitorArrives,
-} from "./lib/officeSeats";
+import { chatFor, keepSeats, restoreSeats } from "./lib/officeSeats";
+import { visitorSitsDown } from "./lib/officeVisit";
 import { withdrawKnock } from "./lib/knocks";
 import { issuedBeforeCutoff } from "./lib/sessionCutoff";
 import { registerSessionFences } from "./lib/sessionFence";
@@ -799,21 +794,8 @@ async function doJoin(ws: Sock, roomId: string) {
       // A paid member's background, with the banner it may use (lib/lookBg.ts).
       ...shownLookBg(ws.user as any),
     };
-    // A new client in an office: the questions and hands up of the last one go,
-    // and what was on the stage too unless the owner is in to see it.
-    if (
-      isPrivateOffice(roomId) &&
-      isVisitor(roomId, userEntry) &&
-      visitorArrives(roomId, room, ws.user.id)
-    ) {
-      (room as any).qa = undefined;
-      room.voiceQueue?.clear();
-      room.voiceSpeakers?.clear();
-      if (!room.users.size) {
-        room.activeModule = null;
-        room.ytState = null;
-      }
-    }
+    // A new client in an office: what the last meeting left in the room goes.
+    visitorSitsDown(roomId, room, userEntry);
     room.users.set(ws.user.id, userEntry);
     announcePresence(room, { type: "presence:join", roomId, user: userEntry });
     // A visitor seated in the walk-in office: the door closes behind them, so
@@ -1778,28 +1760,8 @@ async function main() {
         if (msg.type === "page:away") return notePutAway(ws, msg);
 
         if ((ws.user as any).guest) {
-          const gt = msg.type as string;
-          const guestAllowed =
-            gt === "presence:join" ||
-            gt === "presence:idle" ||
-            gt === "presence:leave" ||
-            gt === "rooms:list" ||
-            gt === "lobby:rooms" ||
-            gt === "room:list" ||
-            gt.startsWith("chat:") ||
-            gt.startsWith("voice:") ||
-            gt.startsWith("qa:") ||
-            gt === "reaction:toggle";
-          if (!guestAllowed) return;
-          if (
-            gt.startsWith("chat:") ||
-            gt.startsWith("voice:") ||
-            gt.startsWith("qa:") ||
-            gt === "reaction:toggle"
-          ) {
-            if (!ws.roomId) return;
-            if (msg.roomId && normalizeRoomId(String(msg.roomId)) !== ws.roomId) return;
-          }
+          const asked = msg.roomId ? normalizeRoomId(String(msg.roomId)) : "";
+          if (!guestMaySend(msg.type, asked, ws.roomId)) return;
         }
 
         // What makes the server work or fans out to a whole room gets a per-socket

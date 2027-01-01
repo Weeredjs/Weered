@@ -72,6 +72,15 @@ export async function endCall(roomName: string): Promise<void> {
   await c.deleteRoom(roomName).catch(swallow);
 }
 
+/** Who is in one room's call right now, as Weered ids. */
+export async function peopleInCall(roomName: string): Promise<string[]> {
+  const c = serviceClient();
+  if (!c || !roomName) return [];
+  // "No such room" is the common case: nobody is in the call.
+  const people = await c.listParticipants(roomName).catch(() => []);
+  return [...new Set(people.map((p) => userOf(p.identity)))].filter(Boolean);
+}
+
 /** Who is in which call right now, as Weered ids. */
 export async function peopleInCalls(): Promise<{ roomId: string; userIds: string[] }[]> {
   const c = serviceClient();

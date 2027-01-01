@@ -69,9 +69,14 @@ const OWN_NOTE = /^\/office\/board\/[A-Za-z0-9_-]{1,64}$/;
  * floorCalls.ts, which checks their pass is for that floor), and a booking or
  * the cancelling of one by its own key (routes/floorCalendar.ts, open to anyone
  * without a session too). A client on a pass was refused both bookings until
- * 2026-12-15.
+ * 2026-12-15, and until 2027-01-01 an event's RSVP (the same file) and the bell
+ * on the front desk (routes/frontDesk.ts, which checks the floor is theirs).
  */
-const FLOOR_SEND = /^\/floors\/(?:calendar\/cancel|[A-Za-z0-9_-]{1,64}\/(?:calls|calendar\/book))$/;
+const FLOOR_SEND = [
+  /^\/floors\/(?:calendar\/cancel|[A-Za-z0-9_-]{1,64}\/(?:calls|calendar\/book))$/,
+  /^\/events\/(?:rsvp\/cancel|[A-Za-z0-9_-]{1,64}\/rsvp)$/,
+  /^\/lobbies\/[A-Za-z0-9_-]{1,64}\/ring$/,
+];
 
 /**
  * A host pass (the office's advisor link: scripts/host-link.sh, GET
@@ -90,9 +95,31 @@ export function hostMayCall(path: string): boolean {
   );
 }
 
+/**
+ * The same over the live connection: a guest comes and goes, reads the lists,
+ * and talks in the room they're in. `rec:get` asks whether that room is being
+ * recorded. It was refused until 2027-01-01, so a guest's page waited out its
+ * four seconds for the answer before every call (lib/roomRecorder.ts, web).
+ */
+const SEND_ANYWHERE = new Set([
+  "presence:join",
+  "presence:idle",
+  "presence:leave",
+  "rooms:list",
+  "lobby:rooms",
+  "room:list",
+]);
+const SEND_IN_ROOM = /^(?:(?:chat|voice|qa):.*|reaction:toggle|rec:get)$/;
+
+/** `asked`: the room the message names, if it does; `here`: the one they're in. */
+export function guestMaySend(type: string, asked: string, here?: string | null): boolean {
+  if (SEND_ANYWHERE.has(type)) return true;
+  return SEND_IN_ROOM.test(type) && !!here && (!asked || asked === here);
+}
+
 export function guestMayCall(method: string, path: string, lobbyGuestRead: boolean): boolean {
   if (GUEST_ALLOWED_PATHS.has(path)) return true;
   if (String(method).toUpperCase() === "DELETE" && OWN_NOTE.test(path)) return true;
-  if (String(method).toUpperCase() === "POST" && FLOOR_SEND.test(path)) return true;
+  if (String(method).toUpperCase() === "POST" && FLOOR_SEND.some((r) => r.test(path))) return true;
   return lobbyGuestRead;
 }

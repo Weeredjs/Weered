@@ -3,10 +3,9 @@ import { isAIAvailable, OPERATOR_PRESENCE, roleOf } from "../lib/roomState";
 import { FATHOM_PRESENCE } from "../lib/fathomAgent";
 import { lobbyLevelOf } from "../lib/lobbyAccess";
 import { roleHere } from "../lib/floorStaff";
-import { isOfficeFloor } from "../lib/officeFloors";
-import { isPrivateOffice } from "../lib/officeSeats";
-import { ownerOfOffice } from "../lib/myOffice";
-import { namesOccupants } from "../lib/roomOccupants";
+import { everOfficeFloor, isOfficeFloor } from "../lib/officeFloors";
+import { floatingOfficeIds } from "../lib/myOffice";
+import { inTheirMeeting, isClientHere, namesOccupants } from "../lib/roomOccupants";
 
 // GET /lobbies/:lobbyId/presence: who is online in a lobby, for its member
 // sidebar and the home page counts. Split out of routes/lobbies.ts (the file
@@ -37,21 +36,27 @@ export function registerLobbyPresence(app: FastifyInstance, deps: Deps) {
     const seen = new Map<string, any>();
     // A client in someone's private office came in on a link and typed a name
     // at the door. That name is for the people in the meeting and the office's
-    // owner; everyone else gets a number (2026-12-28).
+    // owner; everyone else gets a number (2026-12-28). One with an account
+    // shows as online, but not where; and nobody is placed in an office its
+    // owner keeps off every list. On a Reply All floor the names themselves are
+    // for someone signed in: anyone else gets the number.
     const unnamed = new Set<string>();
+    const noNames = !viewer && everOfficeFloor(lobbyId);
+    const floating = floatingOfficeIds();
     for (const [, room] of rooms) {
       if (room.lobbyId !== lobbyId) continue;
-      const placeHidden =
+      const theirMeeting = inTheirMeeting(room.roomId, room, viewer);
+      const roomHidden =
         (Number(room.minLevel) || 0) > viewerLevel ||
-        !namesOccupants({ id: room.roomId, locked: room.locked }, room);
-      const theirMeeting =
-        !!viewer && (room.users.has(viewer.id) || ownerOfOffice(room.roomId) === viewer.id);
-      const countOnly = isPrivateOffice(room.roomId) && !theirMeeting;
+        !namesOccupants({ id: room.roomId, locked: room.locked }, room, viewer) ||
+        (!theirMeeting && floating.has(room.roomId));
       for (const [uid, u] of room.users) {
-        if (countOnly && u.isGuest) {
+        const client = !theirMeeting && isClientHere(room.roomId, room, uid, u);
+        if (noNames || (client && u.isGuest)) {
           unnamed.add(uid);
           continue;
         }
+        const placeHidden = roomHidden || client;
         if (!seen.has(uid)) {
           seen.set(uid, {
             id: uid,

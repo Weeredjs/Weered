@@ -4,7 +4,7 @@
 //   POST   /arsenal                       { name, data: base64 }  add one
 //   DELETE /arsenal/:id                   remove one of mine
 //   GET    /arsenal/file/:id?roomId=      the file, to its owner or someone in the room it's on screen in
-//   GET    /arsenal/screen?roomId=        what's on this room's screen
+//   GET    /arsenal/screen?roomId=        what's on this room's screen, and whether the asker runs the room
 //   POST   /arsenal/screen                { roomId, fileId | null }  put one of mine up, or take it down
 import type { FastifyInstance } from "fastify";
 import { log } from "../lib/logger";
@@ -123,8 +123,9 @@ export default async function arsenalRoutes(app: FastifyInstance, opts: Opts) {
   app.get("/arsenal/screen", async (req, reply) => {
     const u = anyone(req);
     const roomId = String((req.query as any)?.roomId || "").slice(0, 80);
-    if (!u || !inRoom(roomId, u.id)) return reply.send(screenFrame(roomId, null));
-    return reply.send(screenFrame(roomId, screenOf(roomId)));
+    const room = u ? inRoom(roomId, u.id) : null;
+    if (!u || !room) return reply.send(screenFrame(roomId, null));
+    return reply.send({ ...screenFrame(roomId, screenOf(roomId)), runs: isModOrOwner(room, u.id) });
   });
 
   app.post(

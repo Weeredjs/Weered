@@ -56,6 +56,8 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [screen, setScreen] = useState<Screen>({ open: false });
+  // Whoever runs the room may take anyone's file down.
+  const [runs, setRuns] = useState(false);
   const [small, setSmall] = useState(false);
   const [rows, setRows] = useState<string[][] | null>(null);
   const pick = useRef<HTMLInputElement | null>(null);
@@ -77,7 +79,11 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
         cache: "no-store",
       })
         .then((r) => r.json())
-        .then((j) => j && typeof j.open === "boolean" && setScreen(j))
+        .then((j) => {
+          if (!j || typeof j.open !== "boolean") return;
+          setScreen(j);
+          setRuns(!!j.runs);
+        })
         .catch(() => {});
     const t1 = window.setTimeout(ask, 1500);
     const t2 = window.setTimeout(ask, 5000);
@@ -258,7 +264,7 @@ export default function ArsenalLayer({ roomId }: { roomId: string }) {
             <button className="ars-btn" onClick={() => setSmall(true)}>
               Minimize
             </button>
-            {mine && (
+            {(mine || runs) && (
               <button className="ars-btn is-main" onClick={() => void putUp(null)}>
                 Take it down
               </button>

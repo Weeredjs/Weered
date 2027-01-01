@@ -71,6 +71,31 @@ export function heldGuests(roomId: string, now = Date.now()): number {
 }
 
 const visits = new Map<string, { since: number; people: Set<string>; emptyAt: number | null }>();
+/** When the meeting before the one under way ended, per office. */
+const endedBefore = new Map<string, number>();
+
+/** When the last meeting here ended, for what it left behind (lib/officeVisit.ts). 0: none. */
+export function lastMeetingEnded(roomId: string): number {
+  return endedBefore.get(roomId) ?? 0;
+}
+
+/**
+ * Someone new is about to sit down while a place is still being kept for the
+ * last client, whose connection dropped. With no other client in, this is the
+ * next meeting, not theirs: the kept places go. Whose they were.
+ */
+export function givenUpSeats(
+  roomId: string,
+  room: RoomLike,
+  userId: string,
+  now = Date.now(),
+): string[] {
+  if (visits.get(roomId)?.people.has(userId) || visitorsIn(roomId, room, userId) > 0) return [];
+  const gone: string[] = [];
+  for (const [id, s] of seats.get(roomId) || []) if (id !== userId && s.until > now) gone.push(id);
+  for (const id of gone) releaseSeat(roomId, id);
+  return gone;
+}
 
 /**
  * A visitor is about to sit down (call it before they're added to the room).
@@ -93,6 +118,7 @@ export function visitorArrives(
     v.emptyAt = null;
     return false;
   }
+  endedBefore.set(roomId, v ? (v.emptyAt ?? now) : 0);
   visits.set(roomId, { since: now, people: new Set([userId]), emptyAt: null });
   return true;
 }
@@ -172,4 +198,5 @@ function releaseIfLapsed(roomId: string, userId: string) {
 export function _resetSeats() {
   seats.clear();
   visits.clear();
+  endedBefore.clear();
 }

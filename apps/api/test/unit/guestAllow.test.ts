@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { guestMayCall, hostMayCall } from "../../src/lib/guestAllow";
+import { guestMayCall, guestMaySend, hostMayCall } from "../../src/lib/guestAllow";
 
 // Guest deny-by-default (index.ts). The office board joined the list on
 // 2026-11-12, after an end-to-end run on prod found visitors stopped at
@@ -27,15 +27,24 @@ describe("what a guest token may call", () => {
       expect(guestMayCall(m, p, false)).toBe(false);
   });
 
-  it("may ask a floor for a call, book a time and cancel it, and nothing else there", () => {
+  it("may ring, ask for a call, book or RSVP and take it back, and nothing else there", () => {
     for (const p of [
       "/floors/ravelstone/calls",
       "/floors/ravelstone/calendar/book",
       "/floors/calendar/cancel",
+      "/events/ev1/rsvp",
+      "/events/rsvp/cancel",
+      "/lobbies/ravelstone/ring",
     ])
       expect(guestMayCall("POST", p, false), p).toBe(true);
     for (const [m, p] of [
       ["DELETE", "/floors/ravelstone/calls"],
+      ["GET", "/lobbies/ravelstone/ring"],
+      ["POST", "/lobbies/ravelstone/ring/all"],
+      ["POST", "/lobbies/ravelstone/members"],
+      ["POST", "/events/ev1/invite"],
+      ["POST", "/events/ev1"],
+      ["DELETE", "/events/ev1/rsvp"],
       ["POST", "/floors/ravelstone/calls/offer"],
       ["POST", "/floors/ravelstone/calls/abc"],
       ["DELETE", "/floors/ravelstone/calls/abc"],
@@ -48,6 +57,28 @@ describe("what a guest token may call", () => {
 
   it("lets a lobby's guest read that lobby (GET), as before", () => {
     expect(guestMayCall("GET", "/lobbies/destiny2", true)).toBe(true);
+  });
+});
+
+describe("what a guest may send over the live connection", () => {
+  it("comes and goes, and reads the lists, from anywhere", () => {
+    for (const t of ["presence:join", "presence:leave", "presence:idle", "rooms:list"])
+      expect(guestMaySend(t, "", null), t).toBe(true);
+  });
+
+  it("talks in the room they're in, and asks whether it's being recorded", () => {
+    for (const t of ["chat:send", "voice:raise", "qa:ask", "reaction:toggle", "rec:get"]) {
+      expect(guestMaySend(t, "r1", "r1"), t).toBe(true);
+      expect(guestMaySend(t, "", "r1"), t).toBe(true);
+      // another room, or still at the door
+      expect(guestMaySend(t, "r2", "r1"), t).toBe(false);
+      expect(guestMaySend(t, "r1", null), t).toBe(false);
+    }
+  });
+
+  it("runs nothing", () => {
+    for (const t of ["rec:start", "rec:stop", "room:admit", "room:lock", "module:set", "dm:send"])
+      expect(guestMaySend(t, "r1", "r1"), t).toBe(false);
   });
 });
 
