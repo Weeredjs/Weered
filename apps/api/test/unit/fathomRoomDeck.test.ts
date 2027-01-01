@@ -10,13 +10,22 @@ vi.mock("../../src/lib/fathomLink", async (real) => ({
 }));
 
 import { answerFor, caseFrame, roomCase, setRoomCase } from "../../src/lib/fathomRooms";
-import { makeEmptyRoom, rooms } from "../../src/lib/roomState";
+import { announcePresence, makeEmptyRoom, rooms } from "../../src/lib/roomState";
 import fathomLinkRoutes from "../../src/routes/fathomLink";
 
 const ROOM = "deck-room";
 let room: any;
 let app: ReturnType<typeof Fastify>;
 const enter = (id: string) => room.users.set(id, { id, name: id.toUpperCase() });
+/** As the site does it: the room hears who came or went. */
+const walksIn = (id: string) => {
+  enter(id);
+  announcePresence(room, { type: "presence:join" });
+};
+const walksOut = (id: string) => {
+  room.users.delete(id);
+  announcePresence(room, { type: "presence:leave" });
+};
 const open = (audience: "client" | "team" = "client") =>
   setRoomCase(ROOM, {
     caseId: "c1",
@@ -90,14 +99,48 @@ describe("a client deck open in a room", () => {
     expect((await post("view", "late", {})).statusCode).toBe(403);
   });
 
-  it("doesn't ask about a colleague, or anyone let in at a locked door", async () => {
+  it("doesn't ask about a colleague", () => {
     open();
-    enter("colleague");
-    expect(frame("colleague").wait).toBe(false);
-    room.locked = true;
-    enter("knocked");
-    expect(frame("knocked")).toMatchObject({ client: "Harbour Foods", wait: false });
+    walksIn("colleague");
+    expect(frame("colleague")).toMatchObject({ client: "Harbour Foods", wait: false });
     expect(frame("broker").asking).toEqual([]);
+  });
+
+  it("asks about anyone else, however the door stood when they came in", async () => {
+    open();
+    walksIn("late");
+    room.locked = true; // the door shuts behind them
+    expect(frame("late")).toMatchObject({ client: "", caseId: "", wait: true });
+    expect((await post("view", "late", {})).statusCode).toBe(403);
+    walksIn("knocked"); // let in at a shut door
+    expect(frame("late").wait).toBe(true);
+    expect(frame("knocked")).toMatchObject({ client: "", wait: true });
+    expect((await post("view", "knocked", {})).statusCode).toBe(403);
+    expect(frame("broker").asking.map((a: any) => a.id)).toEqual(["late", "knocked"]);
+    answerFor(ROOM, "broker", "knocked", true);
+    expect((await post("view", "knocked", {})).statusCode).toBe(200);
+    expect((await post("view", "late", {})).statusCode).toBe(403);
+  });
+
+  it("keeps a no when the door is shut after it, and asks again if they come back", async () => {
+    open();
+    walksIn("late");
+    answerFor(ROOM, "broker", "late", false);
+    room.locked = true;
+    announcePresence(room, { type: "presence:join" }); // someone here went away and came back
+    expect((await post("view", "late", {})).statusCode).toBe(403);
+    expect(frame("broker").asking).toEqual([]);
+    walksOut("late");
+    walksIn("late");
+    expect(frame("late").wait).toBe(true);
+    expect(frame("broker").asking.map((a: any) => a.id)).toEqual(["late"]);
+  });
+
+  it("stays with the people it was shown to when their connection drops", () => {
+    open();
+    walksOut("client");
+    walksIn("client");
+    expect(frame("client")).toMatchObject({ client: "Harbour Foods", wait: false });
   });
 
   it("names a team view's client only to the case's own workspace", () => {

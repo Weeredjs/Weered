@@ -8,8 +8,8 @@
 //           and it comes back when they leave.
 //   client  the case's client deck, as the client's own link shows it, minted
 //           on the host's link for whoever is in the room when it's opened (the
-//           client too). Someone who walks in after that waits for the host's
-//           yes, one tap; anyone let in at a locked door has had it.
+//           client too). Anyone who comes in after that waits for the yes of
+//           the case's team, one tap, however they came in.
 //
 // Whoever isn't shown the case isn't told whose it is either.
 // Held in memory: a restart closes every case (they're reopened in a click).
@@ -52,15 +52,15 @@ const onTeam = (c: RoomCase, id: string, link = linkOf) =>
   id === c.hostId || link(id)?.tenantId === c.tenantId;
 
 /** Whether this person may see what's open here. */
-export function maySee(c: RoomCase, id: string, locked: boolean, link = linkOf): boolean {
-  return onTeam(c, id, link) || (c.audience === "client" && (locked || c.shown.has(id)));
+export function maySee(c: RoomCase, id: string, link = linkOf): boolean {
+  return onTeam(c, id, link) || (c.audience === "client" && c.shown.has(id));
 }
 
-/** Who walked in after the deck was opened and hasn't been answered yet. */
+/** Who came in after the deck was opened and hasn't been answered yet. */
 export function waitingOn(room: any, c: RoomCase, link = linkOf) {
   if (c.audience !== "client") return [];
   return presentIds(room)
-    .filter((id) => !maySee(c, id, !!room.locked, link) && !c.notNow.has(id))
+    .filter((id) => !maySee(c, id, link) && !c.notNow.has(id))
     .map((id) => ({ id, name: String(room.users.get(id)?.name || "Someone").slice(0, 60) }));
 }
 
@@ -68,7 +68,7 @@ export function waitingOn(room: any, c: RoomCase, link = linkOf) {
 export function caseFrame(roomId: string, c: RoomCase | null, viewerId: string, link = linkOf) {
   if (!c) return { type: "fathom:case", roomId, open: false };
   const room: any = rooms.get(roomId);
-  const sees = maySee(c, viewerId, !!room?.locked, link);
+  const sees = maySee(c, viewerId, link);
   return {
     type: "fathom:case",
     roomId,
@@ -99,7 +99,7 @@ export function setRoomCase(roomId: string, fresh: NewCase | null) {
   if (room) tell(room, c);
 }
 
-/** The case's team answers for someone who walked in. False when it isn't theirs to say. */
+/** The case's team answers for someone who came in. False when it isn't theirs to say. */
 export function answerFor(roomId: string, byId: string, userId: string, yes: boolean): boolean {
   const c = open.get(roomId);
   const room: any = rooms.get(roomId);
@@ -127,8 +127,6 @@ onPresenceChange((room: any) => {
     if (paused === c.paused) return;
     c.paused = paused;
   } else {
-    // Let in at a locked door, they keep it if the door is opened later.
-    if (room.locked) for (const id of ids) c.shown.add(id);
     for (const id of c.notNow) if (!ids.includes(id)) c.notNow.delete(id);
   }
   tell(room, c);

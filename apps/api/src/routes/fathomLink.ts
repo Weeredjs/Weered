@@ -488,8 +488,7 @@ export default async function fathomLinkRoutes(app: FastifyInstance, opts: Opts)
           return reply.code(409).send({ ok: false, error: "paused" });
         asUser = u.id;
       } else {
-        if (!maySee(c, u.id, !!room.locked))
-          return reply.code(403).send({ ok: false, error: "wait" });
+        if (!maySee(c, u.id)) return reply.code(403).send({ ok: false, error: "wait" });
         asUser = c.hostId;
       }
       const r = await fathomCall(asUser, "/api/replyall/views", {
