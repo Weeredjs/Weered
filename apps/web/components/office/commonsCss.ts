@@ -4,7 +4,7 @@
 export const OFFICE_COMMONS_CSS = `
 /* ============ THE COMMONS' TITLE BAND ============ */
 /* The name at the left, what's new at the right (CommonsNotices.tsx). */
-html[data-office-floor="commons"] .weered-hero-content{align-items:center!important;min-height:0!important;padding:12px 16px!important;gap:24px!important}
+html[data-office-floor="commons"] .weered-hero-content{align-items:center!important;min-height:0!important;padding:12px 16px!important;gap:24px!important;container-type:inline-size}
 .ofc-hello{flex:0 1 640px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 14px}
 .ofc-hello-line{grid-column:1;min-width:0}
 html[data-pro-host] .ofc-hello-line{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:4px 6px;cursor:pointer;
@@ -16,6 +16,19 @@ html[data-pro-host] .ofc-hello-all{grid-column:2;grid-row:1/span 2;padding:8px 1
   color:var(--o-d9b878);background:color-mix(in srgb,var(--o-c6a15b) 8%,transparent);border:1px solid color-mix(in srgb,var(--o-c6a15b) 42%,transparent)}
 html[data-pro-host] .ofc-hello-all:hover{background:color-mix(in srgb,var(--o-c6a15b) 16%,transparent)}
 html[data-pro-host] .ofc-hello-all:only-child{grid-column:1/-1;justify-self:end}
+/* On a wide screen the band can still be narrow, between the rails or beside
+   Customize. The name keeps its room: what's new gives way to it, down to the
+   button that has it all, and then to nothing. */
+@media (min-width:768px){
+  html[data-office-floor="commons"] .weered-hero-content > :first-child{min-width:300px!important}
+  @container (max-width:740px){
+    .ofc-hello{flex:none}
+    html[data-pro-host] .ofc-hello > .ofc-hello-line{display:none}}
+  @container (max-width:480px){
+    .ofc-hello{display:none}
+    html[data-office-floor="commons"] .weered-hero-content > :first-child{min-width:0!important}
+    html[data-office-floor="commons"] .weered-hero-logo{width:42px!important;height:42px!important}
+    html[data-office-floor="commons"] .weered-hero-name{font-size:26px!important}}}
 /* A phone: the name, and what's new under it; a press on one opens them all. */
 @media (max-width:767px){
   html[data-office-floor="commons"] .weered-hero-content{gap:8px!important;padding:10px 12px!important}
