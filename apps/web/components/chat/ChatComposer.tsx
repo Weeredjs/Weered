@@ -147,7 +147,9 @@ export function ChatComposer({
           <span style={{ fontSize: 11.5, color: "rgba(216,180,254,.9)" }}>
             {mediaElig?.banned
               ? "Media privileges are suspended."
-              : `Media privileges unlock at ${Number(mediaElig?.required ?? 100).toLocaleString()} rep. You’re ${Math.max(0, Number(mediaElig?.required ?? 100) - Number(mediaElig?.notoriety ?? 0)).toLocaleString()} away.`}
+              : mediaElig?.confirmEmail
+                ? "Confirm your email address first, then you can send pictures here."
+                : `Media privileges unlock at ${Number(mediaElig?.required ?? 100).toLocaleString()} rep. You’re ${Math.max(0, Number(mediaElig?.required ?? 100) - Number(mediaElig?.notoriety ?? 0)).toLocaleString()} away.`}
           </span>
         </div>
       )}

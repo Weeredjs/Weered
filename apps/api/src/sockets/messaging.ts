@@ -21,6 +21,7 @@ import { unsay, unsayInRoom } from "../lib/unsay";
 import { getOperatorUserId, isLooking } from "../lib/notifications";
 import { addToBacklog, unpinDeleted } from "../lib/roomBacklog";
 import { cleanEmoji, tally } from "../lib/reactions";
+import { pictureElsewhere } from "../lib/pictureRules";
 
 // Chat WS handlers extracted from the index.ts main message handler:
 // chat:pin/unpin/typing/send/edit/delete. Void async handler (dispatcher
@@ -218,7 +219,8 @@ export async function handleChat(ws: any, msg: any, opts: Opts): Promise<void> {
           att &&
           att.uploaderId === ws.user.id &&
           att.status === "ACTIVE" &&
-          Date.now() - new Date(att.createdAt).getTime() < 15 * 60_000
+          Date.now() - new Date(att.createdAt).getTime() < 15 * 60_000 &&
+          !(await pictureElsewhere(att.roomId, room.roomId))
         ) {
           attachment = chatAttachmentRef(att);
           if (!att.roomId)

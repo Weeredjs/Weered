@@ -416,7 +416,10 @@ export default function LobbyChatPanel(
 
   const fetchElig = React.useCallback(async () => {
     try {
-      const r = await fetch(`${API}/chat/media/eligibility`, { headers: { ...authHeadersChat() } });
+      const r = await fetch(
+        `${API}/chat/media/eligibility?room=${encodeURIComponent(effectiveRoomId)}`,
+        { headers: { ...authHeadersChat() } },
+      );
       const j = await r.json();
       if (j?.ok) {
         setMediaElig(j);
@@ -424,7 +427,8 @@ export default function LobbyChatPanel(
       }
     } catch {}
     return null;
-  }, []);
+  }, [effectiveRoomId]);
+  React.useEffect(() => setMediaElig(null), [effectiveRoomId]); // each chat has its own rule
 
   const handleFile = React.useCallback(
     async (file: File) => {
@@ -459,6 +463,7 @@ export default function LobbyChatPanel(
               allowed: false,
               notoriety: j.notoriety,
               required: j.required,
+              confirmEmail: !!j.confirmEmail,
             }));
             setLockOpen(true);
           } else if (j?.error === "media_banned")
@@ -471,7 +476,7 @@ export default function LobbyChatPanel(
         }
         setPendingAtt(j.attachment as ChatAtt);
         try {
-          if (!localStorage.getItem("weered:media:welcomed")) {
+          if (!isProHost() && !localStorage.getItem("weered:media:welcomed")) {
             localStorage.setItem("weered:media:welcomed", "1");
             weeredToast.success(
               "The Operator: You\u2019ve earned media privileges. Post like you\u2019ve got something to lose.",

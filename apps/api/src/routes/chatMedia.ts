@@ -10,6 +10,8 @@ import crypto from "crypto";
 import { dHash, hamming, screenImage } from "../lib/imageModeration";
 import { diskLow, takeUpload } from "../lib/diskRoom";
 import { takesFile } from "../lib/bigBody";
+import { roomOnFloor } from "../lib/pictureRules";
+import { verifiedEmailOf } from "./floorAffiliation";
 
 // Chat image attachments. Gated by notoriety/tier, re-encoded to WebP
 // (strips EXIF + kills polyglots), perceptual-hashed against a permanent
@@ -64,7 +66,8 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
       })
       .catch(swallow);
 
-  // Eligibility — the attach button asks this to render lock state.
+  // Eligibility — the attach button asks this to render lock state. ?room= is
+  // the chat it's for: a Reply All floor's has its own rule (lib/pictureRules.ts).
   app.get("/chat/media/eligibility", async (req, reply) => {
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ ok: false });
@@ -75,10 +78,16 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
     if (!user) return reply.code(401).send({ ok: false });
     const banned = user.mediaBannedUntil && new Date(user.mediaBannedUntil).getTime() > Date.now();
     const paid = PAID_TIERS.has(String(user.tier));
-    const allowed = !banned && (paid || user.notoriety >= MIN_NOTORIETY);
+    const earned = paid || user.notoriety >= MIN_NOTORIETY;
+    const floor =
+      !earned && (await roomOnFloor(String((req as any).query?.room || "").slice(0, 120)));
+    const proven = floor && !!(await verifiedEmailOf(u.id));
+    const allowed = !banned && (earned || proven);
     return reply.send({
       ok: true,
       allowed,
+      // On a floor, a confirmed e-mail is all it takes, and that's what's missing.
+      ...(floor && !proven ? { confirmEmail: true } : {}),
       banned: !!banned,
       bannedUntil: user.mediaBannedUntil || null,
       notoriety: user.notoriety,
@@ -109,15 +118,21 @@ export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) 
           .send({ ok: false, error: "media_banned", until: user.mediaBannedUntil });
       }
       const paid = PAID_TIERS.has(String(user.tier));
-      if (!paid && user.notoriety < MIN_NOTORIETY) {
-        return reply
-          .code(403)
-          .send({ ok: false, error: "locked", notoriety: user.notoriety, required: MIN_NOTORIETY });
-      }
-
       const body: any = (req as any).body || {};
       const dataUrl = String(body.image || "");
       const roomId = String(body.roomId || "").slice(0, 120);
+      if (!paid && user.notoriety < MIN_NOTORIETY) {
+        const floor = await roomOnFloor(roomId);
+        if (!floor || !(await verifiedEmailOf(u.id)))
+          return reply.code(403).send({
+            ok: false,
+            error: "locked",
+            notoriety: user.notoriety,
+            required: MIN_NOTORIETY,
+            ...(floor ? { confirmEmail: true } : {}),
+          });
+      }
+
       const m = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif|avif);base64,(.+)$/);
       if (!m) return reply.code(400).send({ ok: false, error: "bad_image" });
       let buf: Buffer;

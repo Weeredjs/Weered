@@ -99,7 +99,11 @@ export default function LobbyEvents({
         setFDesc("");
         await load();
       } else {
-        setErr(j?.error === "forbidden" ? "Community admins only." : "Couldn't post the event.");
+        setErr(
+          j?.error === "forbidden"
+            ? `${pro ? "Floor" : "Community"} admins only.`
+            : "Couldn't post the event.",
+        );
       }
     } catch {
       setErr("Couldn't post the event.");
@@ -135,7 +139,7 @@ export default function LobbyEvents({
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <input
               style={inputStyle}
-              placeholder="Event title: Seed night on The Outpost"
+              placeholder={`Event title: ${pro ? "Plan review for new clients" : "Seed night on The Outpost"}`}
               value={fTitle}
               maxLength={120}
               onChange={(e) => setFTitle(e.target.value)}
@@ -259,7 +263,7 @@ export default function LobbyEvents({
           title="Nothing on the calendar."
           hint={
             canPost
-              ? "Post the first one: a seed night, a fight night, an org op."
+              ? `Post the first one: ${pro ? "a lunch and learn, a webinar, a client call." : "a seed night, a fight night, an org op."}`
               : "When events drop they'll show up here."
           }
         />
