@@ -14,6 +14,7 @@ import { endLobbyTier } from "./lobbyTierEnd";
 import { STRIPE_LIVE_STATUSES } from "./stripeTier";
 import { endCall } from "./livekitAdmin";
 import { applyLobbyRank } from "./lobbyRankLive";
+import { giveRooms } from "./lobbyRooms";
 
 /**
  * Deleting a lobby.
@@ -68,6 +69,10 @@ function closeLiveRooms(lobbyId: string, by: string) {
     for (const s of [...room.sockets]) {
       send(s, { type: "room:closed", roomId: rid, by });
       leaveRoom(s);
+    }
+    for (const s of [...room.pending.values()].flatMap((set) => [...set])) {
+      send(s, { type: "room:closed", roomId: rid, by }); // still at its door
+      s.pendingRoomId = undefined;
     }
     rooms.delete(rid);
     void endCall(rid).catch(swallow); // the call is a connection of its own
@@ -343,6 +348,7 @@ export async function handOffLobbies(userId: string, name: string) {
       forgetWeeredHosts();
       applyLobbyRank(l.id, userId, 0);
       applyLobbyRank(l.id, heir.userId, 5);
+      await giveRooms(l.id, userId, heir.userId).catch(swallow);
       const paidFloor = await stopRenewal(l.id).catch(() => false);
       await logLobbyAudit({
         lobbyId: l.id,

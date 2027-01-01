@@ -240,6 +240,7 @@ import {
   publishStateToSocket,
   publishState,
   leaveRoom,
+  roomInUse,
   settleOfficeDoor,
   SQUARE_NAME,
   type Sock,
@@ -313,7 +314,8 @@ import { isOfficeRoom } from "./lib/officeRooms";
 import { isMyOfficeRoom } from "./lib/myOffice";
 import { forgetRoomMaps } from "./lib/roomMaps";
 import { restoreOffices } from "./lib/officeRows";
-import { keptWhenIdle } from "./lib/roomKinds";
+import { staysWhenIdle } from "./lib/lobbyRooms";
+import { newRoomRefusal } from "./lib/newRooms";
 import { chatFor, keepSeats, restoreSeats } from "./lib/officeSeats";
 import { visitorSitsDown } from "./lib/officeVisit";
 import { withdrawKnock } from "./lib/knocks";
@@ -548,36 +550,12 @@ async function isOfficeStaff(userId?: string): Promise<boolean> {
   }
 }
 
-// Joining an unused id is how a room (or a lobby's chat container) first comes
-// to exist, so it stays open, but not at socket speed: every new Room row lands
-// at the top of everyone's rooms:list. Per user, per rolling hour.
-const NEW_ROOMS_PER_HOUR = 30;
-const newRoomsByUser = new Map<string, number[]>();
-function mayCreateRoom(userId: string): boolean {
-  const now = Date.now();
-  const recent = (newRoomsByUser.get(userId) || []).filter((t) => now - t < 3_600_000);
-  const ok = recent.length < NEW_ROOMS_PER_HOUR;
-  if (ok) recent.push(now);
-  if (newRoomsByUser.size > 20_000) newRoomsByUser.clear();
-  newRoomsByUser.set(userId, recent);
-  return ok;
-}
-
-/** False only when this join would create a new room and the user is over the
- *  hourly limit. Called by every path that joins by id, before the room loads. */
-async function roomCreationAllowed(ws: Sock, roomId: string): Promise<boolean> {
-  if (rooms.has(roomId)) return true;
-  const row = await prisma.room
-    .findUnique({ where: { id: roomId }, select: { id: true } })
-    .catch(() => ({ id: roomId })); // a lookup error must not block a join
-  return !!row || mayCreateRoom(String(ws.user?.id || ""));
-}
-
 async function doJoin(ws: Sock, roomId: string) {
   roomId = normalizeRoomId(roomId);
   if (!roomId) return false;
-  if (!(await roomCreationAllowed(ws, roomId))) {
-    send(ws, { type: "room:denied", roomId, reason: "rate_limited" });
+  const noRoom = await newRoomRefusal(ws as any, roomId);
+  if (noRoom) {
+    send(ws, { type: "room:denied", roomId, reason: noRoom });
     return false;
   }
   // Staff chat (@ops, @admin-<lobby>): staff only, before the room is even
@@ -1799,7 +1777,7 @@ async function main() {
             publishState,
             leaveRoom,
             isOfficeStaff,
-            roomCreationAllowed,
+            newRoomRefusal,
           });
           return;
         }
@@ -2512,7 +2490,7 @@ async function main() {
         s.tableId,
       ).catch(swallow);
     }
-    keepSeats(rooms); // whoever was let into an office stays let in
+    keepSeats(rooms); // whoever was let in through a locked door stays let in
     await sayRestarting(wss); // pages come straight back (lib/restartNotice.ts)
     for (const [, ws] of binanceSubs) {
       try {
@@ -2541,63 +2519,26 @@ async function main() {
   }, 32_000);
   for (let i = 0; i < 5; i++) seedSyntheticActivity();
 
-  /** Was this lobby room made by the lobby's staff (its owner, level 3 and up,
-   *  or Weered staff)? Those rooms are the lobby's, and stay. */
-  async function madeByLobbyStaff(lobbyId: string, userId: string): Promise<boolean> {
-    try {
-      const lobby = await prisma.lobby.findUnique({
-        where: { id: lobbyId },
-        select: { ownerId: true },
-      });
-      if (lobby?.ownerId === userId) return true;
-      if (canAccessStaff(roleHere(await getGlobalRole(userId), userId, lobbyId) as any))
-        return true;
-      const m = await prisma.lobbyMember.findUnique({
-        where: { lobbyId_userId: { lobbyId, userId } },
-        select: { roleLevel: true },
-      });
-      return (m?.roleLevel ?? 0) >= 3;
-    } catch {
-      return true; // when unsure, keep it
-    }
-  }
-
   setInterval(async () => {
     const now = Date.now();
     const toDelete: string[] = [];
+    const forget = (roomId: string) =>
+      [rooms, articleRoomMeta, _lobbyActivityAt].forEach((m) => m.delete(roomId));
 
     for (const [roomId, room] of rooms.entries()) {
       if (room.pinned) continue;
       if (roomId.startsWith("lobby:") || roomId === "lobby" || roomId === "@ops") continue;
-      if (room.users.size > 0 || room.sockets.size > 0) continue;
-      if (now - room.lastActiveAt < ROOM_TTL_MS) continue;
-      // A lobby's own chat (its id is the lobby's), its staff chat and the rooms
-      // its staff made belong to the lobby: idle, they leave memory and keep
-      // their rows and history (ensureRoomLoaded brings them back). A room a
-      // member opened still dissolves an hour after it empties, as before.
-      // Every lobby's chat history was being deleted after an idle hour (found
-      // 2026-10-31: destiny2, division2, helldivers2, mlb and poe held no
-      // messages at all).
-      const kept =
-        keptWhenIdle(roomId, room.lobbyId) ||
-        (!!room.lobbyId && !!room.ownerId && (await madeByLobbyStaff(room.lobbyId, room.ownerId)));
-      if (kept) {
-        rooms.delete(roomId);
-        articleRoomMeta.delete(roomId);
-        _lobbyActivityAt.delete(roomId);
-        continue;
-      }
-
-      toDelete.push(roomId);
+      if (roomInUse(room) || now - room.lastActiveAt < ROOM_TTL_MS) continue;
+      if (!(await staysWhenIdle(roomId, room))) toDelete.push(roomId);
+      // Someone may have come while the lobby was being asked about.
+      else if (!roomInUse(room)) forget(roomId);
     }
 
     for (const roomId of toDelete) {
       // Someone may have walked in while the others were being checked.
       const now = rooms.get(roomId);
-      if (now && (now.users.size > 0 || now.sockets.size > 0)) continue;
-      rooms.delete(roomId);
-      articleRoomMeta.delete(roomId);
-      _lobbyActivityAt.delete(roomId);
+      if (now && roomInUse(now)) continue;
+      forget(roomId);
       try {
         await prisma.room.delete({ where: { id: roomId } }).catch(swallow);
         await prisma.roomMessage.deleteMany({ where: { roomId } }).catch(swallow);

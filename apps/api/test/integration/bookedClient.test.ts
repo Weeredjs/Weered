@@ -13,6 +13,16 @@ const CAL = path.join(os.tmpdir(), `itest-bc-cal-${process.pid}.json`);
 vi.hoisted(() => {
   process.env.MY_OFFICES_FILE = `${process.env.TEMP || "/tmp"}/itest-bc-${process.pid}.json`;
 });
+const AFF = path.join(os.tmpdir(), `itest-bc-aff-${process.pid}.json`);
+process.env.FLOOR_AFFILIATIONS_FILE = AFF;
+const mail = vi.hoisted(() => ({ out: [] as any[], ok: true }));
+vi.mock("../../src/lib/email", async (original) => ({
+  ...(await original<object>()),
+  sendMail: async (m: any) => {
+    mail.out.push(m);
+    return mail.ok ? { ok: true, messageId: "t" } : { ok: false, error: "refused" };
+  },
+}));
 process.env.OFFICE_SUITES = `${FIRM}:brokerage,${OTHER}:brokerage`;
 process.env.OFFICE_FLOORS_FILE = path.join(os.tmpdir(), `itest-bc-f-${process.pid}.json`);
 process.env.FLOOR_CALENDARS_FILE = CAL;
@@ -29,6 +39,8 @@ import { buildTestApp } from "../helpers/buildTestApp";
 
 const JWT_SECRET = "weered-integration-test-secret";
 const OFFICE = "my-00bb11cc22dd";
+const DESK = "my-00bb11cc22ee"; // a colleague's
+const COLLEAGUE = `itest-bc-${stamp}@firm.example`;
 const MIN = 60_000;
 const soon = new Date(Date.now() + 20 * MIN).toISOString();
 const later = new Date(Date.now() + 3 * 24 * 60 * MIN).toISOString();
@@ -84,15 +96,21 @@ async function come(inviteToken: string, name = "Pat Client", token = "") {
 }
 const open = (token: string, as_ = "") =>
   app.inject({ method: "GET", url: `/invites/${token}`, headers: as(as_) });
-const told = () =>
+const told = (who = "owner") =>
   prisma.notification.findMany({
-    where: { userId: ids.owner, title: { contains: "is here for" } },
+    where: { userId: ids[who], title: { contains: "is here for" } },
   });
+/** The calendar says who it's for. */
+const calendarFor = (hostName: string, hostEmail: string) => {
+  const c = JSON.parse(fs.readFileSync(CAL, "utf8"));
+  Object.assign(c.floors[FIRM], { hostName, hostEmail });
+  fs.writeFileSync(CAL, JSON.stringify(c));
+};
 const uses = async (token: string) =>
   (await prisma.invite.findUnique({ where: { token }, select: { uses: true } }))!.uses;
 
 beforeAll(async () => {
-  for (const k of ["owner", "member"])
+  for (const k of ["owner", "member", "sam"])
     ids[k] = (
       await prisma.user.create({
         data: { usernameKey: `itest_bc_${k}_${stamp}`, name: k },
@@ -117,6 +135,31 @@ beforeAll(async () => {
     at: 0,
     door: "knock",
   } as any);
+  // A colleague on the firm's list, with the same address proven at sign-in.
+  await prisma.user.update({
+    where: { id: ids.sam },
+    data: { email: COLLEAGUE, googleId: `itest-bc-${stamp}` },
+  });
+  fs.writeFileSync(
+    AFF,
+    JSON.stringify({
+      floors: {
+        [FIRM]: {
+          domains: [],
+          people: { [ids.sam]: { status: "approved", via: "owner", name: "Sam", at: "" } },
+        },
+      },
+    }),
+  );
+  saveOffice(ids.sam, {
+    roomId: DESK,
+    lobbyId: FIRM,
+    pinned: true,
+    mode: "auto",
+    text: "",
+    at: 0,
+    door: "knock",
+  } as any);
   const cal = (bookings: object[]) => ({
     open: true,
     hostName: "Jordan Lake",
@@ -127,13 +170,22 @@ beforeAll(async () => {
   fs.writeFileSync(
     CAL,
     JSON.stringify({
-      floors: { [FIRM]: cal([booking("b-soon", soon), booking("b-later", later)]) },
+      floors: {
+        [FIRM]: cal([
+          booking("b-soon", soon),
+          booking("b-later", later),
+          booking("b-sam", soon),
+          booking("b-out", soon),
+        ]),
+      },
       rsvps: {},
       invited: {},
     }),
   );
   links.soon = await link("booking b-soon");
   links.later = await link("booking b-later");
+  links.sam = await link("booking b-sam");
+  links.out = await link("booking b-out");
   links.person = await link("For: Sam", { createdBy: ids.owner, maxUses: 2 });
   links.short = await link("Meeting: quick one", {
     createdBy: ids.owner,
@@ -164,7 +216,7 @@ afterAll(async () => {
   await prisma.user
     .deleteMany({ where: { isGuest: true, name: { in: ["Pat Client", "Sam Client"] } } })
     .catch(() => {});
-  for (const f of [CAL, process.env.MY_OFFICES_FILE!, process.env.OFFICE_FLOORS_FILE!])
+  for (const f of [CAL, AFF, process.env.MY_OFFICES_FILE!, process.env.OFFICE_FLOORS_FILE!])
     fs.rmSync(f, { force: true });
   await prisma.$disconnect();
 });
@@ -194,6 +246,31 @@ describe("a client in on their booking's link", () => {
   it("isn't announced days early", async () => {
     const r = await come(links.later);
     expect(r.j.booked).toMatchObject({ with: "Jordan Lake", told: false });
+    expect(await told()).toHaveLength(1);
+  });
+
+  it("goes to the colleague the calendar is for, at their own door", async () => {
+    calendarFor("Sam Reid", COLLEAGUE.toUpperCase());
+    const r = await come(links.sam);
+    expect(r.j.booked).toMatchObject({ with: "Sam Reid", room: DESK, told: true, byMail: false });
+    const notes = await told("sam");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({ actionUrl: `/room/${DESK}` });
+    expect(await told()).toHaveLength(1); // the owner isn't who they came to see
+  });
+
+  it("writes to an address nobody on the floor has, and says so only when it went", async () => {
+    calendarFor("The front office", "front@firm.example");
+    mail.ok = false;
+    expect((await come(links.out)).j.booked).toMatchObject({ room: null, told: false });
+    mail.ok = true;
+    const r = await come(links.out);
+    expect(r.j.booked).toMatchObject({ room: null, told: true, byMail: true });
+    expect(mail.out.at(-1)).toMatchObject({ to: "front@firm.example" });
+    expect(mail.out.at(-1).subject).toContain("Pat Client is here for");
+    const sent = mail.out.length;
+    expect((await come(links.out)).j.booked.told).toBe(true); // once in a while, not each time
+    expect(mail.out).toHaveLength(sent);
     expect(await told()).toHaveLength(1);
   });
 });

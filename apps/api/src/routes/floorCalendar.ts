@@ -426,6 +426,7 @@ export async function eventChanged(
   const list = c.rsvps[before.id] || [];
   const tz = c.floors[f.id]?.settings?.tz;
   const on = after?.status === "PUBLISHED";
+  const done = after?.status === "COMPLETED";
   const moved = !!after && after.startsAt.getTime() !== before.startsAt.getTime();
   const longer = !!after && evEnd(after).getTime() !== evEnd(before).getTime();
   if (on && !moved && !longer) return;
@@ -445,6 +446,9 @@ export async function eventChanged(
       delete c.invited[before.id];
       writeCal(c);
     }
+    // It was held: pressing Complete told everyone who came that it was
+    // cancelled, and shut their links with people still in the room.
+    if (done) return;
     if (passes.length) await prisma.invite.deleteMany({ where: { token: { in: passes } } });
     if (evEnd(before).getTime() < Date.now()) return;
   }
@@ -783,15 +787,24 @@ export default async function floorCalendarRoutes(app: FastifyInstance, opts: Op
     },
   );
 
-  app.delete("/events/:id/rsvp", async (req, reply) => {
-    const u = userOf(req);
-    if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
-    const id = String((req.params as any).id || "");
-    const c = readCal();
-    c.rsvps[id] = (c.rsvps[id] || []).filter((r) => r.userId !== u.id);
-    writeCal(c);
-    return reply.send({ ok: true, count: c.rsvps[id].length });
-  });
+  app.delete(
+    "/events/:id/rsvp",
+    { config: { rateLimit: { max: 30, timeWindow: "1 hour" } } },
+    async (req, reply) => {
+      const u = userOf(req);
+      if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
+      const id = String((req.params as any).id || "");
+      const c = readCal();
+      const list = Object.hasOwn(c.rsvps, id) ? c.rsvps[id] : [];
+      const others = list.filter((r) => r.userId !== u.id);
+      // Not on it: nothing changes, and nothing is written.
+      if (others.length < list.length) {
+        c.rsvps[id] = others;
+        writeCal(c);
+      }
+      return reply.send({ ok: true, count: others.length });
+    },
+  );
 
   app.post(
     "/events/rsvp/cancel",

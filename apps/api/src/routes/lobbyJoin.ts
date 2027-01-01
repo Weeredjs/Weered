@@ -16,6 +16,7 @@ import { endLobbyTier } from "../lib/lobbyTierEnd";
 import { grantLobbyTier, liveTierSub } from "../lib/lobbyTierGrant";
 import { swallow } from "../lib/logger";
 import { applyLobbyRank } from "../lib/lobbyRankLive";
+import { stoppedRunning } from "../lib/lobbyRooms";
 
 /** Lobby passwords are kept like any other password: hashed, so nobody can
  *  read one back. One saved before that, still in the clear, is checked as it
@@ -262,6 +263,8 @@ export function registerLobbyJoin(
 
       // Out of the rooms that need a rank here, the staff chat among them.
       applyLobbyRank(lobbyId, u.id, 0);
+
+      await stoppedRunning(lobbyId, u.id, member.roleLevel);
 
       // Stripe stops billing at the period's end; its webhook ends the tier.
       await endLobbyTier(lobbyId, u.id);

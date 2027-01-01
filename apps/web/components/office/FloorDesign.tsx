@@ -256,14 +256,17 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
       if (!h.ok) return fail(h.j.message || "The front desk's line wasn't saved.");
       setHost(next);
     }
+    const missed: string[] = [];
     for (const r of rooms) {
       if (r.description === was.current.rooms[r.id]) continue;
       const p = await call(`/rooms/${encodeURIComponent(r.id)}`, "PATCH", {
         description: r.description,
       });
-      if (!p.ok) return fail(`"${r.name}" wasn't saved.`);
-      was.current.rooms[r.id] = r.description;
+      if (p.ok) was.current.rooms[r.id] = r.description;
+      else missed.push(`"${r.name}"`);
     }
+    if (missed.length)
+      return fail(`Saved, except what ${missed.join(" and ")} is for. Press Save to try again.`);
     setBusy(false);
     setNote("Saved. Reloading the floor…");
     // The whole floor is drawn from these, so it is loaded fresh.

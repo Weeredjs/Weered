@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { isStaffRoomId } from "./staffRooms";
 import { isMyOfficeRoom } from "./myOffice";
+import { buildingsOwn } from "./officeFloors";
 
 /**
  * What a room is, from its id. A lobby's own chat is stored as a nameless room
@@ -19,11 +20,17 @@ export function roomKind(id: string, isLobby: boolean): RoomKind {
 }
 
 /** Rooms the hourly clean-up of empty rooms (index.ts) only drops from memory: a
- *  lobby's own chat, its staff chat, and a member's own office, which is theirs
- *  whether anyone is in it or not (it deleted two of three, found 2026-12-22). */
+ *  lobby's own chat, its staff chat, a member's own office, which is theirs
+ *  whether anyone is in it or not (it deleted two of three, found 2026-12-22),
+ *  and a room on a firm's floor or the Commons, which lasts until it's closed: a
+ *  meeting set up for tomorrow was gone within the hour, and so was the chat of
+ *  one that had ended (2027-01-01). */
 export function keptWhenIdle(roomId: string, lobbyId?: string | null): boolean {
   return (
-    (!!lobbyId && lobbyId === roomId) || roomId.startsWith("@admin-") || isMyOfficeRoom(roomId)
+    (!!lobbyId && lobbyId === roomId) ||
+    roomId.startsWith("@admin-") ||
+    isMyOfficeRoom(roomId) ||
+    buildingsOwn(lobbyId)
   );
 }
 

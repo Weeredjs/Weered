@@ -226,7 +226,7 @@ export async function createNotification(opts: {
   site?: string;
   /** False when the caller sends its own push for it. */
   push?: boolean;
-}) {
+}): Promise<boolean> {
   try {
     // Someone they blocked, or who blocked them, never reaches their bell:
     // here, once, for every kind (requests, invites, replies, mentions). What
@@ -237,7 +237,7 @@ export async function createNotification(opts: {
       opts.type !== "SYSTEM" &&
       (await blockedEitherWay(opts.userId, opts.actorId))
     )
-      return;
+      return false;
     const notif = await prisma.notification.create({
       data: {
         userId: opts.userId,
@@ -290,7 +290,9 @@ export async function createNotification(opts: {
         opts.site,
       ).catch(swallow);
     }
+    return true;
   } catch (e) {
     log.error("[notification] create failed", e);
+    return false;
   }
 }

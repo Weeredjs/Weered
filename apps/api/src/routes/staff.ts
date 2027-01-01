@@ -1,4 +1,4 @@
-import { log, swallow } from "../lib/logger";
+import { swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { accountCount } from "../lib/registration";
@@ -6,7 +6,8 @@ import { paidThroughStripe, setPlanByHand } from "../lib/stripeTier";
 import { endAllBillingFor } from "../lib/lobbyTierEnd";
 import { mayActOn, mayGiveRole } from "../lib/roleLadder";
 import { isProtectedRoom } from "../lib/roomKinds";
-import { floorKeeps } from "../lib/officeKeeps";
+import { floorKeeps, officeKeeps } from "../lib/officeKeeps";
+import { isLobbyBanned } from "../lib/lobbyBanCache";
 import { unpinDeleted } from "../lib/roomBacklog";
 import { restoreOfficeRow } from "../lib/officeRows";
 import { roleHere } from "../lib/floorStaff";
@@ -283,12 +284,18 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     const rid = String((req.body as any)?.roomId || "");
     if (!rid) return reply.code(400).send({ ok: false, error: "roomId required" });
     const globalRole = await getGlobalRole(u.id);
-    if (await floorKeeps(rid, u.id, globalRole))
-      return reply.code(403).send({ ok: false, error: "office_room" });
+    const no = (error: string) =>
+      reply
+        .code(403)
+        .send({ ok: false, error, message: "Only whoever runs this room can do that." });
+    if (officeKeeps(rid, u.id, globalRole)) return no("office_room");
     const room = rooms.get(rid);
     if (!room) return reply.code(404).send({ ok: false, error: "room not found" });
-    if (!isModOrOwner(room, u.id, globalRole))
-      return reply.code(403).send({ ok: false, error: "forbidden" });
+    // Whoever runs the room, and on a Reply All floor that's never a Weered
+    // staff role (roleHere): floorKeeps, for the staff pages, turned everyone
+    // away here, the room's own owner too (2027-01-01).
+    if (!isModOrOwner(room, u.id, globalRole) || (await isLobbyBanned(room.lobbyId, u.id)))
+      return no("forbidden");
     room.msgs = [];
     room.pinnedMsgs?.clear();
     await prisma.roomMessage.deleteMany({ where: { roomId: rid } });
@@ -488,6 +495,8 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     const roomId = String((req as any).params?.roomId || "");
     const body: any = (req as any).body || {};
     const pinned = body.pinned !== false;
+    if (await floorKeeps(roomId, u.id, role))
+      return reply.code(403).send({ ok: false, error: "office_room" });
 
     // A room that isn't there can't be pinned (it said it was).
     const saved = await prisma.room
@@ -512,15 +521,15 @@ export default async function staffRoutes(app: FastifyInstance, opts: Opts) {
     const roomId = String((req as any).params?.roomId || "");
     const body: any = (req as any).body || {};
     const isEvent = body.isEvent !== false;
+    if (await floorKeeps(roomId, u.id, role))
+      return reply.code(403).send({ ok: false, error: "office_room" });
 
+    const saved = await prisma.room
+      .update({ where: { id: roomId }, data: { isEvent } })
+      .catch(() => null);
+    if (!saved) return reply.code(404).send({ ok: false, error: "not_found" });
     const room = rooms.get(roomId);
     if (room) room.isEvent = isEvent;
-
-    try {
-      await prisma.room.update({ where: { id: roomId }, data: { isEvent } });
-    } catch (e) {
-      log.error("[staff event] db update failed", e);
-    }
 
     await globalAudit(u.id, u.name, isEvent ? "room_event_on" : "room_event_off", roomId);
     return reply.send({ ok: true, isEvent });

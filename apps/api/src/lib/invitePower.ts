@@ -3,6 +3,7 @@ import { swallow } from "./logger";
 import { canAssignRoles, getGlobalRole } from "./lobbyAuth";
 import { roleHere } from "./floorStaff";
 import { lobbyLevelOf } from "./lobbyAccess";
+import { isLobbyBanned } from "./lobbyBanCache";
 import { gateOf, isPlaceId } from "../routes/places";
 
 /**
@@ -54,7 +55,8 @@ export async function canInvite(
       where: { id: targetId },
       select: { ownerId: true, lobbyId: true },
     });
-    if (!room) return false;
+    // Banned from its community, they let nobody into a room they made there.
+    if (!room || (await isLobbyBanned(room.lobbyId, userId))) return false;
     if (room.ownerId === userId) return true;
     return !!room.lobbyId && (await lobbyLevelOf(userId, room.lobbyId)) >= 3;
   }

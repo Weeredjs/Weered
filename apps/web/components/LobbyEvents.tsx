@@ -53,6 +53,7 @@ export default function LobbyEvents({
 }) {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [fTitle, setFTitle] = useState("");
   const [fDay, setFDay] = useState(0); // days from today
@@ -67,8 +68,9 @@ export default function LobbyEvents({
   const load = useCallback(async () => {
     const j = await apiFetch(
       `/lobbies/${encodeURIComponent(lobbyId)}/events?from=${encodeURIComponent(eventsSince())}`,
-    );
-    if (j.ok) setEvents(j.events.filter((e: EventItem) => e.status === "PUBLISHED"));
+    ).catch(() => null);
+    if (j?.ok) setEvents(j.events.filter((e: EventItem) => e.status === "PUBLISHED"));
+    setFailed(!j?.ok);
     setLoading(false);
   }, [lobbyId]);
 
@@ -260,11 +262,13 @@ export default function LobbyEvents({
       >
         {postBar}
         <EmptyState
-          title="Nothing on the calendar."
+          title={failed ? "Couldn't load the events." : "Nothing on the calendar."}
           hint={
-            canPost
-              ? `Post the first one: ${pro ? "a lunch and learn, a webinar, a client call." : "a seed night, a fight night, an org op."}`
-              : "When events drop they'll show up here."
+            failed
+              ? "Check your connection, then open this page again."
+              : canPost
+                ? `Post the first one: ${pro ? "a lunch and learn, a webinar, a client call." : "a seed night, a fight night, an org op."}`
+                : "When events drop they'll show up here."
           }
         />
       </div>

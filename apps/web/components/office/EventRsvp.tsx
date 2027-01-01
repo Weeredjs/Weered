@@ -19,15 +19,16 @@ export type RsvpState = {
   notice: string;
 };
 
-async function call(path: string, init?: RequestInit) {
+/** Status 0 is no answer at all. */
+async function call(path: string, init?: RequestInit): Promise<{ status: number; j: any }> {
   const r = await fetch(`${API}${path}`, {
     credentials: "include",
     cache: "no-store",
     ...init,
     headers: init?.body ? { "Content-Type": "application/json" } : undefined,
-  });
-  const j = await r.json().catch(() => ({}));
-  return { status: r.status, j };
+  }).catch(() => null);
+  const j = await r?.json().catch(() => ({}));
+  return { status: r?.status || 0, j: j || {} };
 }
 
 /** The floor's RSVPs: counts, mine, invited. Empty id = off. */
@@ -55,9 +56,8 @@ export function useRsvps(lobbyId: string): RsvpState {
     if (!lobbyId) return;
     const key = new URLSearchParams(window.location.search).get("unrsvp");
     if (key) {
-      void call(`/events/rsvp/cancel`, { method: "POST", body: JSON.stringify({ key }) })
-        .catch(() => ({ status: 0, j: {} as any }))
-        .then(({ status, j }) => {
+      void call(`/events/rsvp/cancel`, { method: "POST", body: JSON.stringify({ key }) }).then(
+        ({ status, j }) => {
           // A key that's used is someone already off it.
           const off = j?.ok || status === 404;
           setNotice(
@@ -71,7 +71,8 @@ export function useRsvps(lobbyId: string): RsvpState {
             window.history.replaceState(null, "", u.toString());
           }
           reload();
-        });
+        },
+      );
     } else reload();
   }, [lobbyId, reload]);
   return { ...s, reload, notice };
@@ -125,9 +126,9 @@ export default function EventRsvp({
   };
   const unrsvp = async () => {
     setBusy(true);
-    await call(`/events/${encodeURIComponent(eventId)}/rsvp`, { method: "DELETE" });
+    const { j } = await call(`/events/${encodeURIComponent(eventId)}/rsvp`, { method: "DELETE" });
     setBusy(false);
-    setMsg("");
+    setMsg(j?.ok ? "" : "That didn't go through, so they still expect you. Try again.");
     state.reload();
   };
   const invite = async () => {

@@ -75,6 +75,11 @@ export function refusal(
         title: `This ${place} has closed`,
         body: `The ${place} this room belonged to isn't there any more.`,
       };
+    case "room_closed":
+      return {
+        title: "This room has closed",
+        body: "Whoever opened it has closed it since. Ask them for a link to the new one.",
+      };
     case "out_of_scope":
       return {
         title: "Your pass doesn't open this room",

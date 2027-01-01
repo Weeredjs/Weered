@@ -19,7 +19,11 @@ export function bookedWords(b: GuestBooking, now: number): { line: string; go: b
       line: `You're early. Come back a few minutes before ${b.at}: the link in your email still works.`,
       go: false,
     };
-  const told = b.told ? "They know you're here. " : "";
+  const told = !b.told
+    ? ""
+    : b.byMail
+      ? "We've emailed them that you're here. "
+      : "They know you're here. ";
   return b.room
     ? { line: `${told}You meet in their office: knock, and they'll let you in.`, go: true }
     : {

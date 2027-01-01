@@ -42,8 +42,9 @@ export type GuestBooking = {
   end: string;
   /** Where they meet, when that's one room: the host's own office. */
   room: string | null;
-  /** The host has been told they're here. */
+  /** The host has been told they're here; by e-mail, when they aren't on this floor. */
   told?: boolean;
+  byMail?: boolean;
 };
 
 /** A guest just came in: who they are, and where their pass takes them. */

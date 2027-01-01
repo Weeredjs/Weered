@@ -55,6 +55,11 @@ const TYPE_ICON: Record<string, string> = {
   GUEST: "👋",
 };
 
+const GONE =
+  "It was taken back, or part of the address is missing. Ask whoever sent it for a new one.";
+const TRY_AGAIN = "Something went wrong. Try the link again in a moment.";
+const OFFLINE = "We couldn't reach the site. Check your connection and try again.";
+
 export default function InvitePage() {
   const params = useParams();
   const router = useRouter();
@@ -90,7 +95,8 @@ export default function InvitePage() {
     );
   // A lobby's guest link (api routes/guestJoin.ts): no account, just a name.
   const [guestName, setGuestName] = useState("");
-  const [guestErr, setGuestErr] = useState("");
+  // What went wrong with the last press, said under the button.
+  const [tryErr, setTryErr] = useState("");
 
   useEffect(() => {
     if (!token) {
@@ -143,21 +149,18 @@ export default function InvitePage() {
           setState(j.error);
         } else {
           setState("error");
-          setErrMsg(
-            j.error === "not_found"
-              ? "It was taken back, or part of the address is missing. Ask whoever sent it for a new one."
-              : j.message || "Something went wrong. Try the link again in a moment.",
-          );
+          setErrMsg(j.error === "not_found" ? GONE : j.message || TRY_AGAIN);
         }
       })
       .catch(() => {
         setState("error");
-        setErrMsg("Could not load invite.");
+        setErrMsg(OFFLINE);
       });
   }, [token, router]);
 
   async function accept() {
     setState("accepting");
+    setTryErr("");
     if (!hasAccount()) {
       signIn();
       return;
@@ -172,16 +175,25 @@ export default function InvitePage() {
       credentials: "include",
       headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify({}),
-    });
+    }).catch(() => null);
+    if (!r) {
+      setState("ready");
+      setTryErr(OFFLINE);
+      return;
+    }
     // A stale cached user with an expired cookie session: send them to sign in.
     if (r.status === 401) {
       signIn();
       return;
     }
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     // A lobby with a front door: its door takes the invite from here.
     if (j.error === "door_required" && j.redirect) {
       router.push(j.redirect);
+      return;
+    }
+    if (j.error === "expired" || j.error === "exhausted") {
+      setState(j.error);
       return;
     }
     if (j.ok) {
@@ -190,20 +202,14 @@ export default function InvitePage() {
       setTimeout(() => router.push(j.redirect || "/lobby"), 1800);
     } else {
       setState("error");
-      setErrMsg(
-        j.error === "expired"
-          ? "This invite has expired."
-          : j.error === "exhausted"
-            ? "This invite is full."
-            : j.message || j.error || "Failed.",
-      );
+      setErrMsg(j.error === "not_found" ? GONE : j.message || TRY_AGAIN);
     }
   }
 
   async function joinAsGuest() {
     if (guestName.trim().length < 2 || state === "accepting") return;
     setState("accepting");
-    setGuestErr("");
+    setTryErr("");
     const r = await fetch(`${API}/auth/guest-lobby`, {
       method: "POST",
       credentials: "include",
@@ -225,7 +231,7 @@ export default function InvitePage() {
       return;
     }
     setState("ready");
-    setGuestErr(j?.message || "That didn't work. Try again in a moment.");
+    setTryErr(r ? j?.message || "That didn't work. Try again in a moment." : OFFLINE);
   }
 
   const containerStyle: React.CSSProperties = {
@@ -318,7 +324,7 @@ export default function InvitePage() {
       <div style={containerStyle}>
         <div style={cardStyle}>
           <Logo />
-          <div style={{ opacity: 0.4, fontSize: 14 }}>Loading invite…</div>
+          <div style={{ opacity: 0.75, fontSize: 14 }}>Loading invite…</div>
         </div>
       </div>
     );
@@ -414,7 +420,7 @@ export default function InvitePage() {
           <Logo />
           <div style={{ fontSize: 48 }}>✅</div>
           <div style={{ fontWeight: 800, fontSize: 20 }}>You're in!</div>
-          <div style={{ opacity: 0.5, fontSize: 14 }}>Redirecting you now…</div>
+          <div style={{ opacity: 0.75, fontSize: 14 }}>Redirecting you now…</div>
         </div>
       </div>
     );
@@ -441,6 +447,12 @@ export default function InvitePage() {
     letterSpacing: "-.2px",
   };
 
+  const wrong = tryErr && (
+    <div role="alert" style={{ fontSize: 13, color: "#fca5a5", textAlign: "center" }}>
+      {tryErr}
+    </div>
+  );
+
   return (
     <div style={containerStyle}>
       <div style={cardStyle}>
@@ -454,7 +466,7 @@ export default function InvitePage() {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              opacity: 0.5,
+              opacity: 0.75,
               letterSpacing: ".7px",
               textTransform: "uppercase",
             }}
@@ -470,7 +482,7 @@ export default function InvitePage() {
               : brand?.name || invite.targetName || invite.targetId || "Unknown"}
           </div>
           {invite.creatorName !== invite.targetName && (
-            <div style={{ fontSize: 13, opacity: 0.5 }}>
+            <div style={{ fontSize: 13, opacity: 0.75 }}>
               Invited by{" "}
               <span style={{ fontWeight: 700, opacity: 0.85 }}>{invite.creatorName}</span>
             </div>
@@ -511,7 +523,7 @@ export default function InvitePage() {
         </div>
 
         <div
-          style={{ display: invite.booked ? "none" : "flex", gap: 16, fontSize: 12, opacity: 0.45 }}
+          style={{ display: invite.booked ? "none" : "flex", gap: 16, fontSize: 12, opacity: 0.75 }}
         >
           {invite.maxUses > 1 && (
             <span>
@@ -527,7 +539,7 @@ export default function InvitePage() {
               value={guestName}
               onChange={(e) => {
                 setGuestName(e.target.value);
-                setGuestErr("");
+                setTryErr("");
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void joinAsGuest();
@@ -560,12 +572,8 @@ export default function InvitePage() {
             >
               {state === "accepting" ? "Joining…" : "Join as a guest"}
             </button>
-            {guestErr && (
-              <div role="alert" style={{ fontSize: 13, color: "#fca5a5", textAlign: "center" }}>
-                {guestErr}
-              </div>
-            )}
-            <div style={{ fontSize: 11, opacity: 0.4, textAlign: "center", lineHeight: 1.5 }}>
+            {wrong}
+            <div style={{ fontSize: 12, opacity: 0.75, textAlign: "center", lineHeight: 1.5 }}>
               No account needed. You&apos;re a guest of {place} while this link lasts, up to 12
               hours.
             </div>
@@ -601,8 +609,9 @@ export default function InvitePage() {
                       ? `Join ${place}`
                       : `Join ${labels[invite.type] || ""}`}
             </button>
+            {wrong}
 
-            <div style={{ fontSize: 11, opacity: 0.3 }}>
+            <div style={{ fontSize: 12, opacity: 0.75 }}>
               {invite.type === "PLATFORM"
                 ? "You'll be asked to create an account if you don't have one."
                 : invite.type === "GUEST"

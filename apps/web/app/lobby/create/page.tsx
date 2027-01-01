@@ -47,6 +47,7 @@ import CustomRooms from "../../../components/composer/CustomRooms";
 import DescribeBox from "../../../components/build/DescribeBox";
 import { extraBlocks, planLobby, type LobbyPlan, type RoomKind } from "../../../lib/aiBuild";
 import { isKeptAddress } from "../../../lib/lobbyPath";
+import { weeredToast } from "../../../lib/toast";
 import {
   ComposerStyles,
   FAINT,
@@ -677,6 +678,12 @@ export default function CreateLobbyPage() {
       });
     }
 
+    if (made < total) {
+      const n = total - made;
+      weeredToast.error(
+        `${n === 1 ? "One room wasn't" : `${n} rooms weren't`} made. Add ${n === 1 ? "it" : "them"} from the side panel.`,
+      );
+    }
     setPhase("done");
     setConfetti((c) => c + 1);
     try {

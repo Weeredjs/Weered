@@ -6,6 +6,32 @@ import { MemberPerksEditor } from "./MemberPerksEditor";
 import { useProHost } from "../../../../components/office/useOffice";
 import { useWords } from "../../../../lib/floorWords";
 
+// Out here, not inside the tab: made afresh each time the tab drew itself, it
+// was a new box for every letter typed, and the cursor was lost.
+function Field({
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+}) {
+  return (
+    <label style={{ display: "block", marginBottom: 12 }}>
+      <span style={{ ...S.label, display: "block" }}>{label}</span>
+      <input
+        style={S.input}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+      />
+    </label>
+  );
+}
+
 export function BrandingTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh: () => void }) {
   const pro = useProHost();
   const say = useWords();
@@ -65,39 +91,6 @@ export function BrandingTab({ lobby, onRefresh }: { lobby: LobbyData; onRefresh:
     setMsg(j.ok ? "Saved." : j.message || j.error || "Failed.");
     if (j.ok) onRefresh();
   }
-
-  const Field = ({
-    label,
-    value,
-    onChange,
-    placeholder,
-    multiline,
-  }: {
-    label: string;
-    value: string;
-    onChange: (v: string) => void;
-    placeholder?: string;
-    multiline?: boolean;
-  }) => (
-    <div style={{ marginBottom: 12 }}>
-      <div style={S.label}>{label}</div>
-      {multiline ? (
-        <textarea
-          style={{ ...S.input, resize: "vertical", minHeight: 60 }}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-        />
-      ) : (
-        <input
-          style={S.input}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-        />
-      )}
-    </div>
-  );
 
   const brandingValue: BrandingValue = {
     name,

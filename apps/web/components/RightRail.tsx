@@ -423,23 +423,16 @@ function RoomsPanel({ currentRoomId, lobbyId }: { currentRoomId: string; lobbyId
     try {
       const j = await fetch(`${API_BASE}/rooms`, {
         method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ name, lobbyId, module: selectedModule, password: roomPassword.trim() || undefined }),
+        body: JSON.stringify({ name, lobbyId, defaultModule: selectedModule === "none" ? null : selectedModule, password: roomPassword.trim() || undefined }),
       }).then(r => r.json());
       if (!j?.ok) throw new Error(j?.message || j?.error || "create failed");
       const roomId = j.room?.id || name;
-      const chosenModule = selectedModule;
       setNewRoom("");
       setShowCreate(false);
       setSelectedModule("voice");
       setRoomPassword("");
 
       navRouter.push(`/room/${encodeURIComponent(roomId)}`);
-
-      if (chosenModule && chosenModule !== "none") {
-        setTimeout(() => {
-          try { w?.setModuleState?.(chosenModule); } catch {}
-        }, 800);
-      }
     } catch (e: any) { setErr(String(e?.message || e)); }
     finally { setCreating(false); }
   }

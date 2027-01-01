@@ -18,6 +18,8 @@ import { isSafeLink } from "../lib/brandValues";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { isMyOfficeRoom } from "../lib/myOffice";
 import { officeListed } from "../lib/officeRoomAccess";
+import { buildingsOwn } from "../lib/officeFloors";
+import { canManageLobby } from "../lib/lobbyAccess";
 import { AI_DAILY, takeAiBudget } from "../lib/aiBudget";
 import { isLobbyBanned } from "../lib/lobbyBanCache";
 import { quick, saidBy } from "../lib/shortAnswer";
@@ -115,6 +117,8 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
   const ROOM_CREATE_WINDOW_MS = 60 * 60 * 1000;
   const ROOM_CREATE_MAX_PER_HR = 8;
   const ROOM_USER_ACTIVE_CAP = 25;
+  const ROOM_FLOOR_ACTIVE_CAP = 200; // a floor's rooms last until they're closed
+  const ROOM_STARTER_CAP = 20;
   const ROOM_LOBBY_CEILING = 500;
 
   app.post(
@@ -140,8 +144,16 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
 
       const actorRole = roleHere(await getGlobalRole(u.id), u.id, lobbyId);
       const isStaff = isStaffRole(actorRole);
+      const lobby = await prisma.lobby.findUnique({ where: { id: lobbyId } });
+      // The rooms a new community opens with are part of making it: past eight,
+      // the ones its owner had picked were refused without a word.
+      const settingUp =
+        !!lobby &&
+        lobby.ownerId === u.id &&
+        Date.now() - lobby.createdAt.getTime() < ROOM_CREATE_WINDOW_MS &&
+        (await prisma.room.count({ where: { lobbyId, ownerId: u.id } })) < ROOM_STARTER_CAP;
 
-      if (!isStaff) {
+      if (!isStaff && !settingUp) {
         const now = Date.now();
         const userWindow = (roomCreateWindow.get(u.id) || []).filter(
           (t) => now - t < ROOM_CREATE_WINDOW_MS,
@@ -160,7 +172,7 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
         const activeCount = await prisma.room.count({
           where: { ownerId: u.id, pinned: false },
         });
-        if (activeCount >= ROOM_USER_ACTIVE_CAP) {
+        if (activeCount >= (buildingsOwn(lobbyId) ? ROOM_FLOOR_ACTIVE_CAP : ROOM_USER_ACTIVE_CAP)) {
           return reply.code(400).send({
             ok: false,
             error: "room_cap_reached",
@@ -183,7 +195,6 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
         roomCreateWindow.set(u.id, userWindow);
       }
 
-      const lobby = await prisma.lobby.findUnique({ where: { id: lobbyId } });
       if (!lobby) return reply.code(404).send({ ok: false, error: "lobby_not_found" });
 
       if (!isStaff && lobby.ownerId !== u.id) {
@@ -390,8 +401,24 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
       const globalRole = roleHere(await getGlobalRole(u.id), u.id, r.lobbyId, roomId).toUpperCase();
       const isStaff = ["GOD", "ADMIN", "STAFF", "SUPPORT"].includes(globalRole);
       // A room's owner who is banned from its community owns nothing there.
-      const isOwner = r.ownerId && r.ownerId === u.id && !(await isLobbyBanned(r.lobbyId, u.id));
-      if (!isOwner && !isStaff) return reply.code(403).send({ ok: false, error: "not_authorized" });
+      const banned = await isLobbyBanned(r.lobbyId, u.id);
+      const isOwner = r.ownerId && r.ownerId === u.id && !banned;
+      // Whoever runs the community sets up its rooms too, as they already name,
+      // lock and clear them: a firm's owner couldn't save what a room a
+      // colleague made is for. Not a member's own office, nor a private room
+      // they aren't let into.
+      const runsIt = async () =>
+        !!r.lobbyId &&
+        !banned &&
+        !isMyOfficeRoom(roomId) &&
+        officeListed([{ id: roomId }], u).length > 0 &&
+        (await canManageLobby(u.id, r.lobbyId));
+      if (!isOwner && !isStaff && !(await runsIt()))
+        return reply.code(403).send({
+          ok: false,
+          error: "not_authorized",
+          message: "Only whoever opened this room, or runs the community it's in, can change it.",
+        });
 
       const body: any = (req as any).body || {};
       const data: any = {};

@@ -292,6 +292,9 @@ export default function RoomSetup({
           </label>
         )}
 
+        <div className="ofc-nav-hint" style={{ marginTop: 12 }}>
+          The room and its chat stay on the floor until you close it, in the room&apos;s side panel.
+        </div>
         <div className="ofc-setup-foot">
           {note && <span className="ofc-nav-hint">{note}</span>}
           <button type="button" className="ofc-btn" onClick={onClose}>

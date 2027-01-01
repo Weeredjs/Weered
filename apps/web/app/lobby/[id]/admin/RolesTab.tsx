@@ -30,7 +30,7 @@ export const LEVEL_PERMS_DISPLAY: Record<number, string[]> = {
   ],
   4: ["Edit branding", "Manage rooms", "Kick/Ban", "Pin rooms", "Admin chat"],
   3: ["Manage rooms", "Kick/Ban", "Pin rooms", "Admin chat"],
-  2: ["Kick users", "Admin chat"],
+  2: ["Rooms kept for Trusted and up"],
   1: ["Base access"],
 };
 

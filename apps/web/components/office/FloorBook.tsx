@@ -81,7 +81,8 @@ const hhmm = (s: string) => {
   }).format(d);
 };
 
-async function call(path: string, init?: RequestInit) {
+/** Status 0 is no answer at all: no connection, or the site just restarting. */
+async function call(path: string, init?: RequestInit): Promise<{ status: number; j: any }> {
   const r = await fetch(`${API}${path}`, {
     credentials: "include",
     cache: "no-store",
@@ -90,30 +91,42 @@ async function call(path: string, init?: RequestInit) {
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...(init?.headers || {}),
     },
-  });
-  const j = await r.json().catch(() => ({}));
-  return { status: r.status, j };
+  }).catch(() => null);
+  const j = await r?.json().catch(() => ({}));
+  return { status: r?.status || 0, j: j || {} };
 }
 
 export default function FloorBook({ lobbyId }: { lobbyId: string }) {
   const sp = useSearchParams();
   const cancelKey = sp?.get("cancel") || "";
   const [cal, setCal] = useState<Cal | null>(null);
-  const [missing, setMissing] = useState(false);
+  // Why there's nothing to show: there's no such calendar, or we couldn't ask.
+  const [missing, setMissing] = useState<"" | "none" | "unsaid">("");
 
   const load = useCallback(async () => {
     const { status, j } = await call(`/floors/${encodeURIComponent(lobbyId)}/calendar`);
-    if (status === 404 || !j?.ok) return setMissing(true);
-    setCal(j);
+    if (j?.ok) setCal(j);
+    setMissing(j?.ok ? "" : status === 404 ? "none" : "unsaid");
   }, [lobbyId]);
   useEffect(() => {
     void load();
   }, [load]);
 
-  if (missing)
+  if (missing && !cal)
     return (
       <Shell>
-        <p className="fb-p">There&apos;s no calendar here.</p>
+        {missing === "none" ? (
+          <p className="fb-p">There&apos;s no calendar here.</p>
+        ) : (
+          <section className="fb-card">
+            <p className="fb-p" role="alert">
+              We couldn&apos;t open the calendar. Check your connection and try again.
+            </p>
+            <button className="fb-btn is-main" onClick={() => void load()}>
+              Try again
+            </button>
+          </section>
+        )}
       </Shell>
     );
   if (!cal)
@@ -271,7 +284,7 @@ function BookForm({ cal, lobbyId, onBooked }: { cal: Cal; lobbyId: string; onBoo
     const { status, j } = await call(`/floors/${encodeURIComponent(lobbyId)}/calendar/book`, {
       method: "POST",
       body: JSON.stringify({ start: pick, name, email, note, website: trap }),
-    }).catch(() => ({ status: 0, j: {} as any }));
+    });
     setBusy(false);
     if (status === 429 && !j?.error) return setErr("Too many tries. Try again in a little while.");
     if (!j?.ok) {
@@ -411,7 +424,7 @@ function HostPanel({
     const { j } = await call(`/floors/${encodeURIComponent(lobbyId)}/calendar/settings`, {
       method: "POST",
       body: JSON.stringify({ open, hostName, hostEmail, tz, slotMin, hours, ...(patch || {}) }),
-    }).catch(() => ({ j: {} as any }));
+    });
     setBusy(false);
     if (!j?.ok) return setMsg("Couldn't save. Try again.");
     setMsg("Saved.");
@@ -688,16 +701,16 @@ function HostPanel({
 }
 
 function CancelBooking({ cancelKey, lobbyId }: { cancelKey: string; lobbyId: string }) {
-  const [state, setState] = useState<"ask" | "busy" | "done" | "gone" | "past">("ask");
+  const [state, setState] = useState<"ask" | "busy" | "done" | "gone" | "past" | "failed">("ask");
   const go = async () => {
     setState("busy");
     const { status, j } = await call(`/floors/calendar/cancel`, {
       method: "POST",
       body: JSON.stringify({ key: cancelKey }),
-    }).catch(() => ({ status: 0, j: {} as any }));
+    });
     if (j?.ok) setState("done");
     else if (j?.error === "past") setState("past");
-    else setState(status === 404 ? "gone" : "ask");
+    else setState(status === 404 ? "gone" : "failed");
   };
   return (
     <section className="fb-card">
@@ -719,6 +732,11 @@ function CancelBooking({ cancelKey, lobbyId }: { cancelKey: string; lobbyId: str
         <>
           <h2 className="fb-h2">Cancel your booking?</h2>
           <p className="fb-p">The time opens up again and they get a note saying so.</p>
+          {state === "failed" && (
+            <p className="fb-err" role="alert">
+              That didn&apos;t go through, so you&apos;re still booked. Try again in a moment.
+            </p>
+          )}
           <button className="fb-btn is-main" disabled={state === "busy"} onClick={go}>
             {state === "busy" ? "Cancelling…" : "Yes, cancel it"}
           </button>

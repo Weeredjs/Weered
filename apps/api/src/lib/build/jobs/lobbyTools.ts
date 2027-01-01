@@ -152,7 +152,7 @@ const ROLES_SYSTEM = `You name the roles in a lobby on Weered. Every lobby has f
 5 Owner: everything, including roles.
 4 Admin: kick, ban, rooms, the lobby's look, pins, the staff chat.
 3 Moderator: kick, ban, rooms, pins, the staff chat.
-2 Trusted: kick, the staff chat.
+2 Trusted: into rooms kept for Trusted and up. Nothing else.
 1 Member: no powers.
 Call the name_roles tool exactly once. Do not reply with text.
 

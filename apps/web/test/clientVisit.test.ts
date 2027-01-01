@@ -69,6 +69,9 @@ describe("what a booked client is told on the floor", () => {
       line: "They know you're here. You meet in their office: knock, and they'll let you in.",
       go: true,
     });
+    expect(bookedWords(booking({ told: true, byMail: true }), START).line).toMatch(
+      /^We've emailed them that you're here\. Stay on this page\./,
+    );
     const wait = bookedWords(booking(), START - 5 * 60_000);
     expect(wait.go).toBe(false);
     expect(wait.line).toMatch(/^Stay on this page\./); // never "they know" when nobody was told

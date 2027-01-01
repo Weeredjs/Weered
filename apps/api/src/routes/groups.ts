@@ -21,7 +21,7 @@ type Opts = {
     site?: string | null,
   ) => Promise<void>;
   resolveMentions?: (text: string, actorId: string) => Promise<{ id: string; name: string }[]>;
-  createNotification?: (opts: any) => Promise<void>;
+  createNotification?: (opts: any) => Promise<unknown>;
 };
 
 const MAX_MEMBERS = 24;

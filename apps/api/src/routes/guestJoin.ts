@@ -30,7 +30,7 @@ import {
   NO_LINK,
 } from "../lib/guestVisit";
 import { takeInviteUse } from "../lib/invitePower";
-import { bookedOn, tellOwnerTheyCame } from "../lib/bookedGuest";
+import { bookedOn, hostOfBooking, tellHostTheyCame } from "../lib/bookedGuest";
 
 // A lobby's guest link: someone without an account types a name and is in, as a
 // guest of that one lobby, until the link ends: two hours at least, so a link
@@ -179,9 +179,14 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
         : cap;
       const visit = back || visitByLink(invite);
       const guest = await mintLobbyGuest(reply, JWT_SECRET, lobby.id, name, expMs, visit);
-      const booked = bookedOn(invite, lobby.ownerId);
-      const told = booked ? await tellOwnerTheyCame(invite, lobby.ownerId, name) : false;
-      return reply.send({ ...guest, ...(booked ? { booked: { ...booked, told } } : {}) });
+      // They're in already: a slow look-up or a failed note never turns them away.
+      const host = await hostOfBooking(invite, lobby.ownerId).catch(() => null);
+      const booked = bookedOn(invite, host);
+      const told = booked ? await tellHostTheyCame(invite, host, name).catch(() => "") : "";
+      return reply.send({
+        ...guest,
+        ...(booked ? { booked: { ...booked, told: !!told, byMail: told === "mail" } } : {}),
+      });
     },
   );
 

@@ -29,6 +29,7 @@ import { evictFromLobbyRooms } from "../lib/lobbyEviction";
 import { closeLiveRoom } from "../lib/putOut";
 import { forgetLobbyBan } from "../lib/lobbyBanCache";
 import { applyLobbyRank } from "../lib/lobbyRankLive";
+import { stoppedRunning } from "../lib/lobbyRooms";
 import { registerLobbyPresence } from "./lobbyPresence";
 import { registerMeHome } from "./meHome";
 
@@ -1189,6 +1190,7 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
       });
       // In the rooms they are in right now too, not just at next join.
       applyLobbyRank(ctx.lobby.id, targetUserId, newLevel);
+      await stoppedRunning(ctx.lobby.id, targetUserId, target.roleLevel ?? 1, newLevel);
       return reply.send({ ok: true, userId: targetUserId, roleLevel: newLevel });
     },
   );
@@ -1218,6 +1220,7 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         where: { lobbyId_userId: { lobbyId: ctx.lobby.id, userId: targetUserId } },
       });
       await endLobbyTier(ctx.lobby.id, targetUserId);
+      await stoppedRunning(ctx.lobby.id, targetUserId, target.roleLevel ?? 1);
       await logLobbyAudit({
         lobbyId: ctx.lobby.id,
         type: "member_kicked",
@@ -1258,15 +1261,15 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
       const reason = typeof body.reason === "string" ? body.reason.slice(0, 200) : "";
       // The same peer rule kick has. Ban had none, so a level-3 moderator could
       // ban the level-5 owner out of their own lobby (found 2026-09-26).
+      const target = await prisma.lobbyMember.findUnique({
+        where: { lobbyId_userId: { lobbyId: ctx.lobby.id, userId: targetUserId } },
+        select: { roleLevel: true },
+      });
       if (!ctx.overrideRole) {
         if (targetUserId === ctx.user.id)
           return reply.code(403).send({ ok: false, error: "cannot_ban_self" });
         if (ctx.lobby.ownerId === targetUserId)
           return reply.code(403).send({ ok: false, error: "cannot_ban_owner" });
-        const target = await prisma.lobbyMember.findUnique({
-          where: { lobbyId_userId: { lobbyId: ctx.lobby.id, userId: targetUserId } },
-          select: { roleLevel: true },
-        });
         if (target && (target.roleLevel ?? 1) >= myLevel)
           return reply.code(403).send({ ok: false, error: "cannot_ban_peer_or_above" });
       }
@@ -1279,6 +1282,7 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         update: { reason },
         create: { lobbyId: ctx.lobby.id, userId: targetUserId, reason },
       });
+      await stoppedRunning(ctx.lobby.id, targetUserId, target?.roleLevel ?? 0);
       await leaveLobbyTournaments(prisma, ctx.lobby.id, targetUserId).catch(swallow);
       // A request of theirs still waiting is answered by the ban.
       await prisma.lobbyJoinRequest

@@ -7,6 +7,7 @@
 import { prisma } from "./prisma";
 import { STRIPE_LIVE_STATUSES } from "./stripeTier";
 import { applyLobbyRank } from "./lobbyRankLive";
+import { stoppedRunning } from "./lobbyRooms";
 
 const lobbyRoleFor = (level: number) => (level >= 4 ? "OWNER" : level >= 3 ? "MOD" : "MEMBER");
 
@@ -114,5 +115,6 @@ export async function revokeLobbyTier(lts: TierSubRow) {
     data: { priorLevel: level, grantedLevel: null },
   });
   if (level !== had) applyLobbyRank(lts.lobbyId, lts.userId, level);
+  await stoppedRunning(lts.lobbyId, lts.userId, had, level);
   return lobbyTier;
 }
