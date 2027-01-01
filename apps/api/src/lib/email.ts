@@ -207,6 +207,28 @@ function raShellHtml(opts: {
   </body></html>`;
 }
 
+/** Reply All makes the username from the name someone typed, so its mail says
+ *  what it is. */
+const raSignsInAs = (username: string) =>
+  `You sign in with this email address, or with your username: <b>${username}</b>.`;
+
+/** To someone who asked for a new password on an account that has none. */
+export function buildWaysInEmail(opts: { ways: string[]; brand?: MailBrand }): {
+  subject: string;
+  html: string;
+} {
+  const ra = opts.brand === "replyall";
+  const site = ra ? "Reply All" : "Weered";
+  const ways = opts.ways.join(" or ");
+  const page = {
+    heading: `You sign in with ${ways}.`,
+    body: `Someone, hopefully you, asked for a new password for your ${site} account. It doesn't have one: you joined with ${ways}, and that's how you get in. Press the button, then Continue with ${ways}.<br/><br/>If it wasn't you, ignore this email. Nothing about your account has changed.`,
+    ctaLabel: "Sign in",
+    ctaUrl: ra ? `${RA_ORIGIN}/login?next=%2Flobby%2Fcommons` : `${APP_URL}/login`,
+  };
+  return { subject: `How you sign in to ${site}`, html: ra ? raShellHtml(page) : shellHtml(page) };
+}
+
 export function buildVerifyEmail(opts: { username: string; token: string; brand?: MailBrand }): {
   subject: string;
   html: string;
@@ -217,7 +239,7 @@ export function buildVerifyEmail(opts: { username: string; token: string; brand?
       subject: "Confirm your email for Reply All",
       html: raShellHtml({
         heading: "Confirm your email.",
-        body: `Welcome to Reply All. Confirm this is your address and you're set: it's how your firm confirms you, and where meeting invites and notices come.<br/><br/>If you didn't sign up for Reply All, ignore this email. Nothing happens unless you confirm.<br/><br/>This link works for 24 hours.`,
+        body: `Welcome to Reply All. Confirm this is your address and you're set: it's how your firm confirms you, and where meeting invites and notices come.<br/><br/>${raSignsInAs(opts.username)}<br/><br/>If you didn't sign up for Reply All, ignore this email. Nothing happens unless you confirm.<br/><br/>This link works for 24 hours.`,
         ctaLabel: "Confirm my email",
         ctaUrl: url,
       }),
@@ -245,7 +267,7 @@ export function buildResetEmail(opts: { username: string; token: string; brand?:
       subject: "Reset your Reply All password",
       html: raShellHtml({
         heading: "Choose a new password.",
-        body: `Someone, hopefully you, asked to reset the password on your Reply All account. Press the button to choose a new one.<br/><br/>If it wasn't you, ignore this email and your password stays as it is. This link works for 1 hour.`,
+        body: `Someone, hopefully you, asked to reset the password on your Reply All account. Press the button to choose a new one.<br/><br/>${raSignsInAs(opts.username)}<br/><br/>If it wasn't you, ignore this email and your password stays as it is. This link works for 1 hour.`,
         ctaLabel: "Choose a new password",
         ctaUrl: url,
       }),

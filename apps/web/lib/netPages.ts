@@ -18,6 +18,7 @@ const PAGES = [
   "tools",
   ...NET_TOOLS.map((t) => `tools/${t}`),
   "verify-email",
+  "forgot-password",
   "reset-password",
 ];
 
@@ -27,8 +28,9 @@ export const FIRM_PAGE = /^\/firms\/([A-Za-z0-9_-]{1,64})\/?$/;
 /** One of those pages, its name in the first group. */
 export const NET_PAGE = new RegExp(`^/(${PAGES.join("|")})/?$`);
 
-/** Pages reached from an email link: served, and nobody's search result. */
-const FROM_MAIL = /^\/(verify-email|reset-password)\/?$/;
+/** An account's own pages (an email link, a lost password): served, and nobody's
+ *  search result. */
+const FROM_MAIL = /^\/(verify-email|forgot-password|reset-password)\/?$/;
 
 /** A page of Reply All's that search engines may list. Everything else on its
  *  name is answered "noindex" (middleware.ts). */

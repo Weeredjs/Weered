@@ -200,7 +200,7 @@ export default function UniversalBar() {
           title="Keep your name and come back any time. Free."
           onClick={async () => {
             const lobby = guestLobbyId(pathname);
-            await endSessionHere();
+            if (!(await endSessionHere())) return;
             try {
               localStorage.removeItem(GUEST_LOBBY_KEY);
             } catch {}
@@ -245,7 +245,7 @@ export default function UniversalBar() {
           onClick={async () => {
             // The session ends first, then a fresh page: nothing of the visit
             // (its socket, its voice) carries on.
-            await endSessionHere();
+            if (!(await endSessionHere())) return;
             try {
               localStorage.removeItem(GUEST_LOBBY_KEY);
             } catch {}

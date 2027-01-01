@@ -209,7 +209,7 @@
   border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
-  color: rgba(148, 163, 184, 0.75);
+  color: rgba(148, 163, 184, 0.9);
   font-family: inherit;
   font-size: 15px;
   font-weight: 700;
@@ -274,7 +274,7 @@
   gap: 12px;
   margin: 18px 0 4px;
   font-size: 13px;
-  color: rgba(148, 163, 184, 0.55);
+  color: rgba(148, 163, 184, 0.9);
 }
 .wa-or::before,
 .wa-or::after {
@@ -323,7 +323,7 @@
     background 0.15s;
 }
 .wa .wa-input::placeholder {
-  color: rgba(148, 163, 184, 0.38);
+  color: rgba(148, 163, 184, 0.8);
 }
 .wa .wa-input:focus {
   border-color: rgba(167, 139, 250, 0.7);
@@ -411,11 +411,16 @@
   margin: 12px 0 0;
   font-size: 13px;
   line-height: 1.45;
-  color: rgba(148, 163, 184, 0.65);
+  color: rgba(148, 163, 184, 0.9);
   text-align: center;
 }
 .wa .wa-legal a {
   color: rgba(196, 181, 253, 0.9);
+}
+.wa[data-brand] .wa-legal a,
+.wa[data-brand] .wa-forgot,
+.wa[data-brand] .wa-notice a {
+  color: color-mix(in srgb, var(--wa-accent) 70%, #fff);
 }
 
 .wa-switch {
@@ -427,7 +432,7 @@
   padding-top: 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.07);
   font-size: 14px;
-  color: rgba(148, 163, 184, 0.7);
+  color: rgba(148, 163, 184, 0.9);
 }
 .wa .wa-switch button {
   padding: 0;
@@ -457,7 +462,7 @@
 }
 .wa .wa-links a {
   font-size: 13px;
-  color: rgba(148, 163, 184, 0.5);
+  color: rgba(148, 163, 184, 0.9);
   text-decoration: none;
 }
 .wa .wa-links a:hover {

@@ -126,7 +126,7 @@ export default function NetShell({
       <main className="net-sheet">{children}</main>
       <footer className="net-foot">
         <span>
-          © 2026 {NET_OPERATOR} · {NET_PLACE}
+          © {new Date().getFullYear()} {NET_OPERATOR} · {NET_PLACE}
         </span>
         <nav aria-label="Policies">
           {FOOT.map((f) => (

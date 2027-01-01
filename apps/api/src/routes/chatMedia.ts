@@ -11,7 +11,7 @@ import { dHash, hamming, screenImage } from "../lib/imageModeration";
 import { diskLow, takeUpload } from "../lib/diskRoom";
 import { takesFile } from "../lib/bigBody";
 import { roomOnFloor } from "../lib/pictureRules";
-import { verifiedEmailOf } from "./floorAffiliation";
+import { verifiedEmailOf } from "../lib/verifiedEmail";
 
 // Chat image attachments. Gated by notoriety/tier, re-encoded to WebP
 // (strips EXIF + kills polyglots), perceptual-hashed against a permanent

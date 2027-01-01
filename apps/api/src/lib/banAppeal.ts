@@ -25,10 +25,12 @@ export function readAppealPass(pass: unknown): string | null {
  * What a banned person is told when they try to sign in: the ban, and where
  * their latest appeal stands, with the staff note. The appeal page promised
  * "you'll see the result the next time you try to sign in", and sign-in said
- * only "banned" (ops audit 2026-11-01).
+ * only "banned" (ops audit 2026-11-01). `ra`: read on Reply All, which has no
+ * appeal page of its own, only people to write to.
  */
-export async function bannedMessage(userId: string): Promise<string> {
+export async function bannedMessage(userId: string, ra = false): Promise<string> {
   const base = "Your account has been suspended.";
+  const at = ra ? "by writing to us at replyall.group/contact" : "at weered.ca/ban-court";
   const a = await prisma.banAppeal
     .findFirst({
       where: { userId },
@@ -36,7 +38,7 @@ export async function bannedMessage(userId: string): Promise<string> {
       select: { status: true, reviewerNote: true, reviewedAt: true },
     })
     .catch(() => null);
-  if (!a) return `${base} You can appeal at weered.ca/ban-court.`;
+  if (!a) return `${base} You can appeal ${at}.`;
   if (a.status === "PENDING") return `${base} Your appeal is waiting for a person to review it.`;
   if (a.status !== "DENIED") return base;
   const note = a.reviewerNote ? ` Staff said: "${a.reviewerNote}"` : "";
@@ -44,6 +46,6 @@ export async function bannedMessage(userId: string): Promise<string> {
   const again =
     after && after.getTime() > Date.now()
       ? ` You can appeal again after ${after.toDateString()}.`
-      : " You can appeal again at weered.ca/ban-court.";
+      : ` You can appeal again ${at}.`;
   return `${base} Your appeal was denied.${note}${again}`;
 }

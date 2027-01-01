@@ -4,6 +4,7 @@
 // (hardening 2026-12-22). In the phone app it's the phone's own alerts instead:
 // the same four things, asked of the app (lib/phoneApp.ts).
 import { askApp, inApp } from "./phoneApp";
+import { weeredToast } from "./toast";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -155,14 +156,31 @@ export function forgetHere(): void {
   } catch {}
 }
 
+const signOut = () =>
+  fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).then(
+    (r) => r.ok,
+    () => false,
+  );
+
 /** Ends the session here. This browser's alerts go first: they went on showing
  *  the last person's messages to whoever sat down next. It never holds the
- *  sign-out up for more than a moment. */
-export async function endSessionHere(): Promise<void> {
+ *  sign-out up for more than a moment. False, and said, when the server never
+ *  took it: only it can remove the session, and someone leaving a shared
+ *  computer was shown the front page while still signed in (2027-01-01). */
+export async function endSessionHere(): Promise<boolean> {
   await Promise.race([
     dropPush().catch(() => {}),
     new Promise<void>((done) => setTimeout(done, 1500)),
   ]);
-  await fetch(`${API}/auth/logout`, { method: "POST", credentials: "include" }).catch(() => {});
+  if (!(await signOut())) {
+    await new Promise((done) => setTimeout(done, 1000));
+    if (!(await signOut())) {
+      weeredToast.error("You're still signed in here. Check your connection and try again.", {
+        duration: 9000,
+      });
+      return false;
+    }
+  }
   forgetHere();
+  return true;
 }

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { askForReset } from "../../lib/askForReset";
 
 export default function ForgotPasswordPage() {
-  const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
   const [identifier, setIdentifier] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -11,23 +11,12 @@ export default function ForgotPasswordPage() {
 
   async function submit() {
     setErr("");
-    const v = identifier.trim();
-    if (!v) return setErr("Enter your username or email.");
+    if (!identifier.trim()) return setErr("Enter your username or email.");
     setBusy(true);
-    try {
-      const isEmail = v.includes("@");
-      const r = await fetch(`${API}/auth/forgot-password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isEmail ? { email: v.toLowerCase() } : { username: v.toLowerCase() }),
-      });
-      const _ = await r.json().catch(() => ({}) as any);
-      setDone(true);
-    } catch (e: any) {
-      setErr(String(e?.message || "Network error."));
-    } finally {
-      setBusy(false);
-    }
+    const why = await askForReset(identifier);
+    setErr(why);
+    setDone(!why);
+    setBusy(false);
   }
 
   return (
@@ -77,12 +66,13 @@ export default function ForgotPasswordPage() {
         </div>
 
         {done ? (
-          <div style={{ textAlign: "center" }}>
+          <div style={{ textAlign: "center" }} role="status">
             <div style={{ fontSize: 16, color: "#34d399", marginBottom: 10 }}>
-              If that account exists, a reset email is on its way.
+              If that account exists, an email is on its way.
             </div>
-            <div style={{ fontSize: 12, color: "rgba(148,163,184,0.6)", lineHeight: 1.7 }}>
-              Check your inbox (and spam). Link is good for 1 hour.
+            <div style={{ fontSize: 12, color: "rgba(148,163,184,0.8)", lineHeight: 1.7 }}>
+              Check your inbox (and spam). The link is good for 1 hour. Joined with Google or
+              Discord? It says so instead.
             </div>
             <a
               href="/login"
@@ -100,6 +90,7 @@ export default function ForgotPasswordPage() {
         ) : (
           <>
             <label
+              htmlFor="who"
               style={{
                 display: "block",
                 fontSize: 11,
@@ -112,6 +103,7 @@ export default function ForgotPasswordPage() {
               username or email
             </label>
             <input
+              id="who"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               autoFocus
@@ -135,6 +127,7 @@ export default function ForgotPasswordPage() {
             />
             {err && (
               <div
+                role="alert"
                 style={{
                   marginTop: 12,
                   padding: "10px 14px",

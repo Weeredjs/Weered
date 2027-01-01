@@ -20,7 +20,7 @@
 // guest. Everything else is for signed-in members.
 import type { FastifyInstance } from "fastify";
 import { fathomAllowed, readAff } from "../lib/floorAffiliation";
-import { verifiedEmailOf } from "./floorAffiliation";
+import { verifiedEmailOf } from "../lib/verifiedEmail";
 import { readCookie } from "../lib/authCookie";
 import crypto from "node:crypto";
 import { BoundedMap } from "../lib/boundedMap";

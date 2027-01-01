@@ -288,7 +288,7 @@ html[data-pro-host]:not(#o-a):not(#o-b) :is(.wa-forgot, .wa-switch button){color
 /* Reply All's own ways in on its sign-in page (app/login): LinkedIn and Google. */
 .ofc-providers{display:grid;gap:8px}
 html[data-pro-host] a.ofc-provider{text-decoration:none!important}
-.ofc-or{display:flex;align-items:center;gap:12px;margin:18px 0 4px;font-size:13px;color:rgba(163,180,202,.6)}
+.ofc-or{display:flex;align-items:center;gap:12px;margin:18px 0 4px;font-size:13px;color:rgba(163,180,202,.9)}
 .ofc-or::before,.ofc-or::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.1)}
 /* The Menu and Panel tabs that open the sidebars: the office's navy, not near-black. */
 html[data-pro-host]:not(#o-a):not(#o-b) .weered-rail-tab{background:var(--o-0f2440)!important}

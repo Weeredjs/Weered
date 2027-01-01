@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { OFFLINE, whyNot } from "../../lib/signInWords";
 
 function ResetInner() {
   const sp = useSearchParams();
@@ -14,6 +15,7 @@ function ResetInner() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState(false);
+  const [name, setName] = useState("");
 
   useEffect(() => {
     if (!token) setErr("Missing token in link.");
@@ -30,12 +32,16 @@ function ResetInner() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, password: pw }),
       });
-      const j = await r.json().catch(() => ({}) as any);
-      if (!r.ok) throw new Error(j?.error || "Reset failed.");
+      const j: any = await r.json().catch(() => null);
+      if (!r.ok) return setErr(whyNot(r.status, j));
+      if (j?.username) {
+        setName(String(j.username));
+        localStorage.setItem("weered:returning", String(j.username));
+      }
       setDone(true);
       setTimeout(() => router.replace("/login"), 2500);
-    } catch (e: any) {
-      setErr(String(e?.message || "Something went wrong."));
+    } catch {
+      setErr(OFFLINE);
     } finally {
       setBusy(false);
     }
@@ -88,12 +94,13 @@ function ResetInner() {
         </div>
 
         {done ? (
-          <div style={{ textAlign: "center" }}>
+          <div style={{ textAlign: "center" }} role="status">
             <div style={{ fontSize: 16, color: "#34d399", marginBottom: 10 }}>
               Password updated.
             </div>
-            <div style={{ fontSize: 12, color: "rgba(148,163,184,0.6)" }}>
-              Redirecting to sign in…
+            {name && <div style={{ fontSize: 13, marginBottom: 6 }}>Your username is {name}.</div>}
+            <div style={{ fontSize: 12, color: "rgba(148,163,184,0.8)" }}>
+              Taking you to sign in…
             </div>
           </div>
         ) : (
@@ -164,6 +171,7 @@ function ResetInner() {
             />
             {err && (
               <div
+                role="alert"
                 style={{
                   marginTop: 12,
                   padding: "10px 14px",
@@ -199,10 +207,21 @@ function ResetInner() {
             </button>
             <div style={{ marginTop: 14, textAlign: "center" }}>
               <a
+                href="/forgot-password"
+                style={{
+                  fontSize: 12,
+                  color: "rgba(167,139,250,0.9)",
+                  textDecoration: "underline",
+                }}
+              >
+                get a new link
+              </a>
+              {" · "}
+              <a
                 href="/login"
                 style={{
-                  fontSize: 11,
-                  color: "rgba(167,139,250,0.55)",
+                  fontSize: 12,
+                  color: "rgba(167,139,250,0.9)",
                   textDecoration: "underline",
                 }}
               >

@@ -5,6 +5,16 @@ import { useSearchParams } from "next/navigation";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
+// What the API's refusals mean here (api routes/mc.ts).
+const WHY: Record<string, string> = {
+  code_not_found: "That code isn't one we gave out. Check it against the mod.",
+  code_already_used: "That code has been used. Get a fresh one from the mod.",
+  code_expired: "That code ran out. Get a fresh one from the mod.",
+  missing_code: "Type the code the mod shows you.",
+  unauthorized: "Your session ran out. Sign in, then confirm the code again.",
+  rate_limited: "Too many tries. Wait a minute and try again.",
+};
+
 function authHeaders(): Record<string, string> {
   try {
     const t = localStorage.getItem("weered_token") || "";
@@ -49,10 +59,10 @@ function ConnectMinecraftInner() {
       if (j?.ok) {
         setDone(true);
       } else {
-        setError(j?.error || "Failed to confirm. Try a fresh code from the mod.");
+        setError(WHY[j?.error] || "That didn't go through. Get a fresh code from the mod.");
       }
-    } catch (e: any) {
-      setError(e?.message || "Network error");
+    } catch {
+      setError("We couldn't reach Weered. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }

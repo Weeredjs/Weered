@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import FreshLink from "@/components/auth/FreshLink";
+import { OFFLINE, whyNot } from "@/lib/signInWords";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
 export default function VerifyBox() {
   const sp = useSearchParams();
-  const [state, setState] = useState<"busy" | "done" | "bad">("busy");
+  const [state, setState] = useState<"busy" | "done" | "held" | "bad">("busy");
   const [signedIn, setSignedIn] = useState(false);
   const [why, setWhy] = useState("");
   // The firm's floor a confirmed work address just joined (api auth.ts).
@@ -17,7 +18,7 @@ export default function VerifyBox() {
   useEffect(() => {
     const token = sp?.get("token") || "";
     if (!token) {
-      setWhy("This link has no code in it.");
+      setWhy(whyNot(400, { error: "Missing token" }));
       setState("bad");
       return;
     }
@@ -30,12 +31,8 @@ export default function VerifyBox() {
       .then(async (r) => {
         const j = await r.json().catch(() => ({}) as any);
         if (!r.ok) {
-          setWhy(
-            String(j?.error) === "Token expired"
-              ? "This link has expired."
-              : "This link has already been used or isn't valid.",
-          );
-          setState("bad");
+          setWhy(whyNot(r.status, j, true));
+          setState(j?.error === "banned" ? "held" : "bad");
           return;
         }
         setSignedIn(!!j.signedIn);
@@ -43,7 +40,7 @@ export default function VerifyBox() {
         setState("done");
       })
       .catch(() => {
-        setWhy("We couldn't reach Reply All. Check your connection and open the link again.");
+        setWhy(OFFLINE);
         setState("bad");
       });
   }, [sp]);
@@ -70,13 +67,21 @@ export default function VerifyBox() {
       </>
     );
   }
+  if (state === "held")
+    return (
+      <>
+        <p className="net-kicker">Your account</p>
+        <h1>Your email is confirmed.</h1>
+        <p className="net-lead">{why}</p>
+      </>
+    );
   return (
     <>
       <p className="net-kicker">Your account</p>
       <h1>That link didn&apos;t work.</h1>
       <p className="net-lead">{why}</p>
       <p>
-        Ask for a fresh one, or <a href="/contact">write to us</a> and a person will sort it out.
+        If it keeps happening, <a href="/contact">write to us</a> and a person will sort it out.
       </p>
       <FreshLink buttonClass="net-cta" />
       <p>

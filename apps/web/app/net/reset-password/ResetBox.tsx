@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { OFFLINE, whyNot } from "@/lib/signInWords";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -11,9 +12,7 @@ export default function ResetBox() {
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState(
-    token ? "" : "This link has no code in it. Ask for a new one from the sign-in page.",
-  );
+  const [err, setErr] = useState(token ? "" : whyNot(400, { error: "Missing token" }));
   const [done, setDone] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -28,16 +27,10 @@ export default function ResetBox() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token, password: pw }),
       });
-      const j = await r.json().catch(() => ({}) as any);
-      if (!r.ok)
-        throw new Error(
-          /expired|invalid/i.test(String(j?.error))
-            ? "This link has expired or was already used. Ask for a new one from the sign-in page."
-            : String(j?.error || "That didn't work. Try again."),
-        );
+      if (!r.ok) return setErr(whyNot(r.status, await r.json().catch(() => null), true));
       setDone(true);
-    } catch (x: any) {
-      setErr(String(x?.message || "That didn't work. Try again."));
+    } catch {
+      setErr(OFFLINE);
     } finally {
       setBusy(false);
     }
@@ -46,7 +39,9 @@ export default function ResetBox() {
   if (done)
     return (
       <>
-        <p className="net-lead">Your password is changed.</p>
+        <p className="net-lead" role="status">
+          Your password is changed. Sign in with your email address and the new one.
+        </p>
         <a className="net-cta" href="/login?next=%2Flobby%2Fcommons">
           Sign in
         </a>
@@ -72,7 +67,14 @@ export default function ResetBox() {
         onChange={(e) => setPw2(e.target.value)}
         disabled={!token || busy}
       />
-      {err && <p className="net-err">{err}</p>}
+      {err && (
+        <p className="net-err" role="alert">
+          {err}
+        </p>
+      )}
+      <p className="net-note">
+        <a href="/forgot-password">Get a new link</a>
+      </p>
       <button type="submit" disabled={!token || busy}>
         {busy ? "Saving…" : "Save my new password"}
       </button>

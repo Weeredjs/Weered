@@ -1,7 +1,9 @@
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
+import { swallow } from "./logger";
 import { cutoffNow, forgetAccount } from "./sessionCutoff";
 import { dropAlerts } from "./endSessions";
+import { clearWaysIn } from "./clearWaysIn";
 
 /**
  * Which account a sign-in with Google or Discord belongs to (red team
@@ -32,16 +34,20 @@ export async function accountForIdentity(
 ): Promise<{ user: any | null; email: string | null }> {
   const linked = await db.user.findFirst({ where: { [field]: who.id } });
   if (linked) return { user: linked, email: null };
-  if (!who.email || !who.emailVerified) return { user: null, email: null };
+  // Kept in small letters, as sign-up keeps them: a provider may send the
+  // address with a capital in it, and that made a second, empty account.
+  const email = who.email?.trim().toLowerCase();
+  if (!email || !who.emailVerified) return { user: null, email: null };
 
-  const holder = await db.user.findFirst({ where: { email: who.email } });
-  if (!holder) return { user: null, email: who.email };
+  const holder =
+    (await db.user.findFirst({ where: { email } })) ||
+    (await db.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } }));
+  if (!holder) return { user: null, email };
   if (holder[field] && holder[field] !== who.id) return { user: null, email: null };
 
   const local = await db.localAuth.findUnique({ where: { userId: holder.id } });
   const byProvider = !local && !!(holder.googleId || holder.discordId || holder.linkedinId);
-  const proven =
-    byProvider || (!!local && local.emailVerified === true && local.email === who.email);
+  const proven = byProvider || (!!local && local.emailVerified === true && local.email === email);
   const user = await db.user.update({
     where: { id: holder.id },
     data: {
@@ -53,6 +59,7 @@ export async function accountForIdentity(
   if (!proven) {
     forgetAccount(holder.id);
     await dropAlerts(holder.id, db); // whoever held it before (lib/endSessions.ts)
+    await clearWaysIn(holder.id, db).catch(swallow); // and whoever they let in
   }
   if (local && !proven) {
     await db.localAuth.update({
@@ -63,7 +70,7 @@ export async function accountForIdentity(
         passwordResetTokenExp: null,
         verifyToken: null,
         verifyTokenExp: null,
-        ...(local.email === who.email ? { emailVerified: true } : {}),
+        ...(local.email === email ? { emailVerified: true } : {}),
       },
     });
   }

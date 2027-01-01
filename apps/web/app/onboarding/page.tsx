@@ -3,6 +3,7 @@
 import { Suspense, useState, useEffect, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { afterUsernameStep } from "../../lib/usernameStep";
+import { OFFLINE, whyNot } from "../../lib/signInWords";
 
 function OnboardingForm() {
   const router = useRouter();
@@ -47,7 +48,7 @@ function OnboardingForm() {
       try {
         const res = await fetch(`${API}/auth/username-check?username=${encodeURIComponent(clean)}`);
         const data = await res.json();
-        setStatus(data.available ? "available" : "taken");
+        setStatus(!res.ok ? "idle" : data.available ? "available" : "taken");
       } catch {
         setStatus("idle");
       }
@@ -77,14 +78,14 @@ function OnboardingForm() {
         },
         body: JSON.stringify({ username }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || `Error ${res.status}`);
+      const data: any = await res.json().catch(() => null);
+      if (!res.ok || !data) return setErr(whyNot(res.status, data));
       if (data.user) localStorage.setItem("weered_user", JSON.stringify(data.user));
       // A fresh load: the socket signs in again under the new name, which also
       // clears the send-back (lib/usernameStep.ts).
       window.location.replace(afterUsernameStep(sp?.get("next")));
-    } catch (e: any) {
-      setErr(String(e?.message || "Something went wrong."));
+    } catch {
+      setErr(OFFLINE);
     } finally {
       setBusy(false);
     }

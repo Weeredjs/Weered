@@ -31,6 +31,7 @@ describe("Reply All's public pages", () => {
       expect(searchable(p), p).toBe(true);
     for (const p of ["/login", "/lobby/commons", "/room/x1", "/verify-email", "/reset-password"])
       expect(searchable(p), p).toBe(false);
+    expect(searchable("/forgot-password")).toBe(false);
   });
 
   it("knows Weered's own pages from its own, and from a floor or a room", () => {

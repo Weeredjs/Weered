@@ -217,7 +217,7 @@ export function MemberChip({ name, avatar }: { name: string; avatar?: string | n
   const { open, setOpen, box, menu } = useMenu();
   const safe = typeof avatar === "string" && /^(https:\/\/|\/(?!\/))/.test(avatar) ? avatar : "";
   const signOut = async () => {
-    await endSessionHere();
+    if (!(await endSessionHere())) return;
     // Reply All's own front page; the ECEB office's door on its host.
     window.location.assign(onReplyAll() ? "/" : "/foyer");
   };

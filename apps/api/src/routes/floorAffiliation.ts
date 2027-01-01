@@ -26,27 +26,10 @@ import {
   writeAff,
 } from "../lib/floorAffiliation";
 import { staffHere } from "../lib/isStaffUser";
+import { verifiedEmailOf } from "../lib/verifiedEmail";
 
 const ORIGIN = "https://replyall.group";
 type Opts = { authFromHeader: (h?: string) => any };
-
-/** The address a person's sign-in has proven: a confirmed password account's,
- *  or the one LinkedIn or Google vouched for (lib/googleLink.ts keeps User.email
- *  only when the provider said it was verified). */
-export async function verifiedEmailOf(userId: string): Promise<string | null> {
-  const u = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      email: true,
-      googleId: true,
-      linkedinId: true,
-      LocalAuth: { select: { email: true, emailVerified: true } },
-    },
-  });
-  if (!u) return null;
-  if (u.LocalAuth?.email) return u.LocalAuth.emailVerified ? u.LocalAuth.email.toLowerCase() : null;
-  return (u.googleId || u.linkedinId) && u.email ? u.email.toLowerCase() : null;
-}
 
 const esc = (s: string) =>
   String(s).replace(

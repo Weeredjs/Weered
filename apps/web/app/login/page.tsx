@@ -12,6 +12,8 @@ import { sessionAlive } from "../../lib/staleSession";
 import { rememberAfterAuth } from "../../lib/afterAuth";
 import { inApp, signInOutside } from "../../lib/phoneApp";
 import { isSitePath } from "../../lib/shellLayout";
+import { useCaptcha } from "../../lib/captcha";
+import { OFFLINE, whyNot } from "../../lib/signInWords";
 
 /** The lobby a sign-in is for (?lobby=), as its page shows it. */
 type Brand = {
@@ -23,9 +25,8 @@ type Brand = {
   blurb: string;
 };
 
-const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 /** Set on this device by any sign-in (here, and the socket's auth:ok in
- *  WeeredProvider); sign-out keeps it. Holds the username, or "1". */
+ *  WeeredProvider); sign-out keeps it. Holds what they sign in with, or "1". */
 const RETURNING_KEY = "weered:returning";
 
 /** Hand a login to the browser's password manager (Chrome, Edge). The form is
@@ -106,52 +107,8 @@ function LoginForm() {
   const [waitState, setWaitState] = useState<"" | "busy" | "done" | "error" | "room">("");
   const isFull = waitState !== "room" && (full || sp?.get("error") === "registration_full");
   const [showPw, setShowPw] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState("");
-  const captchaRef = React.useRef<HTMLDivElement | null>(null);
-  const captchaWidgetIdRef = React.useRef<string | null>(null);
-
   // Drawn again with the form, which goes away while it's full.
-  React.useEffect(() => {
-    if (!TURNSTILE_SITE_KEY || mode !== "register" || isFull) return;
-    let cancelled = false;
-    const ensureScript = () =>
-      new Promise<void>((resolve) => {
-        if ((window as any).turnstile) return resolve();
-        const existing = document.querySelector('script[data-weered-turnstile="1"]');
-        if (existing) {
-          existing.addEventListener("load", () => resolve(), { once: true });
-          return;
-        }
-        const s = document.createElement("script");
-        s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-        s.async = true;
-        s.defer = true;
-        s.dataset.weeredTurnstile = "1";
-        s.onload = () => resolve();
-        document.head.appendChild(s);
-      });
-    void ensureScript().then(() => {
-      if (cancelled || !captchaRef.current || !(window as any).turnstile) return;
-      captchaWidgetIdRef.current = (window as any).turnstile.render(captchaRef.current, {
-        sitekey: TURNSTILE_SITE_KEY,
-        theme: "dark",
-        appearance: "interaction-only",
-        callback: (tok: string) => setCaptchaToken(tok),
-        "expired-callback": () => setCaptchaToken(""),
-        "error-callback": () => setCaptchaToken(""),
-      });
-    });
-    return () => {
-      cancelled = true;
-      if (captchaWidgetIdRef.current && (window as any).turnstile) {
-        try {
-          (window as any).turnstile.remove(captchaWidgetIdRef.current);
-        } catch {}
-        captchaWidgetIdRef.current = null;
-      }
-      setCaptchaToken("");
-    };
-  }, [mode, isFull]);
+  const check = useCaptcha(mode === "register" && !isFull);
 
   const nextPath = React.useMemo(() => {
     const n = sp?.get("next") || "";
@@ -230,71 +187,69 @@ function LoginForm() {
   }
 
   async function submit(over?: { mode: "login" | "register"; u: string; p: string }) {
-    const m = over?.mode ?? mode;
+    const joining = (over?.mode ?? mode) === "register";
+    const ra = isProHost();
     const u = (over?.u ?? username).trim();
     const p = (over?.p ?? password).trim();
     const e = email.trim();
     setErr("");
-    if (!u || !p) return setErr("Username and password required.");
-    if (m === "register" && !e) return setErr("Email address required.");
-    // Reply All's hosts: the server decides (a firm's email domain or a claim
-    // link goes through without the widget, which failed there: 2026-12-07).
-    if (m === "register" && TURNSTILE_SITE_KEY && !captchaToken && !pro) {
-      return setErr("Please complete the captcha.");
-    }
+    if (joining && (!u || !p))
+      return setErr(ra ? "Type your name and pick a password." : "Pick a username and a password.");
+    if (!u || !p) return setErr(whyNot(400, { error: "Missing username/password" }, ra));
+    if (joining && !e) return setErr("Type your email address.");
     setBusy(true);
     let going = false;
     try {
-      const url = m === "register" ? `${API}/auth/register` : `${API}/auth/login`;
       const body: any = { username: u, password: p };
-      if (m === "register") body.email = e;
-      if (m === "register" && captchaToken) body.captchaToken = captchaToken;
-      const claimAt = /^\/claim\/([A-Za-z0-9_-]{20,40})$/.exec(nextPath || "");
-      if (m === "register" && pro && claimAt) body.claim = claimAt[1];
+      if (joining) {
+        body.email = e;
+        if (check.needed) body.captchaToken = (await check.take()) || undefined;
+        // Reply All's hosts: the server decides (a firm's email domain or a claim
+        // link goes through without the widget, which failed there: 2026-12-07).
+        if (check.needed && !body.captchaToken && !ra)
+          return setErr(
+            check.broken()
+              ? "The check that you're a person didn't load here. Reload the page, or use Continue with Google."
+              : "Tick the box above the button, then press Create account again.",
+          );
+        const claimAt = /^\/claim\/([A-Za-z0-9_-]{20,40})$/.exec(nextPath || "");
+        if (ra && claimAt) body.claim = claimAt[1];
+      }
       // credentials: the session is the httpOnly cookie this response sets.
       // Production's fetch wrapper (app/layout.tsx) adds it for api.weered.ca,
       // but a stack on another origin (the CI E2E job) needs it said here, or
       // the browser drops the cookie and every signed-in call is anonymous.
-      const r = await fetch(url, {
+      const r = await fetch(`${API}/auth/${joining ? "register" : "login"}`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-      });
-      const j = await r.json().catch(() => ({}) as any);
-      // A ban says where the person's appeal stands (lib/banAppeal.ts on the API).
-      if (r.status === 403 && j?.error === "banned" && j?.message) throw new Error(j.message);
-      if (!r.ok && pro && j?.error === "captcha_required")
-        throw new Error(
-          "We couldn't check this sign-up. Use your work email, or Continue with LinkedIn or Google.",
-        );
-      if (!r.ok) throw new Error(j?.error || j?.message || `Error ${r.status}`);
+      }).catch(() => null);
+      const j: any = r ? await r.json().catch(() => null) : null;
+      if (!r?.ok) {
+        if (joining) check.again();
+        if (j?.error === "registration_full") {
+          setFull(true);
+          setWaitState("");
+          setWaitEmail(e);
+          return;
+        }
+        return setErr(r ? whyNot(r.status, j, ra) : OFFLINE);
+      }
       // Web auth is the httpOnly cookie set by the server; no token in body.
+      document.documentElement.setAttribute("data-weered-authed", "1");
+      // What they can sign in with next time. Reply All makes a username out of
+      // the name they type, and nobody was told it: their address always works.
+      const id = joining ? (ra ? e : String(j?.user?.usernameKey || u)) : u;
       try {
-        document.documentElement.setAttribute("data-weered-authed", "1");
+        if (j?.user) localStorage.setItem("weered_user", JSON.stringify(j.user));
+        localStorage.setItem(RETURNING_KEY, id);
       } catch {}
-      if (j?.user) localStorage.setItem("weered_user", JSON.stringify(j.user));
-      try {
-        localStorage.setItem(RETURNING_KEY, String(j?.user?.username || u));
-      } catch {}
-      rememberLogin(u, p);
+      rememberLogin(id, p);
       // Verification mail still goes out, but it gates nothing: no dead-end
       // "check your email" screen, straight in.
       going = true;
       enter(nextPath);
-    } catch (e: any) {
-      const code = String(e?.message || "");
-      if (code === "registration_full") {
-        setFull(true);
-        setWaitState("");
-        setWaitEmail(email.trim());
-        return;
-      }
-      setErr(
-        code === "registration_closed"
-          ? "New accounts are closed right now. Try again soon."
-          : code || "Something went wrong.",
-      );
     } finally {
       if (!going) setBusy(false);
     }
@@ -373,6 +328,7 @@ function LoginForm() {
   // Signed in with Discord, Google or LinkedIn and turned away: they have no
   // password for the appeal form, so the refusal carries a pass to it.
   const [appeal, setAppeal] = useState("");
+  const suspended = sp?.get("error") === "account_suspended";
   useEffect(() => {
     setAppeal(new URLSearchParams(window.location.hash.slice(1)).get("appeal") || "");
   }, []);
@@ -395,9 +351,22 @@ function LoginForm() {
   }
   const isDev = process.env.NODE_ENV === "development";
   const switchMode = (m: "login" | "register") => {
+    // Reply All signs in by address and joins by name: one box for both.
+    if (pro && m === "register" && username.includes("@")) {
+      setEmail((e) => e || username);
+      setUsername("");
+    } else if (pro && m === "login" && email) setUsername(email);
     setMode(m);
     setErr("");
   };
+  const joining = mode === "register";
+  const orWords = pro
+    ? joining
+      ? "or with your name and email"
+      : "or sign in with your email"
+    : joining
+      ? "or make a username"
+      : "or sign in with your username";
 
   return (
     <div
@@ -566,7 +535,9 @@ function LoginForm() {
               : mode === "login"
                 ? "Sign in and pick up where you left off."
                 : isFull
-                  ? "We'll tell you when there's room."
+                  ? pro
+                    ? "We're making room."
+                    : "We'll tell you when there's room."
                   : "Thirty seconds and you're in."}
           </p>
 
@@ -592,7 +563,14 @@ function LoginForm() {
           {notice && (
             <div className="wa-notice" role="status">
               {notice}
-              {appeal && (
+              {/* Reply All has no appeal page, only people to write to. */}
+              {pro && suspended && (
+                <>
+                  {" "}
+                  <a href="/contact">Write to us</a> about it.
+                </>
+              )}
+              {!pro && appeal && (
                 <>
                   {" "}
                   <a href={`https://weered.ca/ban-court#appeal=${encodeURIComponent(appeal)}`}>
@@ -609,7 +587,14 @@ function LoginForm() {
             </div>
           )}
 
-          {isFull && (
+          {isFull && pro && (
+            <div className="wa-notice" role="status">
+              <strong>Reply All is full for now.</strong> We&apos;re letting people in as we make
+              room. <a href="/contact">Write to us</a> and a person will answer.
+            </div>
+          )}
+
+          {isFull && !pro && (
             <div className="wa-notice" role="status">
               <strong>Weered is full for now.</strong> We&apos;re letting people in as we make room.
               {waitState === "done" ? (
@@ -689,9 +674,7 @@ function LoginForm() {
                 </a>
               )}
               <div className="ofc-or">
-                <span>
-                  {mode === "login" ? "or sign in with your username" : "or make a username"}
-                </span>
+                <span>{orWords}</span>
               </div>
             </div>
           )}
@@ -735,9 +718,7 @@ function LoginForm() {
           {!(isFull && mode === "register") && (
             <>
               <div className="wa-or">
-                <span>
-                  {mode === "login" ? "or sign in with your username" : "or make a username"}
-                </span>
+                <span>{orWords}</span>
               </div>
 
               {/* A real form, so password managers know this is a login: they
@@ -751,7 +732,7 @@ function LoginForm() {
                 }}
               >
                 <label className="wa-label" htmlFor="wl-username">
-                  Username
+                  {!pro ? "Username" : joining ? "Your name" : "Email or username"}
                 </label>
                 <input
                   id="wl-username"
@@ -759,9 +740,11 @@ function LoginForm() {
                   className="wa-input"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="your_handle"
-                  autoComplete="username"
-                  autoCapitalize="none"
+                  placeholder={
+                    !pro ? "your_handle" : joining ? "First and last name" : "you@yourfirm.ca"
+                  }
+                  autoComplete={pro && joining ? "name" : "username"}
+                  autoCapitalize={pro && joining ? "words" : "none"}
                   spellCheck={false}
                   autoFocus
                 />
@@ -817,9 +800,7 @@ function LoginForm() {
                 </div>
 
                 {/* Cloudflare's check: it shows only when it needs a click. */}
-                {mode === "register" && TURNSTILE_SITE_KEY && (
-                  <div ref={captchaRef} className="wa-captcha" />
-                )}
+                {joining && check.needed && <div ref={check.box} className="wa-captcha" />}
 
                 {err && (
                   // On a phone it comes up under the keyboard otherwise.

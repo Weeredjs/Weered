@@ -366,7 +366,7 @@ function useAccentInk(): "dark" | "light" {
 /** Sign out here: this site, this browser. Never unlinks Fathom: the two sites
  *  do the same. */
 async function signOutHere() {
-  await endSessionHere();
+  if (!(await endSessionHere())) return;
   window.location.assign(onReplyAll() ? "/" : "/foyer");
 }
 

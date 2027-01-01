@@ -16,6 +16,9 @@ import { accountForGoogle } from "../lib/googleLink";
 import { appChallenge, backToApp, codeForApp } from "../lib/appSignIn";
 import { cleanDisplayName } from "../lib/displayName";
 import { loginFailed, loginPaused, loginSucceeded, noAccountDelay } from "../lib/loginGuard";
+import { findLogin, usernameFrom, waysInFor } from "../lib/signIn";
+import { clearWaysIn } from "../lib/clearWaysIn";
+import { onStandInName } from "../lib/standInName";
 import { setAuthCookie, clearAuthCookie, isWebClient, readCookie } from "../lib/authCookie";
 import wsTicketRoute from "./wsTicket";
 import officeRoutes from "./office";
@@ -26,7 +29,13 @@ import officeRoutes from "./office";
 function authedSend(req: any, reply: any, token: string, extra: Record<string, any> = {}) {
   return reply.send(isWebClient(req) ? extra : { token, ...extra });
 }
-import { sendMail, buildVerifyEmail, buildResetEmail, raMailOpts } from "../lib/email";
+import {
+  sendMail,
+  buildVerifyEmail,
+  buildResetEmail,
+  buildWaysInEmail,
+  raMailOpts,
+} from "../lib/email";
 import { isOfficeRequest, OFFICE_SOURCE } from "../lib/officeMember";
 import { joinByDomain } from "./floorAffiliation";
 import { onDomain, readAff } from "../lib/floorAffiliation";
@@ -49,6 +58,21 @@ type Opts = {
   // GOD-or-allowlist check: lets a normal Weered session act as office host.
   isOfficeStaff: (userId?: string) => Promise<boolean>;
 };
+
+/** Someone with no password asked for a new one: the mail says how they do sign
+ *  in. They were told an email was coming, and none ever did (2027-01-01). */
+async function tellWaysIn(req: any, typed: string) {
+  const who = await waysInFor(typed);
+  if (!who) return;
+  const ra = await raAccount(req, who.userId);
+  const tmpl = buildWaysInEmail({ ways: who.ways, brand: ra ? "replyall" : "weered" });
+  await sendMail({
+    to: who.email,
+    subject: tmpl.subject,
+    html: tmpl.html,
+    ...(ra ? raMailOpts() : {}),
+  });
+}
 
 /** Reply All's account (made there) or a request from Reply All: its mail
  *  is Reply All's. */
@@ -213,16 +237,7 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
         ra && !typed.includes("@") && /[\sA-Z\u00C0-\u024F.'-]/.test(typed)
           ? (await cleanDisplayName(typed)) || ""
           : "";
-      let username = (
-        fullName
-          ? typed
-              .normalize("NFKD")
-              .replace(/[\u0300-\u036f]/g, "")
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, "_")
-              .replace(/^_+|_+$/g, "")
-          : typed.toLowerCase()
-      ).slice(0, 32);
+      let username = fullName ? usernameFrom(typed) : typed.toLowerCase().slice(0, 32);
       const password = (rawP || "").trim();
       const email = (rawE || "").trim().toLowerCase().slice(0, 254) || null;
       if (!username || !password)
@@ -304,33 +319,40 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
         .findUnique({ where: { usernameKey: username } })
         .catch(() => null);
       if (nameTaken) return reply.code(409).send({ error: "Username already exists" });
-      // Joined at Reply All: marked as the office's, which keeps the account
-      // off Weered's people search and its mail Reply All's.
-      const user = await prisma.user.create({
-        data: {
-          name: fullName || username,
-          usernameKey: username,
-          email,
-          ...(ra ? { signupSource: OFFICE_SOURCE } : {}),
-        },
-      });
       const passwordHash = await bcrypt.hash(password, 10);
-
-      let verifyToken: string | null = null;
-      let verifyTokenExp: Date | null = null;
-      if (email) {
-        verifyToken = randomBytes(32).toString("hex");
-        verifyTokenExp = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      }
-      await prisma.localAuth.create({
-        data: {
-          username,
-          passwordHash,
-          userId: user.id,
-          email,
-          ...(verifyToken ? { verifyToken, verifyTokenExp } : {}),
-        },
-      });
+      const verifyToken = email ? randomBytes(32).toString("hex") : null;
+      const verifyTokenExp = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      // Both rows or neither: cut off between them, the name and the address
+      // were taken for good by an account with no password (2027-01-01).
+      const user = await prisma
+        .$transaction(async (tx) => {
+          // Joined at Reply All: marked as the office's, which keeps the account
+          // off Weered's people search and its mail Reply All's.
+          const made = await tx.user.create({
+            data: {
+              name: fullName || username,
+              usernameKey: username,
+              email,
+              ...(ra ? { signupSource: OFFICE_SOURCE } : {}),
+            },
+          });
+          await tx.localAuth.create({
+            data: {
+              username,
+              passwordHash,
+              userId: made.id,
+              email,
+              ...(verifyToken ? { verifyToken, verifyTokenExp } : {}),
+            },
+          });
+          return made;
+        })
+        .catch((e) => {
+          // Someone took the name or the address in the same moment.
+          if (e?.code === "P2002") return null;
+          throw e;
+        });
+      if (!user) return reply.code(409).send({ error: "Username already exists" });
       if (email && verifyToken) {
         const tmpl = buildVerifyEmail({
           username,
@@ -379,10 +401,11 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       // and the page sends them there (2026-12-07: the button went to the
       // Commons).
       const floor = await joinByDomain(user.id).catch(() => null);
+      const ra = isOfficeRequest(req as any);
       if (user.banned)
         return reply
           .code(403)
-          .send({ ok: false, error: "banned", message: await bannedMessage(user.id) });
+          .send({ ok: false, error: "banned", message: await bannedMessage(user.id, ra) });
       // The link proves the address and nothing more. It used to sign in
       // whoever opened it: a 24-hour login link, and someone who registered
       // with your address got you signed in to their account when you clicked
@@ -404,18 +427,11 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       // Whoever is signed in, else the username or the address they type.
       // Reply All makes the username from the person's name, so few know it.
       const body: any = (req as any).body || {};
-      const typed = (typeof body.username === "string" ? body.username : "")
-        .trim()
-        .toLowerCase()
-        .slice(0, 254);
+      const typed = typeof body.username === "string" ? body.username : "";
       const me = authFromHeader(req.headers?.authorization);
-      const where = me
-        ? { userId: me.id }
-        : typed.includes("@")
-          ? { email: typed }
-          : { username: typed.slice(0, 32) };
-      if (!me && !typed) return reply.send({ ok: true });
-      const la = await prisma.localAuth.findFirst({ where }).catch(() => null);
+      const la = me
+        ? await prisma.localAuth.findUnique({ where: { userId: me.id } }).catch(() => null)
+        : await findLogin(typed);
       if (me && la?.emailVerified) return reply.send({ ok: true, confirmed: true });
       if (me && !la?.email) return reply.send({ ok: true, none: true });
       if (la && la.email && !la.emailVerified) {
@@ -451,22 +467,14 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
     },
     async (req, reply) => {
       const body: any = (req as any).body || {};
-      const username = (typeof body.username === "string" ? body.username : "")
-        .trim()
-        .toLowerCase()
-        .slice(0, 32);
-      const email = (typeof body.email === "string" ? body.email : "")
-        .trim()
-        .toLowerCase()
-        .slice(0, 254);
-      let la = null as any;
-      if (username)
-        la = await prisma.localAuth.findUnique({ where: { username } }).catch(() => null);
-      else if (email)
-        la = await prisma.localAuth.findUnique({ where: { email } }).catch(() => null);
+      const typed =
+        [body.username, body.email].find((v) => typeof v === "string" && v.trim()) || "";
+      const la = await findLogin(typed);
       // The same answer, as fast, whether or not the account exists: the write
       // and the email happen after it (red team finding 24).
-      if (la && la.email) {
+      if (!la) void tellWaysIn(req, typed).catch(swallow);
+      else if (la.email) {
+        const to = la.email;
         const resetToken = randomBytes(32).toString("hex");
         const resetExp = new Date(Date.now() + 60 * 60 * 1000);
         void raAccount(req, la.userId)
@@ -481,7 +489,7 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
               data: { passwordResetToken: resetToken, passwordResetTokenExp: resetExp },
             });
             return sendMail({
-              to: la.email,
+              to,
               subject: tmpl.subject,
               html: tmpl.html,
               ...(ra ? raMailOpts() : {}),
@@ -527,7 +535,14 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       // A new password ends every existing session: a stolen token used to
       // outlive the reset for its full 7 days (audit 2026-09-27).
       await endSessions(la.userId); // and its alerts, wherever they were turned on
-      return reply.send({ ok: true });
+      // Nobody had shown the address was theirs until now, so whoever set this
+      // account up may have been someone else. A browser still signed in to it
+      // is its own holder's.
+      const me = authFromHeader((req.headers as any).authorization);
+      if (!la.emailVerified && me?.id !== la.userId) await clearWaysIn(la.userId).catch(swallow);
+      // Too many wrong tries sent them here: the new password works at once.
+      loginSucceeded(la.username);
+      return reply.send({ ok: true, username: la.username });
     },
   );
 
@@ -540,7 +555,7 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
         summary: "Log in with username + password",
         body: z
           .object({
-            username: z.string().min(1).max(64),
+            username: z.string().min(1).max(254),
             password: z.string().min(1).max(512),
           })
           .passthrough(),
@@ -548,44 +563,33 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
     },
     async (req, reply) => {
       const body: any = (req as any).body || {};
-      const rawU = typeof body.username === "string" ? body.username : "";
-      const rawP = typeof body.password === "string" ? body.password : "";
-      // A username, or the email it was made with (Reply All asks people for
-      // their name, and they'll remember their address, 2026-12-07).
-      const byEmail = (rawU || "").includes("@");
-      const username = (rawU || "")
-        .trim()
-        .toLowerCase()
-        .slice(0, byEmail ? 254 : 32);
-      const password = (rawP || "").trim();
-      if (!username || !password)
-        return reply.code(400).send({ error: "Missing username/password" });
-      // Ten wrong tries on one name pause it for 15 minutes (lib/loginGuard.ts).
-      if (loginPaused(username))
+      const typed = typeof body.username === "string" ? body.username.trim() : "";
+      const password = typeof body.password === "string" ? body.password.trim() : "";
+      if (!typed || !password) return reply.code(400).send({ error: "Missing username/password" });
+      // By email, username or the name they gave (lib/signIn.ts).
+      const la = await findLogin(typed);
+      // One count for an account, whichever way its name was typed.
+      const name = la?.username ?? typed.toLowerCase();
+      // Too many wrong tries pause it for 15 minutes (lib/loginGuard.ts).
+      if (loginPaused(name, req.ip))
         return reply.code(429).send({
           error: "too_many_tries",
           message: "Too many tries for this name. Wait a few minutes, or reset your password.",
         });
-      const la = await prisma.localAuth
-        .findUnique({ where: byEmail ? { email: username } : { username } })
-        .catch(() => null);
-      if (!la) {
-        await noAccountDelay(password);
-        loginFailed(username);
+      if (!la) await noAccountDelay(password);
+      if (!la || !(await bcrypt.compare(password, la.passwordHash))) {
+        loginFailed(name, req.ip);
         return reply.code(401).send({ error: "Invalid credentials" });
       }
-      const ok = await bcrypt.compare(password, la.passwordHash);
-      if (!ok) {
-        loginFailed(username);
-        return reply.code(401).send({ error: "Invalid credentials" });
-      }
-      loginSucceeded(username);
+      loginSucceeded(name);
       const user = await prisma.user.findUnique({ where: { id: la.userId } });
       if (!user) return reply.code(401).send({ error: "Invalid credentials" });
       if (user.banned)
-        return reply
-          .code(403)
-          .send({ ok: false, error: "banned", message: await bannedMessage(user.id) });
+        return reply.code(403).send({
+          ok: false,
+          error: "banned",
+          message: await bannedMessage(user.id, isOfficeRequest(req as any)),
+        });
       const token = jwt.sign({ sub: user.id, name: user.name }, JWT_SECRET, { expiresIn: "7d" });
       setAuthCookie(reply, token);
       return authedSend(req, reply, token, { user });
@@ -822,7 +826,8 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
     return reply.send({ available: !existing });
   });
 
-  app.post("/auth/onboarding", async (req, reply) => {
+  const limit = { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } };
+  app.post("/auth/onboarding", limit, async (req, reply) => {
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ error: "Unauthorized" });
     // A guest or a host pass never becomes an account here (hardening 2026-12-11).
@@ -834,6 +839,18 @@ export default async function authRoutes(app: FastifyInstance, opts: Opts) {
       .replaceAll(/[^a-z0-9_]/g, "")
       .slice(0, 32);
     if (usernameKey.length < 2) return reply.code(400).send({ error: "Username too short" });
+    // Once, for an account still on the name a provider's sign-up gave it. Each
+    // one makes a new session, so it isn't there for the asking.
+    const now = await prisma.user.findUnique({
+      where: { id: u.id },
+      select: { name: true, usernameKey: true, googleId: true, discordId: true },
+    });
+    if (!now) return reply.code(401).send({ error: "Unauthorized" });
+    if (!onStandInName(now))
+      // The same press twice is done already.
+      return now.usernameKey === usernameKey
+        ? reply.send({ user: { id: u.id, name: now.name } })
+        : reply.code(409).send({ error: "This account already has its username." });
     const existing = await prisma.user.findUnique({ where: { usernameKey } }).catch(() => null);
     if (existing && existing.id !== u.id) return reply.code(409).send({ error: "Username taken" });
     const reserved = await isNameReserved(usernameKey, "USERNAME");

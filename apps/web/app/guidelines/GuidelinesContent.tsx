@@ -265,7 +265,7 @@ export default function GuidelinesContent() {
           </div>
 
           <div className="legal-footer">
-            <span>&copy; 2026 Weered</span>
+            <span suppressHydrationWarning>&copy; {new Date().getFullYear()} Weered</span>
             <div className="legal-nav">
               <a href="/about">About</a>
               <a href="/terms">Terms</a>

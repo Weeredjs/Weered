@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import FreshLink from "@/components/auth/FreshLink";
+import { OFFLINE, whyNot } from "@/lib/signInWords";
 
 function VerifyEmailInner() {
   const router = useRouter();
@@ -19,7 +20,7 @@ function VerifyEmailInner() {
     const token = sp?.get("token") || "";
     if (!token) {
       setStatus("error");
-      setErrMsg("No verification token found.");
+      setErrMsg(whyNot(400, { error: "Missing token" }));
       return;
     }
 
@@ -32,7 +33,7 @@ function VerifyEmailInner() {
         const j = await r.json().catch(() => ({}) as any);
         if (!r.ok) {
           setStatus("error");
-          setErrMsg(j?.error || "Verification failed.");
+          setErrMsg(whyNot(r.status, j));
           return;
         }
         if (j.signedIn && j.user) localStorage.setItem("weered_user", JSON.stringify(j.user));
@@ -41,7 +42,7 @@ function VerifyEmailInner() {
       })
       .catch(() => {
         setStatus("error");
-        setErrMsg("Network error. Try again.");
+        setErrMsg(OFFLINE);
       });
   }, [sp, API]);
 

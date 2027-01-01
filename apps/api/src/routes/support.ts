@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
 import { APPEAL_COOLDOWN_MS, readAppealPass } from "../lib/banAppeal";
 import { loginFailed, loginPaused, loginSucceeded, noAccountDelay } from "../lib/loginGuard";
+import { findLogin } from "../lib/signIn";
 import { createNotification } from "../lib/notifications";
 import { cleanContact, takeContactMessage } from "../lib/contactMessage";
 
@@ -54,13 +55,11 @@ export default async function supportRoutes(app: FastifyInstance, opts: Opts) {
       const typed = String(body.username || "")
         .trim()
         .toLowerCase();
-      const byEmail = typed.includes("@");
-      const username = typed.slice(0, byEmail ? 254 : 32);
       const password = String(body.password || "").trim();
       const reason = String(body.reason || "")
         .trim()
         .slice(0, 2000);
-      if (!passFor && (!username || !password))
+      if (!passFor && (!typed || !password))
         return reply.code(400).send({ ok: false, error: "missing_credentials" });
       if (reason.length < 20)
         return reply.code(400).send({
@@ -75,18 +74,18 @@ export default async function supportRoutes(app: FastifyInstance, opts: Opts) {
       // audit, 2026-11-13).
       const refused = () => reply.code(401).send({ ok: false, error: "invalid_credentials" });
       let userId = passFor;
+      let name = "";
       if (!userId) {
-        if (loginPaused(username))
+        const la = await findLogin(typed);
+        name = la?.username ?? typed;
+        if (loginPaused(name, req.ip))
           return reply.code(429).send({ ok: false, error: "too_many_attempts" });
-        const la = await prisma.localAuth
-          .findUnique({ where: byEmail ? { email: username } : { username } })
-          .catch(() => null);
         if (!la) {
           await noAccountDelay(password);
           return refused();
         }
         if (!(await bcrypt.compare(password, la.passwordHash))) {
-          loginFailed(username);
+          loginFailed(name, req.ip);
           return refused();
         }
         userId = la.userId;
@@ -97,7 +96,7 @@ export default async function supportRoutes(app: FastifyInstance, opts: Opts) {
         select: { id: true, banned: true, banReason: true },
       });
       if (!user || !user.banned) return refused();
-      if (!passFor) loginSucceeded(username);
+      if (name) loginSucceeded(name);
 
       const open = await prisma.banAppeal.findFirst({
         where: { userId: user.id, status: "PENDING" },

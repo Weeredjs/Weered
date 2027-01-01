@@ -28,7 +28,7 @@ import {
   stateOf,
   writeClaims,
 } from "../lib/floorClaims";
-import { verifiedEmailOf } from "./floorAffiliation";
+import { verifiedEmailOf } from "../lib/verifiedEmail";
 
 const ORIGIN = "https://replyall.group";
 type Opts = { authFromHeader: (h?: string) => any };
