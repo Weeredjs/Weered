@@ -29,6 +29,8 @@ const dir = mkdtempSync(join(tmpdir(), "office-pages-"));
 let app: ReturnType<typeof Fastify>;
 let id = "";
 let key = "";
+/** Who is signed in as the host, looked up in the database: it takes a moment. */
+let host: any = null;
 
 const page = (path: string, query: Record<string, string>) =>
   app.inject({ method: "GET", url: `/office/booking/${path}`, query });
@@ -41,7 +43,10 @@ beforeAll(async () => {
   app = Fastify();
   await officeBookingRoutes(app, {
     authFromHeader: () => null,
-    officeHostFromReq: async () => null,
+    officeHostFromReq: async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return host;
+    },
   });
 });
 afterAll(async () => {
@@ -87,6 +92,18 @@ describe("the host's page for a request", () => {
     }
     expect(readStore().bookings[0].status).toBe("pending");
     expect(mails).toEqual([]);
+  });
+
+  it("sends one invite when the host presses Confirm twice at once", async () => {
+    host = { id: "host" };
+    const both = await Promise.all([1, 2].map(() => press(`decide/${id}`, { do: "confirm" })));
+    host = null;
+    expect(both.map((r) => r.json().message.split(/[:.]/)[0]).sort()).toEqual([
+      "Already confirmed",
+      "Confirmed",
+    ]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(mails.filter((m) => m.to === "pat@example.com")).toHaveLength(1);
   });
 
   it("confirms once", async () => {

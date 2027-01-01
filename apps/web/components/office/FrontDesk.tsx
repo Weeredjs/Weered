@@ -33,7 +33,8 @@ import FloorCallsCard from "./FloorCallsCard";
 import FirmPageCard, { useFirmPage } from "./FirmPageCard";
 import type { Calls } from "./CallList";
 import GetOne from "./GetOne";
-import { isGuestSession } from "@/lib/guestSession";
+import BookedHere from "./BookedHere";
+import { guestBooking, isGuestSession, type GuestBooking } from "@/lib/guestSession";
 
 // The office host's fetch shim sends api.weered.ca to its own /api.
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -136,7 +137,12 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
   const floors = useFloors();
   const floor = floors?.find((f) => f.id === lobbyId) || null;
   const [name, setName] = useState("");
-  useEffect(() => setName(visitorName()), [lobbyId]);
+  // A client in on their booking's link: that comes before the rooms.
+  const [booked, setBooked] = useState<GuestBooking | null>(null);
+  useEffect(() => {
+    setName(visitorName());
+    setBooked(guestBooking(lobbyId));
+  }, [lobbyId]);
 
   const notices = useNotices(lobbyId);
   const floorPeople = useFloorPresence(lobbyId);
@@ -242,11 +248,12 @@ export default function FrontDesk({ lobbyId }: { lobbyId: string }) {
             ? `${floor.concierge.emoji ? `${floor.concierge.emoji} ` : ""}${floor.concierge.name} · front desk`
             : "Front desk"}
         </div>
+        {booked && <BookedHere booking={booked} />}
         {line ? (
           <div className="office-frontdesk-line" style={{ fontSize: 13, lineHeight: 1.45 }}>
             {line}
           </div>
-        ) : (
+        ) : booked ? null : (
           <div className="office-frontdesk-line" style={{ fontSize: 13, lineHeight: 1.45 }}>
             Welcome{name ? `, ${name}` : ""}. Pick a room and press Join for voice and video.
           </div>

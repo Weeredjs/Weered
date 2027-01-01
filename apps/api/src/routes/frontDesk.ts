@@ -5,9 +5,15 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { createNotification } from "../lib/notifications";
+import { everOfficeFloor } from "../lib/officeFloors";
 
 type Deps = {
-  authFromHeader: (h?: string) => { id: string; name: string } | null;
+  authFromHeader: (h?: string) => {
+    id: string;
+    name: string;
+    guest?: boolean;
+    scope?: any;
+  } | null;
 };
 
 /** One ring a minute per visitor per lobby. */
@@ -25,6 +31,14 @@ export function registerFrontDesk(app: FastifyInstance, { authFromHeader }: Deps
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
     const lobbyId = String((req.params as any).id || "");
+    // A guest rings only the desk of the floor they came in on, and one let in
+    // to see a single office has nobody else there to ring.
+    if (u.guest && (u.scope?.lobby !== lobbyId || u.scope?.room))
+      return reply.code(403).send({
+        ok: false,
+        error: "not_your_floor",
+        message: "Your pass is for somewhere else. Ask whoever invited you.",
+      });
     const lobby = await prisma.lobby.findUnique({
       where: { id: lobbyId },
       select: { id: true, name: true, ownerId: true, layout: true },
@@ -87,6 +101,7 @@ export function registerFrontDesk(app: FastifyInstance, { authFromHeader }: Deps
           actorId: u.id,
           actorName: who,
           meta: { kind: "frontdesk", lobbyId, roomId: waitIn?.id || null },
+          ...(everOfficeFloor(lobbyId) ? { site: "ra" as const } : {}),
         }),
       ),
     );

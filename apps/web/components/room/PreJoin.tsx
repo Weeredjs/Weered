@@ -6,10 +6,14 @@
 // or mic is each person's own choice.
 //
 // Someone knocking picks while they wait; the call starts the moment they're
-// let in. The pick is kept on this device for next time.
+// let in, the second time too if the first answer was "not now" (2027-01-01).
+// The pick is kept on this device for next time.
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useVoice } from "../VoiceContext";
+import { useWeered } from "../WeeredProvider";
+import { goBack } from "./RoomDenied";
 import { callRoomId } from "@/lib/callStaysHere";
+import { doorPhase, type DoorPhase } from "@/lib/doorPhase";
 import { mediaHelp } from "@/lib/mediaHelp";
 
 const KEY = "weered:prejoin";
@@ -26,9 +30,10 @@ type Props = { roomId: string; roomName: string; joinStatus: string };
 
 export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
   const voice = useVoice();
+  const w: any = useWeered();
   const [pick, setPick] = useState<Pick>({ mic: true, cam: false });
-  // ask: the card; waiting: picked while knocking; done: joined (or turned away).
-  const [phase, setPhase] = useState<"ask" | "waiting" | "done">("ask");
+  const [phase, setPhase] = useState<DoorPhase>("ask");
+  const picked = useRef(false);
   const [camNote, setCamNote] = useState("");
   const [soundOff, setSoundOff] = useState(false);
   const preview = useRef<HTMLVideoElement>(null);
@@ -45,10 +50,7 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
   useEffect(() => {
     if (here) setPhase("done");
   }, [here]);
-  // Turned away at the door: the room's own card says so.
-  useEffect(() => {
-    if (joinStatus === "denied" || joinStatus === "banned") setPhase("done");
-  }, [joinStatus]);
+  useEffect(() => setPhase((p) => doorPhase(p, joinStatus, picked.current)), [joinStatus]);
 
   const stopPreview = () => {
     stream.current?.getTracks().forEach((t) => t.stop());
@@ -94,6 +96,7 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
     try {
       localStorage.setItem(KEY, JSON.stringify(pick));
     } catch {}
+    picked.current = true;
     stopPreview();
     if (joinStatus === "joined") {
       setPhase("done");
@@ -128,6 +131,8 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
   if (phase !== "ask" || here) return null;
 
   const knocking = joinStatus !== "joined";
+  // Whoever runs the room, still choosing: who's at the door behind this card.
+  const door: { name?: string }[] = knocking ? [] : (w?.admin?.knocks ?? []);
   // Someone still at the door hasn't been told the room's name: never its id.
   const named = roomName && roomName !== roomId && !/^my-[0-9a-f]{12}$/.test(roomName);
   const title = named ? roomName : /^my-[0-9a-f]{12}$/.test(roomId) ? "The office" : "This room";
@@ -137,6 +142,14 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
       <div className="weered-prejoin-card">
         <p className="weered-prejoin-kicker">{knocking ? "While you wait" : "Before you go in"}</p>
         <h2>{title}</h2>
+        {door.length > 0 && (
+          <p className="weered-prejoin-note" role="status">
+            {door.length === 1
+              ? `${door[0].name || "Someone"} is at the door.`
+              : `${door.length} people are at the door.`}{" "}
+            Join, then let them in.
+          </p>
+        )}
         <div className="weered-prejoin-view">
           {pick.cam ? <video ref={preview} autoPlay playsInline muted /> : <span>Camera off</span>}
         </div>
@@ -167,8 +180,7 @@ export default function PreJoin({ roomId, roomName, joinStatus }: Props) {
           className="weered-prejoin-back"
           onClick={() => {
             stopPreview();
-            if (window.history.length > 1) window.history.back();
-            else window.location.assign("/");
+            goBack();
           }}
         >
           Leave

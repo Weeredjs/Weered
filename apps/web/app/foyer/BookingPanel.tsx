@@ -478,24 +478,44 @@ export function BookingsDesk({
   useEffect(load, [load]);
 
   // A request: confirm it, or say no (other times open the host's own page).
+  // One press at a time, and what came of it is said.
   const [declining, setDeclining] = useState("");
-  const answer = async (id: string, act: "confirm" | "decline") => {
-    await fetch(`${API}/office/booking/decide/${encodeURIComponent(id)}`, {
-      method: "POST",
-      headers: { ...auth, "Content-Type": "application/json" },
-      body: JSON.stringify({ do: act }),
-    }).catch(() => {});
+  const [working, setWorking] = useState("");
+  const [told, setTold] = useState("");
+  const act = async (id: string, path: string, init: RequestInit, done: string) => {
+    if (working) return;
+    setWorking(id);
+    setTold("");
+    const r = await fetch(`${API}${path}`, init).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    setTold(
+      r?.ok && j?.ok !== false
+        ? j?.message || done
+        : j?.message || "That didn't go through. Try again.",
+    );
+    setWorking("");
     setDeclining("");
-    load();
-  };
-  const cancel = async (id: string) => {
-    await fetch(`${API}/office/booking/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-      headers: auth,
-    }).catch(() => {});
     setConfirm("");
     load();
   };
+  const answer = (id: string, what: "confirm" | "decline") =>
+    act(
+      id,
+      `/office/booking/decide/${encodeURIComponent(id)}`,
+      {
+        method: "POST",
+        headers: { ...auth, "Content-Type": "application/json" },
+        body: JSON.stringify({ do: what }),
+      },
+      "Done.",
+    );
+  const cancel = (id: string) =>
+    act(
+      id,
+      `/office/booking/${encodeURIComponent(id)}`,
+      { method: "DELETE", headers: auth },
+      "Cancelled.",
+    );
   const save = async (next: Settings, extra: Record<string, unknown> = {}) => {
     setSaved("");
     const r = await fetch(`${API}/office/booking/settings`, {
@@ -545,6 +565,11 @@ export function BookingsDesk({
         </button>
       </div>
 
+      {tab === "booked" && told && (
+        <p style={B.p} role="status">
+          {told}
+        </p>
+      )}
       {tab === "booked" &&
         (list === null ? (
           <p style={B.p}>Loading…</p>
@@ -581,7 +606,11 @@ export function BookingsDesk({
                   declining === b.id ? (
                     <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
                       <span style={{ color: MUTED, fontSize: 12 }}>They&apos;ll get a note.</span>
-                      <button style={B.danger} onClick={() => answer(b.id, "decline")}>
+                      <button
+                        style={B.danger}
+                        disabled={!!working}
+                        onClick={() => void answer(b.id, "decline")}
+                      >
                         Can&apos;t make it
                       </button>
                       <button style={B.ghost} onClick={() => setDeclining("")}>
@@ -592,8 +621,12 @@ export function BookingsDesk({
                     <span
                       style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}
                     >
-                      <button style={B.primary} onClick={() => answer(b.id, "confirm")}>
-                        Confirm
+                      <button
+                        style={B.primary}
+                        disabled={!!working}
+                        onClick={() => void answer(b.id, "confirm")}
+                      >
+                        {working === b.id ? "Confirming…" : "Confirm"}
                       </button>
                       {b.decide && (
                         <a
@@ -613,7 +646,7 @@ export function BookingsDesk({
                 ) : confirm === b.id ? (
                   <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
                     <span style={{ color: MUTED, fontSize: 12 }}>They&apos;ll get an email.</span>
-                    <button style={B.danger} onClick={() => cancel(b.id)}>
+                    <button style={B.danger} disabled={!!working} onClick={() => void cancel(b.id)}>
                       Cancel it
                     </button>
                     <button style={B.ghost} onClick={() => setConfirm("")}>

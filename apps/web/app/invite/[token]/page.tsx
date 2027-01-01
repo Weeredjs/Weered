@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { onAccent, safeAccent, safeImage } from "../../../lib/brandSafe";
-import { GUEST_LOBBY_KEY } from "../../../lib/guestSession";
+import { keepGuest, type GuestBooking } from "../../../lib/guestSession";
 import { hasAccount } from "../../../lib/hasAccount";
+import { useProHost } from "../../../components/office/useOffice";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 
@@ -27,6 +28,8 @@ type InviteInfo = {
   uses: number;
   expiresAt: string | null;
   note: string | null;
+  /** A booking's own link (Reply All floors): who they're meeting, and when. */
+  booked?: GuestBooking | null;
 };
 
 const TYPE_LABEL: Record<string, string> = {
@@ -49,10 +52,17 @@ export default function InvitePage() {
   const params = useParams();
   const router = useRouter();
   const token = String(params?.token || "");
+  const pro = useProHost();
 
   const [invite, setInvite] = useState<InviteInfo | null>(null);
-  // The lobby a run-out link was for (the API says, on 410).
-  const [spentLobby, setSpentLobby] = useState<{ id: string; name: string } | null>(null);
+  // The lobby a run-out link was for (the API says, on 410); `books` when it's
+  // a floor whose calendar is open.
+  const [spentLobby, setSpentLobby] = useState<{
+    id: string;
+    name: string;
+    guest?: boolean;
+    books?: boolean;
+  } | null>(null);
   const [state, setState] = useState<
     "loading" | "ready" | "accepting" | "done" | "error" | "expired" | "exhausted"
   >("loading");
@@ -80,7 +90,7 @@ export default function InvitePage() {
       setErrMsg("Invalid invite link.");
       return;
     }
-    fetch(`${API}/invites/${token}`)
+    fetch(`${API}/invites/${token}`, { credentials: "include" })
       .then((r) => r.json())
       .then((j) => {
         if (j.ok) {
@@ -109,13 +119,27 @@ export default function InvitePage() {
               })
               .catch(() => {});
         } else if (j.error === "expired" || j.error === "exhausted") {
+          // Still on the visit this link started: straight back in.
+          if (j.stillIn && j.lobbyId) {
+            router.replace(`/lobby/${encodeURIComponent(j.lobbyId)}`);
+            return;
+          }
           // The lobby is still there: point at it, not at a dead end.
           if (j.lobbyId)
-            setSpentLobby({ id: String(j.lobbyId), name: String(j.lobbyName || j.lobbyId) });
+            setSpentLobby({
+              id: String(j.lobbyId),
+              name: String(j.lobbyName || j.lobbyId),
+              guest: !!j.guest,
+              books: !!j.books,
+            });
           setState(j.error);
         } else {
           setState("error");
-          setErrMsg(j.error || "Invalid invite.");
+          setErrMsg(
+            j.error === "not_found"
+              ? "It was taken back, or part of the address is missing. Ask whoever sent it for a new one."
+              : j.message || "Something went wrong. Try the link again in a moment.",
+          );
         }
       })
       .catch(() => {
@@ -180,12 +204,7 @@ export default function InvitePage() {
     }).catch(() => null);
     const j = r ? await r.json().catch(() => null) : null;
     if (j?.ok && j.lobbyId) {
-      try {
-        localStorage.setItem("weered_user", JSON.stringify(j.user));
-        localStorage.setItem(GUEST_LOBBY_KEY, String(j.lobbyId));
-      } catch {
-        // A private window: the session cookie still carries them in.
-      }
+      keepGuest(j.user, String(j.lobbyId), { booked: j.booked });
       router.replace(`/lobby/${encodeURIComponent(j.lobbyId)}`);
       return;
     }
@@ -257,6 +276,13 @@ export default function InvitePage() {
         )}
         <span style={{ fontWeight: 900, fontSize: 20, letterSpacing: "-.5px" }}>{brand.name}</span>
       </div>
+    ) : pro ? (
+      // eslint-disable-next-line @next/next/no-img-element -- Reply All's own mark
+      <img
+        src="/brand/replyall/lockup-dark.png"
+        alt="Reply All"
+        style={{ height: 34, width: "auto", marginBottom: 4 }}
+      />
     ) : (
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
         <div
@@ -295,6 +321,18 @@ export default function InvitePage() {
       ((invite?.type === "LOBBY" || invite?.type === "GUEST") && invite.targetId
         ? { id: String(invite.targetId), name: String(invite.targetName || invite.targetId) }
         : null);
+    // Reply All is for members, so a client without an account can't have a look
+    // at the floor: it's a new link they need, or a new time.
+    const shut = pro && !!to && !hasAccount();
+    const books = shut && !!spentLobby?.books;
+    const way = shut
+      ? { href: books ? `/lobby/${encodeURIComponent(to.id)}/book` : "/", label: "" }
+      : { href: to ? `/lobby/${encodeURIComponent(to.id)}` : "/", label: "" };
+    way.label = books
+      ? "Book another time"
+      : to && !shut
+        ? `Open ${to.name}`
+        : `Go to ${pro ? "Reply All" : "Weered"}`;
     return (
       <div style={containerStyle}>
         <div style={cardStyle}>
@@ -304,14 +342,16 @@ export default function InvitePage() {
             {state === "expired" ? "This link has run out" : "This link is used up"}
           </div>
           <div style={{ opacity: 0.6, fontSize: 14, textAlign: "center", lineHeight: 1.5 }}>
-            {to
-              ? `${to.name} is still there. Have a look, and join from inside.`
-              : state === "expired"
-                ? "It was only good for a while. Ask whoever sent it for a new one."
-                : "It has been used as many times as it allows. Ask whoever sent it for a new one."}
+            {shut
+              ? `Ask ${to.name} for a new one${books ? ", or pick another time with them." : "."}`
+              : to
+                ? `${to.name} is still there. Have a look, and join from inside.`
+                : state === "expired"
+                  ? "It was only good for a while. Ask whoever sent it for a new one."
+                  : "It has been used as many times as it allows. Ask whoever sent it for a new one."}
           </div>
           <a
-            href={to ? `/lobby/${encodeURIComponent(to.id)}` : "/"}
+            href={way.href}
             style={{
               padding: "10px 24px",
               borderRadius: 10,
@@ -323,7 +363,7 @@ export default function InvitePage() {
               fontSize: 14,
             }}
           >
-            {to ? `Open ${to.name}` : "Go to Weered"}
+            {way.label}
           </a>
         </div>
       </div>
@@ -336,10 +376,12 @@ export default function InvitePage() {
         <div style={cardStyle}>
           <Logo />
           <div style={{ fontSize: 36 }}>❌</div>
-          <div style={{ fontWeight: 800, fontSize: 18 }}>Invalid Invite</div>
-          <div style={{ opacity: 0.5, fontSize: 14, textAlign: "center" }}>{errMsg}</div>
+          <div style={{ fontWeight: 800, fontSize: 18 }}>This link doesn&apos;t work</div>
+          <div style={{ opacity: 0.6, fontSize: 14, textAlign: "center", lineHeight: 1.5 }}>
+            {errMsg}
+          </div>
           <a
-            href="/lobby"
+            href={pro ? "/" : "/lobby"}
             style={{
               padding: "10px 24px",
               borderRadius: 10,
@@ -351,7 +393,7 @@ export default function InvitePage() {
               fontSize: 14,
             }}
           >
-            Go to Lobby
+            {pro ? "Go to Reply All" : "See the communities"}
           </a>
         </div>
       </div>
@@ -417,9 +459,29 @@ export default function InvitePage() {
               ? "Join Weered"
               : brand?.name || invite.targetName || invite.targetId || "Unknown"}
           </div>
-          <div style={{ fontSize: 13, opacity: 0.5 }}>
-            Invited by <span style={{ fontWeight: 700, opacity: 0.85 }}>{invite.creatorName}</span>
-          </div>
+          {invite.creatorName !== invite.targetName && (
+            <div style={{ fontSize: 13, opacity: 0.5 }}>
+              Invited by{" "}
+              <span style={{ fontWeight: 700, opacity: 0.85 }}>{invite.creatorName}</span>
+            </div>
+          )}
+          {invite.booked && (
+            <div
+              style={{
+                marginTop: 14,
+                padding: "12px 16px",
+                borderRadius: 12,
+                background: "rgba(255,255,255,.05)",
+                border: "1px solid rgba(255,255,255,.12)",
+                fontSize: 14,
+                lineHeight: 1.5,
+              }}
+            >
+              You&apos;re booked with <b>{invite.booked.with}</b>
+              <br />
+              {invite.booked.when}
+            </div>
+          )}
           {invite.note && (
             <div
               style={{
@@ -438,7 +500,9 @@ export default function InvitePage() {
           )}
         </div>
 
-        <div style={{ display: "flex", gap: 16, fontSize: 12, opacity: 0.45 }}>
+        <div
+          style={{ display: invite.booked ? "none" : "flex", gap: 16, fontSize: 12, opacity: 0.45 }}
+        >
           {invite.maxUses > 1 && (
             <span>
               {usesLeft} use{usesLeft !== 1 ? "s" : ""} left

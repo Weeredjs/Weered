@@ -4,7 +4,9 @@ import { prisma } from "../lib/prisma";
 import { z } from "zod";
 import { canInvite, returnInviteUse, takeInviteUse } from "../lib/invitePower";
 import { everOfficeFloor } from "../lib/officeFloors";
-import { isFloorPass } from "../lib/guestVisit";
+import { isFloorPass, visitOfGuest } from "../lib/guestVisit";
+import { bookedOn } from "../lib/bookedGuest";
+import { readCal } from "../lib/floorCalendar";
 import { readDoor } from "../lib/lobbyDoor";
 import { blockedEitherWay } from "../lib/blocks";
 import { siteOf } from "../lib/messageSite";
@@ -110,6 +112,10 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
           ? "exhausted"
           : "";
     if (spent) {
+      // Whoever came in on it and is still on that visit goes back in, however
+      // the link stands: a meeting runs over, and a tab gets closed.
+      const me: any = authFromHeader(req.headers.authorization);
+      const stillIn = !!me?.guest && (await visitOfGuest(me.id))?.link === invite.id;
       const lob =
         (invite.type === "LOBBY" || invite.type === "GUEST") && invite.targetId
           ? await prisma.lobby
@@ -122,7 +128,15 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
       return reply.code(410).send({
         ok: false,
         error: spent,
-        ...(lob ? { lobbyId: lob.id, lobbyName: lob.name || lob.id } : {}),
+        guest: invite.type === "GUEST",
+        stillIn,
+        ...(lob
+          ? {
+              lobbyId: lob.id,
+              lobbyName: lob.name || lob.id,
+              books: everOfficeFloor(lob.id) && !!readCal().floors[lob.id]?.open,
+            }
+          : {}),
       });
     }
     let targetName = "";
@@ -151,6 +165,10 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
       ok: true,
       invite: {
         ...invite,
+        // On a Reply All floor the note is the owner's own label for their list
+        // of links, or a booking's number: neither is for whoever opens it.
+        note: invite.type === "GUEST" && everOfficeFloor(invite.targetId) ? null : invite.note,
+        booked: bookedOn(invite),
         targetName,
         creatorName:
           creator?.name || creator?.usernameKey || (isFloorPass(invite) ? targetName : "unknown"),

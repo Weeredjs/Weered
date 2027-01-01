@@ -569,17 +569,19 @@ export default async function officeBookingRoutes(app: FastifyInstance, opts: Op
   ): Promise<string> => {
     const first = firstName(b.name);
     const when = whenPlain(b.start);
-    if (b.status !== "pending" || b.cancelledAt)
-      return b.cancelledAt
-        ? `Already done: ${first}'s request for ${when} was answered.`
-        : `Already confirmed: ${first} has ${when}.`;
     const note = String(noteRaw || "")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 400);
+    // As it stands now, not as it was read before the host was looked up: two
+    // quick presses both went through and the client got two invites.
     const store = readStore();
     const live = store.bookings.find((x) => x.id === b.id);
     if (!live) return "That request isn't on the calendar any more.";
+    if (live.status !== "pending" || live.cancelledAt)
+      return live.cancelledAt
+        ? `Already done: ${first}'s request for ${when} was answered.`
+        : `Already confirmed: ${first} has ${when}.`;
     const now = new Date().toISOString();
     if (act === "confirm") {
       delete live.status;

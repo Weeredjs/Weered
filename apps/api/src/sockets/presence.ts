@@ -13,7 +13,7 @@ import { BoundedMap } from "../lib/boundedMap";
 import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "../lib/myOffice";
 import { doorFor, isInvited, officeListed } from "../lib/officeRoomAccess";
 import { hasSeat } from "../lib/officeSeats";
-import { tellOwnerOfKnock, withdrawKnock } from "../lib/knocks";
+import { knockQuietMs, tellOwnerOfKnock, withdrawKnock } from "../lib/knocks";
 import { swallow } from "../lib/logger";
 
 /** Wrong room-password guesses, by room and account (see the join below). */
@@ -289,6 +289,7 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
           title: `${ws.user.name || "Someone"} is knocking`,
           body: "At your office door. Tap to let them in.",
           ...officeLink(roomId),
+          quietMs: knockQuietMs(roomId, uid),
         });
       else void tellOwnerOfKnock(roomId, room, { id: uid, name: ws.user.name }).catch(swallow);
       for (const s of room.sockets) {

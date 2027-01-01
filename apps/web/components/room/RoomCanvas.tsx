@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useWeered, useRoomUsers, useRoomMsgs } from "../WeeredProvider";
 import BungieLinkPill from "../BungieLinkPill";
 import RoomHeader from "./RoomHeader";
-import RoomDenied from "./RoomDenied";
+import RoomDenied, { goBack } from "./RoomDenied";
 import VocnTabLogo from "./VocnTabLogo";
 import RoomChatPanel from "../RoomChatPanel";
 import RoomStage, { StageMode } from "./RoomStage";
@@ -43,6 +43,7 @@ import { isProHost } from "@/lib/officeFloors";
 import FloorForum from "../office/FloorForum";
 import { openCalendar } from "../office/CalendarOverlay";
 import { isMyOfficeRoom } from "@/lib/myOffice";
+import { guestRoomId } from "@/lib/guestSession";
 import RoomQa from "./RoomQa";
 import RoomCalls from "./RoomCalls";
 import RoomForumDrawer from "./RoomForumDrawer";
@@ -689,7 +690,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
             <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 6 }}>{isProHost() ? "You knocked" : "Waiting for admittance"}</div>
             <div style={{ fontSize: 13, opacity: 0.5 }}>{isProHost() ? "We've told them you're at the door. Hang on a moment." : "A moderator will let you in shortly"}</div>
           </div>
-          <button onClick={() => { try { w?.leave?.(); } catch {} try { window.history.back(); } catch {} }} style={{ marginTop: 8, padding: "8px 20px", borderRadius: 9, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.6)", fontSize: 13, cursor: "pointer" }}>Cancel</button>
+          <button onClick={() => { try { w?.leave?.(); } catch {} goBack(); }} style={{ marginTop: 8, padding: "8px 20px", borderRadius: 9, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.6)", fontSize: 13, cursor: "pointer" }}>Cancel</button>
           <style>{`@keyframes weered-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.95)}}`}</style>
         </div>
       )}
@@ -718,7 +719,9 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
         onLeave={() => {
           try { w?.leave?.(); } catch {}
           const lobbyId = lobbyContext?.id;
-          if (lobbyId) {
+          if (guestRoomId()) {
+            window.location.href = "/foyer/bye"; // a pass for this room alone: the floor isn't theirs
+          } else if (lobbyId) {
             window.location.href = `/lobby/${encodeURIComponent(lobbyId)}`;
           } else {
             window.location.href = "/home";

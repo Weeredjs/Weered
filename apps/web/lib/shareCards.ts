@@ -10,14 +10,20 @@ export type Invite = {
   creatorName?: string;
 };
 
-/** The words for an invite. Exported for its test. */
-export function inviteCard(inv: Invite | null): {
+/** The words for an invite, on the site it's opened on. Exported for its test.
+ *  Reply All's tags add its name to the title themselves (lib/networkHost.ts). */
+export function inviteCard(
+  inv: Invite | null,
+  site: "Weered" | "Reply All" = "Weered",
+): {
   title: string;
   description: string;
   lobbyId: string;
 } {
+  const ra = site === "Reply All";
+  const on = ra ? "" : ` on ${site}`;
   const plain = {
-    title: "You're invited · Weered",
+    title: ra ? "You're invited" : `You're invited · ${site}`,
     description: "Voice, video and chat in the browser. No download.",
     lobbyId: "",
   };
@@ -36,12 +42,12 @@ export function inviteCard(inv: Invite | null): {
     };
   if (inv.type === "LOBBY" && where)
     return {
-      title: `Join ${where} on Weered`,
+      title: `Join ${where}${on}`,
       description: `${by}Voice, video and chat in the browser. No download.`,
       lobbyId: target,
     };
   if ((inv.type === "ROOM" || inv.type === "CREW") && where)
-    return { ...plain, title: `Join ${where} on Weered`, description: `${by}${plain.description}` };
+    return { ...plain, title: `Join ${where}${on}`, description: `${by}${plain.description}` };
   return plain;
 }
 

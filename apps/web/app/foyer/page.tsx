@@ -34,6 +34,7 @@ import {
 import { MessageList } from "@/components/chat/MessageList";
 import { FloorMark } from "@/components/office/OfficeDirectory";
 import { goToFloor, loadFloors, type OfficeFloor } from "@/lib/officeFloors";
+import { keepGuest } from "@/lib/guestSession";
 import { mediaHelp } from "@/lib/mediaHelp";
 import { OFFICE_FIRM, OWNER, OWNER_FIRST } from "@/lib/owner";
 
@@ -1257,10 +1258,7 @@ function ClientView({
           setPhase("error");
           return;
         }
-        try {
-          localStorage.setItem("weered_user", JSON.stringify(dj.user));
-          localStorage.setItem("weered_guest_lobby", String(dj.lobbyId || ""));
-        } catch {}
+        keepGuest(dj.user, String(dj.lobbyId || ""), { roomId: String(dj.roomId) });
         window.location.assign(`/room/${encodeURIComponent(String(dj.roomId))}`);
       } catch {
         joining.current = false;

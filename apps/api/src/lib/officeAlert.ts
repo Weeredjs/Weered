@@ -34,19 +34,20 @@ async function alertIds(): Promise<string[]> {
 }
 
 // Once per visitor per kind for a while: a page that reconnects after a server
-// restart rejoins, and must not ring again.
+// restart rejoins, and must not ring again. A knock says how long for itself
+// (lib/knocks.ts knockQuietMs).
 const rung = new Map<string, number>();
 const QUIET_MS = 3 * 3600_000;
 
 export async function alertOffice(
   kind: "knock" | "walkin" | "note" | "booking",
   key: string,
-  data: { title: string; body: string; url?: string },
+  data: { title: string; body: string; url?: string; quietMs?: number },
 ): Promise<void> {
   try {
     const k = `${kind}:${key}`;
     const last = rung.get(k);
-    if (last && Date.now() - last < QUIET_MS && kind !== "note") return;
+    if (last && Date.now() - last < (data.quietMs ?? QUIET_MS) && kind !== "note") return;
     rung.set(k, Date.now());
     if (rung.size > 500) for (const [x, t] of rung) if (Date.now() - t > QUIET_MS) rung.delete(x);
     const ids = await alertIds();

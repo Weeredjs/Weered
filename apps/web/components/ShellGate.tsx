@@ -10,6 +10,8 @@ import { NO_SHELL_ROUTES } from "../lib/lobbyThemes";
 import { useShellDesign } from "../lib/shellDesign";
 import { useWeered } from "./WeeredProvider";
 import { isGuestSession } from "../lib/guestSession";
+import { hasAccount } from "../lib/hasAccount";
+import { isProHost } from "../lib/officeFloors";
 import LeftRailStack from "./shell/LeftRailStack";
 import UniversalBar from "./shell/UniversalBar";
 import CalendarOverlay from "./office/CalendarOverlay";
@@ -427,9 +429,18 @@ export default function ShellGate({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() || "";
-  const bare = NO_SHELL_ROUTES.some(
-    (r) => pathname === r || pathname.startsWith(r + "/") || pathname.startsWith(r + "?"),
+  // On Reply All a client opening a link to a firm's floor has no account, and
+  // nothing in the rails is for them: the invitation stands alone.
+  const [invited, setInvited] = useState(false);
+  useEffect(
+    () => setInvited(isProHost() && pathname.startsWith("/invite/") && !hasAccount()),
+    [pathname],
   );
+  const bare =
+    invited ||
+    NO_SHELL_ROUTES.some(
+      (r) => pathname === r || pathname.startsWith(r + "/") || pathname.startsWith(r + "?"),
+    );
   // A guest (a lobby's guest link) sees the lobby alone: no rails, no footer.
   const [guest, setGuest] = useState(false);
   useEffect(() => setGuest(isGuestSession()), [pathname]);

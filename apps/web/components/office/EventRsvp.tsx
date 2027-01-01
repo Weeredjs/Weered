@@ -55,15 +55,23 @@ export function useRsvps(lobbyId: string): RsvpState {
     if (!lobbyId) return;
     const key = new URLSearchParams(window.location.search).get("unrsvp");
     if (key) {
-      void call(`/events/rsvp/cancel`, { method: "POST", body: JSON.stringify({ key }) }).then(
-        () => {
-          setNotice("You're off the list. Thanks for letting them know.");
-          const u = new URL(window.location.href);
-          u.searchParams.delete("unrsvp");
-          window.history.replaceState(null, "", u.toString());
+      void call(`/events/rsvp/cancel`, { method: "POST", body: JSON.stringify({ key }) })
+        .catch(() => ({ status: 0, j: {} as any }))
+        .then(({ status, j }) => {
+          // A key that's used is someone already off it.
+          const off = j?.ok || status === 404;
+          setNotice(
+            off
+              ? "You're off the list. Thanks for letting them know."
+              : "That didn't go through, so they still expect you. Open the link in your email again.",
+          );
+          if (off) {
+            const u = new URL(window.location.href);
+            u.searchParams.delete("unrsvp");
+            window.history.replaceState(null, "", u.toString());
+          }
           reload();
-        },
-      );
+        });
     } else reload();
   }, [lobbyId, reload]);
   return { ...s, reload, notice };

@@ -3,7 +3,7 @@
 // with a name, as a guest of that one floor, and walks to another floor the
 // same way. Only the office's own host shows any of this.
 
-import { isGuestSession } from "./guestSession";
+import { isGuestSession, keepGuest } from "./guestSession";
 
 export type OfficeFloor = {
   id: string;
@@ -116,10 +116,7 @@ export async function enterFloor(id: string, name: string, room = ""): Promise<s
   }).catch(() => null);
   const j = r ? await r.json().catch(() => null) : null;
   if (j?.ok && j.lobbyId) {
-    try {
-      localStorage.setItem("weered_user", JSON.stringify(j.user));
-      localStorage.setItem("weered_guest_lobby", String(j.lobbyId)); // lib/guestSession.ts
-    } catch {}
+    keepGuest(j.user, String(j.lobbyId));
     window.location.assign(floorPath(String(j.lobbyId), room));
     return "";
   }

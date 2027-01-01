@@ -9,6 +9,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { hasAccount } from "@/lib/hasAccount";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -184,6 +185,10 @@ function BookForm({ cal, lobbyId, onBooked }: { cal: Cal; lobbyId: string; onBoo
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState("");
+  // The floor is for members: a client without an account comes in on the link
+  // in their email, and a button to the floor led them to a sign-in form.
+  const [member, setMember] = useState(false);
+  useEffect(() => setMember(hasAccount()), []);
   useEffect(() => {
     if (!day && days[0]) setDay(days[0][0]);
   }, [day, days]);
@@ -207,12 +212,16 @@ function BookForm({ cal, lobbyId, onBooked }: { cal: Cal; lobbyId: string; onBoo
     return (
       <section className="fb-card">
         <p className="fb-p">
-          {cal.floor.name} isn&apos;t taking bookings online right now. Come up to the floor and ask
-          at the front desk.
+          {cal.floor.name} isn&apos;t taking bookings online right now.{" "}
+          {member
+            ? "Come up to the floor and ask at the front desk."
+            : "Ask them for a time, or for a link to come in."}
         </p>
-        <a className="fb-btn is-main" href={`/lobby/${encodeURIComponent(lobbyId)}`}>
-          Go to {cal.floor.name}
-        </a>
+        {member && (
+          <a className="fb-btn is-main" href={`/lobby/${encodeURIComponent(lobbyId)}`}>
+            Go to {cal.floor.name}
+          </a>
+        )}
       </section>
     );
 
@@ -225,13 +234,18 @@ function BookForm({ cal, lobbyId, onBooked }: { cal: Cal; lobbyId: string; onBoo
           {yours(done) ? ` (${yours(done)} your time)` : ""}.
         </p>
         <p className="fb-p">
-          The invite is on its way to <b>{email}</b>, and a reminder comes before it starts. When
-          it&apos;s time, come to the floor. No app to install.
+          The invite is on its way to <b>{email}</b>, and a reminder comes before it starts.{" "}
+          {member
+            ? "When it's time, come to the floor."
+            : "When it's time, press the button in that email: it lets you in with just your name."}{" "}
+          No app to install.
         </p>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <a className="fb-btn is-main" href={`/lobby/${encodeURIComponent(lobbyId)}`}>
-            Go to {cal.floor.name}
-          </a>
+          {member && (
+            <a className="fb-btn is-main" href={`/lobby/${encodeURIComponent(lobbyId)}`}>
+              Go to {cal.floor.name}
+            </a>
+          )}
           {cal.host && (
             <button
               className="fb-btn"

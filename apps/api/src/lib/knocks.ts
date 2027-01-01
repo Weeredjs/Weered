@@ -22,20 +22,39 @@ export function withdrawKnock(ws: any): void {
   room.pending.delete(uid);
   const before = room.knocks.length;
   room.knocks = room.knocks.filter((k: any) => k.userId !== uid);
-  if (room.knocks.length !== before) publishState(room);
+  if (room.knocks.length === before) return;
+  gone.set(`${room.roomId}|${uid}`, true);
+  publishState(room);
 }
 
+/** Knocks that left a door unanswered: `<room>|<visitor>`. */
+const gone = new BoundedMap<string, true>(5_000);
 const VISITOR_QUIET_MS = 15 * 60_000;
+const BACK_QUIET_MS = 2 * 60_000;
+
+/** How long a visitor's next knock here stays quiet after one that rang: a
+ *  quarter-hour while it stands, a couple of minutes once it has gone from the
+ *  owner's screen. Someone who knocked early and came back at the hour was
+ *  told the owner had been told, and nobody had (hardening 2027-01-01). */
+export function knockQuietMs(roomId: string, visitorId: string): number {
+  return gone.delete(`${roomId}|${visitorId}`) ? BACK_QUIET_MS : VISITOR_QUIET_MS;
+}
+
 const OWNER_WINDOW_MS = 10 * 60_000;
 const OWNER_MAX = 6;
 const byVisitor = new BoundedMap<string, number>(5_000);
 const byOwner = new BoundedMap<string, number[]>(5_000);
 
-/** Whether this knock may ring the owner: once a quarter-hour for one visitor,
+/** Whether this knock may ring the owner: once in `quietMs` for one visitor,
  *  six in ten minutes for everyone together. */
-export function mayRing(ownerId: string, visitorId: string, now = Date.now()): boolean {
+export function mayRing(
+  ownerId: string,
+  visitorId: string,
+  now = Date.now(),
+  quietMs = VISITOR_QUIET_MS,
+): boolean {
   const key = `${ownerId}|${visitorId}`;
-  if (now - (byVisitor.get(key) ?? 0) < VISITOR_QUIET_MS) return false;
+  if (now - (byVisitor.get(key) ?? 0) < quietMs) return false;
   const recent = (byOwner.get(ownerId) || []).filter((t) => now - t < OWNER_WINDOW_MS);
   if (recent.length >= OWNER_MAX) return false;
   byVisitor.set(key, now);
@@ -53,8 +72,9 @@ export async function tellOwnerOfKnock(
 ): Promise<void> {
   const owner = ownerOfOffice(roomId);
   if (!owner || owner === visitor.id || room.users.has(owner)) return;
+  const quiet = knockQuietMs(roomId, visitor.id);
   if (await blockedEitherWay(owner, visitor.id).catch(() => false)) return;
-  if (!mayRing(owner, visitor.id)) return;
+  if (!mayRing(owner, visitor.id, Date.now(), quiet)) return;
   await createNotification({
     userId: owner,
     type: "SYSTEM",

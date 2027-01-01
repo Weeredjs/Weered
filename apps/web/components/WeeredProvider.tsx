@@ -375,7 +375,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
       fetch(`${API}/auth/ws-ticket`, { credentials: "include" }).then(r => {
         // Signed out (an expired session this page still remembers): no
         // ticket will come, so don't keep reconnecting; a reload starts over.
-        if (r.status === 401 || r.status === 403) ticketDeniedRef.current = true;
+        if (r.status === 401 || r.status === 403) { ticketDeniedRef.current = true; window.dispatchEvent(new CustomEvent("weered:session-expired")); }
         return r.json();
       }).then(j => {
         const tk = j && j.ticket;

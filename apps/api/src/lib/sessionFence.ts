@@ -73,7 +73,11 @@ export function guestFence({ secret, isOfficeStaff }: Omit<Opts, "authFromHeader
       return ended(req, reply, "guest_revoked");
     const lobbyGuestRead = isLobbyGuest(decoded) && req.method === "GET";
     if (!guestMayCall(String(req.method || ""), path, lobbyGuestRead))
-      return reply.code(403).send({ ok: false, error: "guest_forbidden" });
+      return reply.code(403).send({
+        ok: false,
+        error: "guest_forbidden",
+        message: "That's for people with an account here. Ask whoever invited you.",
+      });
   };
 }
 

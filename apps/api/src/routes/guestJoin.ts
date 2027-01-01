@@ -30,9 +30,11 @@ import {
   NO_LINK,
 } from "../lib/guestVisit";
 import { takeInviteUse } from "../lib/invitePower";
+import { bookedOn, tellOwnerTheyCame } from "../lib/bookedGuest";
 
 // A lobby's guest link: someone without an account types a name and is in, as a
-// guest of that one lobby, for the length of the link or 12 hours at most.
+// guest of that one lobby, until the link ends: two hours at least, so a link
+// opened near its end still gives a whole meeting, and 12 hours at most.
 //
 //   POST /auth/guest-lobby { inviteToken, name }
 //
@@ -42,6 +44,7 @@ import { takeInviteUse } from "../lib/invitePower";
 // and index.ts lets it read but not change anything over HTTP. The ECEB
 // office's guests are a different flow (routes/auth.ts /auth/guest, the foyer).
 const GUEST_HOURS_MAX = 12;
+const GUEST_HOURS_MIN = 2;
 
 // The office's Commons. One lobby, named by OFFICE_COMMONS_LOBBY, that anyone
 // at the office's door can walk into with a name: a lobby guest like a guest
@@ -159,18 +162,26 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
           .code(403)
           .send({ ok: false, error: "invite_revoked", message: "This link no longer works." });
 
-      if (!(await takeInviteUse(invite)))
+      // The same link again in the same browser is the same visit, and no new
+      // use of it: one person's link ran out on the sixth time they typed a name.
+      const was = currentGuest(req);
+      const on = was ? await visitOfGuest(was.id) : null;
+      const back = on?.link === invite.id ? on : null;
+      if (!back && !(await takeInviteUse(invite)))
         return reply
           .code(410)
           .send({ ok: false, error: "exhausted", message: "This link is full." });
 
-      const cap = Date.now() + GUEST_HOURS_MAX * 3600_000;
-      const expMs = invite.expiresAt ? Math.min(invite.expiresAt.getTime(), cap) : cap;
-      // The same link again in the same browser is the same visit.
-      const now = currentGuest(req);
-      const on = now ? await visitOfGuest(now.id) : null;
-      const visit = on?.link === invite.id ? on : visitByLink(invite);
-      return reply.send(await mintLobbyGuest(reply, JWT_SECRET, lobby.id, name, expMs, visit));
+      const now = Date.now();
+      const cap = now + GUEST_HOURS_MAX * 3600_000;
+      const expMs = invite.expiresAt
+        ? Math.min(Math.max(invite.expiresAt.getTime(), now + GUEST_HOURS_MIN * 3600_000), cap)
+        : cap;
+      const visit = back || visitByLink(invite);
+      const guest = await mintLobbyGuest(reply, JWT_SECRET, lobby.id, name, expMs, visit);
+      const booked = bookedOn(invite, lobby.ownerId);
+      const told = booked ? await tellOwnerTheyCame(invite, lobby.ownerId, name) : false;
+      return reply.send({ ...guest, ...(booked ? { booked: { ...booked, told } } : {}) });
     },
   );
 

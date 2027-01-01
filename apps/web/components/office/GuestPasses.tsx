@@ -3,7 +3,8 @@
 // A floor's guest passes: on Reply All a guest comes in on one of these, and
 // everyone else signs in. The floor's owner makes a link for one person or one
 // meeting, with an end; anyone opening it types a name and is in as a guest of
-// this floor until it ends (api routes/guestJoin.ts /auth/guest-lobby). Revoke
+// this floor until it ends, two hours at least (api routes/guestJoin.ts
+// /auth/guest-lobby). Revoke
 // ends it. A booking or an RSVP from someone without an account makes its own
 // pass (routes/floorCalendar.ts); they're listed here too.
 
@@ -105,8 +106,9 @@ export default function GuestPasses({
         type: "GUEST",
         targetId: lobbyId,
         note: `${kind === "person" ? "For" : "Meeting"}: ${who.trim()}`,
-        // One person may come back on another device; a meeting takes everyone.
-        maxUses: kind === "person" ? 5 : 0,
+        // One person may come back another day or on another device (the same
+        // browser takes no new use while they're in); a meeting takes everyone.
+        maxUses: kind === "person" ? (hours > 72 ? 30 : 10) : 0,
         ttlHours: hours,
       }),
     });

@@ -2,6 +2,10 @@
 
 import React from "react";
 import { useWeered } from "../WeeredProvider";
+import { guestLobbyId, guestRoomId, isGuestSession } from "../../lib/guestSession";
+import { isMyOfficeRoom } from "../../lib/myOffice";
+import { isProHost } from "../../lib/officeFloors";
+import { refusal, type Refused } from "../../lib/roomRefusal";
 
 /**
  * The screen shown when a room refuses entry, saying WHY.
@@ -11,62 +15,47 @@ import { useWeered } from "../WeeredProvider";
  * a staff room) refuses without any moderator involved, and blaming one tells
  * the visitor someone looked at them and said no, which did not happen.
  *
- * Extracted from RoomCanvas, which sits at the file-size tripwire.
+ * At someone's office a "Not now" isn't a refusal at all: the host is busy, and
+ * the client at the door is asked to give it a few minutes and can knock again
+ * from here (2027-01-01).
+ *
+ * Extracted from RoomCanvas, which sits at the file-size tripwire. The words are
+ * in lib/roomRefusal.ts.
  */
+
+/** Back to where they came from; in a tab of its own (a link from an e-mail)
+ *  there is nowhere to go back to, and the button did nothing. */
+export function goBack() {
+  if (!guestRoomId() && window.history.length > 1) return window.history.back();
+  const floor = isGuestSession() ? guestLobbyId(window.location.pathname) : "";
+  window.location.assign(
+    guestRoomId() ? "/foyer" : floor ? `/lobby/${encodeURIComponent(floor)}` : "/home",
+  );
+}
+
 export default function RoomDenied({ roomIds }: { roomIds: string[] }) {
   const w: any = useWeered();
-  const info = roomIds.map((id) => w?.deniedByRoom?.[id]).find(Boolean) || {};
-  const lobby = w?.meta?.lobbyName ? String(w.meta.lobbyName) : "this community";
-  const gated = info.reason === "level_required";
-  const staff = gated && Number(info.minLevel) >= 4;
-
-  const removed = info.reason === "lobby_banned" || info.reason === "lobby_kicked";
-  const place = info.reason === "place_gated";
-  const kicked = info.reason === "kicked";
-  const banned = info.reason === "banned";
-  const dnd = info.reason === "dnd";
-  const conf = info.reason === "confidential";
-
-  const title = conf
-    ? "Confidential room"
-    : dnd
-      ? "Do not disturb"
-      : kicked
-        ? "You were removed from this room"
-        : banned
-          ? "You're banned from this room"
-          : place
-            ? "Not open to you"
-            : gated
-              ? staff
-                ? "Staff only"
-                : "Members only"
-              : removed
-                ? "Removed from this community"
-                : "Entry denied";
-  const body = conf
-    ? "Only the people invited can come in. Ask whoever opened it to add you."
-    : dnd
-      ? "Their door is closed for now. Send them a message, or try again later."
-      : kicked
-        ? `A moderator${info.by ? ` (${info.by})` : ""} removed you. You can come back in ${Number(info.minutes) || 10} minute${Number(info.minutes) === 1 ? "" : "s"}.`
-        : banned
-          ? `A moderator${info.by ? ` (${info.by})` : ""} banned you from this room. Its moderators can lift it.`
-          : place
-            ? "Whoever lives here decides who comes in: friends only, ask first, or closed. Their Home page says which."
-            : gated
-              ? staff
-                ? `This room is for ${lobby}'s staff.`
-                : `This room opens once ${lobby}'s staff give you access.`
-              : info.reason === "lobby_banned"
-                ? `${lobby}'s staff have banned you from its rooms.`
-                : info.reason === "lobby_kicked"
-                  ? `${lobby}'s staff removed you from the community.`
-                  : info.reason === "private_meeting"
-                    ? "This is a private meeting room."
-                    : info.reason === "rate_limited"
-                      ? "You've opened a lot of new rooms in the last hour. Try again in a little while."
-                      : "A moderator declined your request";
+  const info: Refused = roomIds.map((id) => w?.deniedByRoom?.[id]).find(Boolean) || {};
+  const pro = isProHost();
+  const room = roomIds.map((id) => String(id || "").replace(/^room:/, "")).find(Boolean) || "";
+  const said = refusal(info, {
+    lobby: w?.meta?.lobbyName ? String(w.meta.lobbyName) : pro ? "this floor" : "this community",
+    office: isMyOfficeRoom(room),
+    pro,
+    guest: isGuestSession(),
+  });
+  const btn: React.CSSProperties = {
+    padding: "8px 20px",
+    borderRadius: 9,
+    fontSize: 13,
+    cursor: "pointer",
+  };
+  const plain: React.CSSProperties = {
+    ...btn,
+    background: "rgba(255,255,255,0.06)",
+    border: "1px solid rgba(255,255,255,0.16)",
+    color: "rgba(255,255,255,0.75)",
+  };
 
   return (
     <div
@@ -83,30 +72,53 @@ export default function RoomDenied({ roomIds }: { roomIds: string[] }) {
         gap: 16,
       }}
     >
-      <div style={{ fontSize: 40 }}>{gated ? "🔒" : "🚫"}</div>
-      <div style={{ textAlign: "center", maxWidth: 360 }}>
-        <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 6 }}>{title}</div>
-        <div style={{ fontSize: 13, opacity: 0.6, lineHeight: 1.5 }}>{body}</div>
+      <div style={{ fontSize: 40 }}>{said.icon || "🚫"}</div>
+      <div style={{ textAlign: "center", maxWidth: 360 }} role="status">
+        <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 6 }}>{said.title}</div>
+        <div style={{ fontSize: 13, opacity: 0.75, lineHeight: 1.5 }}>{said.body}</div>
       </div>
-      <button
-        onClick={() => {
-          try {
-            window.history.back();
-          } catch {}
-        }}
+      <div
         style={{
+          display: "flex",
+          gap: 10,
           marginTop: 8,
-          padding: "8px 20px",
-          borderRadius: 9,
-          background: "rgba(239,68,68,0.1)",
-          border: "1px solid rgba(239,68,68,0.3)",
-          color: "rgba(252,165,165,0.9)",
-          fontSize: 13,
-          cursor: "pointer",
+          flexWrap: "wrap",
+          justifyContent: "center",
         }}
       >
-        Go back
-      </button>
+        {said.again && (
+          <button
+            type="button"
+            onClick={() => w?.join?.(room)}
+            style={{
+              ...btn,
+              background: "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 28%, transparent)",
+              border:
+                "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 65%, transparent)",
+              color: "rgba(255,255,255,0.95)",
+              fontWeight: 700,
+            }}
+          >
+            {said.again}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={goBack}
+          style={
+            said.again
+              ? plain
+              : {
+                  ...btn,
+                  background: "rgba(239,68,68,0.1)",
+                  border: "1px solid rgba(239,68,68,0.3)",
+                  color: "rgba(252,165,165,0.9)",
+                }
+          }
+        >
+          Go back
+        </button>
+      </div>
     </div>
   );
 }

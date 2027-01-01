@@ -365,7 +365,8 @@ function LoginForm() {
     if (e === "discord_cancelled") return "Discord sign-in was cancelled.";
     if (e === "cancelled") return "Sign-in was cancelled.";
     if (e === "session_ended") return "Your session ran out. Sign in again.";
-    if (e === "guest_ended") return "Your guest pass ran out.";
+    if (e === "guest_ended")
+      return "Your guest pass has ended. Ask whoever invited you for a new link, or sign in if you have an account.";
     if (e) return "That sign-in didn't finish. Try again.";
     return "";
   }, [sp]);
