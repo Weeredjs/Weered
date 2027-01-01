@@ -169,7 +169,7 @@ describe("a request for a server action", () => {
     // its limit a body arrives cut short, with nothing said to the route.
     const takesOne = /export (?:async )?(?:function|const) (?:POST|PUT|PATCH|DELETE)\b/;
     expect(routes.filter((p) => takesOne.test(readFileSync(p, "utf8")))).toEqual([]);
-    const { experimental } = (await import("../next.config.js")).default as any;
+    const { experimental } = (await import("../next.config.js" as string)).default;
     expect(experimental.middlewareClientMaxBodySize).toBe("64kb");
   });
 
