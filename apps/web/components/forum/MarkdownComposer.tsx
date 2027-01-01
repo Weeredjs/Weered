@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import { forumFetch, FONT } from "./ForumHelpers";
 import Markdown from "./Markdown";
 import { EMOJI_CATEGORIES } from "../chat/emoji";
+import { pictureText } from "@/lib/pictureFile";
 
 type Props = {
   value: string;
@@ -21,8 +22,6 @@ type Props = {
   autoFocus?: boolean;
   onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
 };
-
-const MAX_BYTES = 12 * 1024 * 1024;
 
 export default function MarkdownComposer({
   value,
@@ -65,28 +64,14 @@ export default function MarkdownComposer({
 
   async function handleFile(f: File) {
     if (!f) return;
-    // The API accepts these five and re-encodes everything to webp. SVG is not
-    // on the list on purpose: an SVG is a document that can carry script.
-    if (!/^image\/(png|jpe?g|webp|gif)$/.test(f.type)) {
-      setError("PNG, JPEG, WebP or GIF only.");
-      return;
-    }
-    if (f.size > MAX_BYTES) {
-      setError("That image is over 12MB.");
-      return;
-    }
     setError("");
     setUploading(true);
     try {
-      const dataUrl: string = await new Promise((res, rej) => {
-        const r = new FileReader();
-        r.onload = () => res(String(r.result || ""));
-        r.onerror = () => rej(r.error);
-        r.readAsDataURL(f);
-      });
+      const { image, why } = await pictureText(f, 12);
+      if (!image) return setError(why);
       const out = await forumFetch("/forum/uploads", {
         method: "POST",
-        body: JSON.stringify({ dataUrl }),
+        body: JSON.stringify({ dataUrl: image }),
       });
       if (out?.ok && out.url) insertAtCursor(`\n![](${out.url})\n`);
       else setError(out?.error || "Upload failed.");

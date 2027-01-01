@@ -8,6 +8,7 @@ import { createHash } from "crypto";
 import sharp from "sharp";
 import { isAllowedRaster } from "../lib/sharpSafety";
 import { screenUpload } from "../lib/imageModeration";
+import { takesFile } from "../lib/bigBody";
 import { prisma } from "../lib/prisma";
 import { castVote } from "../lib/forumVote";
 import { WORDS, editComment, editPost } from "../lib/forumEdit";
@@ -1080,7 +1081,11 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
 
   app.post(
     "/forum/uploads",
-    { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } },
+    {
+      // 12 MB of picture, and a third more as text.
+      ...takesFile(17 * 1024 * 1024, (req) => authFromHeader(req.headers.authorization)),
+      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+    },
     async (req, reply) => {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ error: "Unauthorized" });

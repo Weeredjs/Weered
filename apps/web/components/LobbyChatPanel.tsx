@@ -17,6 +17,7 @@ import { SquareIntro } from "./chat/SquareIntro";
 import { API, ChatAtt, authHeadersChat } from "./chat/chatShared";
 import { onActivate } from "@/lib/a11y";
 import { screenImageFile } from "@/lib/nsfwScreen";
+import { pictureText } from "@/lib/pictureFile";
 import { useStickToBottom } from "@/lib/useStickToBottom";
 import { isProHost } from "@/lib/officeFloors";
 
@@ -433,10 +434,6 @@ export default function LobbyChatPanel(
   const handleFile = React.useCallback(
     async (file: File) => {
       if (!file || !file.type.startsWith("image/")) return;
-      if (file.size > 8 * 1024 * 1024) {
-        weeredToast.error("Images max 8MB.");
-        return;
-      }
       setAttBusy(true);
       try {
         const sc = await screenImageFile(file);
@@ -444,16 +441,12 @@ export default function LobbyChatPanel(
           weeredToast.error("That one didn\u2019t pass the door check.");
           return;
         }
-        const dataUrl: string = await new Promise((res, rej) => {
-          const fr = new FileReader();
-          fr.onload = () => res(String(fr.result || ""));
-          fr.onerror = () => rej(new Error("read"));
-          fr.readAsDataURL(file);
-        });
+        const { image, why } = await pictureText(file, 8);
+        if (!image) return void weeredToast.error(why);
         const r = await fetch(`${API}/chat/upload`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...authHeadersChat() },
-          body: JSON.stringify({ image: dataUrl, roomId: effectiveRoomId }),
+          body: JSON.stringify({ image, roomId: effectiveRoomId }),
         });
         const j = await r.json();
         if (!j?.ok) {

@@ -9,6 +9,8 @@ import DescribeBox from "../build/DescribeBox";
 import CrewBadge from "./CrewBadge";
 import { describeJob } from "../../lib/aiBuild";
 import { API, authHeaders } from "../../lib/apiClient";
+import { pictureText } from "../../lib/pictureFile";
+import { useWords } from "../../lib/floorWords";
 
 type Look = {
   name: string;
@@ -75,6 +77,7 @@ export default function CrewEditor({
     recruiting: !!crew.recruiting,
     recruitingNote: crew.recruitingNote || "",
   });
+  const say = useWords();
   const [open, setOpen] = useState(false);
   const [look, setLook] = useState<Look>(start);
   const [saving, setSaving] = useState(false);
@@ -87,19 +90,15 @@ export default function CrewEditor({
 
   async function upload(kind: "logo" | "banner", file: File | undefined) {
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      setMsg("That picture is over 4MB.");
-      return;
-    }
     setBusy(kind);
     setMsg("");
     try {
-      const image = await new Promise<string>((res, rej) => {
-        const fr = new FileReader();
-        fr.onload = () => res(String(fr.result || ""));
-        fr.onerror = () => rej(fr.error);
-        fr.readAsDataURL(file);
-      });
+      const { image, why } = await pictureText(file, 4);
+      if (!image) {
+        setMsg(why);
+        setBusy("");
+        return;
+      }
       const r = await fetch(`${API}/crews/${encodeURIComponent(crew.id)}/image`, {
         method: "POST",
         credentials: "include",
@@ -113,7 +112,7 @@ export default function CrewEditor({
         onSaved(j.crew);
       } else setMsg(j?.message || "That picture didn't upload. Try another.");
     } catch {
-      setMsg("Couldn't reach Weered.");
+      setMsg(say("Couldn't reach Weered."));
     }
     setBusy("");
   }
@@ -145,7 +144,7 @@ export default function CrewEditor({
             : j?.message || "Didn't save. Try again.",
         );
     } catch {
-      setMsg("Couldn't reach Weered.");
+      setMsg(say("Couldn't reach Weered."));
     }
     setSaving(false);
   }

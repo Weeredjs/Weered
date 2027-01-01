@@ -10,6 +10,7 @@ import { prisma } from "../lib/prisma";
 import { grantFlairToUser, mintFlairItem } from "../lib/flair";
 import { safeFileName } from "../lib/safeFileName";
 import { screenUpload } from "../lib/imageModeration";
+import { takesFile } from "../lib/bigBody";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name?: string; globalRole?: string } | null;
@@ -300,13 +301,11 @@ export default async function flairContestsRoutes(app: FastifyInstance, opts: Op
     for (const d of [submissionOpensAt, submissionClosesAt, voteOpensAt, voteClosesAt]) {
       if (Number.isNaN(d.getTime())) return reply.code(400).send({ ok: false, error: "bad_date" });
     }
-    if (
-      !(
-        submissionOpensAt < submissionClosesAt &&
-        submissionClosesAt <= voteOpensAt &&
-        voteOpensAt < voteClosesAt
-      )
-    ) {
+    if (!(
+      submissionOpensAt < submissionClosesAt &&
+      submissionClosesAt <= voteOpensAt &&
+      voteOpensAt < voteClosesAt
+    )) {
       return reply.code(400).send({ ok: false, error: "bad_date_order" });
     }
 
@@ -400,7 +399,9 @@ export default async function flairContestsRoutes(app: FastifyInstance, opts: Op
     return reply.send({ ok: true, deleted: true });
   });
 
-  app.post("/flair-contests/:id/submissions", async (req, reply) => {
+  const sender = (req: any) => authFromHeader(req.headers.authorization);
+  const picture = takesFile(12 * 1024 * 1024, sender); // 8 MB, and a third more as text
+  app.post("/flair-contests/:id/submissions", { ...picture }, async (req, reply) => {
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
     const id = String((req as any).params?.id || "");

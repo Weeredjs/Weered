@@ -2,6 +2,7 @@
 
 import React from "react";
 import { onActivate } from "@/lib/a11y";
+import { pictureText } from "@/lib/pictureFile";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 const ACCENT = "#a78bfa";
@@ -662,20 +663,13 @@ function SubmitModal({
   const [err, setErr] = React.useState("");
   const fileRef = React.useRef<HTMLInputElement | null>(null);
 
-  function onPick(file: File | null) {
+  async function onPick(file: File | null) {
     setErr("");
     if (!file) return;
-    if (file.size > 8 * 1024 * 1024) {
-      setErr("Image too large (8MB max).");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result || "");
-      setDataUrl(result);
-      setPreviewUrl(result);
-    };
-    reader.readAsDataURL(file);
+    const { image, why } = await pictureText(file, 8);
+    if (!image) return setErr(why);
+    setDataUrl(image);
+    setPreviewUrl(image);
   }
 
   async function submit() {
@@ -806,7 +800,7 @@ function SubmitModal({
             style={{ display: "block", width: "100%", color: "rgba(255,255,255,.7)", fontSize: 12 }}
           />
           <div style={{ fontSize: 10, color: "rgba(255,255,255,.45)", marginTop: 4 }}>
-            PNG, JPEG, WebP, or GIF. Up to 8MB. Resized + converted to WebP server-side.
+            PNG, JPEG, WebP or GIF. A large photo is made smaller on the way.
           </div>
         </div>
 

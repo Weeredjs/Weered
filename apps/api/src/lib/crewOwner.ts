@@ -1,6 +1,7 @@
 import { prisma } from "./prisma";
 import { createNotification } from "./notifications";
 import { swallow } from "./logger";
+import { teamNews } from "./teamSite";
 
 /**
  * A crew whose owner is going: it passes to its highest member, longest there
@@ -28,6 +29,8 @@ export async function handOffCrew(crewId: string, ownerId: string): Promise<"pas
     await prisma.crew.deleteMany({ where: { id: crewId, ownerId } });
     return "closed";
   }
+  // As it was led: whose it is says which site it's on.
+  const { site } = await teamNews(crewId);
   const [crew] = await prisma.$transaction([
     prisma.crew.update({
       where: { id: crewId },
@@ -44,6 +47,7 @@ export async function handOffCrew(crewId: string, ownerId: string): Promise<"pas
     body: "Its leader left, and you were next in line.",
     actionUrl: `/crew/${crewId}`,
     meta: { crewId },
+    site,
   }).catch(swallow);
   return "passed";
 }

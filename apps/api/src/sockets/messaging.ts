@@ -22,6 +22,7 @@ import { getOperatorUserId, isLooking } from "../lib/notifications";
 import { addToBacklog, unpinDeleted } from "../lib/roomBacklog";
 import { cleanEmoji, tally } from "../lib/reactions";
 import { pictureElsewhere } from "../lib/pictureRules";
+import { teamNews } from "../lib/teamSite";
 
 // Chat WS handlers extracted from the index.ts main message handler:
 // chat:pin/unpin/typing/send/edit/delete. Void async handler (dispatcher
@@ -680,18 +681,20 @@ export async function handleCrewDm(
         }
       }
 
+      const { site, word } = await teamNews(crewId);
+      const page = alertPage(site, { dock: "crew" });
       for (const m of members) {
         if (m.userId === fromId) continue;
-        if (!isLooking(m.userId, "weered")) {
+        if (!isLooking(m.userId, site)) {
           sendPush(
             m.userId,
             {
-              title: `Crew message from ${ws.user?.name}`,
+              title: `${word === "team" ? "Team" : "Crew"} message from ${ws.user?.name}`,
               body: hideSpoilers(body).slice(0, 120),
-              url: alertPage("weered", { dock: "crew" }),
+              url: page,
               tag: `crew:${crewId}`,
             },
-            "weered", // crews are Weered's
+            site,
           ).catch(swallow);
         }
       }
@@ -712,13 +715,13 @@ export async function handleCrewDm(
             createNotification({
               userId: u.id,
               type: "MENTION",
-              title: `${ws.user?.name || "Someone"} mentioned you in crew chat`,
+              title: `${ws.user?.name || "Someone"} mentioned you in ${word} chat`,
               body: hideSpoilers(body).slice(0, 120),
               actorId: fromId,
               actorName: ws.user?.name || undefined,
-              actionUrl: "/home",
+              actionUrl: page,
               meta: { crewId, msgId: message.id },
-              site: "weered",
+              site,
             }).catch(swallow);
           }
         } catch (e) {

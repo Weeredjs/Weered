@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import { LOBBY_TEXT } from "../lib/lobbyLimits";
 import { useProHost } from "./office/useOffice";
+import { pictureText } from "../lib/pictureFile";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -327,26 +328,14 @@ function ImageUpload({
     setErr("");
     const f = e.target.files?.[0];
     if (!f) return;
-    if (f.size > 4 * 1024 * 1024) {
-      setErr("Under 4 MB please.");
-      return;
-    }
-    if (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(f.type)) {
-      setErr("PNG, JPEG, WebP, or GIF.");
-      return;
-    }
     setBusy(true);
     try {
-      const dataUrl: string = await new Promise((res, rej) => {
-        const r = new FileReader();
-        r.onload = () => res(String(r.result || ""));
-        r.onerror = () => rej(new Error("read"));
-        r.readAsDataURL(f);
-      });
+      const { image, why } = await pictureText(f, 4);
+      if (!image) return setErr(why);
       const r = await fetch(`${API}/lobbies/upload-image`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders() },
-        body: JSON.stringify({ image: dataUrl, kind }),
+        body: JSON.stringify({ image, kind }),
       });
       const j = await r.json();
       if (j?.ok && j.url) onUploaded(j.url);

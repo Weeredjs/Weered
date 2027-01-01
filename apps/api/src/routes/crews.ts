@@ -12,7 +12,8 @@ import { z } from "zod";
 import { listLimit } from "../lib/listLimit";
 import { isOfficeHost } from "../lib/officeMember";
 import { hostOfRequest } from "../lib/siteHost";
-import { crewsOfThisSite, firmTeams } from "../lib/teamSite";
+import { crewsOfThisSite, firmTeams, teamNews } from "../lib/teamSite";
+import { alertPage } from "../lib/messageSite";
 
 const tagTaken = (tag: string) => ({
   ok: false,
@@ -242,7 +243,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
         return reply.code(403).send({ error: "Not an officer" });
       const target = await prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, name: true },
+        select: { id: true, name: true, usernameKey: true },
       });
       if (!target) return reply.code(404).send({ error: "User not found" });
       // Nobody is put in the crew of someone they blocked, or who blocked them
@@ -259,7 +260,9 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       // An invitation, theirs to take up. It put them in the crew on the spot,
       // as often as an officer liked, and a crew sees where its members are
       // (hardening 2026-12-22). The invite page (routes/invites.ts) lets them in.
-      const note = `For ${target.name}`.slice(0, 200);
+      // For the one person: two members can share a name.
+      const note = `For ${target.name} (@${target.usernameKey})`.slice(0, 200);
+      const { site, word } = await teamNews(crewId);
       const waiting = await prisma.invite.findFirst({
         where: {
           type: "CREW",
@@ -284,13 +287,13 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       createNotification({
         userId,
         type: "CREW_INVITE",
-        title: `${u.name} invited you to ${crew?.name || "a crew"}`,
+        title: `${u.name} invited you to ${crew?.name || `a ${word}`}`,
         body: "Tap to have a look and join.",
         actorId: u.id,
         actorName: u.name,
         actionUrl: `/invite/${invite.token}`,
         meta: { crewId },
-        site: "weered",
+        site,
       }).catch(swallow);
       return reply.send({ ok: true, invited: true });
     },
@@ -339,8 +342,10 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
         where: { crewId, role: { in: ["LEADER", "OFFICER"] } },
         select: { userId: true },
       });
+      const { site } = await teamNews(crewId);
       for (const s of waiting?.status === "PENDING" ? [] : staff) {
         createNotification({
+          site,
           userId: s.userId,
           type: "CREW_INVITE",
           title: `${u.name} wants to join ${crew.name}`,
@@ -403,6 +408,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
       if (!reqRow || reqRow.status !== "PENDING")
         return reply.code(404).send({ error: "No pending request" });
       const crew = await db.crew.findUnique({ where: { id: crewId }, select: { name: true } });
+      const { site, word } = await teamNews(crewId);
       if (decision === "approve") {
         const target = await prisma.user.findUnique({
           where: { id: userId },
@@ -418,9 +424,10 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
           });
         if (joined) awardNotoriety(userId, "CREW_JOINED", crewId).catch(swallow);
         createNotification({
+          site,
           userId,
           type: "CREW_INVITE",
-          title: `You're in — ${crew?.name || "the crew"}`,
+          title: `You're in: ${crew?.name || `the ${word}`}`,
           body: `${u.name} approved your request`,
           actorId: u.id,
           actorName: u.name,
@@ -429,13 +436,14 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
         }).catch(swallow);
       } else {
         createNotification({
+          site,
           userId,
           type: "CREW_INVITE",
-          title: `Request to ${crew?.name || "the crew"} declined`,
+          title: `Request to ${crew?.name || `the ${word}`} declined`,
           body: "",
           actorId: u.id,
           actorName: u.name,
-          actionUrl: "/home",
+          actionUrl: alertPage(site, { dock: "crew" }),
           meta: { crewId },
         }).catch(swallow);
       }
@@ -488,6 +496,7 @@ export default async function crewsRoutes(app: FastifyInstance, opts: Opts) {
         data: { role: newRole },
       });
       createNotification({
+        site: (await teamNews(crewId)).site,
         userId,
         type: "CREW_INVITE",
         title:

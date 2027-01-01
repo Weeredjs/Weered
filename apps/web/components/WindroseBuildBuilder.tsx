@@ -2,6 +2,7 @@
 
 import React from "react";
 import { onActivate } from "@/lib/a11y";
+import { pictureText } from "@/lib/pictureFile";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 const ACCENT = "#c9a066";
@@ -45,25 +46,9 @@ export default function WindroseBuildBuilder({
     const files = Array.from(list).slice(0, MAX_IMAGES - images.length);
     const next: ImageSlot[] = [];
     for (const f of files) {
-      if (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(f.type)) {
-        setError("Use PNG, JPEG, WebP, or GIF.");
-        continue;
-      }
-      if (f.size > 8 * 1024 * 1024) {
-        setError("Each image must be under 8 MB before upload.");
-        continue;
-      }
-      try {
-        const dataUrl: string = await new Promise((res, rej) => {
-          const r = new FileReader();
-          r.onload = () => res(String(r.result || ""));
-          r.onerror = () => rej(new Error("read_failed"));
-          r.readAsDataURL(f);
-        });
-        next.push({ dataUrl, previewUrl: dataUrl });
-      } catch {
-        setError("Could not read one of the files.");
-      }
+      const { image, why } = await pictureText(f, 8);
+      if (image) next.push({ dataUrl: image, previewUrl: image });
+      else setError(why);
     }
     if (next.length > 0) setImages((prev) => [...prev, ...next].slice(0, MAX_IMAGES));
   }
@@ -214,7 +199,7 @@ export default function WindroseBuildBuilder({
               File a Log
             </div>
             <div style={{ fontSize: 11, opacity: 0.55, marginTop: 4 }}>
-              Show the crew what you built. Up to 3 images, max 8 MB each before compression.
+              Show the crew what you built. Up to 3 pictures.
             </div>
           </div>
           <button onClick={onClose} style={closeBtn}>

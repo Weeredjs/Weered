@@ -9,8 +9,22 @@ import { bookedOn } from "../lib/bookedGuest";
 import { readCal } from "../lib/floorCalendar";
 import { readDoor } from "../lib/lobbyDoor";
 import { blockedEitherWay } from "../lib/blocks";
-import { siteOf } from "../lib/messageSite";
+import { alertPage, siteOf } from "../lib/messageSite";
+import { teamNews } from "../lib/teamSite";
 import { roleHere } from "../lib/floorStaff";
+
+/** What an invitation is to, by name. */
+async function invitedTo(type: string, id: string | null): Promise<string> {
+  if (!id) return "";
+  const where = { id };
+  const named = { where, select: { name: true } };
+  if (type === "ROOM") return (await prisma.room.findUnique(named))?.name || id;
+  if (type === "LOBBY" || type === "GUEST")
+    return (await prisma.lobby.findUnique(named))?.name || id;
+  if (type !== "CREW") return "";
+  const c = await prisma.crew.findUnique({ where, select: { name: true, tag: true } });
+  return c ? `${c.name}${c.tag ? ` [${c.tag}]` : ""}` : id;
+}
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -139,25 +153,9 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
           : {}),
       });
     }
-    let targetName = "";
-    if (invite.targetId) {
-      if (invite.type === "ROOM") {
-        const r = await prisma.room
-          .findUnique({ where: { id: invite.targetId }, select: { name: true } })
-          .catch(() => null);
-        targetName = r?.name || invite.targetId;
-      } else if (invite.type === "LOBBY" || invite.type === "GUEST") {
-        const l = await prisma.lobby
-          .findUnique({ where: { id: invite.targetId }, select: { name: true } })
-          .catch(() => null);
-        targetName = l?.name || invite.targetId;
-      } else if (invite.type === "CREW") {
-        const c = await prisma.crew
-          .findUnique({ where: { id: invite.targetId }, select: { name: true, tag: true } })
-          .catch(() => null);
-        targetName = c ? `${c.name} [${c.tag}]` : invite.targetId;
-      }
-    }
+    const targetName = await invitedTo(invite.type, invite.targetId).catch(
+      () => invite.targetId || "",
+    );
     const creator = await prisma.user
       .findUnique({ where: { id: invite.createdBy }, select: { name: true, usernameKey: true } })
       .catch(() => null);
@@ -210,8 +208,11 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
       // Which site it was for: a floor's word stays on Reply All wherever the
       // link was opened.
       let onFloor: string | null = null;
+      const team = invite.type === "CREW" ? await teamNews(String(invite.targetId)) : null;
+      const site = siteOf(req);
 
-      let redirect = "/lobby";
+      let redirect = site === "ra" ? "/lobby/commons" : "/lobby";
+      if (team) redirect = alertPage(site, { dock: "crew" });
       if (invite.type === "GUEST" && invite.targetId)
         // A guest link is for people without an account; a member just goes in.
         return here(`/lobby/${encodeURIComponent(invite.targetId)}`);
@@ -285,17 +286,17 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
       } else if (!(await takeInviteUse(invite))) return full();
 
       if (invite.createdBy !== u.id && !(await blockedEitherWay(u.id, invite.createdBy))) {
-        const msg =
-          invite.type === "PLATFORM"
-            ? `${u.name} joined Weered using your invite!`
-            : `${u.name} joined via your ${invite.type.toLowerCase()} invite${invite.targetId ? ` (${invite.targetId})` : ""}.`;
+        const to =
+          (await invitedTo(invite.type, invite.targetId).catch(() => "")) ||
+          (site === "ra" ? "Reply All" : "Weered");
+        const msg = `${u.name} joined ${to} with your invite.`;
         await prisma.directMessage
           .create({
             data: {
               fromId: u.id,
               toId: invite.createdBy,
               body: msg,
-              site: everOfficeFloor(onFloor) ? "ra" : invite.targetId ? "weered" : siteOf(req),
+              site: everOfficeFloor(onFloor) ? "ra" : team?.site || (onFloor ? "weered" : site),
             },
           })
           .catch(swallow);
@@ -316,7 +317,8 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
       const body: any = (req.body as any) || {};
       const username = String(body.username || "")
         .toLowerCase()
-        .trim();
+        .trim()
+        .replace(/^@/, "");
       const type = String(body.type || "PLATFORM").toUpperCase();
       const targetId = body.targetId ? String(body.targetId) : null;
       if (!username) return reply.code(400).send({ ok: false, error: "username_required" });
@@ -345,12 +347,28 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
           error: "not_allowed",
           message: "Only someone who can let people in can invite them.",
         });
-      const target = await prisma.user.findFirst({
-        where: {
-          OR: [{ usernameKey: username }, { name: { equals: username, mode: "insensitive" } }],
-        },
-        select: { id: true, name: true },
-      });
+      // By username first. A display name can be shared, and then the sender
+      // says which of them they mean.
+      const select = { id: true, name: true };
+      const called = await prisma.user.findUnique({ where: { usernameKey: username }, select });
+      const named = called
+        ? [called]
+        : await prisma.user.findMany({
+            where: {
+              name: { equals: username, mode: "insensitive" },
+              isGuest: false,
+              deletedAt: null,
+            },
+            select,
+            take: 2,
+          });
+      if (named.length > 1)
+        return reply.code(409).send({
+          ok: false,
+          error: "which_one",
+          message: "More than one person here is called that. Type their @username.",
+        });
+      const target = named[0];
       if (!target) return reply.code(404).send({ ok: false, error: "user_not_found" });
       if (target.id === u.id)
         return reply.code(400).send({ ok: false, error: "cannot_invite_self" });

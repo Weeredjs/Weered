@@ -3,6 +3,7 @@ import { readRosters } from "./floorRoster";
 import { everOfficeFloor } from "./officeFloors";
 import { isOfficeHost, OFFICE_SOURCE } from "./officeMember";
 import { hostOfRequest } from "./siteHost";
+import type { Site } from "./messageSite";
 
 // On Reply All a crew is a firm's Team, kept in the same table as Weered's
 // crews. Its name and its people are for that site, as its members are
@@ -28,6 +29,18 @@ export async function firmTeams(crews: Crew[]): Promise<Set<string>> {
   const office = new Set(leads.map((u) => u.id));
   for (const c of ask) if (office.has(c.ownerId)) firms.add(c.id);
   return firms;
+}
+
+/** Where one crew's news goes, and what it's called there. Everything about a
+ *  firm's Team was sent as Weered's, so nobody at the firm heard of any of it
+ *  (2027-01-01). */
+export async function teamNews(crewId: string): Promise<{ site: Site; word: "crew" | "team" }> {
+  const crew = await prisma.crew.findUnique({
+    where: { id: crewId },
+    select: { id: true, ownerId: true, publicInLobbies: true },
+  });
+  const firm = !!crew && (await firmTeams([crew])).size > 0;
+  return firm ? { site: "ra", word: "team" } : { site: "weered", word: "crew" };
 }
 
 /** Of these crews, in their order, the ones that belong to the site the

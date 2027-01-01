@@ -173,3 +173,15 @@ it("every route that takes more than a megabyte goes by takesFile", () => {
   // The appeal letter's own, smaller limit. A larger one belongs in takesFile.
   expect(own).toEqual(["officeAppeal.ts: 64 * 1024"]);
 });
+
+it("every route that reads a picture out of its body takes more than a megabyte", () => {
+  // Three did not, so a phone's photo was refused before the route ran.
+  const dir = join(__dirname, "..", "..", "src", "routes");
+  const short: string[] = [];
+  for (const name of readdirSync(dir).filter((f) => f.endsWith(".ts"))) {
+    const text = readFileSync(join(dir, name), "utf8");
+    const reads = text.includes(";base64,(.+)$/");
+    if (reads && !text.includes("takesFile(")) short.push(name);
+  }
+  expect(short).toEqual([]);
+});

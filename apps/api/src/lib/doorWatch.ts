@@ -1,4 +1,4 @@
-import { alertGods } from "./pressure";
+import { alertGods } from "./alertGods";
 import { swallow } from "./logger";
 
 /**

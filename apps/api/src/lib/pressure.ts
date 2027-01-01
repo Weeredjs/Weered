@@ -1,9 +1,8 @@
 import os from "node:os";
 import { readFileSync, statfsSync } from "node:fs";
 import { monitorEventLoopDelay } from "node:perf_hooks";
-import { prisma } from "./prisma";
-import { log, swallow } from "./logger";
-import { sendMail } from "./email";
+import { alertGods } from "./alertGods";
+import { swallow } from "./logger";
 import { tellAiSpendTo } from "./aiSpend";
 import { floodSetting, setFlood } from "./flood";
 import { JOBS_EVERY_MS, makeJobWatch } from "./jobWatch";
@@ -85,21 +84,6 @@ export function makeWatch(deps: {
       );
     }
   };
-}
-
-export async function alertGods(subject: string, body: string) {
-  try {
-    const gods = await prisma.user.findMany({
-      where: { globalRole: "GOD", email: { not: null }, deletedAt: null },
-      select: { email: true },
-    });
-    for (const g of gods)
-      if (g.email)
-        await sendMail({ to: g.email, subject, html: `<p>${body}</p>`, text: body }).catch(swallow);
-  } catch (e) {
-    swallow(e);
-  }
-  log.warn(`[pressure] ${subject}`);
 }
 
 let started = false;

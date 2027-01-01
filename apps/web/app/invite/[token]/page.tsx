@@ -39,6 +39,13 @@ const TYPE_LABEL: Record<string, string> = {
   CREW: "Crew",
   GUEST: "Guest",
 };
+// On Reply All a lobby is a floor, and a crew is a firm's team.
+const RA_LABEL: Record<string, string> = {
+  ...TYPE_LABEL,
+  PLATFORM: "Reply All",
+  LOBBY: "Floor",
+  CREW: "Team",
+};
 
 const TYPE_ICON: Record<string, string> = {
   PLATFORM: "🔑",
@@ -53,6 +60,7 @@ export default function InvitePage() {
   const router = useRouter();
   const token = String(params?.token || "");
   const pro = useProHost();
+  const labels = pro ? RA_LABEL : TYPE_LABEL;
 
   const [invite, setInvite] = useState<InviteInfo | null>(null);
   // The lobby a run-out link was for (the API says, on 410); `books` when it's
@@ -439,7 +447,9 @@ export default function InvitePage() {
         <Logo />
 
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-          <div style={{ fontSize: 52 }}>{TYPE_ICON[invite.type] || "🔗"}</div>
+          <div style={{ fontSize: 52 }}>
+            {pro && invite.type === "CREW" ? "👥" : TYPE_ICON[invite.type] || "🔗"}
+          </div>
           <div
             style={{
               fontSize: 12,
@@ -449,14 +459,14 @@ export default function InvitePage() {
               textTransform: "uppercase",
             }}
           >
-            {TYPE_LABEL[invite.type] || invite.type} Invite
+            {labels[invite.type] || invite.type} Invite
           </div>
         </div>
 
         <div style={{ textAlign: "center" }}>
           <div style={{ fontWeight: 900, fontSize: 22, letterSpacing: "-.3px", marginBottom: 4 }}>
             {invite.type === "PLATFORM"
-              ? "Join Weered"
+              ? `Join ${labels.PLATFORM}`
               : brand?.name || invite.targetName || invite.targetId || "Unknown"}
           </div>
           {invite.creatorName !== invite.targetName && (
@@ -584,12 +594,12 @@ export default function InvitePage() {
               {state === "accepting"
                 ? "Joining…"
                 : invite.type === "PLATFORM"
-                  ? "Join Weered"
+                  ? `Join ${labels.PLATFORM}`
                   : brand
                     ? `Join ${brand.name}`
                     : invite.type === "GUEST"
                       ? `Join ${place}`
-                      : `Join ${TYPE_LABEL[invite.type] || ""}`}
+                      : `Join ${labels[invite.type] || ""}`}
             </button>
 
             <div style={{ fontSize: 11, opacity: 0.3 }}>

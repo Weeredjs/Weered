@@ -7,6 +7,7 @@ import { join } from "path";
 import sharp from "sharp";
 import { isAllowedRaster } from "../lib/sharpSafety";
 import { screenUpload } from "../lib/imageModeration";
+import { takesFile } from "../lib/bigBody";
 import { BoundedMap } from "../lib/boundedMap";
 import { safeFileName } from "../lib/safeFileName";
 
@@ -191,7 +192,9 @@ function sanitizeTags(input: any): string[] {
 export default async function windroseBuildsRoutes(app: FastifyInstance, opts: Opts) {
   const { authFromHeader, awardNotoriety, broadcastToLobby, canAccessStaff, getGlobalRole } = opts;
 
-  app.post("/windrose/builds", async (req, reply) => {
+  // Three pictures at most, made smaller by the page first (web lib/pictureFile.ts).
+  const pictures = takesFile(17 * 1024 * 1024, (req) => authFromHeader(req.headers.authorization));
+  app.post("/windrose/builds", { ...pictures }, async (req, reply) => {
     const u = authFromHeader((req as any).headers?.authorization);
     if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
 

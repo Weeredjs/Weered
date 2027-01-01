@@ -17,6 +17,7 @@ import type { EffectId } from "@/lib/lobbyLayout";
 import LobbyAmbient from "../LobbyAmbient";
 import { LOOK_EVENT } from "./BarMenus";
 import { onVeil } from "@/lib/a11y";
+import { pictureText } from "@/lib/pictureFile";
 
 export const OPEN_FLOOR_DESIGN = "office:floor-design";
 /** Asks the floor's page for Weered's whole builder (blocks, tabs, effects). */
@@ -176,18 +177,11 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
   const upload = async (f: File | undefined) => {
     if (!f) return;
     setErr("");
-    if (!/^image\/(png|jpeg|webp|gif)$/.test(f.type))
-      return setErr("A logo is a PNG, JPEG, WebP or GIF.");
-    if (f.size > 4 * 1024 * 1024) return setErr("That picture is over 4 MB.");
     setBusy(true);
     try {
-      const dataUrl: string = await new Promise((res, rej) => {
-        const r = new FileReader();
-        r.onload = () => res(String(r.result || ""));
-        r.onerror = () => rej(new Error("read"));
-        r.readAsDataURL(f);
-      });
-      const up = await call("/lobbies/upload-image", "POST", { image: dataUrl, kind: "logo" });
+      const { image, why } = await pictureText(f, 4);
+      if (!image) return setErr(why);
+      const up = await call("/lobbies/upload-image", "POST", { image, kind: "logo" });
       if (up.ok && up.j.url) setLogoUrl(String(up.j.url));
       else setErr(up.j.message || "That picture didn't upload.");
     } catch {
@@ -337,9 +331,7 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
                       Remove
                     </button>
                   )}
-                  <div className="ofc-menu-note">
-                    Square works best. PNG, JPEG or WebP, up to 4 MB.
-                  </div>
+                  <div className="ofc-menu-note">Square works best. PNG, JPEG or WebP.</div>
                 </div>
               </div>
             </section>

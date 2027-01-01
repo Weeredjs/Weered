@@ -5,6 +5,7 @@
 import React from "react";
 import { Row, Section, settingsFetch } from "./sheets/SettingsSheet";
 import { YourBackground } from "./YourBackground";
+import { pictureText } from "@/lib/pictureFile";
 
 // Under Nebula these colours sit out: the colourway paints your own Weered,
 // and people rows carry no tint or stripe there. They still dress your ID card
@@ -406,26 +407,14 @@ function BannerUploadRow() {
     setErr("");
     const f = e.target.files?.[0];
     if (!f) return;
-    if (f.size > 4 * 1024 * 1024) {
-      setErr("Image must be under 4 MB.");
-      return;
-    }
-    if (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(f.type)) {
-      setErr("Use PNG, JPEG, WebP, or GIF.");
-      return;
-    }
     setBusy(true);
     try {
-      const dataUrl: string = await new Promise((res, rej) => {
-        const r = new FileReader();
-        r.onload = () => res(String(r.result || ""));
-        r.onerror = () => rej(new Error("read_failed"));
-        r.readAsDataURL(f);
-      });
+      const { image, why } = await pictureText(f, 4);
+      if (!image) return setErr(why);
       const r = await settingsFetch(`${apiBase}/profile/banner/upload`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: dataUrl }),
+        body: JSON.stringify({ image }),
       });
       const j = await r.json();
       if (!r.ok || !j?.ok) {
@@ -477,7 +466,7 @@ function BannerUploadRow() {
   return (
     <Row
       label="ID card banner"
-      hint="Wide image across the top of your ID card. PNG/JPEG/WebP/GIF, up to 4 MB."
+      hint="Wide image across the top of your ID card. PNG, JPEG, WebP or GIF."
     >
       <div
         style={{
