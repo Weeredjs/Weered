@@ -5,6 +5,7 @@ import {
   advanceWinner as bracketAdvanceWinner,
   type BracketAdvanceOpts,
 } from "./lib/tournamentBracket";
+import type { CreateNotification } from "./lib/notifications";
 
 /** When both players were known: the draw, or the later of the two results
  *  that brought them here. A game played before that isn't this match. */
@@ -38,16 +39,7 @@ export function startTournamentAutoDetect(
   prisma: PrismaClient,
   opts: {
     notify?: AutoDetectNotify;
-    createNotification?: (n: {
-      userId: string;
-      type: string;
-      title: string;
-      body?: string;
-      actionUrl?: string;
-      actorId?: string;
-      actorName?: string;
-      meta?: any;
-    }) => Promise<any>;
+    createNotification?: CreateNotification;
     awardPaper?: BracketAdvanceOpts["awardPaper"];
   },
 ) {
@@ -216,7 +208,7 @@ export function startTournamentAutoDetect(
       const pgcrUrl = `https://destinytracker.com/destiny-2/pgcr/${instanceId}`;
       await createNotification({
         userId: aUserId,
-        type: "CHALLENGE_PROGRESS",
+        type: "LOBBY_EVENT",
         title: aWon
           ? `Verified · You won ${tag} match ${scoreA}-${scoreB}`
           : `Verified · Lost ${tag} match ${scoreA}-${scoreB}`,
@@ -231,7 +223,7 @@ export function startTournamentAutoDetect(
       }).catch(swallow);
       await createNotification({
         userId: bUserId,
-        type: "CHALLENGE_PROGRESS",
+        type: "LOBBY_EVENT",
         title: !aWon
           ? `Verified · You won ${tag} match ${scoreB}-${scoreA}`
           : `Verified · Lost ${tag} match ${scoreB}-${scoreA}`,

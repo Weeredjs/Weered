@@ -162,7 +162,7 @@ function Floor() {
     };
     const loadRooms = async () => {
       try {
-        const r = await fetch(`${API}/lobbies/cowork/rooms`);
+        const r = await fetch(`${API}/lobbies/cowork/rooms`, { headers: authHeaders() });
         const j = await r.json();
         if (!stop && Array.isArray(j?.rooms) && j.rooms.length) {
           setRooms(

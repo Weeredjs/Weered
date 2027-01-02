@@ -12,6 +12,7 @@ import { diskLow, takeUpload } from "../lib/diskRoom";
 import { takesFile } from "../lib/bigBody";
 import { roomOnFloor } from "../lib/pictureRules";
 import { verifiedEmailOf } from "../lib/verifiedEmail";
+import type { CreateNotification } from "../lib/notifications";
 
 // Chat image attachments. Gated by notoriety/tier, re-encoded to WebP
 // (strips EXIF + kills polyglots), perceptual-hashed against a permanent
@@ -44,7 +45,7 @@ function ensureDir() {
 type Opts = {
   authFromHeader: (h?: string) => { id: string } | null;
   isStaff: (role?: string) => boolean;
-  createNotification?: (opts: any) => Promise<any>;
+  createNotification?: CreateNotification;
 };
 
 export default async function chatMediaRoutes(app: FastifyInstance, opts: Opts) {

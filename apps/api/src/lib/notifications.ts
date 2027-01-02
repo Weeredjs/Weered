@@ -213,9 +213,12 @@ export function sendToEveryone(payload: any): number {
   return people.size;
 }
 
-export async function createNotification(opts: {
+/** Something for a person's bell, and their phone. */
+export type Alert = {
   userId: string;
-  type: string;
+  /** One of the database's own kinds: it refuses any other, and the alert is
+   *  lost with only the log hearing of it. */
+  type: NotificationType;
   title: string;
   body?: string;
   actionUrl?: string;
@@ -226,7 +229,13 @@ export async function createNotification(opts: {
   site?: string;
   /** False when the caller sends its own push for it. */
   push?: boolean;
-}): Promise<boolean> {
+};
+/** createNotification, as the routes and workers are handed it. They used to
+ *  take anything here, so nobody was ever told of a reply on the forum: it went
+ *  out as a kind that doesn't exist (2027-01-01). */
+export type CreateNotification = (a: Alert) => Promise<unknown>;
+
+export async function createNotification(opts: Alert): Promise<boolean> {
   try {
     // Someone they blocked, or who blocked them, never reaches their bell:
     // here, once, for every kind (requests, invites, replies, mentions). What
@@ -241,7 +250,7 @@ export async function createNotification(opts: {
     const notif = await prisma.notification.create({
       data: {
         userId: opts.userId,
-        type: opts.type as NotificationType,
+        type: opts.type,
         title: opts.title,
         body: opts.body || "",
         actionUrl: opts.actionUrl || null,

@@ -6,6 +6,7 @@ import { roleHere } from "../lib/floorStaff";
 import { everOfficeFloor, isOfficeFloor } from "../lib/officeFloors";
 import { floatingOfficeIds } from "../lib/myOffice";
 import { inTheirMeeting, isClientHere, namesOccupants } from "../lib/roomOccupants";
+import { keptOut } from "../lib/whoGetsIn";
 
 // GET /lobbies/:lobbyId/presence: who is online in a lobby, for its member
 // sidebar and the home page counts. Split out of routes/lobbies.ts (the file
@@ -39,9 +40,10 @@ export function registerLobbyPresence(app: FastifyInstance, deps: Deps) {
     // owner; everyone else gets a number (2026-12-28). One with an account
     // shows as online, but not where; and nobody is placed in an office its
     // owner keeps off every list. On a Reply All floor the names themselves are
-    // for someone signed in: anyone else gets the number.
+    // for someone signed in, and in a community with its own way in for those
+    // who are in it: anyone else gets the number.
     const unnamed = new Set<string>();
-    const noNames = !viewer && everOfficeFloor(lobbyId);
+    const noNames = (!viewer && everOfficeFloor(lobbyId)) || !!(await keptOut(viewer, lobbyId));
     const floating = floatingOfficeIds();
     for (const [, room] of rooms) {
       if (room.lobbyId !== lobbyId) continue;

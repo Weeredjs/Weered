@@ -4,6 +4,7 @@ import { CHESS_OBJECTIVE_TYPES } from "./lib/chessObjectives";
 import { log, swallow } from "./lib/logger";
 import { testWithin } from "./lib/timedRegex";
 import type { PrismaClient } from "@prisma/client";
+import type { CreateNotification } from "./lib/notifications";
 
 const POLL_INTERVAL_MS = 60_000;
 
@@ -134,7 +135,7 @@ export function startChessChallengeWorker(
     refId?: string,
   ) => Promise<any>,
   broadcastToLobby?: (lobbyId: string, event: any) => void,
-  createNotification?: (n: any) => Promise<any>,
+  createNotification?: CreateNotification,
 ) {
   log.log("[chess-challenges] worker started — polling every 60s");
 

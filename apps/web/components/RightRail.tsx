@@ -268,12 +268,13 @@ function AvatarStack({ users, size = 18 }: { users: any[]; size?: number }) {
   );
 }
 
-function RoomsEmptyDiscovery({ lobbyId, canPin }: { lobbyId: string; canPin: boolean }) {
+function RoomsEmptyDiscovery({ lobbyId, canPin, shut }: { lobbyId: string; canPin: boolean; shut: boolean }) {
   const ctx: any = useWeered();
   const meId = String(ctx?.me?.id || "");
   const { openSheet } = useOverlay();
   const all = useLobbyPresence(lobbyId);
   const others = all.filter(u => String(u?.id || "") !== meId);
+  if (shut) return <EmptyState compact title="Members only." hint="Join to see the rooms here." />;
   if (!others.length) {
     return <EmptyState compact title={lobbyId ? "No rooms open here." : "No rooms."} hint={canPin ? "Hit + Room to start one." : "Check back in a minute."} />;
   }
@@ -314,6 +315,7 @@ function RoomsEmptyDiscovery({ lobbyId, canPin }: { lobbyId: string; canPin: boo
 function RoomsPanel({ currentRoomId, lobbyId }: { currentRoomId: string; lobbyId: string }) {
   const [q,        setQ]        = React.useState("");
   const [rows,     setRows]     = React.useState<RoomRow[]>([]);
+  const [shut,     setShut]     = React.useState(false);
   const [loading,  setLoading]  = React.useState(false);
   const [err,      setErr]      = React.useState("");
 
@@ -399,9 +401,10 @@ function RoomsPanel({ currentRoomId, lobbyId }: { currentRoomId: string; lobbyId
     setLoading(true); setErr("");
     try {
       const url = lobbyId ? `${API_BASE}/lobbies/${encodeURIComponent(lobbyId)}/rooms` : `${API_BASE}/rooms`;
-      const r = await fetch(url, { cache: "no-store" });
+      const r = await fetch(url, { cache: "no-store", headers: authHeaders() });
       const j = await r.json();
       const raw = Array.isArray(j?.rooms) ? j.rooms : [];
+      setShut(!!j?.membersOnly);
       setRows(raw.map((r: any) => ({
         id: String(r.id || ""), name: String(r.name || r.id || ""),
         locked: Boolean(r.locked), users: Number(r.onlineCount ?? r.users ?? r.memberCount ?? 0), hasPassword: Boolean(r.hasPassword),
@@ -568,7 +571,7 @@ function RoomsPanel({ currentRoomId, lobbyId }: { currentRoomId: string; lobbyId
       <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 360, overflowY: "auto", scrollbarWidth: "thin", scrollbarColor: "rgba(148,163,184,.15) transparent" }}>
         {loading && !rows.length && <div style={{ fontSize: 12, opacity: 0.5 }}>Loading…</div>}
         {!loading && !filtered.length && (
-          <RoomsEmptyDiscovery lobbyId={lobbyId} canPin={canPin} />
+          <RoomsEmptyDiscovery lobbyId={lobbyId} canPin={canPin} shut={shut} />
         )}
         {filtered.slice(0, 40).map(rm => {
           const active      = rm.id === currentRoomId;

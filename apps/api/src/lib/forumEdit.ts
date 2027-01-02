@@ -3,6 +3,7 @@ import { prisma } from "./prisma";
 import { isLobbyDeleted } from "./lobbyDelete";
 import { isLobbyBanned } from "./lobbyBanCache";
 import { countComment } from "./forumCount";
+import { resayComment, unsayComment } from "./threadNews";
 import { applyAutoModSideEffects, fileAutoModReport, goesToQueue } from "../routes/forum-mod";
 
 // Changing the words of a forum post or comment (what's said under a news story
@@ -84,6 +85,9 @@ async function change(
   ]);
 
   if (kind === "COMMENT" && now.removedAt) await countComment(thread.id, -1);
+  // The bells it rang say what it says now.
+  if (kind === "COMMENT")
+    await (now.removedAt ? unsayComment(was.id) : resayComment(was.id, to.body));
 
   // Into the moderators' queue when a rule says so, once however often it changes.
   if (

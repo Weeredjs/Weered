@@ -1,14 +1,16 @@
 import { prisma } from "./prisma";
 import { staffHere } from "./isStaffUser";
 import { canEnterGatedRoom, canManageLobby } from "./lobbyAccess";
+import { keptOutOfRoom } from "./whoGetsIn";
 import { swallow } from "./logger";
 
 /**
  * Room checks for HTTP routes that act on a room by id.
  *
- * doJoin checks three things before a socket enters a room: the room exists,
- * its minLevel gate lets the user in, and its lobby has not banned them. Routes
- * that take `/rooms/:roomId/...` skipped all three: the 2026-09-26 audit created
+ * doJoin checks before a socket enters a room: the room exists, its minLevel
+ * gate lets the user in, its lobby has not banned them, and they're in that
+ * lobby if it isn't open to everyone (lib/whoGetsIn.ts). Routes
+ * that take `/rooms/:roomId/...` skipped all of it: the 2026-09-26 audit created
  * NPCs in the vOCN staff room and seized DM of a campaign in vocn-training as a
  * stranger. These helpers give those routes the same answer doJoin gives.
  */
@@ -49,6 +51,7 @@ export async function roomIfEnterable(
       if (ban) return null;
     }
     if (!(await canEnterGatedRoom(user, room.lobbyId, room.minLevel || 0))) return null;
+    if (await keptOutOfRoom(user, roomId, room.lobbyId)) return null;
     // The room's own door too (fan-out audit, 2026-11-13): someone banned from
     // the room, or a room with a password or a lock that this person never
     // got through, is not entered by asking a route instead of the socket.
@@ -80,8 +83,9 @@ export async function roomIfEnterable(
 }
 
 /**
- * Reads of a room's content. Rooms with no gate stay readable by anyone, as
- * before; one with a level, a lock or a password needs a user who may enter it.
+ * Reads of a room's content. Rooms with no gate are readable by anyone who may
+ * be in their community; one with a level, a lock or a password needs a user who
+ * may enter it.
  */
 export async function mayReadRoom(
   roomId: string,
@@ -90,9 +94,11 @@ export async function mayReadRoom(
   try {
     const room = await prisma.room.findUnique({
       where: { id: roomId },
-      select: { minLevel: true, locked: true, passwordHash: true },
+      select: { minLevel: true, locked: true, passwordHash: true, lobbyId: true },
     });
-    if (!room || !(room.minLevel > 0 || room.locked || room.passwordHash)) return true;
+    if (!room) return true;
+    if (!(room.minLevel > 0 || room.locked || room.passwordHash))
+      return !(await keptOutOfRoom(user, roomId, room.lobbyId));
     return (await roomIfEnterable(roomId, user)) !== null;
   } catch (e) {
     swallow(e);

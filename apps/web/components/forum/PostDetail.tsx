@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useWeered } from "../WeeredProvider";
 import { timeAgo, CATEGORY_CONFIG, FONT } from "./ForumHelpers";
@@ -20,6 +21,8 @@ import LinkPreviewCard from "../LinkPreviewCard";
 import { previewUrls } from "../../lib/forumLinks";
 import { whyNot } from "../../lib/forumWhy";
 import { forumPath, reportsPath, threadPath } from "../../lib/forumPath";
+import { memberOf } from "../../lib/hasAccount";
+import JoinIn from "./JoinIn";
 
 type Post = {
   id: string;
@@ -36,6 +39,8 @@ type Post = {
   lobbyId?: string | null;
   editedAt?: string | null;
   removedAt?: string | null;
+  removedById?: string | null;
+  removeReason?: string | null;
   author: Author;
   myVote: number;
 };
@@ -61,7 +66,7 @@ export default function PostDetail({
   const pane = embedded ? undefined : "ofc-pane";
   const router = useRouter();
   const w: any = useWeered();
-  const me = w?.me;
+  const me = memberOf<any>(w?.me);
   const { replaceTop } = useOverlay();
 
   const {
@@ -79,7 +84,7 @@ export default function PostDetail({
     },
   });
 
-  const { post, setPost, comments, isMod, loading, offline, load, say, nodeCtx } =
+  const { post, setPost, comments, isMod, loading, offline, shut, load, say, nodeCtx } =
     useForumThread<Post>(postId, {
       onCount: (by) =>
         setPost((prev) =>
@@ -135,7 +140,15 @@ export default function PostDetail({
     if (await press(`/forum/posts/${postId}`, undefined, "DELETE")) (onGone || leave)();
   }
   const leave = () => router.push(forumPath(post?.lobbyId));
-  const ctx = nodeCtx(me?.id || null, !!post?.locked, { openHover, hoverClose });
+  const ctx = {
+    ...nodeCtx(me?.id || null, !!post?.locked, { openHover, hoverClose }),
+    // This page's address when it names the thread; beside a room it doesn't.
+    linkTo: (id: string) => {
+      const here = window.location.href.split("#")[0];
+      const at = window.location.origin + threadPath(postId, post?.lobbyId);
+      return `${here.includes(postId) ? here : at}#c-${id}`;
+    },
+  };
 
   // On Reply All a thread is read on its floor, whoever linked to this page.
   const home = post && !embedded ? threadPath(post.id, post.lobbyId) : "";
@@ -173,7 +186,21 @@ export default function PostDetail({
         <CouldntLoad what="this post" again={load} />
       </div>
     );
-  if (!post)
+  if (!post) {
+    const btn: React.CSSProperties = {
+      display: "inline-block",
+      margin: "12px 4px 0",
+      padding: "8px 16px",
+      borderRadius: 8,
+      background: "rgba(255,255,255,.06)",
+      border: "1px solid rgba(255,255,255,.1)",
+      color: "rgba(255,255,255,.85)",
+      fontSize: 12,
+      fontWeight: 700,
+      cursor: "pointer",
+      fontFamily: "inherit",
+      textDecoration: "none",
+    };
     return (
       <div
         className={pane}
@@ -184,25 +211,20 @@ export default function PostDetail({
           fontFamily: FONT,
         }}
       >
-        <div style={{ fontSize: 14, opacity: 0.4 }}>Post not found</div>
-        <button
-          onClick={onGone || leave}
-          style={{
-            marginTop: 12,
-            padding: "8px 16px",
-            borderRadius: 8,
-            background: "rgba(255,255,255,.06)",
-            border: "1px solid rgba(255,255,255,.1)",
-            color: "var(--weered-accent-2, #a78bfa)",
-            fontSize: 12,
-            cursor: "pointer",
-            fontFamily: "inherit",
-          }}
-        >
+        <div style={{ fontSize: 14, opacity: 0.75 }}>
+          {shut ? `This post is for members of ${shut.name}.` : "This post isn't here any more."}
+        </div>
+        {shut && (
+          <Link href={`/lobby/${encodeURIComponent(shut.id)}`} style={btn}>
+            See how to join
+          </Link>
+        )}
+        <button onClick={onGone || leave} style={btn}>
           Back to Forum
         </button>
       </div>
     );
+  }
 
   const cat = CATEGORY_CONFIG[post.category];
 
@@ -336,6 +358,18 @@ export default function PostDetail({
               </span>
             )}
           </div>
+          {/* A rule that takes posts down unsaid ("Shadow remove") promises its
+              author isn't told. */}
+          {post.removedAt && (isMod || !/^Auto-mod:/.test(post.removeReason || "")) && (
+            <div role="status" style={{ fontSize: 12, color: "#fca5a5", marginBottom: 8 }}>
+              {post.removedById === post.authorId
+                ? "Its author deleted this. It's kept for the report on it."
+                : isMod
+                  ? "Taken down."
+                  : "A moderator took this down. Only you and the moderators can see it."}
+              {post.removeReason ? ` Reason: ${post.removeReason}` : ""}
+            </div>
+          )}
           {!editing && (
             <h1
               style={{
@@ -419,11 +453,12 @@ export default function PostDetail({
                   >
                     {post.locked ? "Unlock" : "Lock"}
                   </button>
-                  {post.removedAt ? (
+                  {post.removedAt && post.removedById !== post.authorId && (
                     <button onClick={() => void moderate("restore")} style={modBtn}>
                       Restore
                     </button>
-                  ) : (
+                  )}
+                  {!post.removedAt && (
                     <button
                       onClick={handleRemovePost}
                       style={{
@@ -445,7 +480,7 @@ export default function PostDetail({
                   Edit
                 </button>
               )}
-              {(isMod || post.authorId === me.id) && (
+              {post.authorId === me.id && !post.removedAt && (
                 <button
                   onClick={handleDeletePost}
                   style={{
@@ -570,7 +605,11 @@ export default function PostDetail({
         >
           This post is locked. No new comments can be added.
         </div>
-      ) : null}
+      ) : (
+        <div style={{ fontSize: 12, color: "rgba(229,231,235,.7)", marginBottom: 20 }}>
+          <JoinIn guest={!!w?.me?.isGuest}>to join in.</JoinIn>
+        </div>
+      )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {comments.map((c) => (

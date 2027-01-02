@@ -1,17 +1,7 @@
 import { swallow } from "./logger";
 import type { PrismaClient } from "@prisma/client";
 import { completeTournament, type TournamentCompleteDeps } from "./tournamentComplete";
-
-type CreateNotification = (n: {
-  userId: string;
-  type: string;
-  title: string;
-  body?: string;
-  actionUrl?: string;
-  actorId?: string;
-  actorName?: string;
-  meta?: any;
-}) => Promise<any>;
+import type { CreateNotification } from "./notifications";
 
 export type BracketAdvanceOpts = {
   createNotification?: CreateNotification;

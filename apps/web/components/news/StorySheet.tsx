@@ -19,7 +19,6 @@ export default function StorySheet({
 }: {
   story: Story;
   now: number;
-  /** Keep it the same function from one draw to the next. */
   onClose: () => void;
 }) {
   const { liking, note, like } = useLike("gaming", story);
@@ -77,7 +76,7 @@ export default function StorySheet({
             {note}
           </div>
         )}
-        <StoryThread of="gaming" story={story} />
+        <StoryThread of="gaming" story={story} onGone={onClose} />
       </div>
     </Sheet>
   );

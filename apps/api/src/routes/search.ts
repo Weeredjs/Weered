@@ -1,9 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { findLobbiesAndRooms } from "./lobbySearch";
+import { SAID_SOMETHING } from "../lib/forumTalk";
 import { firmFloorIds } from "../lib/officeFloors";
 import { peopleOfThisSite } from "../lib/officeMember";
 import { crewsOfThisSite } from "../lib/teamSite";
+import { openToSql } from "../lib/whoGetsIn";
 
 // The search in the bar at the top of every page: lobbies and rooms under the
 // header search's own rules, then people, crews and forum posts, in one request
@@ -103,8 +105,10 @@ export default async function searchRoutes(app: FastifyInstance, opts: Opts) {
           WHERE to_tsvector('english', coalesce(p.title, '') || ' ' || coalesce(p.body, ''))
                   @@ plainto_tsquery('english', ${q})
             AND p."removedAt" IS NULL
+            AND ${SAID_SOMETHING}
             AND (p."lobbyId" IS NULL OR (l.unlisted = false AND l."deletedAt" IS NULL
-                 AND NOT (p."lobbyId" = ANY(${firmFloorIds()}::text[]))))
+                 AND NOT (p."lobbyId" = ANY(${firmFloorIds()}::text[]))
+                 AND ${openToSql(viewer?.id)}))
           ORDER BY ts_rank(to_tsvector('english', coalesce(p.title, '') || ' ' || coalesce(p.body, '')),
                            plainto_tsquery('english', ${q})) DESC,
                    p."createdAt" DESC

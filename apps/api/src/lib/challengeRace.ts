@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { log, swallow } from "./logger";
 import { completeTournament } from "./tournamentComplete";
+import type { CreateNotification } from "./notifications";
 
 /** A finished challenge counts in every race its winner is in. Both challenge
  *  workers call it: chess races never moved, as only one did. */
@@ -9,7 +10,7 @@ export async function creditChallengeRace(
   userId: string,
   defId: string,
   defLobbyId: string | null | undefined,
-  createNotification?: (opts: any) => Promise<any>,
+  createNotification?: CreateNotification,
   awardPaper?: (
     userId: string,
     type: string,
@@ -50,7 +51,7 @@ export async function creditChallengeRace(
         type: "CHALLENGE_COMPLETED",
         title: `+${points} in ${t.title}`,
         body: `Score: ${updated.score}${t.pointsToWin ? ` / ${t.pointsToWin}` : ""}`,
-        actionUrl: t.lobbyId ? `/lobby/${encodeURIComponent(t.lobbyId)}` : null,
+        actionUrl: t.lobbyId ? `/lobby/${encodeURIComponent(t.lobbyId)}` : undefined,
         meta: { kind: "tournament_race_credit", tournamentId: t.id, points, score: updated.score },
       }).catch(swallow);
     }

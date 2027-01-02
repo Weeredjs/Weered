@@ -1,4 +1,4 @@
-import { log, swallow } from "../lib/logger";
+import { swallow } from "../lib/logger";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { z } from "zod";
@@ -19,6 +19,7 @@ import tournamentRunRoutes, {
   runsTournament,
   scoringRuleFor,
 } from "./tournamentRun";
+import type { CreateNotification } from "../lib/notifications";
 
 // What a tournament may hold (lib/fieldSize.ts). The longest live title is 34
 // characters and description 406; rules and rewards are under 100 as JSON.
@@ -48,16 +49,7 @@ type Opts = {
   ) => Promise<{ balance: number } | null>;
   getGlobalRole?: (userId: string) => Promise<string>;
   canAccessStaff?: (role: string) => boolean;
-  createNotification?: (opts: {
-    userId: string;
-    type: string;
-    title: string;
-    body?: string;
-    actionUrl?: string;
-    actorId?: string;
-    actorName?: string;
-    meta?: any;
-  }) => Promise<any>;
+  createNotification?: CreateNotification;
 };
 
 export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts) {
@@ -628,7 +620,7 @@ export default async function tournamentsRoutes(app: FastifyInstance, opts: Opts
               min: tourney.minEntries,
             };
           }
-          let order = entries.map((e) => e.id);
+          const order = entries.map((e) => e.id);
           for (let i = order.length - 1; i > 0; i--) {
             const j = randomInt(i + 1);
             [order[i], order[j]] = [order[j], order[i]];

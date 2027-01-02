@@ -97,6 +97,8 @@ export default function InvitePage() {
   const [guestName, setGuestName] = useState("");
   // What went wrong with the last press, said under the button.
   const [tryErr, setTryErr] = useState("");
+  // The community a room is in, when they have to join that first.
+  const [first, setFirst] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     if (!token) {
@@ -194,6 +196,11 @@ export default function InvitePage() {
     }
     if (j.error === "expired" || j.error === "exhausted") {
       setState(j.error);
+      return;
+    }
+    if (j.error === "join_first" && j.lobbyId) {
+      setFirst({ id: String(j.lobbyId), name: String(j.lobbyName || j.lobbyId) });
+      setState("ready");
       return;
     }
     if (j.ok) {
@@ -595,6 +602,18 @@ export default function InvitePage() {
             >
               Have an account? Sign in
             </button>
+          </>
+        ) : first ? (
+          <>
+            <div role="status" style={{ fontSize: 14, textAlign: "center", lineHeight: 1.5 }}>
+              This room is for members of {first.name}. Join there first, then open this link again.
+            </div>
+            <a
+              href={`/lobby/${encodeURIComponent(first.id)}`}
+              style={{ ...joinBtn, textAlign: "center", textDecoration: "none" }}
+            >
+              Go to {first.name}
+            </a>
           </>
         ) : (
           <>

@@ -15,8 +15,13 @@ import { WORDS, editComment, editPost } from "../lib/forumEdit";
 import { countComment } from "../lib/forumCount";
 import { canManageLobby } from "../lib/lobbyAccess";
 import { z } from "zod";
-import { GlobalRole, LobbyRole } from "@prisma/client";
-import { applyAutoModSideEffects, fileAutoModReport, goesToQueue } from "./forum-mod";
+import { GlobalRole, LobbyRole, Prisma } from "@prisma/client";
+import {
+  applyAutoModSideEffects,
+  fileAutoModReport,
+  goesToQueue,
+  recordModAction,
+} from "./forum-mod";
 import { siteOf } from "../lib/messageSite";
 import { listedBody } from "../lib/forumPreview";
 import { safeFileName } from "../lib/safeFileName";
@@ -25,6 +30,10 @@ import { isLobbyDeleted } from "../lib/lobbyDelete";
 import { listLimit } from "../lib/listLimit";
 import { isLobbyBanned } from "../lib/lobbyBanCache";
 import { refusedHere } from "../lib/lobbyBanGate";
+import { ONLY_LIKED, SAID_SOMETHING } from "../lib/forumTalk";
+import { tellOfComment, unsayComment, unsayPost } from "../lib/threadNews";
+import type { CreateNotification } from "../lib/notifications";
+import { keptOut, membersOnly, openTo, openToSql, readableBy, thoseInside } from "../lib/whoGetsIn";
 
 // A firm's own floor on Reply All (firmFloorIds): its forum is its members', so
 // it's read signed in, and never in a list across lobbies.
@@ -48,7 +57,7 @@ type Opts = {
   canAccessStaff: (role: string | null) => boolean;
   getLobbyRole: (userId: string, lobbyId: string) => Promise<LobbyRole | null>;
   resolveMentions: (text: string, actorId: string) => Promise<{ id: string }[]>;
-  createNotification: (opts: any) => Promise<any>;
+  createNotification: CreateNotification;
 };
 
 /** The lobby as a forum card shows it; its listing flags stay on the server. */
@@ -106,6 +115,15 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     };
   }
 
+  /** Taken down, and not theirs to see: the moderators still see it, and so does
+   *  its author when a moderator took it down. What someone deleted themselves is
+   *  gone for them too. */
+  const goneFor = (
+    it: { authorId: string; removedAt: Date | null; removedById: string | null },
+    viewer: string | undefined,
+    isMod: boolean,
+  ) => !!it.removedAt && !isMod && !(viewer === it.authorId && it.removedById !== viewer);
+
   app.get("/forum/posts", async (req, reply) => {
     const sort = String((req as any).query?.sort || "hot").toLowerCase();
     const cat = String((req as any).query?.category || "").toUpperCase();
@@ -123,20 +141,23 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       return reply.code(401).send({ ok: false, error: "sign_in" });
     if (lobbyId && isLobbyDeleted(lobbyId))
       return reply.code(404).send({ ok: false, error: "not_found" });
+    if (await membersOnly(reply, lobbyId, u)) return reply;
     if (lobbyId) where.lobbyId = lobbyId;
     // Across communities: never a firm's floor, one that only its link finds,
-    // or one that was deleted (the header search already kept to that).
+    // one that was deleted, or one this person isn't in.
     else
       where.AND = [
         {
           OR: [
             { lobbyId: null },
-            { lobbyId: { notIn: firms }, lobby: { unlisted: false, deletedAt: null } },
+            {
+              lobbyId: { notIn: firms },
+              lobby: { unlisted: false, deletedAt: null, ...openTo(u?.id) },
+            },
           ],
         },
       ];
-    // A news story someone only liked isn't a conversation yet (lib/newsFeed.ts).
-    where.NOT = { news: { some: {} }, commentCount: 0 };
+    where.NOT = ONLY_LIKED;
     if (sectionId) where.sectionId = sectionId;
     if (cat && ["BUG_REPORT", "FEATURE_REQUEST", "DISCUSSION", "ANNOUNCEMENT"].includes(cat)) {
       where.category = cat;
@@ -293,6 +314,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       // Banned from the community: not on its board either (hardening 2026-12-11).
       if (lobbyId && (await isLobbyBanned(String(lobbyId), u.id)))
         return reply.code(403).send({ error: "lobby_banned" });
+      if (await membersOnly(reply, String(lobbyId || ""), u)) return reply;
       if (title.trim().length > WORDS.title)
         return reply.code(400).send({ error: "Title too long" });
       if (body.trim().length > WORDS.post) return reply.code(400).send({ error: "Body too long" });
@@ -439,7 +461,12 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       void (async () => {
         try {
           const mentioned = await resolveMentions(String(body || ""), u.id);
+          const inside = await thoseInside(
+            validLobbyId,
+            mentioned.map((m) => m.id),
+          );
           for (const m of mentioned) {
+            if (!inside.has(m.id)) continue;
             createNotification({
               userId: m.id,
               type: "MENTION",
@@ -448,6 +475,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
               actorId: u.id,
               actorName: user?.name || u.name,
               actionUrl: `/forum/${post.id}`,
+              meta: { kind: "forum_mention", postId: post.id },
               site,
             }).catch(swallow);
           }
@@ -468,6 +496,20 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       return reply.code(404).send({ error: "Post not found" });
     if (post.lobbyId && !signedMember(u) && firmFloorIds().includes(post.lobbyId))
       return reply.code(404).send({ error: "Post not found" });
+    const kept = await keptOut(u, post.lobbyId);
+    if (kept) {
+      const where = { id: String(post.lobbyId) };
+      const lobby = await prisma.lobby.findUnique({ where, select: { id: true, name: true } });
+      return reply.code(403).send({ ok: false, error: kept, lobby });
+    }
+
+    const modPerms = u
+      ? await canModForumPost(u.id, post)
+      : { canDelete: false, canLock: false, canPin: false, canAnnounce: false };
+    const isMod = modPerms.canLock || modPerms.canPin;
+    // Taken down, all of it goes: its title and what was said under it went on
+    // showing to anyone with the link, and to search engines.
+    if (goneFor(post, u?.id, isMod)) return reply.code(404).send({ error: "Post not found" });
 
     const comments = await prisma.forumComment.findMany({
       where: { postId },
@@ -511,21 +553,12 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
           },
         })
       : null;
-    const noindex = post.lobbyId ? !indexable(postLobby) : false;
-
-    const modPerms = u
-      ? await canModForumPost(u.id, post)
-      : { canDelete: false, canLock: false, canPin: false, canAnnounce: false };
-    const isMod = modPerms.canLock || modPerms.canPin;
+    const noindex = !!post.removedAt || (!!post.lobbyId && !indexable(postLobby));
 
     type CNode = any;
     const map = new Map<string, CNode>();
     for (const c of comments) {
-      const isRemoved = !!c.removedAt;
-      // Deleted by whoever wrote it, it's gone for them too: it came back red
-      // to them after a reload. One a moderator took down they still see.
-      const theirs = !!u && c.authorId === u.id && c.removedById !== u.id;
-      const gone = isRemoved && !isMod && !theirs;
+      const gone = goneFor(c, u?.id, isMod);
       map.set(c.id, {
         id: c.id,
         postId: c.postId,
@@ -538,7 +571,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
         score: c.score,
         createdAt: c.createdAt,
         editedAt: gone ? null : c.editedAt,
-        removed: isRemoved,
+        removed: !!c.removedAt,
         gone,
         author: gone ? null : authorMap[c.authorId] || null,
         myVote: myCommentVotes[c.id] || 0,
@@ -570,14 +603,12 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
         return !n.gone || n.children.length > 0;
       });
 
-    const postBody =
-      post.removedAt && !isMod && post.authorId !== u?.id ? "[removed by mod]" : post.body;
-
     return reply.send({
       ok: true,
       post: {
         ...post,
-        body: postBody,
+        // Its author reads why, not who.
+        removedById: isMod ? post.removedById : null,
         author: authorMap[post.authorId] || null,
         myVote: myPostVote,
         myBookmarked,
@@ -608,6 +639,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       });
       if (!on) return reply.code(404).send({ error: "Post not found" });
       if (await refusedHere(reply, on.lobbyId, u.id)) return reply;
+      if (await membersOnly(reply, on.lobbyId, u)) return reply;
 
       return reply.send({ ok: true, score: await castVote(u.id, { postId }, value) });
     },
@@ -616,6 +648,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
   app.post(
     "/forum/posts/:postId/comments",
     {
+      config: { rateLimit: { max: 30, timeWindow: "1 minute" } },
       schema: {
         tags: ["forum"],
         params: z.object({ postId: z.string().min(1) }),
@@ -632,7 +665,8 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
         return reply.code(400).send({ error: "Comment too long" });
 
       const post = await prisma.forumPost.findUnique({ where: { id: postId } });
-      if (!post) return reply.code(404).send({ error: "Post not found" });
+      if (!post || post.removedAt) return reply.code(404).send({ error: "Post not found" });
+      if (await membersOnly(reply, post.lobbyId, u)) return reply;
       if (post.locked) return reply.code(403).send({ error: "Post is locked" });
       if (await isLobbyBanned(post.lobbyId, u.id))
         return reply.code(403).send({ error: "lobby_banned" });
@@ -692,86 +726,18 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
         ).catch(swallow);
       }
 
-      const site = siteOf(req);
       // Nobody is told of one a rule took down as it was posted.
-      void (async () => {
-        if (comment.removedAt) return;
-        try {
-          const notifiedIds = new Set<string>();
-          const replierName = user?.name || u.name;
-          const titleTrim = post.title.length > 40 ? post.title.slice(0, 40) + "..." : post.title;
-          const bodyTrim = String(body).trim().slice(0, 200);
-          const meta = {
-            kind: "forum_reply",
-            postId,
-            commentId: comment.id,
-            replierId: u.id,
-            replierName,
-          };
-          // Deep link to the comment, and stay inside the lobby: sending a
-          // member to /forum drops them out of the community they were in.
-          const anchor = `#c-${comment.id}`;
-          const actionUrl = post.lobbyId
-            ? `/lobby/${post.lobbyId}?view=feed&post=${postId}${anchor}`
-            : `/forum/${postId}${anchor}`;
-
-          // Whoever was replied to hears about it first and by name, before the
-          // vaguer "someone replied to a thread you follow" goes out.
-          if (parent && parent.authorId && parent.authorId !== u.id) {
-            notifiedIds.add(parent.authorId);
-            createNotification({
-              userId: parent.authorId,
-              type: "FORUM_REPLY",
-              title: `${replierName} replied to you`,
-              body: bodyTrim,
-              actorId: u.id,
-              actorName: replierName,
-              actionUrl,
-              meta,
-              site,
-            }).catch(swallow);
-          }
-
-          const subs = await prisma.forumSubscription.findMany({
-            where: { postId },
-            select: { userId: true },
-          });
-          for (const s of subs) {
-            if (s.userId === u.id) continue;
-            if (notifiedIds.has(s.userId)) continue;
-            notifiedIds.add(s.userId);
-            createNotification({
-              userId: s.userId,
-              type: "FORUM_REPLY",
-              title: `${replierName} replied to '${titleTrim}'`,
-              body: bodyTrim,
-              actorId: u.id,
-              actorName: replierName,
-              actionUrl,
-              meta,
-              site,
-            }).catch(swallow);
-          }
-
-          const mentioned = await resolveMentions(String(body || ""), u.id);
-          for (const m of mentioned) {
-            if (notifiedIds.has(m.id)) continue;
-            notifiedIds.add(m.id);
-            createNotification({
-              userId: m.id,
-              type: "MENTION",
-              title: `${replierName} mentioned you in a forum thread`,
-              body: bodyTrim,
-              actorId: u.id,
-              actorName: replierName,
-              actionUrl,
-              site,
-            }).catch(swallow);
-          }
-        } catch (e) {
-          swallow(e);
-        }
-      })();
+      if (!comment.removedAt)
+        void tellOfComment(
+          {
+            post,
+            comment,
+            answers: parent?.authorId,
+            by: { id: u.id, name: user?.name || u.name },
+            site: siteOf(req),
+          },
+          { createNotification, resolveMentions },
+        ).catch(swallow);
 
       const authorMap = await enrichForumAuthors([u.id]);
       return reply.send({
@@ -804,6 +770,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       });
       if (!on) return reply.code(404).send({ error: "Comment not found" });
       if (await refusedHere(reply, on.post.lobbyId, u.id)) return reply;
+      if (await membersOnly(reply, on.post.lobbyId, u)) return reply;
 
       return reply.send({ ok: true, score: await castVote(u.id, { commentId }, value) });
     },
@@ -864,7 +831,23 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       const perms = await canModForumPost(u.id, post);
       if (!perms.canDelete) return reply.code(403).send({ error: "Forbidden" });
 
-      await prisma.forumPost.delete({ where: { id: postId } });
+      // Your own goes for good. Anyone else's, and one with a report waiting, is
+      // taken down instead: deleting it took the report with it, and the words
+      // the report was about, before a moderator had read either.
+      const mine = post.authorId === u.id;
+      const reported = await prisma.forumReport.count({
+        where: { status: "PENDING", OR: [{ postId }, { comment: { postId } }] },
+      });
+      if (mine && !reported && !post.removedAt)
+        await prisma.forumPost.delete({ where: { id: postId } });
+      else if (!post.removedAt) {
+        await prisma.forumPost.update({
+          where: { id: postId },
+          data: { removedAt: new Date(), removedById: u.id },
+        });
+        if (!mine) await recordModAction(post.lobbyId, u.id, "POST_REMOVE", "POST", postId, "");
+      }
+      await unsayPost(postId);
       return reply.send({ ok: true });
     },
   );
@@ -917,6 +900,17 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
         data: { removedAt: new Date(), removedById: u.id, removeReason: reason || null },
       });
       await countComment(comment.postId, -1);
+      await unsayComment(commentId);
+      // Someone else's: the moderators' log says who took it down.
+      if (comment.authorId !== u.id)
+        await recordModAction(
+          parentPost?.lobbyId || null,
+          u.id,
+          "COMMENT_REMOVE",
+          "COMMENT",
+          commentId,
+          reason,
+        );
       return reply.send({ ok: true });
     },
   );
@@ -932,9 +926,10 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       const postId = String((req as any).params?.postId || "");
       const post = await prisma.forumPost.findUnique({
         where: { id: postId },
-        select: { id: true },
+        select: { lobbyId: true },
       });
       if (!post) return reply.code(404).send({ error: "Post not found" });
+      if (await membersOnly(reply, post.lobbyId, u)) return reply;
       try {
         await prisma.forumBookmark.upsert({
           where: { userId_postId: { userId: u.id, postId } },
@@ -977,8 +972,9 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     if (!bms.length) return reply.send({ ok: true, posts: [], total: 0 });
 
     const postIds = bms.map((b: any) => b.postId);
+    // Not one that was taken down since, or on a board they have left.
     const posts = await prisma.forumPost.findMany({
-      where: { id: { in: postIds } },
+      where: { id: { in: postIds }, removedAt: null, ...readableBy(u.id) },
       include: {
         lobby: { select: { id: true, name: true } },
         section: { select: { id: true, name: true } },
@@ -1017,9 +1013,10 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       const postId = String((req as any).params?.postId || "");
       const post = await prisma.forumPost.findUnique({
         where: { id: postId },
-        select: { id: true },
+        select: { lobbyId: true },
       });
       if (!post) return reply.code(404).send({ error: "Post not found" });
+      if (await membersOnly(reply, post.lobbyId, u)) return reply;
       try {
         await prisma.forumSubscription.upsert({
           where: { userId_postId: { userId: u.id, postId } },
@@ -1060,7 +1057,9 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     if (!subs.length) return reply.send({ ok: true, posts: [] });
 
     const postIds = subs.map((s: any) => s.postId);
-    const posts = await prisma.forumPost.findMany({ where: { id: { in: postIds } } });
+    const posts = await prisma.forumPost.findMany({
+      where: { id: { in: postIds }, removedAt: null, ...readableBy(u.id) },
+    });
     const lastComments = await prisma.forumComment.groupBy({
       by: ["postId"],
       where: { postId: { in: postIds }, removedAt: null },
@@ -1156,6 +1155,10 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
   app.get("/forum/sections", async (req, reply) => {
     const lobbyId = String((req as any).query?.lobbyId || "").trim();
     if (!lobbyId) return reply.code(400).send({ error: "lobbyId required" });
+    const u = authFromHeader((req as any).headers?.authorization);
+    if (firmFloorIds().includes(lobbyId) && !signedMember(u))
+      return reply.code(401).send({ ok: false, error: "sign_in" });
+    if (await membersOnly(reply, lobbyId, u)) return reply;
 
     const sections = await prisma.forumSection.findMany({
       where: { lobbyId },
@@ -1179,7 +1182,8 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
     }));
-    return reply.send({ ok: true, sections: out });
+    const canManage = !!u && signedMember(u) && (await canModSectionLobby(u.id, lobbyId));
+    return reply.send({ ok: true, sections: out, canManage });
   });
 
   app.post(
@@ -1348,9 +1352,12 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
     const firms = firmFloorIds();
     if (lobbyId && firms.includes(lobbyId) && !signedMember(u))
       return reply.code(401).send({ ok: false, error: "sign_in" });
+    if (await membersOnly(reply, lobbyId, u)) return reply;
 
     let posts: any[] = [];
     let comments: any[] = [];
+    // One community's own board was settled above.
+    const mine = lobbyId ? Prisma.sql`true` : openToSql(u?.id);
 
     if (wantPosts) {
       posts = await prisma.$queryRaw<any[]>`
@@ -1364,7 +1371,8 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
         WHERE to_tsvector('english', coalesce(p.title, '') || ' ' || coalesce(p.body, ''))
                 @@ plainto_tsquery('english', ${q})
           AND p."removedAt" IS NULL
-          AND (p."lobbyId" IS NULL OR l."deletedAt" IS NULL)
+          AND ${SAID_SOMETHING}
+          AND (p."lobbyId" IS NULL OR (l."deletedAt" IS NULL AND ${mine}))
           AND (
             (${lobbyId}::text IS NOT NULL AND p."lobbyId" = ${lobbyId})
             OR (${lobbyId}::text IS NULL AND (p."lobbyId" IS NULL OR
@@ -1388,7 +1396,7 @@ export default async function forumRoutes(app: FastifyInstance, opts: Opts) {
         WHERE to_tsvector('english', coalesce(c.body, '')) @@ plainto_tsquery('english', ${q})
           AND c."removedAt" IS NULL
           AND p."removedAt" IS NULL
-          AND (p."lobbyId" IS NULL OR l."deletedAt" IS NULL)
+          AND (p."lobbyId" IS NULL OR (l."deletedAt" IS NULL AND ${mine}))
           AND (
             (${lobbyId}::text IS NOT NULL AND p."lobbyId" = ${lobbyId})
             OR (${lobbyId}::text IS NULL AND (p."lobbyId" IS NULL OR

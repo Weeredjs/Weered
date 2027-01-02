@@ -10,6 +10,7 @@ import MicSettings from "../MicSettings";
 import { HostShareSwitch, ShareButton, ShareSwitcher, useInThisCall, useShareRules } from "./ScreenShareBits";
 import { pickShare, shownShare, sortShares, type SharePick } from "../../lib/screenShare";
 import { safeImgSrc } from "../../lib/safeUrl";
+import { searchVideos } from "../../lib/videoSearch";
 import { onActivate } from "../../lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
@@ -100,7 +101,7 @@ function YoutubeStage({ roomId, onClose, style }: { roomId: string; onClose: () 
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchMode, setSearchMode] = useState(true);
-  const searchTimer = useRef<any>(null);
+  const [searchSaid, setSearchSaid] = useState(""); // why there's nothing to show
 
   useEffect(() => {
     if (didInitFromBuffer.current) return;
@@ -294,22 +295,20 @@ function YoutubeStage({ roomId, onClose, style }: { roomId: string; onClose: () 
     setSearchQuery("");
   };
 
-  const API_BASE = (typeof process !== "undefined" && process.env?.NEXT_PUBLIC_API_BASE) || "http://127.0.0.1:4000";
-
-  const doSearch = (q: string) => {
-    if (!q.trim()) { setSearchResults([]); return; }
+  const doSearch = async () => {
+    const q = searchQuery.trim();
+    if (!q || searching) return;
     setSearching(true);
-    fetch(`${API_BASE}/youtube/search?q=${encodeURIComponent(q.trim())}`, { credentials: "include" })
-      .then(r => r.json())
-      .then(j => { setSearchResults(j.results || []); setSearching(false); })
-      .catch(() => setSearching(false));
+    const { results, say } = await searchVideos(q);
+    setSearchResults(results);
+    setSearchSaid(say);
+    setSearching(false);
   };
 
   const onSearchInput = (val: string) => {
     setSearchQuery(val);
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-    if (!val.trim()) { setSearchResults([]); return; }
-    searchTimer.current = setTimeout(() => doSearch(val), 400);
+    setSearchSaid("");
+    if (!val.trim()) setSearchResults([]);
   };
 
   const stopVideo = () => {
@@ -349,12 +348,14 @@ function YoutubeStage({ roomId, onClose, style }: { roomId: string; onClose: () 
             <input
               value={searchQuery}
               onChange={e => onSearchInput(e.target.value)}
-              onKeyDown={e => e.key === "Enter" && doSearch(searchQuery)}
+              onKeyDown={e => e.key === "Enter" && void doSearch()}
+              enterKeyHint="search"
               placeholder="Search YouTube..."
               style={{ width: "100%", background: "rgba(0,0,0,.3)", border: "1px solid rgba(255,255,255,.1)", borderRadius: 6, padding: "5px 8px", fontSize: 11, color: "#fff", outline: "none" }}
             />
             <div style={{ flex: 1, overflow: "auto", scrollbarWidth: "thin", scrollbarColor: "rgba(148,163,184,.2) transparent" }}>
               {searching && <div style={{ fontSize: 10, opacity: 0.4, padding: 8 }}>Searching...</div>}
+              {!searching && searchSaid && <div role="status" style={{ fontSize: 10, opacity: 0.7, padding: 8 }}>{searchSaid}</div>}
               {searchResults.map((r: any) => (
                 <button
                   key={r.videoId}
@@ -390,11 +391,12 @@ function YoutubeStage({ roomId, onClose, style }: { roomId: string; onClose: () 
               <input
                 value={searchQuery}
                 onChange={e => onSearchInput(e.target.value)}
-                onKeyDown={e => e.key === "Enter" && doSearch(searchQuery)}
+                onKeyDown={e => e.key === "Enter" && void doSearch()}
+                enterKeyHint="search"
                 placeholder="Search YouTube..."
                 style={{ width: "100%", background: "var(--weered-room-surface-2)", border: "1px solid rgba(255,255,255,.12)", borderRadius: 8, padding: "9px 14px 9px 34px", fontSize: 13, color: "#fff", outline: "none" }}
               />
-              <span style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", fontSize: 14, opacity: 0.35 }}>🔍</span>
+              <button type="button" onClick={() => void doSearch()} aria-label="Search" style={{ position: "absolute", left: 5, top: "50%", transform: "translateY(-50%)", padding: "4px 6px", background: "none", border: "none", cursor: "pointer", fontSize: 14, opacity: 0.55 }}>🔍</button>
             </div>
             <button onClick={() => setSearchMode(!searchMode)} style={{ padding: "9px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,.1)", background: searchMode ? "transparent" : "rgba(124,106,245,.15)", color: searchMode ? "rgba(255,255,255,.5)" : "var(--weered-room-accent)", fontSize: 11, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
               {searchMode ? "Paste URL" : "Search"}
@@ -421,10 +423,10 @@ function YoutubeStage({ roomId, onClose, style }: { roomId: string; onClose: () 
           ) : (
             <div style={{ flex: 1, overflow: "auto", scrollbarWidth: "thin", scrollbarColor: "rgba(148,163,184,.2) transparent" }}>
               {searching && <div style={{ textAlign: "center", padding: 20, fontSize: 12, opacity: 0.5 }}>Searching...</div>}
-              {!searching && searchResults.length === 0 && searchQuery.trim() && (
-                <div style={{ textAlign: "center", padding: 20, fontSize: 12, opacity: 0.4 }}>No results found</div>
+              {!searching && searchSaid && (
+                <div role="status" style={{ padding: "2px 4px", fontSize: 12, opacity: 0.8 }}>{searchSaid}</div>
               )}
-              {!searching && searchResults.length === 0 && !searchQuery.trim() && (
+              {!searching && searchResults.length === 0 && !searchSaid && (
                 <div style={{ textAlign: "center", padding: 40, fontSize: 13, opacity: 0.35 }}>
                   Search for music, videos, or anything on YouTube<br />
                   <span style={{ fontSize: 11, opacity: 0.7 }}>Syncs for everyone in the room</span>

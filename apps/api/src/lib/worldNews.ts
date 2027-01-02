@@ -144,7 +144,7 @@ export const OPEN_PRESS: WireFeed[] = [
   },
 ];
 /** A feed's housekeeping, not its news. */
-const NOT_NEWS = /^(?:APOD:|Listen\b|Watch:|Podcast\b|Newsletter\b|Q&A)/i;
+const NOT_NEWS = /^(?:APOD\b|Listen\b|Watch:|Podcast\b|Newsletter\b|Q&A)/i;
 const PRESS_DAYS = 8;
 
 const SECTIONS: [RegExp, string][] = [

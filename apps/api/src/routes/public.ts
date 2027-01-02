@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
 import { getActivity } from "../lib/publicActivity";
-import { lobbyOnlineCount } from "../lib/lobbyCount";
+import { onlineCounts } from "../lib/lobbyCount";
 
 type Opts = {
   rooms: Map<string, { users: Set<string>; sockets: Set<any>; [k: string]: any }>;
@@ -72,8 +72,9 @@ export default async function publicRoutes(app: FastifyInstance, opts: Opts) {
       if (ai !== bi) return ai - bi;
       return String(a.name || "").localeCompare(String(b.name || ""));
     });
+    const online = onlineCounts(rooms);
     const enriched = sorted.map((l: any) => {
-      const liveCount = lobbyOnlineCount(rooms, l.id);
+      const liveCount = online(l.id);
       const reeled = applyWindroseReel
         ? applyWindroseReel({ ...l, onlineCount: liveCount })
         : { ...l, onlineCount: liveCount };
@@ -96,15 +97,19 @@ export default async function publicRoutes(app: FastifyInstance, opts: Opts) {
     return reply.send({ ok: true, lobbies: enriched.slice(0, 18) });
   });
 
-  // Unlisted lobbies stay out of activity feeds. Refreshed at most once a minute.
-  let unlisted: { at: number; ids: Set<string> } = { at: 0, ids: new Set() };
-  async function unlistedLobbyIds(): Promise<Set<string>> {
-    if (Date.now() - unlisted.at < 60_000) return unlisted.ids;
+  // Unlisted lobbies stay out of activity feeds, and so do those that aren't
+  // open to everyone. Refreshed at most once a minute.
+  let quiet: { at: number; ids: Set<string> } = { at: 0, ids: new Set() };
+  async function quietLobbyIds(): Promise<Set<string>> {
+    if (Date.now() - quiet.at < 60_000) return quiet.ids;
     const rows = await prisma.lobby
-      .findMany({ where: { unlisted: true }, select: { id: true } })
+      .findMany({
+        where: { OR: [{ unlisted: true }, { joinMode: { not: "OPEN" } }] },
+        select: { id: true },
+      })
       .catch(() => null);
-    if (rows) unlisted = { at: Date.now(), ids: new Set(rows.map((r) => r.id)) };
-    return unlisted.ids;
+    if (rows) quiet = { at: Date.now(), ids: new Set(rows.map((r) => r.id)) };
+    return quiet.ids;
   }
 
   app.get("/public/activity", async (_req, reply) => {
@@ -112,7 +117,7 @@ export default async function publicRoutes(app: FastifyInstance, opts: Opts) {
     // and nothing else. The events also carry textReal, userId and userName and
     // were sent whole, so the landing-page ticker named real people to logged-out
     // visitors; events from unlisted lobbies are dropped too (audit 2026-09-27).
-    const hidden = await unlistedLobbyIds();
+    const hidden = await quietLobbyIds();
     const events = getActivity(30)
       .filter((e) => !e.lobbyId || !hidden.has(e.lobbyId))
       .map((e) => ({
@@ -130,7 +135,7 @@ export default async function publicRoutes(app: FastifyInstance, opts: Opts) {
   app.get("/activity/recent", async (req, reply) => {
     const u = authFromHeader ? authFromHeader((req as any).headers?.authorization) : null;
     if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
-    const hidden = await unlistedLobbyIds();
+    const hidden = await quietLobbyIds();
     const raw = getActivity(30).filter((e) => !e.lobbyId || !hidden.has(e.lobbyId));
     const lobbyNames = await getLobbyNameMap();
     const events = raw.map((e) => ({

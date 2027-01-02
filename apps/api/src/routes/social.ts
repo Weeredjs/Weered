@@ -9,12 +9,14 @@ import { blockedEitherWay } from "../lib/blocks";
 import { z } from "zod";
 import { BoundedMap } from "../lib/boundedMap";
 import { crewsOfThisSite } from "../lib/teamSite";
+import { keptOutOfRoom } from "../lib/whoGetsIn";
+import type { CreateNotification } from "../lib/notifications";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
   verifyToken: (token: string) => { id: string; name: string } | null;
   awardNotoriety: (userId: string, action: string, refId?: string) => Promise<number | null>;
-  createNotification: (opts: any) => Promise<any>;
+  createNotification: CreateNotification;
   rooms: Map<string, { name?: string; users: Map<string, any> }>;
 };
 
@@ -27,14 +29,16 @@ async function mayReadRoom(roomId: string, userId: string): Promise<boolean> {
     .findUnique({ where: { roomId_userId: { roomId, userId } }, select: { id: true } })
     .catch(() => null);
   if (member) return true;
-  if (live) return !roomKeptFromFriends(roomId, live);
-  const row = await prisma.room
-    .findUnique({
-      where: { id: roomId },
-      select: { locked: true, lobbyId: true, minLevel: true, passwordHash: true },
-    })
-    .catch(() => null);
-  return !!row && !roomKeptFromFriends(roomId, row);
+  const room =
+    live ||
+    (await prisma.room
+      .findUnique({
+        where: { id: roomId },
+        select: { locked: true, lobbyId: true, minLevel: true, passwordHash: true },
+      })
+      .catch(() => null));
+  if (!room || roomKeptFromFriends(roomId, room)) return false;
+  return !(await keptOutOfRoom({ id: userId }, roomId, room.lobbyId));
 }
 let roomsRef: Map<string, any> | null = null;
 

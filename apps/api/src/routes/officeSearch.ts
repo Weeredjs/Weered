@@ -10,6 +10,7 @@
 // - posts are the Commons' and those of the floors the asker is on.
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma";
+import { ONLY_LIKED } from "../lib/forumTalk";
 import { officeFloors } from "../lib/officeFloors";
 import { listedFor } from "../lib/officeRoomAccess";
 import { affiliationOf, readAff } from "../lib/floorAffiliation";
@@ -98,6 +99,7 @@ export default async function officeSearchRoutes(app: FastifyInstance, opts: Opt
         prisma.forumPost.findMany({
           where: {
             removedAt: null,
+            NOT: ONLY_LIKED,
             lobbyId: { in: ["commons", ...seen.filter((id) => mine.has(id))] },
             OR: [{ title: ci(q) }, { body: ci(q) }],
           },

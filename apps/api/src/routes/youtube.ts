@@ -7,10 +7,16 @@ export default async function youtubeRoutes(
   app: FastifyInstance,
   opts: { authFromHeader?: (h?: string) => any } = {},
 ) {
-  // YT Data API default quota is ~100 search calls/day TOTAL. Cache aggressively
-  // and rate-limit per IP so one client can't exhaust the daily quota.
+  // YT Data API default quota is ~100 search calls/day TOTAL. Cache aggressively,
+  // rate-limit per IP, and give each member a share of the day, so one person
+  // can't use up everybody's.
   const ytCache = new BoundedMap<string, { results: any[]; expiresAt: number }>(300);
   const YT_TTL = 60 * 60 * 1000;
+  const MOST_A_DAY = 25;
+  const asked = new BoundedMap<string, number>(5_000); // by day and member
+  let usedUpOn = "";
+  /** The day YouTube counts by, which starts at midnight in California. */
+  const today = () => new Date(Date.now() - 8 * 60 * 60_000).toISOString().slice(0, 10);
 
   app.get(
     "/youtube/search",
@@ -33,10 +39,14 @@ export default async function youtubeRoutes(
       if (hit && hit.expiresAt > Date.now())
         return reply.send({ results: hit.results, cached: true });
 
+      const no = (error: string) => reply.code(503).send({ results: [], error });
       const ytKey = process.env.YOUTUBE_API_KEY;
-      if (!ytKey) {
-        return reply.send({ results: [], hint: "YOUTUBE_API_KEY not configured" });
-      }
+      if (!ytKey) return no("search_unavailable");
+      const day = today();
+      const mine = `${day}:${who.id}`;
+      const before = asked.get(mine) || 0;
+      if (usedUpOn === day || before >= MOST_A_DAY) return no("used_up");
+      asked.set(mine, before + 1);
 
       try {
         const apiUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=8&q=${encodeURIComponent(q)}&key=${ytKey}`;
@@ -46,7 +56,8 @@ export default async function youtubeRoutes(
           log.error("[yt-search] API error:", data.error.message);
           // Google's own words stay in the log: they name the project and the
           // quota (fan-out audit, 2026-11-13).
-          return reply.code(503).send({ results: [], error: "search_unavailable" });
+          if (/quota/i.test(String(data.error.errors?.[0]?.reason || ""))) usedUpOn = day;
+          return no(usedUpOn === day ? "used_up" : "search_unavailable");
         }
         const results = (data.items || []).map((item: any) => ({
           videoId: item.id?.videoId,

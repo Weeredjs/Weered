@@ -630,18 +630,21 @@ export function withPayload(msg: any) {
   }
 }
 
+/** A page this far behind is let go. It connects again by itself and reads
+ *  where things stand, sooner than it would have caught up. */
+export const MOST_BEHIND = 1024 * 1024;
+
 export function send(ws: Sock, msg: any) {
-  try {
-    if (ws.readyState === 1) ws.send(JSON.stringify(withPayload(msg)));
-  } catch (e) {
-    swallow(e);
-  }
+  if (ws.readyState === 1) sendRaw(ws, JSON.stringify(withPayload(msg)));
 }
 
-/** One message, already packaged, to one socket. */
+/** One message, already packaged, to one socket. Everything sent to a page goes
+ *  through here. */
 export function sendRaw(ws: Sock, raw: string) {
   try {
-    if (ws.readyState === 1) ws.send(raw);
+    if (ws.readyState !== 1) return;
+    if (ws.bufferedAmount > MOST_BEHIND) ws.terminate();
+    else ws.send(raw);
   } catch (e) {
     swallow(e);
   }

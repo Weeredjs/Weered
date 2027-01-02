@@ -1,4 +1,13 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+// Who may be in the community the room is in, if its door is its own (joinMode).
+const club = vi.hoisted(() => ({ joinMode: "OPEN" }));
+vi.mock("../../src/lib/prisma", () => ({
+  prisma: {
+    lobby: { findUnique: async () => club },
+    lobbyMember: { findUnique: async () => null },
+    user: { findUnique: async () => ({ globalRole: "USER" }) },
+  },
+}));
 import { handlePresence } from "../../src/sockets/presence";
 import { keepSeat, releaseSeat } from "../../src/lib/officeSeats";
 
@@ -53,9 +62,21 @@ beforeEach(() => {
   joined = [];
   leftCount = 0;
   rooms = new Map();
+  club.joinMode = "OPEN";
 });
 
 describe("ws handlePresence - join gates + idle/leave", () => {
+  it("someone who isn't in its community is told so, before any password or knock", async () => {
+    club.joinMode = "APPROVAL";
+    const room = mkRoom("r1", { lobbyId: "club", passwordHash: "$2a$10$fakehash", locked: true });
+    rooms.set("r1", room);
+    await handlePresence(mkWs(), { type: "presence:join", roomId: "r1" }, mkOpts());
+    expect(sent).toEqual([
+      { type: "room:denied", roomId: "r1", reason: "join_first", lobbyId: "club" },
+    ]);
+    expect([joined, room.knocks]).toEqual([[], []]);
+  });
+
   it("a banned user is rejected with room:banned (no join)", async () => {
     const room = mkRoom();
     room.banned.add("alice");

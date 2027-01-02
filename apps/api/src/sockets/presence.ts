@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma";
 import { canEnterGatedRoom, lobbyLevelOf } from "../lib/lobbyAccess";
+import { keptOutOfRoom, openTo } from "../lib/whoGetsIn";
 import { announcePresence, banExempt } from "../lib/roomState";
 import { isLobbyDeleted } from "../lib/lobbyDelete";
 import { isOfficeRoom } from "../lib/officeRooms";
@@ -8,7 +9,7 @@ import { doorRoom } from "../lib/officeDoor";
 import { guestMayEnter } from "../lib/guestScope";
 import { isStaffRoomId, mayEnterStaffRoom } from "../lib/staffRooms";
 import bcrypt from "bcryptjs";
-import { lobbyOnlineCount } from "../lib/lobbyCount";
+import { onlineCounts } from "../lib/lobbyCount";
 import { BoundedMap } from "../lib/boundedMap";
 import { isMyOfficeRoom, officeOfUser, ownerOfOffice } from "../lib/myOffice";
 import { doorFor, isInvited, officeListed } from "../lib/officeRoomAccess";
@@ -85,8 +86,14 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
         },
       }),
       prisma.room.findMany({
-        // Unlisted lobbies' rooms stay off global lists (audit 2026-09-27).
-        where: { OR: [{ lobbyId: null }, { lobby: { unlisted: false, deletedAt: null } }] },
+        // Unlisted lobbies' rooms stay off global lists (audit 2026-09-27), and
+        // so do those of one this person isn't in.
+        where: {
+          OR: [
+            { lobbyId: null },
+            { lobby: { unlisted: false, deletedAt: null, ...openTo(ws.user?.id) } },
+          ],
+        },
         orderBy: { updatedAt: "desc" },
         select: {
           id: true,
@@ -105,6 +112,7 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
       }),
     ]);
     const lobbyIds = new Set(lobbyList.map((l: any) => l.id));
+    const online = onlineCounts(rooms);
     const lobbyOut = lobbyList.map((l: any) => ({
       id: l.id,
       roomId: l.id,
@@ -113,7 +121,7 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
       verified: l.verified,
       pinned: true,
       moduleType: l.moduleType,
-      onlineCount: lobbyOnlineCount(rooms, l.id),
+      onlineCount: online(l.id),
       locked: false,
     }));
     const roomOut = officeListed(roomList, ws.user)
@@ -196,6 +204,15 @@ export async function handlePresence(ws: any, msg: any, opts: Opts): Promise<voi
       const minLevel = Number((room as any).minLevel) || 0;
       if (minLevel > 0 && !(await canEnterGatedRoom(ws.user, room.lobbyId, minLevel))) {
         send(ws, { type: "room:denied", roomId, reason: "level_required", minLevel });
+        return;
+      }
+    }
+
+    // Not in its community: told here too, before a password or a knock.
+    {
+      const reason = await keptOutOfRoom(ws.user as any, roomId, room.lobbyId);
+      if (reason) {
+        send(ws, { type: "room:denied", roomId, reason, lobbyId: room.lobbyId || roomId });
         return;
       }
     }

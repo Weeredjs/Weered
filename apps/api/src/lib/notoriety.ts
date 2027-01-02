@@ -2,15 +2,13 @@ import { prisma } from "./prisma";
 import { send } from "./roomState";
 import { log, swallow } from "./logger";
 import { BoundedMap } from "./boundedMap";
+import type { CreateNotification } from "./notifications";
 
 // Notoriety economy (config + ledger + rank-ups) extracted from index.ts.
 // wss (rank-up WS push) + createNotification injected from main().
 let _wss: any = null;
-let _createNotification: (opts: any) => Promise<any> = async () => null;
-export function setNotorietyDeps(deps: {
-  wss?: any;
-  createNotification?: (opts: any) => Promise<any>;
-}) {
+let _createNotification: CreateNotification = async () => null;
+export function setNotorietyDeps(deps: { wss?: any; createNotification?: CreateNotification }) {
   if (deps.wss) _wss = deps.wss;
   if (deps.createNotification) _createNotification = deps.createNotification;
 }

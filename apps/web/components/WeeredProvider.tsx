@@ -13,7 +13,7 @@ import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, 
 import { hotStore } from "./hotStore";
 import { setFloodFlag } from "@/lib/floodMode"; import { renameAuthor } from "@/lib/chatAuthor"; import { bellTick, unreadTick } from "@/lib/useUnreadIndicator";
 import { watchSession } from "@/lib/staleSession";
-import { roomGone } from "@/lib/roomGone";
+import { roomGone } from "@/lib/roomGone"; import type { Refused } from "../lib/roomRefusal";
 import { endSessionHere } from "@/lib/pushHere";
 import { holdChat, releaseChat, type HeldChat } from "@/lib/chatOutbox";
 import { plural } from "../lib/plural";
@@ -102,7 +102,7 @@ export type Ctx = {
   meta: RoomMeta | null; admin: AdminState | null;
   moduleState: ModuleState;
   role: Role; joinStatus: JoinStatus; statusByRoom: Record<string, JoinStatus>;
-  deniedByRoom: Record<string, { reason?: string; minLevel?: number; minutes?: number; by?: string }>; // why a join was refused
+  deniedByRoom: Record<string, Refused>; // why a join was refused
   rooms: any[];
   join: (roomId: string) => void;
   leave: () => void;
@@ -250,7 +250,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
   const [metaByRoom,    setMetaByRoom   ] = useState<Record<string, RoomMeta>>({});
   const [adminByRoom,   setAdminByRoom  ] = useState<Record<string, AdminState>>({});
   const [statusByRoom,  setStatusByRoom ] = useState<Record<string, JoinStatus>>({});
-  const [deniedByRoom,  setDeniedByRoom ] = useState<Record<string, { reason?: string; minLevel?: number; minutes?: number; by?: string }>>({});
+  const [deniedByRoom,  setDeniedByRoom ] = useState<Record<string, Refused>>({});
   const [moduleByRoom,  setModuleByRoom ] = useState<Record<string, ModuleState>>({});
   const [ytStateByRoom, setYtStateByRoom] = useState<Record<string, { videoId: string; playing: boolean; position: number; updatedAt: number }>>({});
   const [launchByRoom,  setLaunchByRoom ] = useState<Record<string, LaunchSnapshot | null>>({});
@@ -1004,7 +1004,7 @@ export function WeeredProvider({ children }: { children: React.ReactNode }) {
       if (msg.type === "room:banned")       { const rid = String(msg.roomId || ""); setDeniedByRoom(prev => ({ ...prev, [rid]: { reason: "banned" } })); setStatusByRoom(prev => ({ ...prev, [rid]: "denied" })); return; }
       if (msg.type === "room:password:required") { setPasswordRoomId(String(msg.roomId || "")); setPasswordError(""); return; }
       if (msg.type === "room:password:wrong")    { setPasswordRoomId(String(msg.roomId || "")); setPasswordError(msg.locked ? "Too many wrong tries. Try again in ten minutes." : "Wrong password."); return; }
-      if (msg.type === "room:denied")       { const rid = String(msg.roomId || ""); setDeniedByRoom(prev => ({ ...prev, [rid]: { reason: msg.reason, minLevel: msg.minLevel, minutes: msg.minutes } })); setStatusByRoom(prev => ({ ...prev, [rid]: "denied"   })); return; }
+      if (msg.type === "room:denied")       { const rid = String(msg.roomId || ""); setDeniedByRoom(prev => ({ ...prev, [rid]: { reason: msg.reason, minLevel: msg.minLevel, minutes: msg.minutes, lobbyId: msg.lobbyId } })); setStatusByRoom(prev => ({ ...prev, [rid]: "denied"   })); return; }
       if (msg.type === "room:closed" || msg.type === "room:deleted" || msg.type === "staff:kicked") {
         const rid = String(msg.roomId || "");
         if (rid) setStatusByRoom(prev => ({ ...prev, [rid]: "idle" }));

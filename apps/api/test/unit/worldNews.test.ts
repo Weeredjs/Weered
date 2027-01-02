@@ -3,6 +3,7 @@ import { headline, readWikiLine } from "../../src/lib/wikiText";
 import {
   joinEvents,
   orderEvents,
+  pressStories,
   readDay,
   readFrontPage,
   weave,
@@ -26,6 +27,31 @@ const PAGE = `{{Current events|year=2026|month=12|day=26|content=
 *[[Airstrike|Shares]] of {{convert|9.02|m|ft}} <!-- hidden --> tall towers rise in [[Riyadh]]. It is the second rise in two days. [https://apnews.com/c (AP)]
 *A line with no newspaper behind it.
 }}`;
+
+describe("the open press", () => {
+  it("leaves out a feed's housekeeping, however it writes the title", () => {
+    const item = (title: string, n: number) => ({
+      title,
+      url: `https://www.nasa.gov/${n}`,
+      date: new Date(NOW - n * 60_000).toISOString(),
+      source: "NASA",
+      desk: "Space" as any,
+      snippet: "",
+    });
+    const got = pressStories(
+      [
+        [
+          item("APOD \u2013 2027 January 1: An Atlas of the Southern Summer Sky", 1),
+          item("APOD: 2026 December 31 \u2013 A Year of Launches", 2),
+          item("Podcast: a year in orbit", 3),
+          item("Apollo's last photographs go on show", 4),
+        ],
+      ],
+      NOW,
+    );
+    expect(got.map((s) => s.title)).toEqual(["Apollo's last photographs go on show"]);
+  });
+});
 
 describe("reading Wikipedia's current events", () => {
   it("takes the sentence, its section, its matter and its newspapers", () => {

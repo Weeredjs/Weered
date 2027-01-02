@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { roleHere } from "../lib/floorStaff";
 import { lobbyBanGate, refusedHere } from "../lib/lobbyBanGate";
+import type { CreateNotification } from "../lib/notifications";
+import { keptOut, membersOnly } from "../lib/whoGetsIn";
 
 /**
  * LFG metadata was stored as sent, any shape and any size, and served back in
@@ -29,7 +31,7 @@ type Opts = {
   canAccessStaff: (role: string | null) => boolean;
   broadcastToLobby?: (lobbyId: string, event: any) => void;
   awardNotoriety?: (userId: string, action: string) => Promise<number | null>;
-  createNotification?: (opts: any) => Promise<any>;
+  createNotification?: CreateNotification;
 };
 
 export default async function lfgRoutes(app: FastifyInstance, opts: Opts) {
@@ -69,6 +71,8 @@ export default async function lfgRoutes(app: FastifyInstance, opts: Opts) {
 
   app.get("/lfg/:lobbyId", async (req, reply) => {
     const lobbyId = String((req as any).params?.lobbyId || "");
+    if (await keptOut(authFromHeader(req.headers.authorization), lobbyId))
+      return reply.send({ ok: true, posts: [], membersOnly: true });
     const posts = await prisma.lfgPost.findMany({
       where: { lobbyId, status: { not: "CLOSED" } },
       orderBy: { createdAt: "desc" },
@@ -104,6 +108,7 @@ export default async function lfgRoutes(app: FastifyInstance, opts: Opts) {
       const u = authFromHeader((req as any).headers?.authorization);
       if (!u) return reply.code(401).send({ ok: false, error: "unauthorized" });
       const lobbyId = String((req as any).params?.lobbyId || "");
+      if (await membersOnly(reply, lobbyId, u)) return reply;
       const body: any = (req as any).body || {};
 
       const roleSlots: string[] = Array.isArray(body.roleSlots)
@@ -173,6 +178,7 @@ export default async function lfgRoutes(app: FastifyInstance, opts: Opts) {
       const post = await prisma.lfgPost.findUnique({ where: { id: postId } });
       if (!post) return reply.code(404).send({ ok: false, error: "not_found" });
       if (await refusedHere(reply, post.lobbyId, u.id)) return reply;
+      if (await membersOnly(reply, post.lobbyId, u)) return reply;
       if (post.status !== "OPEN")
         return reply
           .code(400)
@@ -268,6 +274,7 @@ export default async function lfgRoutes(app: FastifyInstance, opts: Opts) {
       const post = await prisma.lfgPost.findUnique({ where: { id: postId } });
       if (!post) return reply.code(404).send({ ok: false, error: "not_found" });
       if (await refusedHere(reply, post.lobbyId, u.id)) return reply;
+      if (await membersOnly(reply, post.lobbyId, u)) return reply;
       if (!Array.isArray(post.roleSlots) || post.roleSlots.length === 0)
         return reply.code(400).send({ ok: false, error: "not_a_role_post" });
       if (post.status === "CLOSED" || post.status === "COMPLETED")

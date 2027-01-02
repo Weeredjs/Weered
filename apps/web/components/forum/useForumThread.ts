@@ -2,14 +2,14 @@
 // A thread's comments and everything that can be done to one: vote, reply,
 // edit, report, remove, restore, delete. Shared by the forum's post page
 // (PostDetail.tsx) and the front page's stories (news/StoryThread.tsx).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { forumFetch } from "./ForumHelpers";
 import type { CommentT, NodeCtx } from "./CommentNode";
 import { treeInsert, treeMap, treeStanding } from "../../lib/commentTree";
 import { weeredConfirm } from "../../lib/confirm";
 import { weeredForumReport } from "../../lib/forumReport";
 import { weeredToast } from "../../lib/toast";
-import { whyNot } from "../../lib/forumWhy";
+import { forMembers, whyNot } from "../../lib/forumWhy";
 
 type Hover = Pick<NodeCtx, "openHover" | "hoverClose">;
 
@@ -37,6 +37,8 @@ export function useForumThread<P = any>(
   const [isMod, setIsMod] = useState(false);
   const [loading, setLoading] = useState(!!postId);
   const [offline, setOffline] = useState(false);
+  // The community it's in, when only its members may read there.
+  const [shut, setShut] = useState<{ id: string; name: string } | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -44,6 +46,7 @@ export function useForumThread<P = any>(
     setLoading(true);
     const data = await ask(`/forum/posts/${postId}`);
     setOffline(!data);
+    setShut((forMembers(data) && data.lobby) || null);
     if (data?.ok) {
       setPost(data.post);
       setComments(data.comments || []);
@@ -58,18 +61,20 @@ export function useForumThread<P = any>(
 
   // A permalink to a comment is what lets someone carry a point out of the
   // thread and back into it. Runs once the tree is on screen, or there is
-  // nothing to scroll to yet.
+  // nothing to scroll to yet; and once for each link, or every vote and reply
+  // would pull the page back to it.
+  const shown = useRef("");
   useEffect(() => {
     if (loading) return;
     const hash = typeof window === "undefined" ? "" : window.location.hash;
-    if (!hash.startsWith("#c-")) return;
+    if (!hash.startsWith("#c-") || hash === shown.current) return;
     const id = hash.slice(3);
     const el = document.getElementById("c-" + id);
     if (!el) return;
+    shown.current = hash;
     el.scrollIntoView({ block: "center", behavior: "smooth" });
     setHighlightId(id);
-    const t = window.setTimeout(() => setHighlightId(null), 2600);
-    return () => window.clearTimeout(t);
+    window.setTimeout(() => setHighlightId(null), 2600);
   }, [loading, comments]);
 
   /** A comment, or a reply under one. Null when it landed; else why not, so
@@ -142,5 +147,5 @@ export function useForumThread<P = any>(
     onDelete: (id) => void onDelete(id),
   });
 
-  return { post, setPost, comments, isMod, loading, offline, load, say, nodeCtx };
+  return { post, setPost, comments, isMod, loading, offline, shut, load, say, nodeCtx };
 }

@@ -10,7 +10,7 @@ import { commonsLobbyId, listedFloors, officeFloors } from "../lib/officeFloors"
 import { fathomOffOn } from "../lib/officeTenants";
 import { cleanHost } from "../lib/build/jobs/people";
 import { rooms } from "../lib/roomState";
-import { lobbyOnlineCount } from "../lib/lobbyCount";
+import { onlineCounts } from "../lib/lobbyCount";
 import { officeWire } from "../lib/officeWire";
 import { readTenants } from "../lib/officeTenants";
 import { industryOf } from "../lib/industries";
@@ -245,6 +245,7 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
       for (const uid of users.keys()) if (uid !== "operator") n++;
       return n;
     };
+    const online = onlineCounts(rooms);
     reply.header("Cache-Control", "no-store");
     return reply.send({
       ok: true,
@@ -274,7 +275,7 @@ export default async function guestJoinRoutes(app: FastifyInstance, opts: { JWT_
             bannerUrl: r.bannerUrl || null,
             accentColor: r.accentColor || null,
             rooms: r._count?.rooms ?? 0,
-            here: lobbyOnlineCount(rooms, r.id),
+            here: online(r.id),
             roomList: roomRows
               .filter(
                 (x) =>

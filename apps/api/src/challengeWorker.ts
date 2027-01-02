@@ -12,6 +12,7 @@ import {
   type ActivityEntry,
 } from "./lib/bungieActivities";
 import { completeTournament } from "./lib/tournamentComplete";
+import type { CreateNotification } from "./lib/notifications";
 
 export const setBungieApiKey = _setBungieApiKey;
 
@@ -294,7 +295,7 @@ export function startChallengeWorker(
     refId?: string,
   ) => Promise<any>,
   broadcastToLobby?: (lobbyId: string, event: any) => void,
-  createNotification?: (opts: any) => Promise<any>,
+  createNotification?: CreateNotification,
 ) {
   log.log("[challenges] Worker started — polling every 30s");
 

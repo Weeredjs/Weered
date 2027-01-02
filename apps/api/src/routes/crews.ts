@@ -14,6 +14,7 @@ import { isOfficeHost } from "../lib/officeMember";
 import { hostOfRequest } from "../lib/siteHost";
 import { crewsOfThisSite, firmTeams, teamNews } from "../lib/teamSite";
 import { alertPage } from "../lib/messageSite";
+import type { CreateNotification } from "../lib/notifications";
 
 const tagTaken = (tag: string) => ({
   ok: false,
@@ -33,7 +34,7 @@ type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
   verifyToken: (token: string) => { id: string; name: string } | null;
   awardNotoriety: (userId: string, action: string, refId?: string) => Promise<number | null>;
-  createNotification: (opts: any) => Promise<any>;
+  createNotification: CreateNotification;
   rooms: Map<string, { name?: string; users: Map<string, any> }>;
   fetchReactionsForTargets: (targetType: string, ids: string[]) => Promise<Record<string, any[]>>;
   getNotorietyRank: (score: number) => { title: string };

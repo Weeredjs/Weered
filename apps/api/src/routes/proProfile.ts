@@ -14,6 +14,7 @@ import { prisma } from "../lib/prisma";
 import { log } from "../lib/logger";
 import { listedFloors } from "../lib/officeFloors";
 import { ProProfileError, proOf, savePro } from "../lib/proProfile";
+import { openTo } from "../lib/whoGetsIn";
 
 type Opts = {
   authFromHeader: (
@@ -66,7 +67,13 @@ export default async function proProfileRoutes(app: FastifyInstance, opts: Opts)
       let postCount = 0;
       let replyCount = 0;
       if (floors.length) {
-        const where = { authorId: id, removedAt: null, lobbyId: { in: floors } };
+        // What they said on a floor shows to whoever may be on that floor.
+        const on = {
+          removedAt: null,
+          lobbyId: { in: floors },
+          lobby: openTo(authFromHeader(req.headers.authorization)?.id),
+        };
+        const where = { ...on, authorId: id };
         try {
           const [rows, nPosts, nReplies] = await Promise.all([
             prisma.forumPost.findMany({
@@ -86,11 +93,7 @@ export default async function proProfileRoutes(app: FastifyInstance, opts: Opts)
             }),
             prisma.forumPost.count({ where }),
             prisma.forumComment.count({
-              where: {
-                authorId: id,
-                removedAt: null,
-                post: { removedAt: null, lobbyId: { in: floors } },
-              },
+              where: { authorId: id, removedAt: null, post: on },
             }),
           ]);
           posts = rows.map((p: any) => ({

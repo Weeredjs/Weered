@@ -13,7 +13,7 @@ import { nextRunOf } from "../lib/lobbyAutomations";
 import { HOST_OFF, cleanHost, cleanPost, type FeedSpec } from "../lib/build/jobs/people";
 import { cleanCode } from "../lib/build/jobs/code";
 import { clip, clipText, int } from "../lib/build/common";
-import { canEnterPlace, isPlaceId } from "./places";
+import { membersOnly } from "../lib/whoGetsIn";
 import { lobbyBanGate } from "../lib/lobbyBanGate";
 
 // What a lobby's staff build into it, and the routes that save it. The
@@ -138,13 +138,10 @@ export default async function lobbyExtrasRoutes(app: FastifyInstance, opts: Opts
     };
   }
 
-  /** Can this visitor see the lobby's content? Places keep their owner's gate. */
-  async function canSee(req: any, lobbyId: string) {
-    if (!isPlaceId(lobbyId)) return true;
-    const u = authFromHeader(req.headers?.authorization);
-    const globalRole = u?.id ? await getGlobalRole(u.id).catch(() => "USER") : "USER";
-    return canEnterPlace(u ? { ...u, globalRole } : null, lobbyId);
-  }
+  /** The lobby's content is for whoever may be in it. True when this visitor
+   *  may not, and has been told. */
+  const notFor = (req: any, reply: any, lobbyId: string) =>
+    membersOnly(reply, lobbyId, authFromHeader(req.headers?.authorization));
 
   const audit = (ctx: any, type: string, note: string, targetId?: string) =>
     logLobbyAudit({
@@ -361,8 +358,7 @@ export default async function lobbyExtrasRoutes(app: FastifyInstance, opts: Opts
 
   app.get("/lobbies/:id/blocks/:bid", async (req, reply) => {
     const lobbyId = String((req.params as any).id);
-    if (!(await canSee(req, lobbyId)))
-      return reply.code(403).send({ ok: false, error: "place_gated" });
+    if (await notFor(req, reply, lobbyId)) return reply;
     const b = await prisma.customBlock.findFirst({
       where: { id: String((req.params as any).bid), lobbyId },
       select: { id: true, kind: true, title: true, height: true, code: true, updatedAt: true },
@@ -497,11 +493,7 @@ export default async function lobbyExtrasRoutes(app: FastifyInstance, opts: Opts
       reply.code(404).send({ ok: false, error: "not_found" });
       return null;
     }
-    if (!(await canSee(req, b.lobbyId))) {
-      reply.code(403).send({ ok: false, error: "place_gated" });
-      return null;
-    }
-    return b;
+    return (await notFor(req, reply, b.lobbyId)) ? null : b;
   }
 
   const shown = (key: string) => (key.startsWith("mine:") ? key.replace(/@[^@]*$/, "") : key);
@@ -602,8 +594,7 @@ export default async function lobbyExtrasRoutes(app: FastifyInstance, opts: Opts
 
   app.get("/lobbies/:id/pages", async (req, reply) => {
     const lobbyId = String((req.params as any).id);
-    if (!(await canSee(req, lobbyId)))
-      return reply.code(403).send({ ok: false, error: "place_gated" });
+    if (await notFor(req, reply, lobbyId)) return reply;
     const pages = await prisma.lobbyPage.findMany({
       where: { lobbyId },
       orderBy: [{ order: "asc" }, { createdAt: "asc" }],
@@ -614,8 +605,7 @@ export default async function lobbyExtrasRoutes(app: FastifyInstance, opts: Opts
 
   app.get("/lobbies/:id/pages/:slug", async (req, reply) => {
     const lobbyId = String((req.params as any).id);
-    if (!(await canSee(req, lobbyId)))
-      return reply.code(403).send({ ok: false, error: "place_gated" });
+    if (await notFor(req, reply, lobbyId)) return reply;
     const page = await prisma.lobbyPage.findUnique({
       where: {
         lobbyId_slug: { lobbyId, slug: String((req.params as any).slug || "").slice(0, 60) },

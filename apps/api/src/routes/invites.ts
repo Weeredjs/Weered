@@ -12,6 +12,8 @@ import { blockedEitherWay } from "../lib/blocks";
 import { alertPage, siteOf } from "../lib/messageSite";
 import { teamNews } from "../lib/teamSite";
 import { roleHere } from "../lib/floorStaff";
+import { keptOutOfRoom } from "../lib/whoGetsIn";
+import { logLobbyAudit } from "../lib/lobbyAudit";
 
 /** What an invitation is to, by name. */
 async function invitedTo(type: string, id: string | null): Promise<string> {
@@ -24,6 +26,20 @@ async function invitedTo(type: string, id: string | null): Promise<string> {
   if (type !== "CREW") return "";
   const c = await prisma.crew.findUnique({ where, select: { name: true, tag: true } });
   return c ? `${c.name}${c.tag ? ` [${c.tag}]` : ""}` : id;
+}
+
+/** In the community now, on someone's word, and its log says so. */
+async function comeIn(lobbyId: string, u: { id: string; name: string }): Promise<void> {
+  await prisma.lobbyMember.create({
+    data: { lobbyId, userId: u.id, name: u.name, role: "MEMBER" },
+  });
+  await logLobbyAudit({
+    lobbyId,
+    type: "member_join",
+    actorId: u.id,
+    actorName: u.name,
+    note: "Joined lobby (invite)",
+  });
 }
 
 type Opts = {
@@ -233,12 +249,42 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
         onFloor = room?.lobbyId ?? null;
         redirect = `/room/${encodeURIComponent(invite.targetId)}`;
         const at = { roomId: invite.targetId, userId: u.id };
-        if (await prisma.roomMember.findUnique({ where: { roomId_userId: at } }))
+        // A room in a community they aren't in, where not everyone may walk in:
+        // whoever may let people into the community brings them into both. From
+        // anyone else, or past a front door's questions, they join there first.
+        const outside = await keptOutOfRoom(u, invite.targetId, room?.lobbyId);
+        const lobbyId = room?.lobbyId || invite.targetId;
+        if (outside) {
+          const lobby = await prisma.lobby.findUnique({
+            where: { id: lobbyId },
+            select: { name: true, layout: true },
+          });
+          if (
+            outside !== "join_first" ||
+            readDoor(lobby?.layout) ||
+            !(await canInvite("LOBBY", lobbyId, invite.createdBy))
+          )
+            return reply.code(409).send({
+              ok: false,
+              error: "join_first",
+              lobbyId,
+              lobbyName: lobby?.name || lobbyId,
+            });
+        } else if (await prisma.roomMember.findUnique({ where: { roomId_userId: at } }))
           return here(redirect);
         if (!(await takeInviteUse(invite))) return full();
-        await prisma.roomMember
-          .create({ data: { ...at, name: u.name, role: "MEMBER" } })
-          .catch(() => returnInviteUse(token));
+        try {
+          if (outside) await comeIn(lobbyId, u);
+          const mine = { ...at, name: u.name, role: "MEMBER" as const };
+          await prisma.roomMember.upsert({
+            where: { roomId_userId: at },
+            update: {},
+            create: mine,
+          });
+        } catch (e) {
+          swallow(e);
+          await returnInviteUse(token);
+        }
       } else if (invite.type === "LOBBY" && invite.targetId) {
         const lobbyId = invite.targetId;
         if (
@@ -267,9 +313,7 @@ export default async function invitesRoutes(app: FastifyInstance, opts: Opts) {
         redirect = `/lobby/${encodeURIComponent(lobbyId)}`;
         if (already) return here(redirect);
         if (!(await takeInviteUse(invite))) return full();
-        await prisma.lobbyMember
-          .create({ data: { lobbyId, userId: u.id, name: u.name, role: "MEMBER" } })
-          .catch(() => returnInviteUse(token));
+        await comeIn(lobbyId, u).catch(() => returnInviteUse(token));
       } else if (invite.type === "CREW" && invite.targetId) {
         const at = { crewId: invite.targetId, userId: u.id };
         if (await prisma.crewMember.findFirst({ where: at, select: { id: true } }))

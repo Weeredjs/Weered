@@ -11,7 +11,7 @@ import { isCampaignDm, managesRoom, mayReadRoom, roomIfEnterable } from "../lib/
 import { z } from "zod";
 import { RoomRole } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { lobbyOnlineCount } from "../lib/lobbyCount";
+import { onlineCounts } from "../lib/lobbyCount";
 import { BoundedMap } from "../lib/boundedMap";
 import { getAI, restingLine } from "../lib/ai";
 import { isSafeLink } from "../lib/brandValues";
@@ -23,6 +23,7 @@ import { canManageLobby } from "../lib/lobbyAccess";
 import { AI_DAILY, takeAiBudget } from "../lib/aiBudget";
 import { isLobbyBanned } from "../lib/lobbyBanCache";
 import { quick, saidBy } from "../lib/shortAnswer";
+import { openTo } from "../lib/whoGetsIn";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -64,6 +65,7 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
         moduleType: true,
       },
     });
+    const online = onlineCounts(rooms);
     const lobbyOut = lobbyList.map((l) => ({
       id: l.id,
       roomId: l.id,
@@ -72,14 +74,21 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
       verified: l.verified,
       pinned: true,
       moduleType: l.moduleType,
-      onlineCount: lobbyOnlineCount(rooms, l.id),
+      onlineCount: online(l.id),
       locked: false,
     }));
 
     const lobbyIds = new Set(lobbyList.map((l) => l.id));
+    const viewer = authFromHeader((req as any).headers?.authorization);
     const roomList = await prisma.room.findMany({
-      // Unlisted lobbies' rooms stay off global lists (audit 2026-09-27).
-      where: { OR: [{ lobbyId: null }, { lobby: { unlisted: false, deletedAt: null } }] },
+      // Unlisted lobbies' rooms stay off global lists (audit 2026-09-27), and so
+      // do those of one this viewer isn't in.
+      where: {
+        OR: [
+          { lobbyId: null },
+          { lobby: { unlisted: false, deletedAt: null, ...openTo(viewer?.id) } },
+        ],
+      },
       orderBy: { updatedAt: "desc" },
       select: {
         id: true,
@@ -90,7 +99,7 @@ export default async function roomsRoutes(app: FastifyInstance, opts: Opts) {
       },
       take: 100,
     });
-    const roomOut = officeListed(roomList, authFromHeader((req as any).headers?.authorization))
+    const roomOut = officeListed(roomList, viewer)
       // Office rooms are the private meeting namespace (client consults): never listed.
       // Nor a member's own office (lib/myOffice.ts): pinned ones show on their floor.
       .filter(

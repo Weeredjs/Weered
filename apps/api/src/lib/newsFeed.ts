@@ -100,15 +100,27 @@ const THREAD = {
 } satisfies Prisma.NewsThreadSelect;
 type ThreadRow = Prisma.NewsThreadGetPayload<{ select: typeof THREAD }>;
 
-/** The latest word in each thread, and which of them the viewer likes. */
+type LastWord = {
+  postId: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  createdAt: Date;
+};
+
+/** The latest word in each thread, and which of them the viewer likes. The
+ *  database finds the one: Prisma's `distinct` reads every comment there is. */
 async function talk(postIds: string[], viewer: string) {
   const [comments, votes] = await Promise.all([
-    prisma.forumComment.findMany({
-      where: { postId: { in: postIds }, removedAt: null },
-      orderBy: { createdAt: "desc" },
-      distinct: ["postId"],
-      select: { postId: true, authorId: true, authorName: true, body: true, createdAt: true },
-    }),
+    prisma.$queryRaw<LastWord[]>`
+      SELECT said.*
+      FROM unnest(${postIds}::text[]) AS p(id)
+      CROSS JOIN LATERAL (
+        SELECT "postId", "authorId", "authorName", left(body, 400) AS body, "createdAt"
+        FROM "ForumComment"
+        WHERE "postId" = p.id AND "removedAt" IS NULL
+        ORDER BY "createdAt" DESC LIMIT 1
+      ) said`,
     viewer
       ? prisma.forumVote.findMany({
           where: { userId: viewer, postId: { in: postIds }, value: 1 },
@@ -133,7 +145,6 @@ async function talk(postIds: string[], viewer: string) {
             avatar: p?.avatar || "",
             avatarColor: p?.avatarColor || "",
             text: c.body
-              .slice(0, 400)
               .replace(/!?\[([^\][]{0,120})\]\([^()]{0,300}\)/g, "$1")
               .replace(/[*_`>#]+/g, "")
               .replace(/\s+/g, " ")

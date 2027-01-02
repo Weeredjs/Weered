@@ -4,15 +4,15 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 // The front page: a feed of news, each story a thread to talk in.
-vi.mock("../components/WeeredProvider", () => ({
-  useWeered: () => ({ me: { id: "u1", name: "Ana", globalRole: "USER" } }),
-}));
+let me: any;
+vi.mock("../components/WeeredProvider", () => ({ useWeered: () => ({ me }) }));
 vi.mock("../components/UserHoverCard", () => ({
   useUserHover: () => ({ openHover: () => {}, scheduleClose: () => {}, card: null }),
 }));
 vi.mock("../components/overlays/OverlayProvider", () => ({
   useOverlay: () => ({ replaceTop: () => {} }),
 }));
+vi.mock("../lib/confirm", () => ({ weeredConfirm: async () => true }));
 
 import { keepPlace, leadFirst, readFeed, storyWhen, type Story } from "../lib/newsFeed";
 
@@ -76,6 +76,14 @@ describe("the feed as read", () => {
     expect(got.stories[1].id).toBe(shown[1].id);
   });
 
+  it("keeps one the papers dropped, and not one the reader took off", () => {
+    const shown = read(raw(1), raw(2), raw(3));
+    const next = read(raw(3));
+    expect(keepPlace(shown, next).stories.map((s) => s.title)).toHaveLength(3);
+    const got = keepPlace(shown, next, ["https://paper.example/2"]);
+    expect(got.stories.map((s) => s.title)).toEqual(["Story 1", "Story 3"]);
+  });
+
   it("says a day for a story with no hour", () => {
     const now = new Date(2026, 11, 26, 12).getTime();
     const on = (d: string) => storyWhen({ date: `${d}T00:00:00.000Z`, dayOnly: true }, now);
@@ -93,10 +101,13 @@ describe("the page", () => {
   let feeds: Record<string, object[]>;
   let calls: [string, string, any][];
   let comments: any[];
+  let mod: boolean;
 
   beforeEach(() => {
     localStorage.clear();
     vi.resetModules();
+    me = { id: "u1", name: "Ana", globalRole: "USER" };
+    mod = false;
     calls = [];
     comments = [];
     feeds = { top: [raw(1), raw(2)], benefits: [raw(9, { title: "Dental fee guides rise" })] };
@@ -106,7 +117,11 @@ describe("the page", () => {
       if (opts.method) calls.push([opts.method, path, body]);
       const answer = (): object => {
         const of = /^\/office\/feed\?of=(\w+)/.exec(path)?.[1];
-        if (of) return { ok: true, stories: feeds[of], updatedAt: "2026-12-26T18:05:00.000Z" };
+        if (of) return { ok: true, stories: feeds[of], updatedAt: "2026-12-26T18:05:00.000Z", mod };
+        if (path.endsWith("/remove")) {
+          feeds.top = [raw(2), raw(3)];
+          return { ok: true };
+        }
         if (path === "/office/feed/thread") return { ok: true, postId: "p1" };
         if (path.endsWith("/vote")) return { ok: true, score: body.value };
         if (path.endsWith("/comments")) {
@@ -172,6 +187,36 @@ describe("the page", () => {
     ]);
     await screen.findByRole("button", { name: "Comment · 1" });
     expect(screen.getAllByText("Worth a read").length).toBe(1);
+  });
+
+  it("lets whoever keeps the page take a story off it, there and then", async () => {
+    mod = true;
+    feeds.top = [raw(1), raw(2), raw(3)];
+    await open();
+    await press(screen.getAllByRole("button", { name: "Comment" })[0]);
+    await press(screen.getByRole("button", { name: "Take this story off the page" }));
+    await waitFor(() => expect(screen.queryByText("Story 1")).toBeNull());
+    expect(calls.map((c) => c[1])).toEqual(["/office/feed/thread", "/forum/posts/p1/remove"]);
+    expect(screen.getByText("Story 2")).toBeTruthy();
+    // Nothing is left open, and nothing waits to be caught up with.
+    expect(screen.queryByPlaceholderText("What do you make of it?")).toBeNull();
+    expect(screen.queryByText(/new stor/)).toBeNull();
+  });
+
+  it("offers that to nobody else, whatever they are on the site", async () => {
+    me = { id: "u1", name: "Ana", globalRole: "ADMIN" };
+    await open();
+    await press(screen.getAllByRole("button", { name: "Comment" })[0]);
+    expect(screen.getByPlaceholderText("What do you make of it?")).toBeTruthy();
+    expect(screen.queryByText("Take this story off the page")).toBeNull();
+  });
+
+  it("tells a guest it takes an account, with no box to fill in vain", async () => {
+    me = { id: "guest_1", name: "Gus", isGuest: true };
+    await open();
+    await press(screen.getAllByRole("button", { name: "Comment" })[0]);
+    expect(screen.getByText(/here as a guest/)).toBeTruthy();
+    expect(screen.queryByPlaceholderText("What do you make of it?")).toBeNull();
   });
 
   it("likes a story once, and takes the like back", async () => {

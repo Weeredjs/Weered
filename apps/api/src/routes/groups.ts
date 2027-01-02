@@ -8,7 +8,7 @@ import { checkChatRateLimit, checkUrlSpam } from "../lib/chatHelpers";
 import { z } from "zod";
 import { shortStringList } from "../lib/zodSafe";
 import { alertPage, onSite, siteOf } from "../lib/messageSite";
-import { isLooking } from "../lib/notifications";
+import { isLooking, type CreateNotification } from "../lib/notifications";
 import { unsay } from "../lib/unsay";
 
 type Opts = {
@@ -21,7 +21,7 @@ type Opts = {
     site?: string | null,
   ) => Promise<void>;
   resolveMentions?: (text: string, actorId: string) => Promise<{ id: string; name: string }[]>;
-  createNotification?: (opts: any) => Promise<unknown>;
+  createNotification?: CreateNotification;
 };
 
 const MAX_MEMBERS = 24;

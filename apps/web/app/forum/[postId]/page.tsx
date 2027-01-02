@@ -5,22 +5,28 @@ import { API_INTERNAL as API } from "@/lib/serverApi";
 
 const SITE = "https://weered.ca";
 
-async function fetchPost(postId: string): Promise<any | null> {
+/** The post, or `gone` when the API says there's none for everyone to read there
+ *  (deleted, taken down, for members), which isn't the same as the API not
+ *  answering. */
+async function fetchPost(postId: string): Promise<{ post: any; gone?: boolean }> {
   try {
-    const res = await fetch(`${API}/forum/posts/${postId}`, { next: { revalidate: 300 } });
+    const res = await fetch(`${API}/forum/posts/${encodeURIComponent(postId)}`, {
+      next: { revalidate: 300 },
+    });
+    if (res.status === 404 || res.status === 403) return { post: null, gone: true };
     if (res.ok) {
       const data = await res.json();
-      return data.post || data;
+      return { post: data.post || data };
     }
   } catch {}
-  return null;
+  return { post: null };
 }
 
 export async function generateMetadata(props: {
   params: Promise<{ postId: string }>;
 }): Promise<Metadata> {
   const params = await props.params;
-  const post = await fetchPost(params.postId);
+  const { post, gone } = await fetchPost(params.postId);
   const title = post?.title || "Post | Weered Forum";
   const description = post?.body
     ? String(post.body).slice(0, 160).replaceAll("\n", " ")
@@ -40,14 +46,14 @@ export async function generateMetadata(props: {
       description,
     },
     alternates: { canonical: `${SITE}/forum/${params.postId}` },
-    // A thread in a lobby its owner keeps out of search engines.
-    ...(post?.noindex ? { robots: { index: false, follow: false } } : {}),
+    // One that's gone, or a thread in a lobby its owner keeps out of search engines.
+    ...(gone || post?.noindex ? { robots: { index: false, follow: false } } : {}),
   };
 }
 
 export default async function ForumPostPage(props: { params: Promise<{ postId: string }> }) {
   const params = await props.params;
-  const post = await fetchPost(params.postId);
+  const { post } = await fetchPost(params.postId);
   const url = `${SITE}/forum/${params.postId}`;
   const breadcrumb = {
     "@context": "https://schema.org",

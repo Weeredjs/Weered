@@ -197,6 +197,23 @@ describe("an invitation", () => {
     expect(screen.getByRole("link", { name: "Go to Reply All" })).toBeTruthy();
   });
 
+  it("to a room in a place for members sends them to join that first", async () => {
+    signedIn();
+    server({
+      "/invites/a-link": { body: invite({ type: "ROOM", targetId: "r1", targetName: "Table" }) },
+      "/accept": {
+        status: 409,
+        body: { error: "join_first", lobbyId: "no rth", lobbyName: "North" },
+      },
+    });
+    render(<InvitePage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Join Room" }));
+    const way = await screen.findByRole("link", { name: "Go to North" });
+    expect(way.getAttribute("href")).toBe("/lobby/no%20rth");
+    expect(screen.getByRole("status").textContent).toMatch(/for members of North.*this link again/);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   describe("a guest's", () => {
     const pass = (more: object = {}) => ({ body: invite({ type: "GUEST", ...more }) });
 
@@ -353,6 +370,20 @@ describe("a room that won't let someone in", () => {
     press("Go back");
     expect(back).toHaveBeenCalled();
     back.mockRestore();
+  });
+
+  it("points someone who isn't a member to the page where they can become one", () => {
+    weered.value.meta = { lobbyName: "North Benefits" };
+    const info = { reason: "join_first", lobbyId: "north" };
+    expect(denied("room1", info)).toMatch(/Members only.*members of North Benefits/);
+    expect(screen.getByRole("link").textContent).toBe("See how to join");
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/lobby/north");
+    cleanup();
+    denied("room1", { reason: "place_gated", lobbyId: "u-olive" });
+    expect(screen.getByRole("link").getAttribute("href")).toBe("/lobby/u-olive");
+    cleanup();
+    denied("room1", { reason: "level_required", lobbyId: "north" });
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("says when a room has closed, with nothing to press but the way back", () => {

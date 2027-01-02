@@ -34,7 +34,7 @@ import { registerLobbyPresence } from "./lobbyPresence";
 import { registerMeHome } from "./meHome";
 
 import { touchLobbyViewer } from "../lib/lobbyViewers";
-import { lobbyOnlineCount } from "../lib/lobbyCount";
+import { onlineCounts } from "../lib/lobbyCount";
 import { alertNewBuilder } from "../lib/growthSignals";
 import { homeLobbiesOf } from "../lib/lobbyHomes";
 import { lobbyUrl, pingIndexNow } from "../lib/indexNow";
@@ -43,6 +43,7 @@ import type { DiscoverMode } from "../lib/discoverability";
 import { endLobbyTier } from "../lib/lobbyTierEnd";
 import { adoptPicture, pictureName, pictureSize } from "../lib/adoptPicture";
 import { officeListed, privacyOf } from "../lib/officeRoomAccess";
+import { keptOut } from "../lib/whoGetsIn";
 import { isMyOfficeRoom } from "../lib/myOffice";
 import { buildingsOwn } from "../lib/officeFloors";
 import { shownOccupants } from "../lib/roomOccupants";
@@ -112,8 +113,11 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
     const lobbyId = String((req as any).params?.lobbyId || "");
     // Only whether it exists: this read the whole lobby, design and all, to
     // throw it away, on one of the API's busiest calls.
-    const lobby = await prisma.lobby.findUnique({ where: { id: lobbyId }, select: { id: true } });
+    const select = { id: true, joinMode: true };
+    const lobby = await prisma.lobby.findUnique({ where: { id: lobbyId }, select });
     if (!lobby) return reply.code(404).send({ ok: false, error: "lobby_not_found" });
+    const viewer = authFromHeader(req.headers.authorization);
+    if (await keptOut(viewer, lobby)) return { ok: true, rooms: [], membersOnly: true };
     const found = await prisma.room.findMany({
       where: { lobbyId },
       orderBy: [{ isEvent: "desc" }, { pinned: "desc" }, { updatedAt: "desc" }],
@@ -133,7 +137,6 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
         _count: { select: { members: true } },
       },
     });
-    const viewer = authFromHeader(req.headers.authorization);
     const list = officeListed(found, viewer);
     const lastMsgByRoom = await lastMessageMap(list.map((r) => r.id));
     const out = list.map((r) => {
@@ -204,11 +207,12 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
       },
       orderBy: [{ pinned: "desc" }, { name: "asc" }],
     });
+    const online = onlineCounts(rooms);
     const enriched = lobbies.map((l: any) =>
       applyWindroseReel({
         ...l,
         searchHidden: !indexable(l),
-        onlineCount: lobbyOnlineCount(rooms, l.id),
+        onlineCount: online(l.id),
       }),
     );
     return reply.send({ ok: true, lobbies: enriched });
@@ -252,9 +256,10 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
       },
     });
     const memberMap = new Map<string, any>(memberships.map((m: any) => [m.lobbyId, m]));
+    const online = onlineCounts(rooms);
     const enriched = lobbies.map((l: any) => ({
       ...l,
-      onlineCount: lobbyOnlineCount(rooms, l.id),
+      onlineCount: online(l.id),
       role: memberMap.get(l.id)?.role || "MEMBER",
       roleLevel: memberMap.get(l.id)?.roleLevel ?? 1,
     }));
@@ -331,7 +336,8 @@ export default async function lobbiesRoutes(app: FastifyInstance, opts: Opts) {
     if (!lobby || lobby.deletedAt) return reply.code(404).send({ ok: false, error: "not_found" });
 
     const viewer = authFromHeader(req.headers.authorization);
-    (lobby as any).rooms = officeListed(lobby.rooms, viewer);
+    const out = await keptOut(viewer, lobby);
+    (lobby as any).rooms = out ? [] : officeListed(lobby.rooms, viewer);
     const lastMsgByRoom = await lastMessageMap(lobby.rooms.map((r: any) => r.id));
     const enrichedRooms = lobby.rooms.map((r: any) => {
       const wsRoom = rooms.get(r.id);

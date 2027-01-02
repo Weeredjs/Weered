@@ -1,7 +1,10 @@
 import type { FastifyInstance } from "fastify";
+import type { GlobalRole } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { swallow } from "../lib/logger";
+import { roleHere } from "../lib/floorStaff";
+import { canAccessStaff, canModLobby, getGlobalRole } from "../lib/lobbyAuth";
 import { refusedHere } from "../lib/lobbyBanGate";
 import { FEED_ROOM, newsFeed, threadFor, type FeedName } from "../lib/newsFeed";
 
@@ -17,6 +20,14 @@ type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string; guest?: boolean } | null;
 };
 
+/** May they take a story off this page? Whoever moderates the forum its
+ *  threads are in (routes/forum-mod.ts asks the same when they do). */
+async function keeps(of: FeedName, userId: string): Promise<boolean> {
+  const room = FEED_ROOM[of];
+  const role = roleHere(await getGlobalRole(userId), userId, room) as GlobalRole;
+  return room ? canModLobby(userId, room, role) : canAccessStaff(role);
+}
+
 const PER_MINUTE = (max: number) => ({ config: { rateLimit: { max, timeWindow: "1 minute" } } });
 
 export default async function newsFeedRoutes(app: FastifyInstance, opts: Opts) {
@@ -26,10 +37,11 @@ export default async function newsFeedRoutes(app: FastifyInstance, opts: Opts) {
   };
 
   const send = async (of: FeedName, req: any, reply: any) => {
-    const feed = await newsFeed(of, member(req)?.id || "");
+    const id = member(req)?.id || "";
+    const [feed, mod] = await Promise.all([newsFeed(of, id), id ? keeps(of, id) : false]);
     // The viewer's own likes are in it.
     reply.header("Cache-Control", "private, no-store");
-    return reply.send({ ok: true, ...feed });
+    return reply.send({ ok: true, ...feed, mod });
   };
 
   app.get("/office/feed", PER_MINUTE(120), async (req, reply) =>

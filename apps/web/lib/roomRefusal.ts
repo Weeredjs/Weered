@@ -1,8 +1,15 @@
 // What someone is told when a room won't let them in, and why
 // (components/room/RoomDenied.tsx). `again` is the words of a button that tries
-// the door once more: where the answer was "not now" rather than "no".
-export type Refused = { reason?: string; minLevel?: number; minutes?: number; by?: string };
-type Said = { title: string; body: string; icon?: string; again?: string };
+// the door once more: where the answer was "not now" rather than "no". `page` is
+// the words of a link to the page of the community whose door it is.
+export type Refused = {
+  reason?: string;
+  minLevel?: number;
+  minutes?: number;
+  by?: string;
+  lobbyId?: string;
+};
+type Said = { title: string; body: string; icon?: string; again?: string; page?: string };
 
 export function refusal(
   info: Refused,
@@ -49,6 +56,14 @@ export function refusal(
       return {
         title: "Not open to you",
         body: "Whoever lives here decides who comes in: friends only, ask first, or closed. Their Home page says which.",
+        page: "Their page",
+      };
+    case "join_first":
+      return {
+        title: "Members only",
+        body: `This room is for members of ${lobby}. Its page says how to join.`,
+        icon: "🔒",
+        page: "See how to join",
       };
     case "level_required":
       return {

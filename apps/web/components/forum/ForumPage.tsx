@@ -8,12 +8,13 @@ import { timeAgo, CATEGORY_CONFIG, TIER_COLORS, FONT } from "./ForumHelpers";
 import { apiFetch } from "../../lib/api";
 import { avatarBg } from "../../lib/avatarColor";
 import { weeredForumReport } from "../../lib/forumReport";
+import { memberOf } from "../../lib/hasAccount";
 import { onActivate } from "@/lib/a11y";
 import { useWords } from "@/lib/floorWords";
 import PostDetail from "./PostDetail";
 import CouldntLoad from "./CouldntLoad";
 import { ask, press } from "./useForumThread";
-import { whyNot } from "../../lib/forumWhy";
+import { forMembers, whyNot } from "../../lib/forumWhy";
 import MarkdownComposer from "./MarkdownComposer";
 import StartggCard from "../StartggCard";
 import SectionSidebar, { SectionManageModal, type Section } from "./ForumSections";
@@ -107,12 +108,9 @@ export default function ForumPage({
     router.push(`${window.location.pathname}?${sp.toString()}`);
   };
   const w: any = useWeered();
-  const me = w?.me;
-  const myLobbyRole: string | undefined = w?.lobbyRole || w?.myLobbyRole;
-  const isStaff =
-    !!me && (me.globalRole === "GOD" || me.globalRole === "ADMIN" || me.globalRole === "MOD");
-  const isLobbyMod = myLobbyRole === "OWNER" || myLobbyRole === "MOD";
-  const canManageSections = !!lobbyId && (isStaff || isLobbyMod);
+  const me = memberOf<any>(w?.me);
+  // Who may change the sections is the server's to say (api routes/forum.ts).
+  const [canManageSections, setCanManageSections] = useState(false);
 
   const say = useWords();
   const [posts, setPosts] = useState<Post[]>([]);
@@ -124,6 +122,7 @@ export default function ForumPage({
   const [sections, setSections] = useState<Section[]>([]);
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
+  const [shut, setShut] = useState(false); // for its members, and they aren't one
   const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -154,6 +153,7 @@ export default function ForumPage({
     if (data?.ok) {
       const list: Section[] = data.sections || [];
       setSections(list);
+      setCanManageSections(!!data.canManage);
       // Once: the room's own section, e.g. the "Bug Reports" room opens the
       // Bug Reports threads. Picking another section afterwards is the reader's.
       if (matchSection && !autoPicked.current) {
@@ -185,7 +185,8 @@ export default function ForumPage({
     if (effLobby) params += `&lobbyId=${encodeURIComponent(effLobby)}`;
     const data = await ask(`/forum/posts?${params}`);
     setOffline(!data);
-    if (data?.ok) setPosts(data.posts || []);
+    setShut(forMembers(data));
+    if (data?.ok || forMembers(data)) setPosts(data.posts || []);
     setLoading(false);
   }, [sort, category, sectionId, lobbyId, lobbyFilter]);
 
@@ -794,10 +795,10 @@ export default function ForumPage({
           <div style={{ textAlign: "center", padding: "56px 20px" }}>
             <div style={{ fontSize: 26, marginBottom: 10, opacity: 0.35 }}>&#9998;</div>
             <div style={{ fontSize: 14, fontWeight: 700, color: "rgba(243,244,246,.75)" }}>
-              The board's empty.
+              {shut ? "Members only." : "The board's empty."}
             </div>
             <div style={{ fontSize: 12, marginTop: 4, color: "rgba(148,163,184,.55)" }}>
-              Post the first thread. Someone will pile in.
+              {shut ? "Join first, then it's yours to read." : "Post the first thread. Someone will pile in."}
             </div>
           </div>
         ) : (

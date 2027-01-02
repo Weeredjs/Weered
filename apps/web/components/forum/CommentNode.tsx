@@ -102,14 +102,15 @@ export default function CommentNode({ c, ctx }: { c: CommentT; ctx: NodeCtx }) {
     }
   }
 
-  function permalink() {
+  async function permalink() {
     const url = ctx.linkTo?.(c.id) || window.location.href.split("#")[0] + "#c-" + c.id;
     try {
-      void navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(url);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1400);
     } catch {
-      /* clipboard is blocked in some embeds; the anchor still works */
+      // No leave to copy for them: it can still be copied by hand.
+      window.prompt("Copy this link:", url);
     }
   }
 
@@ -326,7 +327,7 @@ export default function CommentNode({ c, ctx }: { c: CommentT; ctx: NodeCtx }) {
             }}
           >
             {repliable && !replying && word("Reply", () => setReplying(true), ACCENT)}
-            {word(copied ? "link copied" : "link", permalink)}
+            {word(copied ? "link copied" : "link", () => void permalink())}
             {mine && !removed && !ctx.locked && !editing && word("edit", () => setEditing(true))}
             {ctx.canReply && !ctx.locked && c.depth >= MAX_DEPTH - 1 && (
               <span style={{ fontSize: 10, opacity: 0.35 }}>
@@ -339,7 +340,7 @@ export default function CommentNode({ c, ctx }: { c: CommentT; ctx: NodeCtx }) {
               (removed
                 ? word("restore", () => ctx.onRestore(c.id), "rgba(34,197,94,.6)")
                 : word("remove", () => ctx.onRemove(c.id), "rgba(239,68,68,.6)"))}
-            {(ctx.isMod || mine) && word("delete", () => ctx.onDelete(c.id), "rgba(239,68,68,.4)")}
+            {mine && !removed && word("delete", () => ctx.onDelete(c.id), "rgba(239,68,68,.4)")}
           </div>
 
           {replying && (
@@ -353,8 +354,11 @@ export default function CommentNode({ c, ctx }: { c: CommentT; ctx: NodeCtx }) {
                 maxLength={5000}
                 placeholder={"Reply to " + c.authorName + "..."}
                 onKeyDown={(e) => {
-                  if (e.key === "Escape") setReplying(false);
                   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void send();
+                  if (e.key !== "Escape") return;
+                  // The box's own: it doesn't close the story behind it too.
+                  e.preventDefault();
+                  setReplying(false);
                 }}
               />
               <SendRow

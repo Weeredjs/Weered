@@ -13,6 +13,8 @@ const REFUSED: Record<string, string> = {
   private_meeting: "This call is for the people it was set up for.",
   staff_only: "This room's call is for its staff.",
   level_required: "This room's call is for members with a higher role.",
+  join_first: "This room's call is for members. Join on the community's page first.",
+  place_gated: "Whoever lives here decides who joins their calls.",
   text_only: "This room is for writing only. It has no call.",
   room_not_found: "This room has closed.",
 };

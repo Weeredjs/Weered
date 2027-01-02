@@ -110,7 +110,7 @@ export default function StoryCard({
           <i>{agoText(talk.last.at, now)}</i>
         </button>
       )}
-      {open && <StoryThread of={of} story={story} />}
+      {open && <StoryThread of={of} story={story} onGone={onToggle} />}
     </article>
   );
 }

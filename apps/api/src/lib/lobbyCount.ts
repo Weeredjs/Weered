@@ -4,14 +4,19 @@
 // lobby's front room, so a lobby whose people were all in its other rooms read
 // as empty, while Home counted The Operator (the AI) and so showed "1 online"
 // on every lobby: Home and Downtown never agreed.
-export function lobbyOnlineCount(rooms: Map<string, any>, lobbyId: string): number {
-  if (!lobbyId) return 0;
-  const people = new Set<string>();
+/** One walk over the rooms, then the answer for any lobby: a list of them asked
+ *  lobby by lobby walked every room each time. */
+export function onlineCounts(rooms: Map<string, any>): (lobbyId: string) => number {
+  const people = new Map<string, Set<string>>();
   for (const [rid, room] of rooms) {
-    if (rid !== lobbyId && room?.lobbyId !== lobbyId) continue;
-    const users: Map<string, any> | undefined = room?.users;
-    if (!users) continue;
-    for (const uid of users.keys()) if (uid !== "operator") people.add(uid);
+    // A lobby's front room is keyed by its id.
+    for (const lobby of new Set([rid, room?.lobbyId]))
+      for (const uid of room?.users?.keys() ?? []) {
+        if (!lobby || uid === "operator") continue;
+        const there = people.get(lobby);
+        if (there) there.add(uid);
+        else people.set(lobby, new Set([uid]));
+      }
   }
-  return people.size;
+  return (lobbyId) => people.get(lobbyId)?.size ?? 0;
 }

@@ -215,6 +215,155 @@ describe("changing what you said in the forum", () => {
   });
 });
 
+describe("a post that's deleted", () => {
+  const gone = async (id: string, who: string) => {
+    const r = await app.inject({ method: "DELETE", url: `/forum/posts/${id}`, headers: by(who) });
+    expect(r.statusCode, r.body).toBe(200);
+  };
+  const status = async (id: string, who?: string) =>
+    (await app.inject({ method: "GET", url: `/forum/posts/${id}`, headers: who ? by(who) : {} }))
+      .statusCode;
+  const put = (path: string, who = bob) =>
+    app.inject({ method: "POST", url: `/forum/${path}`, headers: by(who), payload: {} });
+  const row = (id: string) => prisma.forumPost.findUnique({ where: { id } });
+  const report = (on: object) =>
+    prisma.forumReport.create({
+      data: { ...on, reporterId: bob, reason: "HARASSMENT" } as any,
+    });
+
+  it("by whoever wrote it, is gone for good", async () => {
+    const p = await post();
+    await comment(p.id);
+    await gone(p.id, ann);
+    expect(await row(p.id)).toBeNull();
+  });
+
+  it("with a report waiting, is kept for the moderators and gone for everyone else", async () => {
+    const p = await post();
+    const c = await comment((await post()).id);
+    for (const [id, on] of [
+      [p.id, { postId: p.id }],
+      [c.postId, { commentId: c.id }],
+    ] as const) {
+      const r = await report(on);
+      await gone(id, ann);
+      await gone(id, ann);
+      expect([await status(id), await status(id, ann), await status(id, staff)]).toEqual([
+        404, 404, 404,
+      ]);
+      role = "OWNER";
+      try {
+        const queue = await app.inject({
+          method: "GET",
+          url: `/forum/reports?lobbyId=${LOBBY}`,
+          headers: by(bob),
+        });
+        expect(queue.json().reports.map((x: any) => x.id)).toContain(r.id);
+        expect((await read(id, bob)).post).toMatchObject({ title: "Teh plan", removedById: ann });
+        // Its author took it down: nobody puts it back up.
+        const back = await put(`posts/${id}/restore`);
+        expect([back.statusCode, back.json().error]).toEqual([409, "deleted_by_author"]);
+      } finally {
+        role = null;
+      }
+    }
+  });
+
+  it("by a moderator, is taken down, and the log says who did it", async () => {
+    const p = await post();
+    const c = await comment(p.id);
+    const other = await comment(p.id);
+    role = "OWNER";
+    try {
+      const r = await app.inject({
+        method: "DELETE",
+        url: `/forum/comments/${other.id}`,
+        headers: by(bob),
+      });
+      expect(r.statusCode).toBe(200);
+      await gone(p.id, bob);
+      const log = await prisma.forumModAction.findMany({
+        where: { targetId: { in: [p.id, other.id] } },
+        select: { kind: true, modId: true },
+        orderBy: { createdAt: "asc" },
+      });
+      expect(log).toEqual([
+        { kind: "COMMENT_REMOVE", modId: bob },
+        { kind: "POST_REMOVE", modId: bob },
+      ]);
+      // Whoever wrote it still sees it, with the reason and not the name; the
+      // rest of the world sees nothing of it, its title and its comments too.
+      expect((await read(p.id, ann)).post).toMatchObject({
+        title: "Teh plan",
+        removedById: null,
+        noindex: true,
+      });
+      expect([await status(p.id), await status(p.id, staff)]).toEqual([404, 404]);
+      expect((await put(`posts/${p.id}/comments`, staff)).statusCode).not.toBe(200);
+      const say = await app.inject({
+        method: "POST",
+        url: `/forum/posts/${p.id}/comments`,
+        headers: by(staff),
+        payload: { body: "still here?" },
+      });
+      expect(say.statusCode).toBe(404);
+      // Deleted by its author after that, it's still a moderator's to put back.
+      await gone(p.id, ann);
+      expect((await put(`posts/${p.id}/restore`)).statusCode).toBe(200);
+      expect((await read(p.id)).comments).toMatchObject([{ id: c.id }]);
+    } finally {
+      role = null;
+      await prisma.forumModAction.deleteMany({ where: { lobbyId: LOBBY } });
+    }
+  });
+
+  it("a rule that hides a post hides it from everyone but its author", async () => {
+    await prisma.forumAutoModRule.create({
+      data: {
+        lobbyId: LOBBY,
+        name: "quiet",
+        kind: "WORD_BLOCK",
+        action: "SHADOW_REMOVE",
+        config: { words: ["hushhush"] },
+        createdById: bob,
+      } as any,
+    });
+    const made = await app.inject({
+      method: "POST",
+      url: "/forum/posts",
+      headers: by(ann),
+      payload: { title: "Look", body: "hushhush", lobbyId: LOBBY },
+    });
+    const { id } = made.json().post;
+    expect([await status(id, ann), await status(id), await status(id, staff)]).toEqual([
+      200, 404, 404,
+    ]);
+  });
+});
+
+describe("a news story somebody only liked", () => {
+  it("is found by a search once someone has said something", async () => {
+    const word = `zyzzyva${stamp}`;
+    const p = await post({ title: `The ${word} story` });
+    await prisma.newsThread.create({
+      data: { url: `https://example.com/${stamp}`, feed: "gaming", postId: p.id, story: {} },
+    });
+    const found = async () =>
+      (await app.inject({ method: "GET", url: `/forum/search?q=${word}&lobbyId=${LOBBY}` }))
+        .json()
+        .results.posts.map((x: any) => x.id);
+    expect(await found()).toEqual([]);
+    const r = await app.inject({
+      method: "POST",
+      url: `/forum/posts/${p.id}/comments`,
+      headers: by(ann),
+      payload: { body: "well now" },
+    });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(await found()).toEqual([p.id]);
+  });
+});
+
 describe("a comment that's deleted", () => {
   const press = async (method: "POST" | "DELETE", path: string, who: string) => {
     const payload = method === "POST" ? { reason: "" } : undefined;

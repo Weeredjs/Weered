@@ -39,7 +39,14 @@ export type Story = {
   lobby?: { id: string; name: string; accent?: string | null };
   thread: StoryTalk | null;
 };
-export type Feed = { stories: Story[]; updatedAt: string };
+export type Feed = {
+  stories: Story[];
+  updatedAt: string;
+  /** The viewer may take a story off the page. */
+  mod?: boolean;
+  /** Taken off by them since it was last read, by link. */
+  off?: string[];
+};
 
 const https = (u: unknown): string => {
   const v = String(u || "");
@@ -69,7 +76,7 @@ export function readFeed(j: any): Feed | null {
       thread: s.thread?.postId ? s.thread : null,
     });
   }
-  return { stories, updatedAt: String(j.updatedAt || "") };
+  return { stories, updatedAt: String(j.updatedAt || ""), mod: !!j.mod };
 }
 
 export async function loadFeed(of: FeedName): Promise<Feed | null> {
@@ -95,10 +102,17 @@ export const sameStory = (a: Story, b: Story): boolean =>
   (!!a.thread && a.thread.postId === b.thread?.postId) || a.links.some((l) => b.links.includes(l));
 
 /** The page someone is reading, brought up to date without moving: each story
- *  stays where it is with its latest counts, and new ones wait to be asked for. */
-export function keepPlace(shown: Story[], next: Story[]): { stories: Story[]; fresh: number } {
+ *  stays where it is with its latest counts, and new ones wait to be asked for.
+ *  Only one they took `off` the page themselves goes. */
+export function keepPlace(
+  shown: Story[],
+  next: Story[],
+  off: string[] = [],
+): { stories: Story[]; fresh: number } {
   return {
-    stories: shown.map((s) => ({ ...(next.find((n) => sameStory(s, n)) || s), id: s.id })),
+    stories: shown
+      .filter((s) => !s.links.some((l) => off.includes(l)))
+      .map((s) => ({ ...(next.find((n) => sameStory(s, n)) || s), id: s.id })),
     fresh: next.filter((n) => !shown.some((s) => sameStory(s, n))).length,
   };
 }

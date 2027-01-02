@@ -3,6 +3,7 @@ import { publicModuleConfig } from "../lib/publicModuleConfig";
 import { prisma } from "../lib/prisma";
 import { officeListed } from "../lib/officeRoomAccess";
 import { isStaffUser } from "../lib/isStaffUser";
+import { openTo } from "../lib/whoGetsIn";
 
 // The header search: pinned lobbies by name or keyword, rooms by name, and
 // — for whoever is allowed to find them — unlisted lobbies. Split out of
@@ -116,10 +117,11 @@ export async function findLobbiesAndRooms(
       // The lobby filter matters as much as the pinned one above: a room
       // search returns its lobby's name, logo and accent, so without this an
       // unlisted lobby leaks through its own room names. A lobby waiting out
-      // its deletion hold keeps its rooms out too.
+      // its deletion hold keeps its rooms out too, and one with its own way in
+      // keeps them for those who are in it.
       where: {
         name: { contains: q, mode: "insensitive" },
-        lobby: { unlisted: false, deletedAt: null },
+        lobby: { unlisted: false, deletedAt: null, ...openTo(viewer?.id) },
       },
       select: {
         id: true,

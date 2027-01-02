@@ -2,17 +2,7 @@ import { log, swallow } from "./logger";
 import type { PrismaClient } from "@prisma/client";
 import { grantFlairToUser } from "./flair";
 import { isStaffUser } from "./isStaffUser";
-
-type CreateNotification = (opts: {
-  userId: string;
-  type: string;
-  title: string;
-  body?: string;
-  actionUrl?: string;
-  actorId?: string;
-  actorName?: string;
-  meta?: any;
-}) => Promise<any>;
+import type { CreateNotification } from "./notifications";
 
 type AwardPaper = (
   userId: string,

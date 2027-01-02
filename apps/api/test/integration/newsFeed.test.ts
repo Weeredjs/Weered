@@ -21,6 +21,7 @@ vi.mock("../../src/lib/gamingNews", () => ({
 
 import newsFeedRoutes from "../../src/routes/newsFeed";
 import forumRoutes from "../../src/routes/forum";
+import { onFloor } from "../../src/lib/floorStaff";
 import { prisma } from "../../src/lib/prisma";
 
 const ROOM = "commons";
@@ -155,6 +156,26 @@ describe("a news story's thread", () => {
     await prisma.forumPost.update({ where: { id: postId }, data: { removedAt: new Date() } });
     expect((await feed()).stories.map((s: any) => s.title)).toEqual(["Story 2"]);
     expect((await open("https://paper.example/1", a.headers)).statusCode).toBe(404);
+  });
+
+  it("says who may: whoever moderates the forum its threads are in", async () => {
+    const [a, mod, staff] = [await person("ana"), await person("mod"), await person("sam")];
+    paper.stories = [story(1)];
+    await prisma.lobbyMember.create({ data: { lobbyId: ROOM, userId: mod.id, role: "MOD" } });
+    await prisma.user.update({ where: { id: staff.id }, data: { globalRole: "STAFF" } });
+    const may = async (url: string, headers = {}) =>
+      (await app.inject({ method: "GET", url, headers })).json().mod;
+    for (const [who, commons, weered] of [
+      [{}, false, false],
+      [a.headers, false, false],
+      // The Commons' own moderator has no say on Weered's Home.
+      [mod.headers, true, false],
+      // Weered's staff have: and none on Reply All's floors.
+      [staff.headers, onFloor(ROOM) ? false : true, true],
+    ] as [object, boolean, boolean][]) {
+      expect(await may("/office/feed?of=top", who)).toBe(commons);
+      expect(await may("/home/news", who)).toBe(weered);
+    }
   });
 });
 

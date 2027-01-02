@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { useWeered } from "../WeeredProvider";
 import { guestLobbyId, guestRoomId, isGuestSession } from "../../lib/guestSession";
 import { isMyOfficeRoom } from "../../lib/myOffice";
@@ -50,6 +51,14 @@ export default function RoomDenied({ roomIds }: { roomIds: string[] }) {
     fontSize: 13,
     cursor: "pointer",
   };
+  const main: React.CSSProperties = {
+    ...btn,
+    background: "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 28%, transparent)",
+    border: "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 65%, transparent)",
+    color: "rgba(255,255,255,0.95)",
+    fontWeight: 700,
+  };
+  const page = said.page && info.lobbyId ? `/lobby/${encodeURIComponent(info.lobbyId)}` : "";
   const plain: React.CSSProperties = {
     ...btn,
     background: "rgba(255,255,255,0.06)",
@@ -87,26 +96,20 @@ export default function RoomDenied({ roomIds }: { roomIds: string[] }) {
         }}
       >
         {said.again && (
-          <button
-            type="button"
-            onClick={() => w?.join?.(room)}
-            style={{
-              ...btn,
-              background: "color-mix(in srgb, var(--weered-room-accent, #7c3aed) 28%, transparent)",
-              border:
-                "1px solid color-mix(in srgb, var(--weered-room-accent, #7c3aed) 65%, transparent)",
-              color: "rgba(255,255,255,0.95)",
-              fontWeight: 700,
-            }}
-          >
+          <button type="button" onClick={() => w?.join?.(room)} style={main}>
             {said.again}
           </button>
+        )}
+        {page && (
+          <Link href={page} style={{ ...main, textDecoration: "none" }}>
+            {said.page}
+          </Link>
         )}
         <button
           type="button"
           onClick={goBack}
           style={
-            said.again
+            said.again || page
               ? plain
               : {
                   ...btn,

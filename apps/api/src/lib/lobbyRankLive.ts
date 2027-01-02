@@ -4,7 +4,8 @@
 // and a paid tier ending didn't, so a refunded moderator went on moderating
 // until they left (hardening 2026-12-22).
 import { broadcast, publishState, roleOf, rooms, send } from "./roomState";
-import { evictFromLobbyRooms } from "./lobbyEviction";
+import { evictFromLobbyRooms, leaveItsRooms } from "./lobbyEviction";
+import { swallow } from "./logger";
 import { voiceFollowsRank } from "../sockets/roomMod";
 
 export function applyLobbyRank(lobbyId: string, userId: string, level: number): void {
@@ -16,6 +17,7 @@ export function applyLobbyRank(lobbyId: string, userId: string, level: number): 
     allowedLevel: level,
     reason: "level_required",
   });
+  if (level === 0) void leaveItsRooms(lobbyId, userId).catch(swallow);
   for (const r of rooms.values()) {
     if (r.lobbyId !== lobbyId) continue;
     const entry: any = r.users.get(userId);

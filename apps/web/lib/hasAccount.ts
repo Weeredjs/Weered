@@ -16,5 +16,10 @@ export function whoIsHere(): "account" | "guest" | "nobody" {
   }
 }
 
+/** The person the page knows (WeeredProvider's `me`), when they have an account.
+ *  It knows a guest the same way, and a guest can read a forum, not write in it. */
+export const memberOf = <T extends { id?: string; isGuest?: boolean }>(me: T | null | undefined) =>
+  me?.id && !me.isGuest ? me : null;
+
 /** Is someone with an account signed in on this browser? */
 export const hasAccount = (): boolean => whoIsHere() === "account";

@@ -1,5 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import Fastify from "fastify";
+// A lobby anyone may walk into, so its names are for anyone too.
+vi.mock("../../src/lib/prisma", () => ({
+  prisma: { lobby: { findUnique: async () => ({ joinMode: "OPEN" }) } },
+}));
 import { registerLobbyPresence } from "../../src/routes/lobbyPresence";
 
 // A lobby's member list (all its rooms) carries what each room's entry carries,

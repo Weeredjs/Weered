@@ -6,24 +6,35 @@
 // too. Each site styles the story-* names itself.
 
 import React, { useState } from "react";
-import Link from "next/link";
 import { useWeered } from "../WeeredProvider";
 import { useUserHover } from "../UserHoverCard";
 import { useOverlay } from "../overlays/OverlayProvider";
 import CommentNode from "../forum/CommentNode";
+import JoinIn from "../forum/JoinIn";
 import MarkdownComposer from "../forum/MarkdownComposer";
 import { forumFetch } from "../forum/ForumHelpers";
 import { useForumThread } from "../forum/useForumThread";
-import { refreshFeed } from "./feedStore";
+import { dropStory, refreshFeed, useNewsFeed } from "./feedStore";
 import { weeredConfirm } from "@/lib/confirm";
+import { threadPath } from "@/lib/forumPath";
 import { whyNot } from "@/lib/forumWhy";
+import { memberOf } from "@/lib/hasAccount";
 import { openThread, type FeedName, type Story } from "@/lib/newsFeed";
+import { weeredToast } from "@/lib/toast";
 
-const STAFF = new Set(["GOD", "ADMIN", "MOD"]);
-
-export default function StoryThread({ of, story }: { of: FeedName; story: Story }) {
+export default function StoryThread({
+  of,
+  story,
+  onGone,
+}: {
+  of: FeedName;
+  story: Story;
+  /** A moderator took the story off the page: close it. */
+  onGone: () => void;
+}) {
   const w: any = useWeered();
-  const me = w?.me;
+  const me = memberOf<any>(w?.me);
+  const keeps = useNewsFeed(of)?.mod;
   const postId = story.thread?.postId || "";
   const locked = !!story.thread?.locked;
   const { replaceTop } = useOverlay();
@@ -68,10 +79,12 @@ export default function StoryThread({ of, story }: { of: FeedName; story: Story 
         body: JSON.stringify({ reason: "Taken off the front page" }),
       });
       if (!j?.ok) throw new Error(String(j?.error || ""));
-      setNote("Taken off. It goes when the page next reads the news.");
+      onGone();
+      dropStory(of, story);
       refreshFeed(of);
+      weeredToast.success("Taken off the page.");
     } catch (e: any) {
-      setNote(whyNot(String(e?.message || "")));
+      weeredToast.error(whyNot(String(e?.message || "")));
     }
   }
 
@@ -80,10 +93,10 @@ export default function StoryThread({ of, story }: { of: FeedName; story: Story 
       openHover: hover.openHover,
       hoverClose: hover.scheduleClose,
     }),
+    // The first comment opens the thread: the story hears of it a moment later.
     linkTo: (id: string) =>
-      `${window.location.origin}${of === "gaming" ? `/forum/${postId}` : `/lobby/commons?view=feed&post=${postId}`}#c-${id}`,
+      `${window.location.origin}${threadPath(postId || comments[0]?.postId || "", of === "gaming" ? null : "commons")}#c-${id}`,
   };
-  const moderates = isMod || STAFF.has(String(me?.globalRole || ""));
 
   return (
     <div className="story-thread">
@@ -115,7 +128,7 @@ export default function StoryThread({ of, story }: { of: FeedName; story: Story 
       )}
       {!me && !locked && (
         <div className="story-note">
-          <Link href="/login">Sign in</Link> to say what you make of it.
+          <JoinIn guest={!!w?.me?.isGuest}>to say what you make of it.</JoinIn>
         </div>
       )}
       {locked && <div className="story-note">This thread is closed to new comments.</div>}
@@ -123,7 +136,7 @@ export default function StoryThread({ of, story }: { of: FeedName; story: Story 
       {comments.map((c) => (
         <CommentNode key={c.id} c={c} ctx={ctx} />
       ))}
-      {moderates && (
+      {(isMod || keeps) && (
         <button type="button" className="story-down" onClick={() => void takeDown()}>
           Take this story off the page
         </button>

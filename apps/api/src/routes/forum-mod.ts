@@ -16,6 +16,7 @@ import {
 } from "@prisma/client";
 import { listLimit } from "../lib/listLimit";
 import { createNotification } from "../lib/notifications";
+import { unsayComment, unsayPost } from "../lib/threadNews";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name: string } | null;
@@ -87,6 +88,10 @@ async function isLobbyOwnerOrStaff(userId: string, lobbyId: string, opts: Opts):
   const lr = await opts.getLobbyRole(userId, lobbyId);
   return lr === LobbyRole.OWNER;
 }
+
+/** Whoever wrote it took it down: a moderator doesn't put it back up. */
+const deletedByAuthor = (it: { authorId: string; removedById: string | null }) =>
+  it.removedById === it.authorId;
 
 export async function recordModAction(
   lobbyId: string | null,
@@ -291,7 +296,7 @@ async function strikeRule(id: string, pattern: string) {
   if (!lobby?.ownerId) return;
   await createNotification({
     userId: lobby.ownerId,
-    type: "SYSTEM" as any,
+    type: "SYSTEM",
     title: `A forum rule in ${lobby.name} was turned off`,
     body: `"${rule.name}" took too long to check a post three times. Give it a simpler pattern to switch it back on.`,
     actionUrl: `/lobby/${rule.lobbyId}/admin/automod`,
@@ -501,6 +506,7 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
       data: { removedAt: new Date(), removedById: u.id, removeReason: reason.slice(0, 500) },
     });
     await recordModAction(post.lobbyId, u.id, "POST_REMOVE", "POST", id, reason);
+    await unsayPost(id);
     return reply.send({ ok: true });
   });
 
@@ -510,11 +516,12 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
     const id = String((req as any).params?.id || "");
     const post = await prisma.forumPost.findUnique({
       where: { id },
-      select: { id: true, lobbyId: true },
+      select: { id: true, lobbyId: true, authorId: true, removedById: true },
     });
     if (!post) return reply.code(404).send({ error: "not_found" });
     const perm = await isLobbyModOrStaff(u.id, post.lobbyId, opts);
     if (!perm.ok) return reply.code(403).send({ error: "forbidden" });
+    if (deletedByAuthor(post)) return reply.code(409).send({ error: "deleted_by_author" });
     await prisma.forumPost.update({
       where: { id },
       data: { removedAt: null, removedById: null, removeReason: null },
@@ -610,6 +617,7 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
       data: { removedAt: new Date(), removedById: u.id, removeReason: reason.slice(0, 500) },
     });
     if (!c.removedAt) await countComment(c.postId, -1);
+    await unsayComment(id);
     await recordModAction(post?.lobbyId || null, u.id, "COMMENT_REMOVE", "COMMENT", id, reason);
     return reply.send({ ok: true });
   });
@@ -620,7 +628,7 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
     const id = String((req as any).params?.id || "");
     const c = await prisma.forumComment.findUnique({
       where: { id },
-      select: { id: true, postId: true, removedAt: true },
+      select: { id: true, postId: true, removedAt: true, authorId: true, removedById: true },
     });
     if (!c) return reply.code(404).send({ error: "not_found" });
     const post = await prisma.forumPost.findUnique({
@@ -629,6 +637,7 @@ export default async function forumModRoutes(app: FastifyInstance, opts: Opts) {
     });
     const perm = await isLobbyModOrStaff(u.id, post?.lobbyId || null, opts);
     if (!perm.ok) return reply.code(403).send({ error: "forbidden" });
+    if (deletedByAuthor(c)) return reply.code(409).send({ error: "deleted_by_author" });
     await prisma.forumComment.update({
       where: { id },
       data: { removedAt: null, removedById: null, removeReason: null },
@@ -866,7 +875,7 @@ export async function applyAutoModSideEffects(
   ruleName?: string;
   reason?: string;
   action?: ForumAutoModAction;
-  sideEffect?: { removedAt?: Date; removedById?: string; removeReason?: string };
+  sideEffect?: { removedAt?: Date; removedById?: string | null; removeReason?: string };
 }> {
   const result = await runAutoMod(lobbyId, content);
   if (!result.action) return { blocked: false };
@@ -889,7 +898,8 @@ export async function applyAutoModSideEffects(
       action: result.action,
       sideEffect: {
         removedAt: new Date(),
-        removedById: reporterId || content.authorId,
+        // Never its author's: what they delete themselves is gone for them too.
+        removedById: reporterId,
         removeReason: `Auto-mod: ${result.ruleName || ""}`,
       },
     };

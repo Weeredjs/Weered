@@ -2,19 +2,11 @@ import { fetchWithTimeout } from "../lib/fetchWithTimeout";
 import type { FastifyInstance } from "fastify";
 import { PrismaClient } from "@prisma/client";
 import { BoundedMap } from "../lib/boundedMap";
+import type { CreateNotification } from "../lib/notifications";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name?: string } | null;
-  createNotification?: (opts: {
-    userId: string;
-    type: string;
-    title: string;
-    body?: string;
-    actionUrl?: string;
-    actorId?: string;
-    actorName?: string;
-    meta?: any;
-  }) => Promise<any>;
+  createNotification?: CreateNotification;
 };
 
 const STEAM_API_KEY = process.env.STEAM_API_KEY || "";

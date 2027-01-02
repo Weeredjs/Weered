@@ -18,7 +18,7 @@ import { noAnswerLine, restingLine, type GetAI } from "../lib/ai";
 import { alertPage, onSite, socketSite } from "../lib/messageSite";
 import { lobbyRefuses } from "../lib/chatPolicy";
 import { unsay, unsayInRoom } from "../lib/unsay";
-import { getOperatorUserId, isLooking } from "../lib/notifications";
+import { getOperatorUserId, isLooking, type CreateNotification } from "../lib/notifications";
 import { addToBacklog, unpinDeleted } from "../lib/roomBacklog";
 import { cleanEmoji, tally } from "../lib/reactions";
 import { pictureElsewhere } from "../lib/pictureRules";
@@ -60,7 +60,7 @@ type Opts = {
   roleOf: (room: any, userId: string) => any;
   awardNotoriety: (userId: string, action: string) => Promise<number | null>;
   resolveMentions: (body: string, senderId: string) => Promise<Array<{ id: string }>>;
-  createNotification: (opts: any) => Promise<any>;
+  createNotification: CreateNotification;
   getAI: GetAI;
   buildOperatorSystemPrompt: (lobbyId: string) => string;
 };
@@ -577,7 +577,7 @@ export async function handleCrewDm(
   opts: {
     checkUrlSpam: (body: string) => { ok: boolean; reason?: string };
     checkChatRateLimit: (userId: string) => { ok: boolean; reason?: string; retryInMs?: number };
-    createNotification: (opts: any) => Promise<any>;
+    createNotification: CreateNotification;
     dmDeliver: (toUserId: string, payload: any, site?: string | null) => void;
     resolveMentions: (body: string, senderId: string) => Promise<Array<{ id: string }>>;
     resolveUserId: (raw: string) => Promise<string>;

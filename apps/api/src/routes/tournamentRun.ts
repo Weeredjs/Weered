@@ -6,6 +6,7 @@ import { isRealDate, sizeProblem } from "../lib/fieldSize";
 import { canManageLobby } from "../lib/lobbyAccess";
 import { refusedHere } from "../lib/lobbyBanGate";
 import { staffHere } from "../lib/isStaffUser";
+import type { CreateNotification } from "../lib/notifications";
 
 // Running a tournament once it's made: editing, starting, calling it off, and
 // what a lobby shows of it. The screens for all of this were there and these
@@ -14,7 +15,7 @@ import { staffHere } from "../lib/isStaffUser";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string } | null;
-  createNotification?: (n: any) => Promise<any>;
+  createNotification?: CreateNotification;
 };
 
 /** Formats scored as people play. The others start with a draw. */

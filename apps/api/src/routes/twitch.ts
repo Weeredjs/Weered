@@ -274,14 +274,22 @@ export default async function twitchRoutes(app: FastifyInstance, opts: Opts = {}
     }
     if (active.length === 0) return reply.send({ ok: true, rooms: [] });
 
-    const lobbyIds = [...new Set(active.map((r) => r.lobbyId).filter(Boolean))] as string[];
+    // A community's chat is the room with its id.
+    const lobbyIds = [...new Set(active.map((r) => r.lobbyId || r.id))];
     const allUserIds = [...new Set(active.flatMap((r) => r.userIds))];
 
     const [lobbies, users] = await Promise.all([
       lobbyIds.length
         ? prisma.lobby.findMany({
             where: { id: { in: lobbyIds } },
-            select: { id: true, name: true, logoUrl: true, accentColor: true, unlisted: true },
+            select: {
+              id: true,
+              name: true,
+              logoUrl: true,
+              accentColor: true,
+              unlisted: true,
+              joinMode: true,
+            },
           })
         : Promise.resolve([]),
       allUserIds.length
@@ -296,7 +304,8 @@ export default async function twitchRoutes(app: FastifyInstance, opts: Opts = {}
     const userMap = new Map((users as any[]).map((u: any) => [u.id, u]));
     for (let i = active.length - 1; i >= 0; i--) {
       const r = active[i];
-      if (r.lobbyId && (lobbyMap.get(r.lobbyId) as any)?.unlisted) {
+      const its: any = lobbyMap.get(r.lobbyId || r.id);
+      if (its && (its.unlisted || its.joinMode !== "OPEN")) {
         active.splice(i, 1);
         continue;
       }

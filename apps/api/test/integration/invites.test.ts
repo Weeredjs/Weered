@@ -105,6 +105,7 @@ afterAll(async () => {
   await prisma.directMessage
     .deleteMany({ where: { OR: [{ fromId: { in: users } }, { toId: { in: users } }] } })
     .catch(() => {});
+  await prisma.room.deleteMany({ where: { lobbyId: { in: [PW, OPEN, DOOR] } } }).catch(() => {});
   await prisma.lobby.deleteMany({ where: { id: { in: [PW, OPEN, DOOR] } } }).catch(() => {});
   await prisma.lobbyBan.deleteMany({ where: { lobbyId: PW } }).catch(() => {});
   await prisma.crew.deleteMany({ where: { id: crewId } }).catch(() => {});
@@ -195,6 +196,50 @@ describe("using an invite", () => {
     });
     expect(r.statusCode).toBe(403);
     expect(r.json().error).toBe("wrong_password");
+  });
+});
+
+describe("an invite to a room, in a community that isn't open to everyone", () => {
+  const room = async (lobbyId: string, by: string) =>
+    (
+      await prisma.room.create({
+        data: { id: `${lobbyId}-${by}`, name: `${by}'s table`, lobbyId, ownerId: id[by] },
+      })
+    ).id;
+  const link = async (who: string, roomId: string) =>
+    (await mint(who, "ROOM", roomId)).json().invite.token as string;
+  const sits = (roomId: string, who: string) =>
+    prisma.roomMember.findUnique({ where: { roomId_userId: { roomId, userId: id[who] } } });
+
+  it("brings them into both, from someone who may let people into the community", async () => {
+    const at = await room(PW, "owner");
+    const token = await link("mod", at);
+    const r = await accept("guest2", token);
+    expect(r.json()).toMatchObject({ ok: true, redirect: `/room/${at}` });
+    expect(await memberOf(PW, "guest2")).toMatchObject({ roleLevel: 1 });
+    expect(await sits(at, "guest2")).toBeTruthy();
+    expect((await prisma.invite.findUnique({ where: { token } }))?.uses).toBe(1);
+  });
+
+  it("from anyone else, they join the community first, and the link keeps its use", async () => {
+    const at = await room(PW, "member");
+    const token = await link("member", at);
+    const r = await accept("outsider", token);
+    expect(r.statusCode).toBe(409);
+    expect(r.json()).toMatchObject({ error: "join_first", lobbyId: PW, lobbyName: "pw" });
+    expect(await memberOf(PW, "outsider")).toBeNull();
+    expect(await sits(at, "outsider")).toBeNull();
+    expect((await prisma.invite.findUnique({ where: { token } }))?.uses).toBe(0);
+    // Once they're in, the same link works.
+    expect((await accept("guest1", token)).json()).toMatchObject({ ok: true });
+    expect(await sits(at, "guest1")).toBeTruthy();
+  });
+
+  it("never past a front door's questions", async () => {
+    const token = await link("owner", await room(DOOR, "owner"));
+    const r = await accept("outsider", token);
+    expect([r.statusCode, r.json().error]).toEqual([409, "join_first"]);
+    expect(await memberOf(DOOR, "outsider")).toBeNull();
   });
 });
 

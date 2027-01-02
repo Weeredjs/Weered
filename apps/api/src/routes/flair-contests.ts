@@ -11,6 +11,7 @@ import { grantFlairToUser, mintFlairItem } from "../lib/flair";
 import { safeFileName } from "../lib/safeFileName";
 import { screenUpload } from "../lib/imageModeration";
 import { takesFile } from "../lib/bigBody";
+import type { CreateNotification } from "../lib/notifications";
 
 type Opts = {
   authFromHeader: (h?: string) => { id: string; name?: string; globalRole?: string } | null;
@@ -19,16 +20,7 @@ type Opts = {
   canAccessStaff?: (role?: string | null) => boolean;
   getLobbyRole?: (userId: string, lobbyId: string) => Promise<"OWNER" | "MOD" | "MEMBER" | null>;
   broadcastToLobby?: (lobbyId: string, event: any) => void;
-  createNotification?: (opts: {
-    userId: string;
-    type: string;
-    title: string;
-    body?: string;
-    actionUrl?: string;
-    actorId?: string;
-    actorName?: string;
-    meta?: any;
-  }) => Promise<any>;
+  createNotification?: CreateNotification;
 };
 
 const FLAIR_DIR = join(process.cwd(), "uploads", "flair-contests");
@@ -667,7 +659,7 @@ export default async function flairContestsRoutes(app: FastifyInstance, opts: Op
       try {
         await createNotification({
           userId: winnerUser.id,
-          type: "flair_contest_won",
+          type: "CHALLENGE_COMPLETED",
           title: `You won "${c.title}"`,
           body: rewardFlair
             ? "Your design was minted as flair and added to your inventory."
@@ -703,7 +695,7 @@ export async function tickContestStates(
   opts: {
     mintFlairItem: typeof mintFlairItem;
     grantFlairToUser: typeof grantFlairToUser;
-    createNotification?: (o: any) => Promise<any>;
+    createNotification?: CreateNotification;
     broadcastToLobby?: (lobbyId: string, event: any) => void;
   },
 ) {
@@ -788,7 +780,7 @@ export async function tickContestStates(
           try {
             await opts.createNotification({
               userId: winnerUser.id,
-              type: "flair_contest_won",
+              type: "CHALLENGE_COMPLETED",
               title: `You won "${c.title}"`,
               body: rewardFlair
                 ? "Your design was minted as flair and added to your inventory."
@@ -829,7 +821,7 @@ export function startFlairContestTick(
   opts: {
     mintFlairItem: typeof mintFlairItem;
     grantFlairToUser: typeof grantFlairToUser;
-    createNotification?: (o: any) => Promise<any>;
+    createNotification?: CreateNotification;
     broadcastToLobby?: (lobbyId: string, event: any) => void;
     intervalMs?: number;
   },

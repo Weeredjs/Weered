@@ -132,7 +132,8 @@ import roomsRoutes from "./routes/rooms";
 import lobbiesRoutes from "./routes/lobbies";
 import lobbyDesignRoutes from "./routes/lobbyDesign";
 import aiBuildRoutes from "./routes/aiBuild";
-import placesRoutes, { canEnterPlace, isPlaceId } from "./routes/places";
+import placesRoutes from "./routes/places";
+import { keptOutOfRoom } from "./lib/whoGetsIn";
 import aiDescribeRoutes from "./routes/aiDescribe";
 import lobbyExtrasRoutes from "./routes/lobbyExtras";
 import waitlistRoutes from "./routes/waitlist";
@@ -629,12 +630,11 @@ async function doJoin(ws: Sock, roomId: string) {
     }
   }
 
-  // A member's place (routes/places.ts): its owner's gate holds at its chat and
-  // at every room in it. Every entry path runs through here.
+  // Its community's own way in, or a member's place's gate (lib/whoGetsIn.ts).
   {
-    const placeLobby = String(room.lobbyId || (roomId.startsWith("lobby:") ? roomId.slice(6) : ""));
-    if (isPlaceId(placeLobby) && !(await canEnterPlace(ws.user as any, placeLobby))) {
-      send(ws, { type: "room:denied", roomId, reason: "place_gated" });
+    const reason = await keptOutOfRoom(ws.user as any, roomId, room.lobbyId);
+    if (reason) {
+      send(ws, { type: "room:denied", roomId, reason, lobbyId: room.lobbyId || roomId });
       return false;
     }
   }
@@ -2480,18 +2480,16 @@ async function main() {
   }, 5_000).unref();
 
   process.on("SIGINT", async () => {
-    // Poker chips are Paper taken at the buy-in: hand them back before going.
-    for (const s of takeAllStacks()) {
-      await awardPaper(
-        s.userId,
-        "POKER_CASHOUT",
-        s.amount,
-        `Poker table ${s.tableId} closed for a restart`,
-        s.tableId,
-      ).catch(swallow);
-    }
+    // First, as there's under two seconds and the chips may take all of it.
     keepSeats(rooms); // whoever was let in through a locked door stays let in
     await sayRestarting(wss); // pages come straight back (lib/restartNotice.ts)
+    // Poker chips are Paper taken at the buy-in: hand them back before going.
+    const why = (table: string) => `Poker table ${table} closed for a restart`;
+    await Promise.all(
+      takeAllStacks().map((s) =>
+        awardPaper(s.userId, "POKER_CASHOUT", s.amount, why(s.tableId), s.tableId).catch(swallow),
+      ),
+    );
     for (const [, ws] of binanceSubs) {
       try {
         ws.close();

@@ -1,5 +1,5 @@
 import { WebSocket as WsClient } from "ws";
-import { send, type Sock } from "./roomState";
+import { sendRaw, withPayload, type Sock } from "./roomState";
 import { log, swallow } from "./logger";
 
 // Binance live-price feed (FakeOut paper-trading source), extracted from
@@ -40,6 +40,59 @@ export function isTradableSymbol(symbol: string): boolean {
   return tradable.has(String(symbol || "").toLowerCase());
 }
 
+/** A busy coin trades hundreds of times a second: the page is told its price
+ *  this often at most, the newest each time. */
+const PRICE_EVERY_MS = 250;
+
+/** To everyone watching a symbol, packaged once. */
+function tell(sym: string, msg: object) {
+  const raw = JSON.stringify(withPayload(msg));
+  for (const sock of symbolSubscribers.get(sym) || []) sendRaw(sock, raw);
+}
+
+/** Symbols told a moment ago, with the newest price since, if there's been one. */
+const justTold = new Map<string, object | null>();
+function tellPrice(sym: string, msg: object) {
+  if (justTold.has(sym)) return void justTold.set(sym, msg);
+  justTold.set(sym, null);
+  tell(sym, msg);
+  setTimeout(() => {
+    const since = justTold.get(sym);
+    justTold.delete(sym);
+    if (since) tellPrice(sym, since);
+  }, PRICE_EVERY_MS).unref();
+}
+
+/** What Binance said about a symbol, passed on to whoever is watching it. */
+export function onBinance(sym: string, data: any) {
+  const watched = !!symbolSubscribers.get(sym)?.size;
+  if (data.e === "trade") {
+    const price = Number.parseFloat(data.p);
+    livePrices.set(sym, { price, time: Date.now() });
+    if (watched)
+      tellPrice(sym, {
+        type: "trading:price",
+        symbol: sym.toUpperCase(),
+        price,
+        time: data.T,
+        qty: Number.parseFloat(data.q),
+      });
+  } else if (data.e === "kline" && watched) {
+    const k = data.k;
+    tell(sym, {
+      type: "trading:kline",
+      symbol: sym.toUpperCase(),
+      time: k.t / 1000,
+      open: Number.parseFloat(k.o),
+      high: Number.parseFloat(k.h),
+      low: Number.parseFloat(k.l),
+      close: Number.parseFloat(k.c),
+      volume: Number.parseFloat(k.v),
+      closed: k.x,
+    });
+  }
+}
+
 export function subscribeBinanceSymbol(symbol: string) {
   const sym = symbol.toLowerCase();
   if (binanceSubs.has(sym)) return;
@@ -53,51 +106,7 @@ export function subscribeBinanceSymbol(symbol: string) {
 
   upstream.on("message", (raw: Buffer) => {
     try {
-      const data = JSON.parse(raw.toString());
-      if (data.e === "trade") {
-        const price = Number.parseFloat(data.p);
-        livePrices.set(sym, { price, time: Date.now() });
-        const subs = symbolSubscribers.get(sym);
-        if (subs && subs.size > 0) {
-          const msg = {
-            type: "trading:price",
-            symbol: sym.toUpperCase(),
-            price,
-            time: data.T,
-            qty: Number.parseFloat(data.q),
-          };
-          for (const sock of subs) {
-            try {
-              send(sock, msg);
-            } catch (e) {
-              swallow(e);
-            }
-          }
-        }
-      } else if (data.e === "kline") {
-        const k = data.k;
-        const subs = symbolSubscribers.get(sym);
-        if (subs && subs.size > 0) {
-          const msg = {
-            type: "trading:kline",
-            symbol: sym.toUpperCase(),
-            time: k.t / 1000,
-            open: Number.parseFloat(k.o),
-            high: Number.parseFloat(k.h),
-            low: Number.parseFloat(k.l),
-            close: Number.parseFloat(k.c),
-            volume: Number.parseFloat(k.v),
-            closed: k.x,
-          };
-          for (const sock of subs) {
-            try {
-              send(sock, msg);
-            } catch (e) {
-              swallow(e);
-            }
-          }
-        }
-      }
+      onBinance(sym, JSON.parse(raw.toString()));
     } catch (e) {
       swallow(e);
     }

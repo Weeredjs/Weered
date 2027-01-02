@@ -110,6 +110,7 @@ describe("a door that stays shut", () => {
       "lobby_banned",
       "lobby_kicked",
       "place_gated",
+      "join_first",
       "confidential",
       "dnd",
       "kicked",

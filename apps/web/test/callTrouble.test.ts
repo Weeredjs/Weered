@@ -10,7 +10,9 @@ describe("why a call didn't start", () => {
     const codes = [...pass.matchAll(/code\((?:401|403|404)\)\s*\.send\(\{[^}]*error: "(\w+)"/g)];
     expect(codes.length).toBeGreaterThan(8);
     const other = callTrouble(new CallRefused("something_new"));
-    for (const [, code] of codes) expect(callTrouble(new CallRefused(code)), code).not.toBe(other);
+    // And what a room's community says (lib/whoGetsIn.ts there).
+    for (const code of [...codes.map((c) => c[1]), "join_first", "place_gated"])
+      expect(callTrouble(new CallRefused(code)), code).not.toBe(other);
   });
 
   it("a voice server that can't be reached says what usually blocks it", () => {

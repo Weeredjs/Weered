@@ -29,7 +29,7 @@ export function useStories(
     const next = leadFirst(feed.stories);
     setPage((was) =>
       was && (busy.current || readDown(list.current) > 60)
-        ? keepPlace(was.stories, next)
+        ? keepPlace(was.stories, next, feed.off)
         : { stories: next, fresh: 0 },
     );
   }, [feed, list]);

@@ -3,6 +3,7 @@ import { putOutOfRoom } from "./putOut";
 import { removeFromVoice } from "./livekitAdmin";
 import { isStaffRoomId, mayEnterStaffRoom } from "./staffRooms";
 import { forgetLobbyBan } from "./lobbyBanCache";
+import { keptOutOfRoom } from "./whoGetsIn";
 
 /**
  * Take a user out of a lobby's live rooms after a kick, ban or demotion.
@@ -57,6 +58,17 @@ export function evictFromLobbyRooms(opts: {
     void removeFromVoice(roomId, userId);
   }
   return removed;
+}
+
+/** Out of a community's rooms, for someone who is no longer in one that isn't
+ *  open to everyone: they left, or stopped paying for it. In an open one they
+ *  stay where they are, as anyone may. */
+export async function leaveItsRooms(lobbyId: string, userId: string): Promise<void> {
+  for (const [roomId, room] of [...liveRooms]) {
+    if ((room.lobbyId !== lobbyId && roomId !== lobbyId) || !room.users.has(userId)) continue;
+    const reason = await keptOutOfRoom({ id: userId }, roomId, room.lobbyId);
+    if (reason) putOutOfRoom(room, userId, { type: "room:denied", roomId, reason, lobbyId });
+  }
 }
 
 /** Out of the staff rooms this person may no longer enter: a Weered staff role

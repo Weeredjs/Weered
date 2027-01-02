@@ -5,6 +5,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 // up (sockets/presence.ts). Before 2026-10-31 a lobby moderator knocked at their
 // own lobby's locked room like a stranger.
 const levels: Record<string, number> = {};
+// The lobby is open to anyone: what's asked about here is its rooms' own locks.
+vi.mock("../../src/lib/prisma", () => ({
+  prisma: { lobby: { findUnique: async () => ({ joinMode: "OPEN" }) } },
+}));
 vi.mock("../../src/lib/lobbyAccess", async (orig) => ({
   ...(await orig<typeof import("../../src/lib/lobbyAccess")>()),
   lobbyLevelOf: vi.fn(async (uid: string) => levels[uid] ?? 0),

@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { AccessToken } from "livekit-server-sdk";
 import { prisma } from "../lib/prisma";
 import { canEnterGatedRoom } from "../lib/lobbyAccess";
+import { keptOutOfRoom } from "../lib/whoGetsIn";
 import { mayEnterStaffRoom } from "../lib/staffRooms";
 import { isPlaceId } from "./places";
 import { isOfficeRoom } from "../lib/officeRooms";
@@ -122,6 +123,8 @@ export default async function voiceRoutes(app: FastifyInstance, opts: Opts) {
             .code(403)
             .send({ ok: false, error: "level_required", minLevel: gate.minLevel });
         }
+        const no = await keptOutOfRoom(u as any, lookup, gate?.lobbyId);
+        if (no) return reply.code(403).send({ ok: false, error: no });
       }
       // Admission (audit 2026-09-27). Joining a room enforces its password, its
       // lock/knock and its bans; voice enforced none of them, so a token for the

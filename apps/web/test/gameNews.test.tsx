@@ -12,6 +12,7 @@ vi.mock("../components/UserHoverCard", () => ({
 vi.mock("../components/overlays/OverlayProvider", () => ({
   useOverlay: () => ({ replaceTop: () => {} }),
 }));
+vi.mock("../lib/confirm", () => ({ weeredConfirm: async () => true }));
 
 const story = (n: number, over: object = {}) => ({
   links: [`https://news.example/${n}`],
@@ -34,6 +35,7 @@ const trailer = {
 let stories: object[] = [];
 let said: object[] = [];
 let calls: string[] = [];
+let mod = false;
 
 /** Each test has its own copy of what the page has read. */
 const show = async (props = {}) => {
@@ -46,18 +48,21 @@ beforeEach(() => {
   me = { id: "u1", name: "Ana", globalRole: "USER" };
   calls = [];
   said = [];
+  mod = false;
   stories = [story(1, trailer), ...Array.from({ length: 30 }, (_, i) => story(i + 2))];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       calls.push(`${init?.method || "GET"} ${String(url).replace(/^https?:\/\/[^/]+/, "")}`);
+      if (String(url).includes("/remove"))
+        stories = stories.filter((s: any) => s.title !== "Story 2");
       const body = String(url).includes("/me/home")
         ? { ok: true, member: false, live: [], announcements: said }
         : String(url).includes("/home/news/thread")
           ? { ok: true, postId: "p1" }
           : String(url).includes("/vote")
             ? { ok: true, score: 1 }
-            : { ok: true, stories, updatedAt: "2026-12-28T10:00:00.000Z" };
+            : { ok: true, stories, updatedAt: "2026-12-28T10:00:00.000Z", mod };
       return { ok: true, status: 200, json: async () => body, text: async () => "" };
     }),
   );
@@ -119,9 +124,25 @@ describe("the gaming news on Home", () => {
     await show();
     fireEvent.click(await waitFor(() => screen.getByRole("button", { name: /Story 2$/ })));
     const sheet = within(screen.getByRole("dialog"));
-    expect(sheet.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/login");
+    // And back here after.
+    expect(sheet.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe(
+      "/login?next=%2F",
+    );
     expect(sheet.queryByRole("textbox")).toBeNull();
     expect(sheet.getByRole("link", { name: "Read it on Steam" })).toBeTruthy();
+  });
+
+  it("closes a story its moderator takes off the page, and puts the next in its place", async () => {
+    mod = true;
+    await show();
+    fireEvent.click(await waitFor(() => screen.getByRole("button", { name: /Story 2$/ })));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Take this story off the page" }));
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls).toContain("POST /forum/posts/p1/remove");
+    expect(screen.queryByRole("button", { name: /Story 2$/ })).toBeNull();
+    expect(tiles()).toHaveLength(7);
   });
 
   it("falls back to a video's square picture, then to its colour", async () => {
