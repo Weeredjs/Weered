@@ -71,14 +71,28 @@ export function useBoxFocus(box: RefObject<HTMLElement | null>, open: boolean) {
   }, [box, open]);
 }
 
-/** Escape closes it, for as long as it is open. */
+/** What's open over the page, the last one opened on top. */
+const pile: (() => void)[] = [];
+function onEscape(e: globalThis.KeyboardEvent) {
+  // Something inside it has used the key already: a question's No, a reply box.
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  e.preventDefault();
+  pile[pile.length - 1]?.();
+}
+
+/** Escape closes it, for as long as it is open: one at a time, the top one
+ *  first, when something open has opened something else. */
 export function useEscape(open: boolean, close: () => void) {
   const now = useRef(close);
   now.current = close;
   useEffect(() => {
     if (!open) return;
-    const key = (e: globalThis.KeyboardEvent) => e.key === "Escape" && now.current();
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    const top = () => now.current();
+    if (!pile.length) window.addEventListener("keydown", onEscape);
+    pile.push(top);
+    return () => {
+      pile.splice(pile.indexOf(top), 1);
+      if (!pile.length) window.removeEventListener("keydown", onEscape);
+    };
   }, [open]);
 }

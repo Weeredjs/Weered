@@ -18,7 +18,7 @@ import {
   type OfficeFloor,
 } from "@/lib/officeFloors";
 import { sizedImage } from "@/lib/sizedImage";
-import { onVeil } from "@/lib/a11y";
+import { onVeil, useEscape } from "@/lib/a11y";
 import { OWNER } from "@/lib/owner";
 
 export const OPEN_DIRECTORY = "office:directory";
@@ -154,16 +154,12 @@ export default function OfficeDirectory() {
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     // The phone's tab bar stays in view under it: its buttons close it first.
     const onNav = () => setOpen(false);
-    window.addEventListener("keydown", onKey);
     window.addEventListener("weered:sheets:clear", onNav);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("weered:sheets:clear", onNav);
-    };
+    return () => window.removeEventListener("weered:sheets:clear", onNav);
   }, [open]);
+  useEscape(open, () => setOpen(false));
 
   if (!open) return null;
   const here = guestLobbyId(pathname);

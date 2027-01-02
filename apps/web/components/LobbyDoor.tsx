@@ -8,7 +8,7 @@
 // Only asks: POST /lobbies/:id/join checks everything again on the server.
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { onActivate } from "../lib/a11y";
+import { onActivate, useEscape } from "../lib/a11y";
 import LobbyTierCards from "./LobbyTierCards";
 import type { LobbyDoor as Door } from "../lib/lobbyLayout";
 
@@ -101,15 +101,7 @@ export default function LobbyDoor({
     return m;
   }, [door, agree, adult, answers, mode, password]);
 
-  useEffect(() => {
-    if (!canClose) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canClose]);
+  useEscape(canClose, close);
 
   function close() {
     if (!preview) {

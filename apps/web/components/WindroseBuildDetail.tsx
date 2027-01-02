@@ -3,7 +3,7 @@
 import React from "react";
 import { useOverlay } from "./overlays/OverlayProvider";
 import { useWeered } from "./WeeredProvider";
-import { onActivate } from "@/lib/a11y";
+import { onActivate, useEscape } from "@/lib/a11y";
 import { plural } from "../lib/plural";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
@@ -89,13 +89,13 @@ export default function WindroseBuildDetail({
 
   React.useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-      else if (e.key === "ArrowLeft") setImgIdx((i) => Math.max(0, i - 1));
+      if (e.key === "ArrowLeft") setImgIdx((i) => Math.max(0, i - 1));
       else if (e.key === "ArrowRight") setImgIdx((i) => Math.min(images.length - 1, i + 1));
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [images.length, onClose]);
+  }, [images.length]);
+  useEscape(true, onClose);
 
   async function vote(value: 1 | -1) {
     const tok = (() => {

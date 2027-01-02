@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import { useEscape } from "@/lib/a11y";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { showMembers } from "../lib/socialProof";
@@ -463,14 +464,7 @@ export default function LobbyBrowser() {
     };
   }, [open, load]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  useEscape(open, close);
 
   useEffect(() => {
     if (open && searchRef.current) {

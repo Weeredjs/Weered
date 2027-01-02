@@ -10,6 +10,7 @@
 
 import Portal from "./Portal";
 import React, { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { useEscape } from "@/lib/a11y";
 
 export type TourStep = {
   key: "look" | "rooms" | "team" | "guest" | "meeting";
@@ -125,13 +126,13 @@ export default function FloorTour({
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") done();
-      else if (e.key === "ArrowRight") setI((n) => Math.min(steps.length - 1, n + 1));
+      if (e.key === "ArrowRight") setI((n) => Math.min(steps.length - 1, n + 1));
       else if (e.key === "ArrowLeft") setI((n) => Math.max(0, n - 1));
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [done, steps.length]);
+  }, [steps.length]);
+  useEscape(!!step, done);
 
   if (!step) return null;
   const last = i === steps.length - 1;

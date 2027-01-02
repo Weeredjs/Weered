@@ -6,7 +6,7 @@
 
 import React, { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { onVeil } from "@/lib/a11y";
+import { onVeil, useEscape } from "@/lib/a11y";
 
 export default function Sheet({
   label,
@@ -19,15 +19,10 @@ export default function Sheet({
   /** What its classes start with: Reply All's sheet, or another page's own. */
   look?: string;
   className?: string;
-  /** Keep it the same function from one draw to the next. */
   onClose: () => void;
   children: React.ReactNode;
 }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(true, onClose);
 
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {

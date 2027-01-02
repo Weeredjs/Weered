@@ -71,7 +71,9 @@ function ForumReportDialog({
   React.useEffect(() => {
     const t = setTimeout(() => setVisible(true), 10);
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !submitting) onDone(null);
+      if (e.key !== "Escape") return;
+      e.preventDefault(); // ours, not the panel's behind it
+      if (!submitting) onDone(null);
     }
     document.addEventListener("keydown", onKey);
     return () => {

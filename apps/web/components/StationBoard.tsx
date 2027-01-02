@@ -497,7 +497,9 @@ export default function StationBoard({
             if (e.target === e.currentTarget) setPicking(null);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") setPicking(null);
+            if (e.key !== "Escape") return;
+            e.preventDefault();
+            setPicking(null);
           }}
           style={{
             position: "fixed",

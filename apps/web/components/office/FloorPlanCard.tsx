@@ -7,7 +7,7 @@
 // then.
 import { useEffect, useState } from "react";
 import Portal from "./Portal";
-import { onVeil } from "@/lib/a11y";
+import { onVeil, useEscape } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -48,13 +48,11 @@ export default function FloorPlanCard({
         else setNote(j?.message || "That didn't load. Try again in a minute.");
       })
       .catch(() => !off && setNote("That didn't load. Try again in a minute."));
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
     return () => {
       off = true;
-      window.removeEventListener("keydown", esc);
     };
-  }, [url, onClose]);
+  }, [url]);
+  useEscape(true, onClose);
 
   const change = async (cancel: boolean) => {
     if (busy) return;

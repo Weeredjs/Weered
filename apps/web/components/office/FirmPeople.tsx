@@ -6,7 +6,7 @@
 
 import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
-import { onVeil } from "@/lib/a11y";
+import { onVeil, useEscape } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -63,11 +63,7 @@ export default function FirmPeople({
   useEffect(() => {
     void load();
   }, [load]);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  useEscape(true, onClose);
 
   const saveDomains = async () => {
     setBusy("domains");

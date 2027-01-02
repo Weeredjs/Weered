@@ -9,6 +9,7 @@
 // per account; "again" is /setup from Settings. Moving single sections and
 // adding blocks is Design mode's job (components/shell/ShellDesigner.tsx).
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEscape } from "@/lib/a11y";
 import { createPortal } from "react-dom";
 import { useWeered } from "../WeeredProvider";
 import { ComposerStyles, Section, alpha, inputStyle, labelStyle } from "../composer/ui";
@@ -182,13 +183,7 @@ export default function SetupFlow({
     if (mode === "first") saveUiPrefs({ setup: "skipped", setupAt: new Date().toISOString() });
     close();
   };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && phase !== "done") skip();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  useEscape(phase !== "done", skip);
 
   async function upload(file: File) {
     setUploading(true);

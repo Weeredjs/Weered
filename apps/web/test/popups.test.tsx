@@ -8,6 +8,7 @@ import FloorPlanCard from "../components/office/FloorPlanCard";
 import FathomAsk from "../components/office/FathomAsk";
 import HandOver from "../components/office/HandOver";
 import { onVeil, useEscape } from "../lib/a11y";
+import { weeredConfirm } from "../lib/confirm";
 
 // A pop-up closes by its Close button, by Escape and by a click on the dimmed
 // page behind it (lib/a11y.ts). A click inside it neither closes it nor reaches
@@ -50,6 +51,72 @@ describe("a pop-up", () => {
     expect(close).toHaveBeenCalledTimes(1);
     v.rerender(<Popup close={close} open={false} />);
     fireEvent.keyDown(window, { key: "Escape" });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Escape, with more than one thing open", () => {
+  afterEach(cleanup);
+  const escape = (on: Element | Window = window) =>
+    fireEvent.keyDown(on, { key: "Escape", bubbles: true, cancelable: true });
+  function Two({ a, b }: { a: () => void; b: () => void }) {
+    const [[one, two], set] = React.useState([true, false]);
+    useEscape(one, () => (a(), set(([, t]) => [false, t])));
+    useEscape(two, () => (b(), set(([o]) => [o, false])));
+    return <button onClick={() => set([true, true])}>Open the second</button>;
+  }
+
+  it("closes the one opened last, then the one under it, then nothing", () => {
+    const [a, b] = [vi.fn(), vi.fn()];
+    const v = render(<Two a={a} b={b} />);
+    fireEvent.click(v.getByText("Open the second"));
+    escape();
+    expect([a.mock.calls.length, b.mock.calls.length]).toEqual([0, 1]);
+    escape();
+    expect([a.mock.calls.length, b.mock.calls.length]).toEqual([1, 1]);
+    escape();
+    expect([a.mock.calls.length, b.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it("keeps its place when the one under it draws itself again", () => {
+    const [a, b] = [vi.fn(), vi.fn()];
+    const One = ({ close }: { close: () => void }) => (useEscape(true, close), null);
+    const draw = (n: number) => (
+      <>
+        <One close={() => a(n)} />
+        <One close={() => b(n)} />
+      </>
+    );
+    const v = render(draw(1));
+    v.rerender(draw(2));
+    escape();
+    expect(b.mock.calls).toEqual([[2]]);
+    expect(a).not.toHaveBeenCalled();
+  });
+
+  it("leaves what's open alone when something in it used the key", () => {
+    const close = vi.fn();
+    const Box = () => {
+      useEscape(true, close);
+      return <input aria-label="Say" onKeyDown={(e) => e.key === "Escape" && e.preventDefault()} />;
+    };
+    const v = render(<Box />);
+    escape(v.getByLabelText("Say"));
+    expect(close).not.toHaveBeenCalled();
+    escape();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers a question on top of a story without closing the story", async () => {
+    const close = vi.fn();
+    const Story = () => (useEscape(true, close), null);
+    render(<Story />);
+    const answer = weeredConfirm({ title: "Drop your words?" });
+    await act(async () => {});
+    escape(document.activeElement || document.body);
+    expect(await answer).toBe(false);
+    expect(close).not.toHaveBeenCalled();
+    escape();
     expect(close).toHaveBeenCalledTimes(1);
   });
 });

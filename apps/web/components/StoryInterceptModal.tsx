@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { onActivate } from "@/lib/a11y";
+import { onActivate, useEscape } from "@/lib/a11y";
 import type { FeedItem } from "./HomeFeed";
 
 interface Props {
@@ -57,14 +57,7 @@ export default function StoryInterceptModal({ item, originRect, onClose }: Props
     }
   }, [item]);
 
-  useEffect(() => {
-    if (!item) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleClose();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [item]);
+  useEscape(!!item, handleClose);
 
   function handleClose() {
     setPhase("exit");

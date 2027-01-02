@@ -3,6 +3,7 @@
 // tooltip, so on a phone pressing it did nothing (a tester, 2026-12-20). A tap
 // now opens the explanation; another tap, a tap elsewhere or Escape closes it.
 import { useEffect, useRef, useState } from "react";
+import { useEscape } from "@/lib/a11y";
 
 export default function WatchTogetherHelp() {
   const [open, setOpen] = useState(false);
@@ -12,14 +13,10 @@ export default function WatchTogetherHelp() {
     const away = (e: PointerEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
     };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", away);
-      document.removeEventListener("keydown", key);
-    };
+    return () => document.removeEventListener("pointerdown", away);
   }, [open]);
+  useEscape(open, () => setOpen(false));
   return (
     <span ref={box} style={{ position: "relative", display: "inline-flex", marginLeft: -2 }}>
       <button

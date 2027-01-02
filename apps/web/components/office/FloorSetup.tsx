@@ -7,7 +7,7 @@
 import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
 import { OPEN_FLOOR_DESIGN } from "./FloorDesign";
-import { onVeil } from "@/lib/a11y";
+import { onVeil, useEscape } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 
@@ -160,11 +160,7 @@ export function InviteTeam({
 }) {
   const link = `https://replyall.group/login?mode=register&next=${encodeURIComponent(`/lobby/${lobbyId}`)}`;
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  useEscape(true, onClose);
   return (
     <Portal>
       <div className="ofc-gp-veil" role="presentation" onClick={onVeil(onClose)}>

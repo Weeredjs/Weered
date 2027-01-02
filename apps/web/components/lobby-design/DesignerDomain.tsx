@@ -3,7 +3,7 @@
 // Design mode's domain dialog and the publish confetti.
 import React, { useEffect, useState } from "react";
 import { API, chip, input, panel } from "./designerKit";
-import { onActivate } from "../../lib/a11y";
+import { onActivate, useEscape } from "../../lib/a11y";
 
 // ── <id>.weered.ca ─────────────────────────────────────────────────────────
 // The lobby's own weered.ca address (api routes/lobbyDesign.ts, 2026-11-02):
@@ -179,11 +179,7 @@ export function DomainModal({
     };
   }, [domain.host, txtRec, base]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(true, onClose);
 
   return (
     <div

@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useWeered } from "./WeeredProvider";
 import LobbyChatPanel from "./LobbyChatPanel";
-import { onActivate } from "@/lib/a11y";
+import { onActivate, useEscape } from "@/lib/a11y";
 import { dialedInHere, setDialedIn } from "@/lib/chatDialIn";
 
 interface Props {
@@ -75,14 +75,7 @@ export default function LobbyChatDrawer({
     setUnread(0);
   };
 
-  useEffect(() => {
-    if (!fullscreen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") toggleFullscreen();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [fullscreen, hideTab]);
+  useEscape(fullscreen, toggleFullscreen);
 
   // A phone's tab bar stays in view under the chat: its buttons close it first.
   useEffect(() => {

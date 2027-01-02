@@ -7,7 +7,7 @@ import RoomDetailsSheet from "./sheets/RoomDetailsSheet";
 import DockSheet from "./sheets/DockSheet";
 import ProfileSheet from "./sheets/ProfileSheet";
 import SettingsSheet from "./sheets/SettingsSheet";
-import { onActivate } from "@/lib/a11y";
+import { onActivate, useEscape } from "@/lib/a11y";
 
 function sheetTitle(type: string | undefined) {
   if (type === "roomDetails") return "Room Details";
@@ -48,13 +48,7 @@ export default function OverlayHost() {
   const { stack, closeSheet, clearSheets } = useOverlay();
   const top = stack.length ? stack[stack.length - 1] : null;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeSheet();
-    };
-    if (top) window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [top, closeSheet]);
+  useEscape(!!top, closeSheet);
 
   // A phone's tab bar stays in view over a sheet (43-phone.css) and closes
   // it before doing what its button says (ShellGate MobileNav).

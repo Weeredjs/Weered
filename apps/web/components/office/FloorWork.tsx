@@ -9,6 +9,7 @@
 // a firm looking). A client in on a guest pass sees none of this.
 import dynamic from "next/dynamic";
 import React, { useEffect, useState } from "react";
+import { useEscape } from "@/lib/a11y";
 import type { OfficeFloor } from "@/lib/officeFloors";
 import { hasAccount } from "@/lib/hasAccount";
 import { DESK_MENU_CSS, DeskItem, type DeskIcon } from "./DeskMenu";
@@ -128,14 +129,10 @@ export default function FloorWork({ floor }: { floor: OfficeFloor }) {
   useEffect(() => {
     if (!active) return;
     const close = () => setActive(null);
-    const key = (e: KeyboardEvent) => e.key === "Escape" && close();
-    window.addEventListener("keydown", key);
     window.addEventListener("weered:sheets:clear", close);
-    return () => {
-      window.removeEventListener("keydown", key);
-      window.removeEventListener("weered:sheets:clear", close);
-    };
+    return () => window.removeEventListener("weered:sheets:clear", close);
   }, [active]);
+  useEscape(!!active, () => setActive(null));
 
   if (!member) return null;
   const tools = TOOLS.filter((t) => own || !t.own);

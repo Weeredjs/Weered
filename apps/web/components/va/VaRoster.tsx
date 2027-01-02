@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useEscape } from "@/lib/a11y";
 import { createPortal } from "react-dom";
 import {
   VA,
@@ -297,11 +298,7 @@ export function VaPilotSheet({
       else setErr(true);
     });
   }, [lobbyId, pilotId]);
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  useEscape(true, onClose);
 
   // Portalled to <body>: inside the hub panel the sheet is trapped in the panel's
   // stacking context, and no z-index can lift it above the site's announcement bar.

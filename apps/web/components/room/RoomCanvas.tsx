@@ -28,7 +28,7 @@ import { toBrowserUrl } from "@/lib/browserUrl";
 import OfficeRail from "./OfficeRail";
 import MeetingFaceStrip from "./MeetingFaceStrip";
 import { weeredToast } from "../../lib/toast";
-import { onActivate } from "@/lib/a11y";
+import { onActivate, useEscape } from "@/lib/a11y";
 import { safeUrl } from "@/lib/safeUrl";
 import {
   isThemeableLobby,
@@ -344,12 +344,7 @@ export default function RoomCanvas({ roomId }: { roomId: string }) {
     setChatFullscreen(false);
   }, [dialId]);
   useEffect(() => () => setDialedIn(dialRoom.current, false), []);
-  useEffect(() => {
-    if (!chatFullscreen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") toggleChatFullscreen(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [chatFullscreen]);
+  useEscape(chatFullscreen, toggleChatFullscreen);
   const [chatUnread, setChatUnread]     = useState(false);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
 

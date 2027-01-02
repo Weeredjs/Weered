@@ -7,6 +7,7 @@
 // shot by apps/api/scripts/layout-shots.ts into public/brand/layouts/. Replaced
 // StartPrompt (2026-11-01).
 import { useEffect, useRef, useState } from "react";
+import { useEscape } from "@/lib/a11y";
 import { usePathname, useRouter } from "next/navigation";
 import { presetLayout } from "../../lib/shellLayout";
 import { saveUiPrefs } from "../../lib/uiPrefs";
@@ -54,17 +55,14 @@ export default function LayoutGallery({ name, onDone }: { name?: string; onDone:
 
   useEffect(() => {
     box.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && skip();
-    window.addEventListener("keydown", onKey);
     // The page behind doesn't scroll under it.
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEscape(true, skip);
 
   return (
     <div

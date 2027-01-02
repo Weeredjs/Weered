@@ -5,6 +5,7 @@
 // nobody can put anyone else there (api routes/floorPage.ts). The page itself
 // is app/net/firms/[id].
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useEscape } from "@/lib/a11y";
 import Portal from "./Portal";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -97,11 +98,7 @@ export default function FirmPageCard({
     if (dirty && !window.confirm("Close without saving what you changed?")) return;
     onClose();
   }, [dirty, onClose]);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && leave();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [leave]);
+  useEscape(true, leave);
   useEffect(() => box.current?.focus(), []);
 
   const put = (k: keyof typeof f, v: any) => {

@@ -15,7 +15,7 @@ import { ChatMembers } from "./chat/ChatMembers";
 import { ChatMessage } from "./chat/ChatMessage";
 import { SquareIntro } from "./chat/SquareIntro";
 import { API, ChatAtt, authHeadersChat } from "./chat/chatShared";
-import { onActivate } from "@/lib/a11y";
+import { onActivate, useEscape } from "@/lib/a11y";
 import { screenImageFile } from "@/lib/nsfwScreen";
 import { pictureText } from "@/lib/pictureFile";
 import { useStickToBottom } from "@/lib/useStickToBottom";
@@ -345,16 +345,10 @@ export default function LobbyChatPanel(
       if (t && t.closest?.("[data-more-menu]")) return;
       setMoreMenuMsgId("");
     }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setMoreMenuMsgId("");
-    }
     document.addEventListener("click", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("click", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("click", onClick);
   }, [moreMenuMsgId]);
+  useEscape(!!moreMenuMsgId, () => setMoreMenuMsgId(""));
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const emojiRef = useRef<HTMLDivElement | null>(null);

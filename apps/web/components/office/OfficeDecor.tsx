@@ -5,6 +5,7 @@
 // lib/myOffice.ts cleanLook); the colour is the room's own accent.
 
 import React, { useEffect, useState } from "react";
+import { useEscape } from "@/lib/a11y";
 import { createPortal } from "react-dom";
 import LobbyAmbient from "../LobbyAmbient";
 import type { EffectId } from "@/lib/lobbyLayout";
@@ -190,11 +191,7 @@ export default function OfficeDecor({
           : [...look.shelf, x],
     });
 
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  useEscape(true, onClose);
 
   const save = async () => {
     setBusy(true);

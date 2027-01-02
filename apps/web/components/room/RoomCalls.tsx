@@ -6,6 +6,7 @@
 // them and what it's about. The list is the floor's own (office/CallList.tsx):
 // nobody else in the room sees who asked, or that anyone has.
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useEscape } from "@/lib/a11y";
 import { useWeered } from "../WeeredProvider";
 import { hasAccount } from "@/lib/hasAccount";
 import { isGuestSession } from "@/lib/guestSession";
@@ -44,14 +45,10 @@ function usePanel() {
     const down = (e: MouseEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
     };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", down);
-    window.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("mousedown", down);
-      window.removeEventListener("keydown", key);
-    };
+    return () => document.removeEventListener("mousedown", down);
   }, [open]);
+  useEscape(open, () => setOpen(false));
   return { open, setOpen, box, panel };
 }
 

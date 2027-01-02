@@ -10,7 +10,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import FloorBook from "./FloorBook";
 import Portal from "./Portal";
 import { useFloors } from "./useOffice";
-import { onVeil } from "@/lib/a11y";
+import { onVeil, useEscape } from "@/lib/a11y";
 import { readUiPrefs } from "@/lib/uiPrefs";
 import { firstCalendar, isYours, sortCalendars, type CalendarFloor } from "@/lib/yourCalendar";
 
@@ -36,12 +36,7 @@ export default function CalendarOverlay() {
     window.addEventListener(OPEN_CALENDAR, show);
     return () => window.removeEventListener(OPEN_CALENDAR, show);
   }, []);
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [open]);
+  useEscape(open, () => setOpen(false));
 
   // The firms' floors this member is on, their own first.
   useEffect(() => {

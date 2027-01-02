@@ -5,8 +5,8 @@
 // that goes to us (api routes/fathomAsk.ts).
 
 import Portal from "./Portal";
-import React, { useEffect, useState } from "react";
-import { onVeil } from "@/lib/a11y";
+import React, { useState } from "react";
+import { onVeil, useEscape } from "@/lib/a11y";
 import { OWNER_FIRST } from "@/lib/owner";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
@@ -18,11 +18,7 @@ export default function FathomAsk({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [sent, setSent] = useState(false);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  useEscape(true, onClose);
   const here =
     typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
 

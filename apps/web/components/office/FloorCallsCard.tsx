@@ -2,10 +2,9 @@
 
 // The floor's calls to make, from its front desk: the same list the room shows
 // (room/RoomCalls.tsx), for after the session.
-import { useEffect } from "react";
 import CallList, { type Calls } from "./CallList";
 import Portal from "./Portal";
-import { onVeil } from "@/lib/a11y";
+import { onVeil, useEscape } from "@/lib/a11y";
 
 export default function FloorCallsCard({
   lobbyId,
@@ -20,11 +19,7 @@ export default function FloorCallsCard({
   onChange: (c: Calls) => void;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  useEscape(true, onClose);
   return (
     <Portal>
       <div className="ofc-fcv" role="presentation" onClick={onVeil(onClose)}>

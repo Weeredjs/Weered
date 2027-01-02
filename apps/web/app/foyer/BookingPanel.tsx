@@ -5,6 +5,7 @@
 // to under Bookings.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
+import { useEscape } from "@/lib/a11y";
 import { OFFICE_EMAIL, OWNER_FIRST } from "@/lib/owner";
 
 const API = "/api";
@@ -74,11 +75,7 @@ function Modal({
   children: ReactNode;
   wide?: boolean;
 }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [onClose]);
+  useEscape(true, onClose);
   return (
     <div style={B.scrim} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div

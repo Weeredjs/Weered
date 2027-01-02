@@ -7,6 +7,7 @@ import { onReplyAll } from "@/lib/officeFloors";
 // firm's floor wears the firm's colours whatever anyone chose (lib/officeLooks.ts).
 
 import React, { useEffect, useRef, useState } from "react";
+import { useEscape } from "@/lib/a11y";
 import { OFFICE_LOOKS, isHex, keepMyLook, myLook } from "@/lib/officeLooks";
 import { CardForm } from "./MemberCard";
 import LayoutPicker from "./LayoutPicker";
@@ -31,14 +32,10 @@ function useMenu() {
     const away = (e: MouseEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
     };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", away);
-    window.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("mousedown", away);
-      window.removeEventListener("keydown", key);
-    };
+    return () => document.removeEventListener("mousedown", away);
   }, [open]);
+  useEscape(open, () => setOpen(false));
   return { open, setOpen, box, menu };
 }
 

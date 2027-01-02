@@ -16,7 +16,7 @@ import { OFFICE_LOOKS, applyLook, isHex } from "@/lib/officeLooks";
 import type { EffectId } from "@/lib/lobbyLayout";
 import LobbyAmbient from "../LobbyAmbient";
 import { LOOK_EVENT } from "./BarMenus";
-import { onVeil } from "@/lib/a11y";
+import { onVeil, useEscape } from "@/lib/a11y";
 import { pictureText } from "@/lib/pictureFile";
 
 export const OPEN_FLOOR_DESIGN = "office:floor-design";
@@ -167,12 +167,7 @@ export default function FloorDesign({ lobbyId }: { lobbyId: string }) {
     window.dispatchEvent(new CustomEvent(LOOK_EVENT));
   };
 
-  useEffect(() => {
-    if (!open) return;
-    const key = (e: KeyboardEvent) => e.key === "Escape" && !busy && close();
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [open, busy]);
+  useEscape(open && !busy, close);
 
   const upload = async (f: File | undefined) => {
     if (!f) return;

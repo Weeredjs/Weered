@@ -10,7 +10,7 @@
 
 import Portal from "./Portal";
 import React, { useCallback, useEffect, useState } from "react";
-import { onVeil } from "@/lib/a11y";
+import { onVeil, useEscape } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "https://api.weered.ca";
 const ORIGIN = "https://replyall.group";
@@ -90,11 +90,7 @@ export default function GuestPasses({
   useEffect(() => {
     void load();
   }, [load]);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  useEscape(true, onClose);
 
   const make = async () => {
     if (!who.trim()) return setErr(kind === "person" ? "Who is it for?" : "What's the meeting?");

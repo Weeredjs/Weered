@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { onActivate } from "@/lib/a11y";
+import { onActivate, useEscape } from "@/lib/a11y";
 
 const STORAGE_KEY = "weered:fakeout:brief:seen";
 const ACCENT = "#F5C518";
@@ -643,13 +643,13 @@ export default function TheBrief({ open, onClose }: { open: boolean; onClose: ()
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
       if (e.key === "ArrowRight") setStep((s) => Math.min(PANELS.length - 1, s + 1));
       if (e.key === "ArrowLeft") setStep((s) => Math.max(0, s - 1));
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open]);
+  useEscape(open, onClose);
 
   if (!open) return null;
 

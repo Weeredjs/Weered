@@ -1005,7 +1005,9 @@ export default function UserCorner() {
               onChange={(e) => setDraftStatus((v) => ({ ...v, text: e.target.value }))}
               onKeyDown={(e) => {
                 if (e.key === "Enter") void saveStatus(draftStatus.text, draftStatus.emoji);
-                if (e.key === "Escape") setEditingStatus(false);
+                if (e.key !== "Escape") return;
+                e.preventDefault();
+                setEditingStatus(false);
               }}
               placeholder="What's the vibe?"
               maxLength={80}

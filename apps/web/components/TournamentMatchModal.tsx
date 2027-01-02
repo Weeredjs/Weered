@@ -2,7 +2,7 @@
 import { pollLive } from "@/lib/floodMode";
 
 import React from "react";
-import { onActivate } from "@/lib/a11y";
+import { onActivate, useEscape } from "@/lib/a11y";
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:4000";
 const ACCENT = "#f58220";
@@ -83,13 +83,7 @@ export default function TournamentMatchModal({
     return () => t();
   }, [fetchMatch]);
 
-  React.useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(true, onClose);
 
   async function call(path: string, body?: any, method: string = "POST") {
     setBusy(true);
