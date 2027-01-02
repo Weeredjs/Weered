@@ -22,6 +22,7 @@ import LoginPage from "../app/login/page";
 import ForgotPage from "../app/forgot-password/page";
 import ResetPage from "../app/reset-password/page";
 import VerifyPage from "../app/verify-email/page";
+import OnboardingPage from "../app/onboarding/page";
 import ForgotBox from "../app/net/forgot-password/ForgotBox";
 import ResetBox from "../app/net/reset-password/ResetBox";
 import VerifyBox from "../app/net/verify-email/VerifyBox";
@@ -168,6 +169,68 @@ describe("making an account", () => {
     render(<LoginPage />);
     expect(screen.getByText("Reply All is full for now.")).toBeTruthy();
     expect(screen.queryByText(/Weered/)).toBeNull();
+  });
+});
+
+describe("picking a name, after signing in with Discord or Google", () => {
+  const box = () => screen.getByPlaceholderText("your_handle");
+  const named = (v: string) => fireEvent.change(box(), { target: { value: v } });
+  const go = () => document.querySelector(".wo-btn") as HTMLButtonElement;
+  const sentNames = () => sent.filter((s) => s.url.endsWith("/auth/onboarding"));
+
+  it("says what's wrong with it, or takes them in under it", async () => {
+    nav.query = `user=${encodeURIComponent(JSON.stringify({ id: "u1", name: "Robin" }))}`;
+    server({
+      "username=robin": { body: { available: false } },
+      "username=robin2": { body: { available: true } },
+      "/auth/onboarding": [
+        { status: 409, body: { error: "Username already exists" } },
+        { body: { user: { id: "u1", name: "robin2" } } },
+      ],
+    });
+    render(<OnboardingPage />);
+    expect(JSON.parse(localStorage.getItem("weered_user")!).id).toBe("u1");
+    named("r");
+    expect(await screen.findByText("at least 2 characters")).toBeTruthy();
+    named("robin");
+    expect(await screen.findByText(/robin is taken/)).toBeTruthy();
+    expect(go().disabled).toBe(true);
+    named("robin2");
+    expect(await screen.findByText(/robin2 is available/)).toBeTruthy();
+    // Someone else took it in the meantime: said, and nothing lost.
+    fireEvent.click(go());
+    expect(await screen.findByText("That username is taken. Try another.")).toBeTruthy();
+    fireEvent.click(go());
+    await waitFor(() => expect(went).toHaveBeenCalled());
+    expect(sentNames().map((s) => s.body)).toEqual([
+      { username: "robin2" },
+      { username: "robin2" },
+    ]);
+    expect(JSON.parse(localStorage.getItem("weered_user")!).name).toBe("robin2");
+  });
+
+  it("says so when the site couldn't be reached", async () => {
+    localStorage.setItem("weered_user", JSON.stringify({ id: "u1" }));
+    server({
+      "username=robin": { body: { available: true } },
+      "/auth/onboarding": "offline",
+    });
+    render(<OnboardingPage />);
+    named("robin");
+    await screen.findByText(/robin is available/);
+    fireEvent.click(go());
+    expect(await screen.findByText(/reach/i)).toBeTruthy();
+    expect(went).not.toHaveBeenCalled();
+  });
+
+  it("sends someone who never signed in to sign in, and doesn't guess when it can't ask", async () => {
+    server({ "username=robin": "offline" });
+    render(<OnboardingPage />);
+    expect(nav.replace).toHaveBeenCalledWith("/login");
+    named("robin");
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText("checking...")).toBeNull());
+    expect(go().disabled).toBe(true);
   });
 });
 
